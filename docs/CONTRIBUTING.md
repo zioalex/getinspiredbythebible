@@ -73,6 +73,36 @@ otherwise; CI always runs it.
 - **Wrapper functions** (`retry az ...`, `xargs az ...`, `bash -c "az ..."`) are not in command position
   and are not linted: call `az` directly where you can.
 
+### Cleaning up stale git worktrees (BITB-377)
+
+Agent sessions leave a full checkout behind per task (`.claude/worktrees`, `$WORKSPACE_DIR/worktrees`).
+`scripts/clean_worktrees.py` classifies every linked worktree and removes only the ones where nothing
+can be lost. It needs only `git`; install and authenticate `gh` (`gh auth login`) for the PR check,
+without it merged-PR worktrees are reported as `REVIEW` instead of `REMOVE`.
+
+```bash
+make clean-worktrees                                        # dry run: table + verdict per worktree
+make clean-worktrees ARGS="--under .claude/worktrees"       # only worktrees below one directory
+make clean-worktrees ARGS="--apply"                         # remove REMOVE, prune PRUNE (asks first)
+make clean-worktrees ARGS="--apply --yes --delete-branches" # unattended, also drop the local branches
+python3 -m pytest scripts/test_clean_worktrees.py -q        # the tool's own tests (real temp git repos)
+```
+
+| Verdict | Meaning | `--apply` |
+| ------- | ------- | --------- |
+| `KEEP` | main/current checkout, locked, uncommitted or untracked files, rebase/merge in progress, commits on no remote, open PR | never touched |
+| `REMOVE` | HEAD is already in `origin/main`, or its PR is merged **and** the PR's head commit is exactly this HEAD | `git worktree remove` (no `--force`) |
+| `PRUNE` | the directory is already gone, only git's entry is left | `git worktree prune` |
+| `REVIEW` | clean and pushed, but not provably finished: no PR, PR closed unmerged, merged PR with later commits, `gh` unavailable | never touched (`--include-closed` opts the closed-PR case in) |
+
+The PR check is what makes squash-merged branches (this repo's merge style) removable: the squashed
+commit on `main` is not an ancestor of the branch, so `git branch --merged` would call them unmerged.
+Matching the PR's head commit to the worktree's HEAD keeps a branch name that was reused after a
+merge, with new commits, out of `REMOVE`. The tool fetches first (`git fetch origin --prune`) and
+aborts if that fails, because stale remote refs can make unpushed work look pushed; `--no-fetch`
+overrides. Remote branches are never deleted, and `--delete-branches` uses `git branch -D` only for
+work that is provably in the base branch or a merged PR, otherwise `-d`.
+
 ### Python version (BITB-304)
 
 The backend's Python minor version lives in one place, `.python-version` (currently `3.14`).

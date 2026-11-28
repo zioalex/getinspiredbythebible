@@ -560,6 +560,9 @@ The `.gitignore` entry keeps it out of `git status` and, critically, out of
 
 **Always clean up** worktrees with `git worktree remove` after pushing, to
 avoid stale entries accumulating in `.git/worktrees/`.
+When worktrees have piled up anyway, `make clean-worktrees` (BITB-377) lists each one with a
+safe-to-delete verdict, including the PR check this squash-merge repo needs; see
+`docs/CONTRIBUTING.md` -> *Cleaning up stale git worktrees*.
 
 ### Backlog Hygiene
 
