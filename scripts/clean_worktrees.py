@@ -20,7 +20,8 @@ Verdicts (first match wins, see ``classify``):
     PRUNE   the directory is already gone; only git's bookkeeping entry is removed
     REVIEW  clean and pushed but not provably done (no PR, PR closed unmerged, gh unavailable, later
             commits after a merged PR). ``--include-closed`` opts the closed-unmerged case into
-            REMOVE; ``--apply --review`` asks y/N/q for each REVIEW worktree, one by one
+            REMOVE; ``--apply --review`` asks y/N/q for each REVIEW worktree, one by one;
+            ``--apply --include-keep`` does the same for KEEP ones, typing the branch name when work would be lost
 
 Safety: dry run by default; ``git worktree remove`` is never run with ``--force``; remote branches
 are never deleted; local branches only with ``--delete-branches`` (``-D`` only when the work is
@@ -369,9 +370,15 @@ def summary(statuses: list[Status]) -> str:
 # --- applying ---------------------------------------------------------------------------------
 
 
-def remove_worktree(repo: str, st: Status, delete_branches: bool) -> str | None:
-    """``git worktree remove`` (never --force) plus optional local branch delete; error or None."""
-    proc = git(repo, "worktree", "remove", st.path)
+def remove_worktree(
+    repo: str, st: Status, delete_branches: bool, force: bool = False
+) -> str | None:
+    """``git worktree remove`` plus optional local branch delete; error message or None.
+
+    ``force`` is only ever set for a KEEP worktree whose uncommitted state the user just
+    acknowledged by typing its name; the automatic REMOVE path never forces.
+    """
+    proc = git(repo, "worktree", "remove", *(["--force"] if force else []), st.path)
     if proc.returncode != 0:
         return proc.stderr.strip() or "git worktree remove failed"
     print(f"removed worktree {st.path}")
@@ -398,30 +405,88 @@ def apply_removals(
     return failures
 
 
-def review_removals(
+def removable_keep(st: Status) -> bool:
+    """KEEP worktrees the user may still choose to delete: never main, current or locked."""
+    return st.action == KEEP and not (st.is_main or st.is_current or st.locked or st.prunable)
+
+
+def confirm_token(st: Status) -> str | None:
+    """Name the user must type for a removal that can destroy work, else None (plain y/N)."""
+    if st.dirty or st.in_progress or (st.branch is None and st.unpushed):
+        return st.branch or os.path.basename(st.path.rstrip("/"))
+    return None
+
+
+def describe_risk(repo: str, base: str, st: Status) -> None:
+    if st.dirty:
+        lines = git(st.path, "status", "--short").stdout.splitlines()
+        print(f"!! {len(lines)} uncommitted/untracked path(s) will be DELETED with the directory:")
+        print("\n".join(f"   {ln}" for ln in lines[:10]) + ("\n   ..." if len(lines) > 10 else ""))
+    if st.in_progress:
+        print(f"!! a {st.in_progress} is in progress; it will be abandoned.")
+    if st.unpushed:
+        lost = git(repo, "log", "--oneline", "-5", st.head, "--not", "--remotes").stdout.strip()
+        print(f"!! {st.unpushed} commit(s) exist on no remote (newest 5):\n{lost}")
+        if st.branch:
+            print(
+                f"   They stay on local branch '{st.branch}' (--delete-branches uses -d, which refuses)."
+            )
+        else:
+            print("   Detached HEAD: after removal they are only reachable through the reflog.")
+
+
+def interactive_removals(  # noqa: C901 - one linear prompt loop
     repo: str,
     base: str,
-    statuses: list[Status],
+    rows: list[Status],
     delete_branches: bool,
     ask: Callable[[str], str] | None = None,
 ) -> list[tuple[str, str]]:
-    """Walk REVIEW worktrees one by one; each needs its own explicit ``y`` (``q`` stops)."""
-    prompt = ask or input  # resolved at call time so tests can patch builtins.input
+    """Walk REVIEW/KEEP worktrees one by one; every removal needs its own explicit answer.
+
+    REVIEW rows are clean and pushed: ``y`` is enough. KEEP rows may hold work that cannot be
+    recovered, so they get a risk summary and (when files or an operation would be lost) the user
+    must type the branch name; the removal then uses ``--force``. ``q`` stops the whole walk.
+    """
+    raw_prompt = ask or input  # resolved at call time so tests can patch builtins.input
+
+    def prompt(text: str) -> str:
+        try:
+            return raw_prompt(text)
+        except (EOFError, KeyboardInterrupt):  # closed stdin / Ctrl-C: stop, never remove
+            print()
+            return "q"
+
     failures: list[tuple[str, str]] = []
-    for st in (s for s in statuses if s.action == REVIEW):
+    for st in rows:
         ahead = git(repo, "log", "--oneline", "-5", f"{base}..{st.head}").stdout.strip()
-        print(f"\n--- REVIEW: {st.path}")
+        print(f"\n--- {st.action}: {st.path}")
         print(f"branch: {st.branch or '(detached)'}   age: {st.age_days}d   reason: {st.reason}")
         print(f"commits beyond {base} (newest 5):\n{ahead or '  (none)'}")
-        print("The pushed work stays on the remote branch; only this local checkout is removed.")
-        answer = prompt("Remove this worktree? [y/N/q] ").strip().lower()
-        if answer == "q":
-            print("Stopped; remaining REVIEW worktrees left alone.")
-            break
-        if answer != "y":
-            print("kept")
-            continue
-        err = remove_worktree(repo, st, delete_branches)
+        token = confirm_token(st)
+        if st.action == KEEP:
+            describe_risk(repo, base, st)
+        else:
+            print(
+                "The pushed work stays on the remote branch; only this local checkout is removed."
+            )
+        if token:
+            answer = prompt(f"Type '{token}' to remove it anyway, q to stop, Enter to keep: ")
+            if answer.strip() == "q":
+                print("Stopped; remaining worktrees left alone.")
+                break
+            if answer.strip() != token:
+                print("kept")
+                continue
+        else:
+            answer = prompt("Remove this worktree? [y/N/q] ").strip().lower()
+            if answer == "q":
+                print("Stopped; remaining worktrees left alone.")
+                break
+            if answer != "y":
+                print("kept")
+                continue
+        err = remove_worktree(repo, st, delete_branches, force=bool(token))
         if err:
             failures.append((st.path, err))
     git(repo, "worktree", "prune")
@@ -462,6 +527,13 @@ def build_parser() -> argparse.ArgumentParser:
         "(always interactive: --yes does not skip these prompts)",
     )
     p.add_argument(
+        "--include-keep",
+        action="store_true",
+        help="with --apply, also ask about KEEP worktrees (dirty, unpushed, open PR, ...), one by "
+        "one with a risk summary; work that would be lost needs the branch name typed. The main "
+        "checkout, the current directory and locked worktrees are never offered",
+    )
+    p.add_argument(
         "--include-closed",
         action="store_true",
         help="treat pushed work whose PR was closed unmerged as REMOVE",
@@ -490,8 +562,8 @@ def main(  # noqa: C901 - linear CLI flow
     argv: list[str] | None = None, pr_lookup: PrLookup | None = None
 ) -> int:
     args = build_parser().parse_args(argv)
-    if args.review and not args.apply:
-        print("error: --review only makes sense with --apply", file=sys.stderr)
+    if (args.review or args.include_keep) and not args.apply:
+        print("error: --review/--include-keep only make sense with --apply", file=sys.stderr)
         return 2
     top = run(["git", "-C", args.repo, "rev-parse", "--show-toplevel"])
     if top.returncode != 0:
@@ -538,12 +610,13 @@ def main(  # noqa: C901 - linear CLI flow
 
     todo = [s for s in statuses if s.action in (REMOVE, PRUNE)]
     review = [s for s in statuses if s.action == REVIEW] if args.review else []
+    review += [s for s in statuses if removable_keep(s)] if args.include_keep else []
     if not args.apply:
         if todo or review:
             print(
                 "\nDry run. Re-run with --apply to remove REMOVE/PRUNE entries "
-                "(add --delete-branches to drop their local branches, --review to be asked "
-                "about each REVIEW worktree)."
+                "(add --delete-branches to drop their local branches, --review / --include-keep to be asked "
+                "about REVIEW / KEEP worktrees one by one)."
             )
         return 0
     if not todo and not review:
@@ -551,7 +624,9 @@ def main(  # noqa: C901 - linear CLI flow
         return 0
     interactive = sys.stdin.isatty()
     if review and not interactive:
-        print("error: --review asks per worktree and needs a terminal", file=sys.stderr)
+        print(
+            "error: --review/--include-keep ask per worktree and need a terminal", file=sys.stderr
+        )
         return 2
     if todo and not args.yes:
         if not interactive:
@@ -562,7 +637,7 @@ def main(  # noqa: C901 - linear CLI flow
             return 0
     failures = apply_removals(repo, statuses, args.delete_branches) if todo else []
     if review:
-        failures += review_removals(repo, base, statuses, args.delete_branches)
+        failures += interactive_removals(repo, base, review, args.delete_branches)
     for path, err in failures:
         print(f"FAILED {path}: {err}", file=sys.stderr)
     return 1 if failures else 0

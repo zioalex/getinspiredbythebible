@@ -39,6 +39,10 @@ a plain `git branch --merged` reports finished work as unmerged.
   unpushed work look pushed) unless `--no-fetch` is given.
 - `--apply --review` walks `REVIEW` worktrees one by one with a `[y/N/q]` prompt each (branch, reason and
   newest commits shown); always interactive, `--yes` does not skip it, branch delete is `-d` only.
+- `--apply --include-keep` does the same for `KEEP` worktrees, with a risk summary first (uncommitted paths,
+  commits on no remote, operation in progress). Work that would be lost needs the branch name typed and
+  only then uses `git worktree remove --force`; main, current and locked worktrees are never offered;
+  EOF/Ctrl-C stops without removing.
 - Options: `--under DIR` (e.g. `.claude/worktrees`), `--delete-branches` (`-D` only when the work is
   provably in base or a merged PR, otherwise `-d`; remote branches are never touched), `--sizes`,
   `--json`, `--base`, `--repo`, `--gh-repo`.

@@ -423,3 +423,116 @@ def test_review_failure_is_reported_in_exit_code(repo: Path, tmp_path: Path, mon
     assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review"]) == 1
     assert wt.exists()
     monkeypatch.setattr(mod, "remove_worktree", real_remove)
+
+
+# --- --include-keep: guarded per-worktree removal of KEEP rows ------------------------------
+
+KEEP_ARGV = ["--no-gh", "--apply", "--include-keep"]
+
+
+def _keep_run(repo: Path, monkeypatch, replies: list[str], *extra: str, lookup=None) -> tuple:
+    monkeypatch.chdir(repo)
+    asked = _answers(monkeypatch, replies)
+    code = mod.main(["--repo", str(repo), *KEEP_ARGV, *extra], pr_lookup=lookup)
+    return code, asked
+
+
+def test_keep_dirty_needs_the_branch_name_typed_and_is_forced(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    wrong = add_worktree(repo, tmp_path, "aaa-wrong")
+    (wrong / "wip.txt").write_text("x")
+    right = add_worktree(repo, tmp_path, "bbb-right")
+    (right / "wip.txt").write_text("x")
+    code, asked = _keep_run(repo, monkeypatch, ["y", "bbb-right"], "--yes")
+    assert code == 0
+    assert len(asked) == 2 and "Type 'aaa-wrong'" in asked[0]  # a plain y is not enough
+    assert wrong.exists() and not right.exists()
+
+
+def test_keep_unpushed_commits_survive_on_the_local_branch(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    wt = add_worktree(repo, tmp_path, "local-only")
+    sha = commit(wt, "l.txt")
+    code, asked = _keep_run(repo, monkeypatch, ["y"], "--delete-branches")
+    assert code == 0 and not wt.exists()
+    assert asked == ["Remove this worktree? [y/N/q] "]  # clean tree: plain y/N, no force
+    # `branch -d` refuses an unmerged branch, so the commit is still reachable
+    assert git(repo, "rev-parse", "local-only") == sha
+
+
+def test_keep_detached_unpushed_requires_typed_directory_name(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    wt = tmp_path / "wt" / "detached-dir"
+    git(repo, "worktree", "add", "-q", "--detach", str(wt), "main")
+    commit(wt, "d.txt")
+    code, asked = _keep_run(repo, monkeypatch, ["detached-dir"])
+    assert code == 0 and "Type 'detached-dir'" in asked[0] and not wt.exists()
+
+
+def test_keep_open_pr_is_asked_and_removed_on_yes(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    wt = _pushed_no_pr(repo, tmp_path, "feat")
+    prs = {"feat": [PR(9, "OPEN", "x")]}
+    code, asked = _keep_run(repo, monkeypatch, ["y"], lookup=lambda b: prs.get(b, []))
+    assert code == 0 and len(asked) == 1 and not wt.exists()
+
+
+def test_keep_never_offers_main_current_or_locked(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    locked = add_worktree(repo, tmp_path, "locked")
+    git(repo, "worktree", "lock", str(locked))
+    mine = add_worktree(repo, tmp_path, "mine")
+    commit(mine, "m.txt")
+    monkeypatch.chdir(mine)
+    asked = _answers(monkeypatch, [])
+    assert mod.main(["--repo", str(mine), *KEEP_ARGV]) == 0
+    assert asked == []
+    assert locked.exists() and mine.exists() and repo.exists()
+
+
+def test_keep_quit_and_blank_leave_everything(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    a = add_worktree(repo, tmp_path, "aaa")
+    commit(a, "a.txt")
+    b = add_worktree(repo, tmp_path, "bbb")
+    commit(b, "b.txt")
+    code, asked = _keep_run(repo, monkeypatch, ["", "q"])
+    assert code == 0 and len(asked) == 2 and a.exists() and b.exists()
+
+
+def test_include_keep_needs_apply_and_a_terminal(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    wt = add_worktree(repo, tmp_path, "feat")
+    commit(wt, "f.txt")
+    monkeypatch.chdir(repo)
+    assert mod.main(["--repo", str(repo), "--no-gh", "--include-keep"]) == 2
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+    assert mod.main(["--repo", str(repo), *KEEP_ARGV, "--yes"]) == 2
+    assert wt.exists()
+
+
+def test_without_include_keep_keep_rows_are_never_asked(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    wt = add_worktree(repo, tmp_path, "feat")
+    commit(wt, "f.txt")
+    monkeypatch.chdir(repo)
+    asked = _answers(monkeypatch, [])
+    assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review"]) == 0
+    assert asked == [] and wt.exists()
+
+
+@pytest.mark.parametrize("exc", [EOFError, KeyboardInterrupt])
+def test_closed_stdin_or_ctrl_c_stops_without_removing(
+    repo: Path, tmp_path: Path, monkeypatch, exc: type[BaseException]
+) -> None:
+    wt = add_worktree(repo, tmp_path, "feat")
+    commit(wt, "f.txt")
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+
+    def boom(_prompt: str = "") -> str:
+        raise exc
+
+    monkeypatch.setattr("builtins.input", boom)
+    assert mod.main(["--repo", str(repo), *KEEP_ARGV]) == 0
+    assert wt.exists()
