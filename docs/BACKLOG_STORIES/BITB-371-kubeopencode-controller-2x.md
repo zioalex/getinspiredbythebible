@@ -50,6 +50,17 @@ scratch 2.4.2 server and probes the legacy routes empirically:
 - If they are gone (expected), this story is the critical path for
   BITB-370 Phases 3-4.
 
+## Namespace context (2026-11-28, BITB-370)
+
+The 2.x-capable controller deploys as a **second version-pinned Helm
+release scoped to `kubeopencode-v2-system`** (`--skip-crds`), never as an
+in-place upgrade — the v1 controller in `kubeopencode-system` stays
+untouched until decommission. Whichever option below wins therefore lands
+**additively**. Pre-install gates: the chart's cluster-scoped surface is
+nothing beyond the CRDs the two releases share (`helm template`
+inspection); any newer CRD version is additive-compatible with the live v1
+CRDs (a CRD roll-forward affects the v1 controller too, until decommission).
+
 ## Options (decision when unblocked)
 
 1. **Wait for upstream kubeopencode support** (merge of PR #349's

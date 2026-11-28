@@ -28,6 +28,19 @@ a stuck agent, or an unrecoverable state.
    single-variable change
 4. Read-only research spike before any code changes (delivered — see
    *Phase 1 findings*)
+5. **Rollout topology (2026-11-28): namespace-isolated** — the 2.x fleet
+   lands in a NEW namespace (`kubeopencode-v2-system`), never in place.
+   `kubeopencode-system` is change-frozen (reads only) until decommission;
+   all state migrates (registry, sessions PVC, fresh clone, worktree
+   audit); every phase reverses by deleting v2-side objects only. Full
+   plan: [`docs/opencode-v1-to-v2-migration.md`](../opencode-v1-to-v2-migration.md).
+6. **v2 platform install (2026-11-28): second version-pinned Helm
+   release** into the new namespace (`--skip-crds` — the two releases
+   share only the cluster-scoped CRDs, which already exist from the v1
+   install; additive-compat + the chart's cluster-scoped surface
+   inspected before install). Rollback: `helm uninstall`, independent of
+   v1. The in-place Phase 3/4 image-bump mechanics below remain the
+   fallback path.
 
 ## Current state (verified 2026-11-26)
 
@@ -167,7 +180,7 @@ work:
 - All existing guards stay green; the pod keeps running 1.18.31
   throughout (the `server()` path is behavior-identical)
 
-### Phase 3 — Custom 2.x image + wf3 canary (owner-heavy)
+### Phase 3 — Custom 2.x image + wf3 canary (owner-heavy) — in-place path, superseded by the namespace rollout (kept as fallback)
 
 - Owner builds and publishes
   `ghcr.io/zioalex/kubeopencode-agent-opencode:v0.2.0-oc2.4.2`
@@ -194,7 +207,7 @@ work:
 - Rollback: repoint wf3 `agentImage` to `v0.1.9-oc1.18.31` (Agent-spec
   field, survives reconciles)
 
-### Phase 4 — wf2 cutover (the primary workspace)
+### Phase 4 — wf2 cutover (the primary workspace) — in-place path, superseded by the namespace rollout (kept as fallback)
 
 - Owner applies the `agentImage` bump to wf2; pod restarts onto 2.x
 - Owner runs the `make sync-opencode-configmap` ritual post-restart
@@ -244,6 +257,16 @@ work:
 - [ ] Rollback path documented (one-line `agentImage` revert + restart)
 - [ ] BITB-371 outcome recorded (controller upgraded / confirmed
       compatible / blocked)
+- [ ] Namespace rollout (2026-11-28 decisions 5-6):
+      `k8s/kubeopencode/v2/` manifests applied; v2 platform live as a
+      second version-pinned Helm release (`--skip-crds`); **zero diffs on
+      any `kubeopencode-system` object across every phase**
+- [ ] State migration verified in `kubeopencode-v2-system`: task-registry
+      copy (tail parity), sessions readable on 2.4.2 (or signed-off loss),
+      fresh clone clean at `origin/main`, worktree audit empty
+- [ ] Decommission of `kubeopencode-system` (owner decision, post
+      burn-in): final audit → optional forensic tar → CRs/platform →
+      **PVCs last**
 
 ## Out of scope
 
