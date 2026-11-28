@@ -333,3 +333,93 @@ def test_gh_failure_disables_further_calls(repo: Path, monkeypatch: pytest.Monke
     lookup = mod.make_gh_lookup(str(repo), None)
     assert lookup("a") is None and lookup("b") is None
     assert len(calls) == 1
+
+
+# --- --review: per-worktree confirmation for REVIEW rows -------------------------------------
+
+
+def _pushed_no_pr(repo: Path, tmp_path: Path, name: str) -> Path:
+    wt = add_worktree(repo, tmp_path, name)
+    commit(wt, f"{name}.txt")
+    git(wt, "push", "-q", "-u", "origin", name)
+    return wt
+
+
+def _answers(monkeypatch: pytest.MonkeyPatch, replies: list[str]) -> list[str]:
+    asked: list[str] = []
+
+    def fake_input(prompt: str = "") -> str:
+        asked.append(prompt)
+        return replies.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    return asked
+
+
+def test_review_asks_for_every_worktree_and_removes_only_the_yes(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    yes = _pushed_no_pr(repo, tmp_path, "aaa-yes")
+    no = _pushed_no_pr(repo, tmp_path, "bbb-no")
+    blank = _pushed_no_pr(repo, tmp_path, "ccc-blank")
+    monkeypatch.chdir(repo)
+    asked = _answers(monkeypatch, ["y", "n", ""])
+    code = mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review", "--yes"])
+    assert code == 0
+    assert len(asked) == 3  # --yes does not skip the per-worktree prompts
+    assert not yes.exists() and no.exists() and blank.exists()
+    assert "origin/aaa-yes" in git(repo, "branch", "-r", "--format=%(refname:short)")  # remote kept
+
+
+def test_review_quit_stops_and_leaves_the_rest(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    first = _pushed_no_pr(repo, tmp_path, "aaa")
+    second = _pushed_no_pr(repo, tmp_path, "bbb")
+    monkeypatch.chdir(repo)
+    asked = _answers(monkeypatch, ["q"])
+    assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review"]) == 0
+    assert len(asked) == 1 and first.exists() and second.exists()
+
+
+def test_review_never_touches_keep_rows(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    dirty = _pushed_no_pr(repo, tmp_path, "dirty")
+    (dirty / "wip.txt").write_text("x")
+    local_only = add_worktree(repo, tmp_path, "local-only")
+    commit(local_only, "l.txt")
+    monkeypatch.chdir(repo)
+    asked = _answers(monkeypatch, [])
+    assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review"]) == 0
+    assert asked == []  # nothing is REVIEW, so nothing is asked
+    assert dirty.exists() and local_only.exists()
+
+
+def test_review_with_delete_branches_uses_safe_delete(
+    repo: Path, tmp_path: Path, monkeypatch
+) -> None:
+    _pushed_no_pr(repo, tmp_path, "feat")
+    monkeypatch.chdir(repo)
+    _answers(monkeypatch, ["y"])
+    argv = ["--repo", str(repo), "--no-gh", "--apply", "--review", "--delete-branches"]
+    assert mod.main(argv) == 0
+    # pushed + up to date with its upstream, so the safe `branch -d` is allowed to delete it
+    assert "feat" not in git(repo, "branch", "--format=%(refname:short)").split()
+
+
+def test_review_needs_apply_and_a_terminal(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    wt = _pushed_no_pr(repo, tmp_path, "feat")
+    monkeypatch.chdir(repo)
+    assert mod.main(["--repo", str(repo), "--no-gh", "--review"]) == 2
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+    assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review", "--yes"]) == 2
+    assert wt.exists()
+
+
+def test_review_failure_is_reported_in_exit_code(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    wt = _pushed_no_pr(repo, tmp_path, "feat")
+    monkeypatch.chdir(repo)
+    _answers(monkeypatch, ["y"])
+    real_remove = mod.remove_worktree
+    monkeypatch.setattr(mod, "remove_worktree", lambda *a, **k: "boom")
+    assert mod.main(["--repo", str(repo), "--no-gh", "--apply", "--review"]) == 1
+    assert wt.exists()
+    monkeypatch.setattr(mod, "remove_worktree", real_remove)

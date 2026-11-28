@@ -37,6 +37,8 @@ a plain `git branch --merged` reports finished work as unmerged.
   `REVIEW` with a warning. `--no-gh` skips it.
 - `git fetch origin --prune` runs first, and a failed fetch aborts (stale remote refs can make
   unpushed work look pushed) unless `--no-fetch` is given.
+- `--apply --review` walks `REVIEW` worktrees one by one with a `[y/N/q]` prompt each (branch, reason and
+  newest commits shown); always interactive, `--yes` does not skip it, branch delete is `-d` only.
 - Options: `--under DIR` (e.g. `.claude/worktrees`), `--delete-branches` (`-D` only when the work is
   provably in base or a merged PR, otherwise `-d`; remote branches are never touched), `--sizes`,
   `--json`, `--base`, `--repo`, `--gh-repo`.

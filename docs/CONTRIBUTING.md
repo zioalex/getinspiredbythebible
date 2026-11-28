@@ -84,6 +84,7 @@ without it merged-PR worktrees are reported as `REVIEW` instead of `REMOVE`.
 make clean-worktrees                                        # dry run: table + verdict per worktree
 make clean-worktrees ARGS="--under .claude/worktrees"       # only worktrees below one directory
 make clean-worktrees ARGS="--apply"                         # remove REMOVE, prune PRUNE (asks first)
+make clean-worktrees ARGS="--apply --review"                # ...then ask y/N/q for each REVIEW worktree
 make clean-worktrees ARGS="--apply --yes --delete-branches" # unattended, also drop the local branches
 python3 -m pytest scripts/test_clean_worktrees.py -q        # the tool's own tests (real temp git repos)
 ```
@@ -93,7 +94,13 @@ python3 -m pytest scripts/test_clean_worktrees.py -q        # the tool's own tes
 | `KEEP` | main/current checkout, locked, uncommitted or untracked files, rebase/merge in progress, commits on no remote, open PR | never touched |
 | `REMOVE` | HEAD is already in `origin/main`, or its PR is merged **and** the PR's head commit is exactly this HEAD | `git worktree remove` (no `--force`) |
 | `PRUNE` | the directory is already gone, only git's entry is left | `git worktree prune` |
-| `REVIEW` | clean and pushed, but not provably finished: no PR, PR closed unmerged, merged PR with later commits, `gh` unavailable | never touched (`--include-closed` opts the closed-PR case in) |
+| `REVIEW` | clean and pushed, but not provably finished: no PR, PR closed unmerged, merged PR with later commits, `gh` unavailable | left alone unless `--apply --review` (asks for each one); `--include-closed` opts the closed-PR case into `REMOVE` |
+
+`--apply --review` walks the `REVIEW` worktrees one at a time, showing the branch, the reason and the newest
+commits beyond `origin/main`, and asks `[y/N/q]` for each (`q` stops). It always needs a terminal, and
+`--yes` does not skip these prompts: every removal of a `REVIEW` worktree is an explicit `y`. Only the
+local checkout goes; the pushed branch stays on the remote, and `--delete-branches` uses the safe
+`git branch -d` for them.
 
 The PR check is what makes squash-merged branches (this repo's merge style) removable: the squashed
 commit on `main` is not an ancestor of the branch, so `git branch --merged` would call them unmerged.
