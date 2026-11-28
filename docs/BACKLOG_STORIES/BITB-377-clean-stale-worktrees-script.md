@@ -5,6 +5,7 @@ priority: P3
 kind: chore
 size: S
 created: 2026-11-28
+prs: [1356]
 ---
 
 # BITB-377: Script to find and remove stale git worktrees
