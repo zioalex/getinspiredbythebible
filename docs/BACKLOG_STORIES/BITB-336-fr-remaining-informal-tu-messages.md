@@ -2,6 +2,7 @@
 id: BITB-336
 status: todo
 priority: P3
+kind: fix
 size: XS
 created: 2026-11-16
 ---

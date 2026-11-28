@@ -2,6 +2,7 @@
 id: BITB-333
 status: cancelled
 priority: P3
+kind: fix
 size: XS
 created: 2026-11-16
 ---

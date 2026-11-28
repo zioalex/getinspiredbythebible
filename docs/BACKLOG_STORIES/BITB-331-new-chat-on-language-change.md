@@ -1,9 +1,11 @@
 ---
 id: BITB-331
-status: in-review
+status: done
 priority: P1
+kind: fix
 size: M
 created: 2026-11-16
+prs: [1312]
 follow_ups: [BITB-337]
 ---
 
