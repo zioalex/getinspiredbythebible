@@ -38,7 +38,8 @@ class RealRegistryIntegrationTest(unittest.TestCase):
         facts = analyze.validate_registry(load_real_registry())
         # Strings cross-check ran against the real files.
         self.assertEqual(facts["missing"], {})
-        self.assertEqual(len(facts["default_keys"]), 295)
+        # 293 since BITB-175 retired whats_new_support_note; 294 with the BITB-252 TTS-start string.
+        self.assertEqual(len(facts["default_keys"]), 294)
 
     def test_committed_graph_json_is_fresh(self):
         registry = load_real_registry()
