@@ -1,0 +1,218 @@
+---
+name: Draft user release notes
+
+# BITB-378: opens the end-user What's New PR for the next release, for the owner to review.
+#
+# Users see release-notes/<version>/<locale>.md (BITB-175) in the web popup, the Android sheet and
+# the Play Store. When the release-please Release PR is ready to ship (its milestone is done, the
+# Release Gate is green) and that folder does not exist yet, this workflow:
+#
+#   1. drafts the English from the milestone's done feature/fix stories (release_notes.py user),
+#   2. has Claude rewrite it in plain words and translate it into the 11 app languages, writing
+#      only under release-notes/<version>/ and running release_notes.py check until it passes,
+#   3. opens the PR "docs(release): user What's New for v<version>" from release-notes--v<version>
+#      and assigns the repo owner. A draft PR if the check still fails.
+#
+# It runs once per release: it stops when the folder is on main or a PR from that branch is open.
+# workflow_dispatch drafts on demand (a hotfix, or a re-draft after closing the PR), even when the
+# milestone is not done yet.
+
+"on":
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (default: the open Release PR's version)"
+        required: false
+      milestone:
+        description: "Milestone, e.g. R1 (default: the current open milestone)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-release-notes
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Draft user release notes (BITB-378)
+    if: >-
+      github.event_name == 'workflow_dispatch' || startsWith(github.event.pull_request.head.ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+          # The PR is pushed with RELEASE_PLEASE_TOKEN; a persisted read-only GITHUB_TOKEN would win.
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: ".python-version"
+
+      - name: Decide whether a draft is needed
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_MILESTONE: ${{ inputs.milestone }}
+        run: |
+          set -euo pipefail
+          stop() { echo "::notice::$1"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          version="$INPUT_VERSION"
+          if [ -z "$version" ]; then
+            # The version the open Release PR will ship, from its manifest bump.
+            version="$(gh api "repos/$REPO/contents/.release-please-manifest.json?ref=release-please--branches--main" \
+              --jq .content 2>/dev/null | base64 -d 2>/dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin)["."])' 2>/dev/null || true)"
+          fi
+          [ -n "$version" ] || stop "No open Release PR and no version given; nothing to draft."
+
+          gh api "repos/$REPO/milestones?state=open&per_page=100" > milestones.json
+          milestone="$(echo "$INPUT_MILESTONE" | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$milestone" ]; then
+            milestone="$(python3 scripts/release_notes.py github-milestone < milestones.json \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("key", ""))')"
+          fi
+          # The GitHub milestone title ("R1: <outcome>") for the PR, when that milestone is open.
+          title="$(MS="$milestone" python3 -c '
+          import json, os
+          prefix = os.environ["MS"] + ":"
+          print(next((m["title"] for m in json.load(open("milestones.json")) if m["title"].startswith(prefix)), ""))
+          ')"
+          [ -n "$milestone" ] || stop "No open R<n> milestone; nothing to draft."
+
+          if [ -d "release-notes/$version" ]; then
+            stop "release-notes/$version/ is already on main."
+          fi
+          branch="release-notes--v$version"
+          open="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$branch" --jq 'length')"
+          [ "$open" = "0" ] || stop "A PR from $branch is already open."
+          if [ "$EVENT" != "workflow_dispatch" ] \
+            && ! python3 scripts/release_notes.py gate --milestone "$milestone"; then
+            stop "$milestone is not complete yet; the draft is opened when it is (or run this workflow by hand)."
+          fi
+
+          python3 scripts/release_notes.py user --milestone "$milestone" > draft_en.md
+          if ! grep -q '^- ' draft_en.md; then
+            stop "No done feature or fix stories in $milestone; users have nothing new to read."
+          fi
+          {
+            echo "run=true"
+            echo "version=$version"
+            echo "milestone=$milestone"
+            echo "title=$title"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+          echo "Drafting release-notes/$version/ for $milestone:"
+          cat draft_en.md
+
+      - name: Write and translate the notes with Claude
+        if: steps.guard.outputs.run == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --allowed-tools "Read,Glob,Grep,Write(release-notes/**),Edit(release-notes/**)"
+            "Bash(python3 scripts/release_notes.py check*)"
+          prompt: |
+            You write the end-user "What's new" for Vox Quieta release ${{ steps.guard.outputs.version }}
+            (milestone ${{ steps.guard.outputs.milestone }}). Users read it in the app after updating.
+
+            Read release-notes/README.md first and follow its rules exactly. Then read draft_en.md: one line
+            per finished story. For context, open each story it names under docs/BACKLOG_STORIES/ (find the
+            file by its title) and read its user story and problem sections.
+
+            1. Write release-notes/${{ steps.guard.outputs.version }}/en.md: 3 to 5 lines, each starting with
+               "- ", saying in plain, warm words what users can now do or what works better. Group small
+               fixes into one line. No story ids, PR numbers, code, model, provider or tool names. Never
+               mention safety classifiers or moderation by name; say what the user notices instead.
+            2. Translate en.md into it, de, es, fr, pt, ar, ru, zh, hi and ko, one file each in the same
+               folder (e.g. release-notes/${{ steps.guard.outputs.version }}/it.md). Natural, idiomatic,
+               same meaning and tone; at most 500 characters per file.
+            3. Run: python3 scripts/release_notes.py check --version ${{ steps.guard.outputs.version }}
+               Fix every problem it reports and run it again until it prints OK.
+
+            Write nothing outside release-notes/${{ steps.guard.outputs.version }}/. Do not commit or push.
+
+      - name: Open the PR for review
+        if: steps.guard.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ steps.guard.outputs.version }}
+          MILESTONE_TITLE: ${{ steps.guard.outputs.title }}
+          BRANCH: ${{ steps.guard.outputs.branch }}
+        run: |
+          set -euo pipefail
+          folder="release-notes/$VERSION"
+          # Only the new folder goes into the PR, whatever else the run touched.
+          git status --porcelain
+          if [ ! -d "$folder" ]; then
+            echo "::error::Claude wrote nothing under $folder/."
+            exit 1
+          fi
+          draft=()
+          if python3 scripts/release_notes.py check --version "$VERSION" > check.txt; then
+            check_line="✅ \`release_notes.py check\` passes."
+          else
+            draft=(--draft)
+            check_line="❌ \`release_notes.py check\` fails — fix before merging:
+          $(sed 's/^::error::/- /' check.txt)"
+          fi
+          release_pr="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:release-please--branches--main" \
+            --jq '.[0].number // empty')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -- "$folder"
+          git commit -m "docs(release): user What's New for v$VERSION"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
+
+          {
+            echo "What users will see after updating to **v$VERSION**, drafted by the *Draft user release notes*"
+            echo "workflow (BITB-378) from the done stories of **$MILESTONE_TITLE** and translated by Claude."
+            echo
+            echo "### English"
+            echo
+            cat "$folder/en.md"
+            echo
+            echo "$check_line"
+            echo
+            echo "### Before merging"
+            echo
+            echo "- [ ] The English says what users notice, in plain words (edit \`$folder/en.md\` here if not)"
+            echo "- [ ] Spot-check at least two translations"
+            if [ -n "$release_pr" ]; then
+              echo "- [ ] Merge this PR **before** the Release PR #$release_pr"
+            fi
+            echo
+            echo "Rules: \`release-notes/README.md\`."
+            echo "Process: \`docs/RELEASE_PROCESS.md\`, \"Writing the user What's New\"."
+          } > body.md
+
+          gh label create "release/user-notes" --repo "$REPO" --color 0E8A16 \
+            --description "End-user What's New for a release (BITB-378)" 2>/dev/null || true
+          args=(--repo "$REPO" --base main --head "$BRANCH" --title "docs(release): user What's New for v$VERSION"
+            --body-file body.md --assignee "$OWNER" --label "release/user-notes")
+          if [ -n "$MILESTONE_TITLE" ]; then
+            args+=(--milestone "$MILESTONE_TITLE")
+          fi
+          gh pr create "${args[@]}" "${draft[@]}"
