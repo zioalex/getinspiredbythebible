@@ -13,6 +13,7 @@ Most workflows are path-filtered so they only run when relevant files change:
 | `commitlint.yml`     | every PR (lints commit messages)                                                  |
 | `story-id-check.yml` | `docs/BACKLOG_STORIES/**`, `scripts/check_story_ids.py`, the workflow file        |
 | `parity-ci.yml`      | `api/**`, `docs/parity/**`, `scripts/export_openapi.py` + its test, the workflow file |
+| `az-lint.yml`        | `.github/workflows/**`, `.github/actions/**`, `scripts/**`, `deployment/**/*.sh`, `deployment/**/*.tf`, `.python-version`, `Makefile`, `api/**/*.py` |
 
 A PR that changes **only** files under `docs/` (e.g. a backlog story) will skip
 `android-ci.yml`, `azure-deploy.yml`, and `test_update.yml`. Only `pre-commit.yml`,
@@ -23,16 +24,54 @@ export-script tests and the warn-only breaking-change report via the official
 
 ### Scheduled workflows (BITB-304)
 
-Two workflows run on a schedule (and by hand via *Run workflow*), never on pull requests:
+Three workflows run on a schedule (and by hand via *Run workflow*), never on pull requests:
 
 | Workflow                        | Schedule                         | What it does |
 | ------------------------------- | -------------------------------- | ------------ |
 | `model-existence-probe.yml`     | Mondays 06:17 UTC                | Runs `scripts/check_configured_models.py`: every model ID configured in `api/config.py`, `api/providers/llama_guard.py`, `api/providers/claude.py` and `deployment/variables.tf` must exist in OpenRouter's public `/api/v1/models` list; the Claude default is checked against Anthropic's `/v1/models` only when the optional `ANTHROPIC_API_KEY` secret is set (otherwise reported as skipped). No completion calls. Exit 1 = ID missing (a model was retired: fix the config), exit 2 = network/HTTP error (re-run). |
 | `dependency-majors-report.yml`  | 1 Jan/Apr/Jul/Oct, 07:23 UTC     | Runs `scripts/report_dependency_majors.py`: writes a table of direct dependencies in `api/requirements.txt` and `frontend/package.json` whose latest major is ahead to the job summary. Report only, never fails on "behind", no GitHub Issue: file follow-up stories from it. Dependabot keeps ignoring majors. |
+| `acr-purge.yml`                 | Sundays 03:23 UTC                | BITB-372: `acr purge` via `az acr run` on `bible-backend` / `bible-frontend`: every tag newer than 14 days is kept, and of the older tags only the newest 10 per repo are kept (`--ago 14d --keep 10`); the rest and untagged manifests are deleted. The tags of the images running in the backend/frontend Container Apps are locked first (so purge skips them) and unlocked in an `if: always()` step; the job fails if it cannot read the deployed images. Manual runs have a `dry_run` input (default true); scheduled runs delete. Needs the `ARM_*` and `TELEGRAM_*` secrets; the deploy SPN (Contributor) already has the required ACR Tasks/metadata permissions. Side effect: `skip_build` rollbacks can only target tags newer than 14 days plus ~10 older ones. |
 
-Run either locally: `python3 scripts/check_configured_models.py` (set `ANTHROPIC_API_KEY` to include
+Run the first two locally: `python3 scripts/check_configured_models.py` (set `ANTHROPIC_API_KEY` to include
 the Claude check) or `python3 scripts/report_dependency_majors.py`. Their tests are
 `scripts/test_check_configured_models.py` and `scripts/test_report_dependency_majors.py`.
+
+### Azure CLI command lint (BITB-374)
+
+`az-lint.yml` checks every `az ...` command in the repo against the real Azure CLI, so a wrong flag
+fails the PR instead of failing in production (BITB-372's `az acr show-usage --registry` was the
+trigger). `scripts/check_az_commands.py` reads the `run:` scripts of the workflows and composite
+actions, `scripts/**/*.sh`, `deployment/**/*.sh`, Terraform `local-exec` `command` strings and heredocs in
+`deployment/**/*.tf` (`${...}` read as variables), the `Makefile` recipes and `["az", ...]` argv lists in
+`scripts/**/*.py` and `api/**/*.py` (including the list passed to a module-local wrapper such as
+`_az([...])` whose body is `["az", *args]`; a call with no literal command path is listed as a notice), then asks `az <command> --help` whether the command and each flag
+exists. It needs no Azure login and no secrets. `az` inside `echo`, comments, heredocs and other prose
+is ignored, and so is the content of `az acr run --cmd "..."`.
+
+```bash
+pip install azure-cli==2.93.0      # the version pinned in az-lint.yml (AZ_CLI_VERSION)
+make az-lint                       # lint everything (exit 0 clean, 1 findings, 2 no az binary)
+make az-lint ARGS="--list"         # print every extracted invocation, no az needed
+make az-lint ARGS="--skip-missing-extensions"   # local run without the extensions installed
+python3 scripts/check_az_commands.py .github/workflows/acr-purge.yml   # one file
+python3 -m pytest scripts/test_check_az_commands.py -q                  # the linter's own tests
+```
+
+The pre-push hook `az-lint` runs the same check when `az` is on your PATH and prints a skip notice
+otherwise; CI always runs it.
+
+- **Add an extension.** If a command lives in an Azure CLI extension (with dynamic install off the CLI
+  reports it as "misspelled", so the linter names the extension itself), add `name==version` to
+  `scripts/az-extensions.txt` (versions: `src/index.json` in `Azure/azure-cli-extensions`) and, for a
+  new extension command group, a prefix to `KNOWN_EXTENSION_PREFIXES` in the script. CI runs
+  `az extension add` for each line. The CLI version is pinned once, in `az-lint.yml`.
+- **Allowlist a finding.** Add `path:pattern  # reason` to `scripts/az-lint-allowlist.txt`: `path` is the
+  repo-relative file, `pattern` a substring of the normalised command (`az acr show-usage --registry`).
+  A reason is mandatory, and an entry that matches no finding fails the run as stale, so delete the
+  entry when the command is fixed. Prefer fixing the command; allowlist only what cannot be fixed in the
+  same PR, and file a story.
+- **Wrapper functions** (`retry az ...`, `xargs az ...`, `bash -c "az ..."`) are not in command position
+  and are not linted: call `az` directly where you can.
 
 ### Python version (BITB-304)
 

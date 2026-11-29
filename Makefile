@@ -1,7 +1,7 @@
 # Every target except the two env-file rules (.env.local, .env.dev) is phony: none of them
 # produces a file of its own name, so a stray file called `test` or `lint` must never make
 # them silently "up to date". scripts/test_make_targets.py (make test-makefile) enforces this.
-.PHONY: backlog backlog-changelog backlog-check help venv install-hooks setup-dev lint format type-check security install-deps \
+.PHONY: backlog backlog-changelog backlog-check az-lint release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
 	test-backend test-frontend test check-all pre-commit alembic-roundtrip db-upgrade \
 	android-test android-test-compose android-build android-build-prod android-lint android-clean \
 	android-security-check \
@@ -10,7 +10,7 @@
 	gen-opencode-config verify-opencode-config sync-opencode-configmap sync-opencode-workspace test-opencode-plugin \
 	test-opencode-config-live test-opencode-config-live-selftest \
 	parity-export parity-check parity-registry-check \
-	test-kubeopencode-netpol verify-kubeopencode-netpol test-cluster-triage collect-k8s-diagnostics \
+	test-kubeopencode-netpol verify-kubeopencode-netpol verify-llama-egress test-cluster-triage collect-k8s-diagnostics \
 	test-dns-watchdog deploy-dns-watchdog lint-kubeopencode-dev-image build-kubeopencode-dev-image \
 	validate-env validate-env-strict export-blocked-samples export-feedback \
 	clean clean-all fix-permissions update-baseline \
@@ -208,6 +208,12 @@ backlog-changelog: ## Changelog derived from git history (BITB-313): make backlo
 
 backlog-check: ## Validate every story file's front matter (BITB-313)
 	@$(SCRIPT_PYTHON) scripts/backlog.py check
+
+az-lint: ## Lint every az command against the real Azure CLI (BITB-374); needs az on PATH, ARGS="--skip-missing-extensions" to skip extension commands
+	@$(SCRIPT_PYTHON) scripts/check_az_commands.py $(ARGS)
+
+release-notes: ## Product release notes for a milestone (BITB-367): make release-notes ARGS="--milestone R1"
+	@$(SCRIPT_PYTHON) scripts/release_notes.py notes $(or $(ARGS),--milestone R1)
 
 test-makefile: ## Audit the Makefile itself: unit tests + doc freshness (no docker/cloud/network)
 	@$(SCRIPT_PYTHON) -m unittest scripts.test_make_targets scripts.test_az_logs -v
@@ -457,6 +463,10 @@ test-kubeopencode-netpol: ## Static checks on the strict-tier NetworkPolicies (n
 verify-kubeopencode-netpol: ## Verify strict-tier NetworkPolicies against the LIVE cluster (BITB-152)
 	@echo "$(BLUE)Verifying KubeOpenCode strict-tier NetworkPolicies...$(NC)"
 	@bash scripts/verify-kubeopencode-netpol.sh
+
+verify-llama-egress: ## Live check: agent pods reach the llama.cpp provider via agent-egress-llama (BITB-362; pre-merge runbook in k8s/kubeopencode/README.md)
+	@echo "$(BLUE)Verifying the llama.cpp egress allow (agent tier)...$(NC)"
+	@bash scripts/verify-kubeopencode-netpol.sh --llama-only
 
 test-cluster-triage: ## Static checks on the cluster triage tooling (no cluster needed)
 	@$(SCRIPT_PYTHON) -m pytest scripts/test_cluster_triage.py -q
