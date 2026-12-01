@@ -43,7 +43,7 @@ python-dotenv==1.2.4
 # cp312-cp315 wheels.
 numpy==2.5.5
 lingua-language-detector==2.2.0
-pyyaml>=6.0.3
+pyyaml>=6.0.4
 
 # CORS
-python-multipart==0.0.33
+python-multipart==0.0.34
