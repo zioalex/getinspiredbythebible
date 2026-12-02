@@ -5,7 +5,7 @@ priority: P1
 kind: chore
 size: XS
 created: 2026-12-02
-prs: []
+prs: [1366]
 ---
 
 # BITB-379: npm Audit Gate Red on Every PR (cross-spawn critical, ws high)
