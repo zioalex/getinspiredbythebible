@@ -126,8 +126,8 @@ jobs:
               echo "**User What's New:** ✅ \`release-notes/$VERSION/\` is ready in all 11 languages."
             else
               echo "**User What's New:** ⚠️ \`release-notes/$VERSION/\` is missing or incomplete, so users"
-              echo "will see no popup. Draft it with \`python3 scripts/release_notes.py user --milestone <R>\`"
-              echo "(docs/RELEASE_PROCESS.md, \"Writing the user What's New\")."
+              echo "will see no popup. Once the milestone is done, the *Draft user release notes* workflow"
+              echo "(BITB-378) opens a PR with it for review; it can also be run by hand from the Actions tab."
               echo
               sed 's/^::error:://; s/^/- /' user_notes.txt
             fi
