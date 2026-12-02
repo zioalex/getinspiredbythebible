@@ -402,6 +402,11 @@ Format commands: `make format` (auto-fix Python + frontend)
 | `integration-tests` | Docker Compose: health check, scripture search, chat, streaming, frontend |
 | `security-check` | Python + npm dependency vulnerability scans |
 
+### Azure CLI lint (`az-lint.yml`, BITB-374)
+
+`az` commands are linted against the real Azure CLI (`make az-lint`, `az-lint.yml`, BITB-374): check
+every new az command with it before proposing it. Path-filtered; no Azure login or secrets.
+
 ### Android CI (`android-ci.yml`)
 
 | Job | What it does |
@@ -586,6 +591,12 @@ avoid stale entries accumulating in `.git/worktrees/`.
   story). Nothing else to update. Open the PR immediately (it is the id claim, see below).
 - **When completing a story:** edit its front matter only: `status: done` and `prs: [N]`. The
   file stays where it is; no index entry to update, no file to move.
+- **The PR that completes a story sets `status: done` in that same PR** (BITB-175). A story left
+  `in-review` after its PR merged looks open to the Release Gate and holds back its milestone's
+  release. A partial fix keeps the story open and says so in the PR description.
+- **A product release ships user notes:** before its Release PR merges, `release-notes/<version>/`
+  holds the plain-language What's New in all 11 languages (`release-notes/README.md`,
+  `docs/RELEASE_PROCESS.md` "Writing the user What's New").
 - **File follow-up stories when the PR is opened, not when it merges.** Before you open (or
   materially update) a story's PR, go through the story, the diff and the PR description: known
   gaps (xfails, pinned limitations), open questions, deferred decisions, "watch this" notes,
@@ -808,3 +819,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
 8. **Android string validation** - CI checks that all strings in `values/strings.xml` exist in every locale directory
 9. **Never push to closed/merged PR branches** - Always create a fresh branch from `main` for new work
 10. **`chore:` hides from changelog** - Asset, graphic, and UI changes that users can see must use `feat:`, not `chore:`. Using `chore:` for user-visible work causes the change to be silently dropped from release notes by release-please (see Git Conventions → Choosing the right type)
+11. **Check every `az` command against the real CLI** - A wrong flag only fails when the
+    command finally runs (BITB-372: `az acr show-usage --registry` failed in production, the
+    flag is `--name`). Run `make az-lint` (needs `pip install azure-cli`) before proposing or
+    reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
+    `docs/CONTRIBUTING.md` -> *Azure CLI command lint*

@@ -327,6 +327,66 @@ builds. To publish a fresh build to a specific track:
 
 ---
 
+## Product releases (milestones)
+
+A release ships a stated outcome, not "whatever landed" (BITB-367). The outcome is a GitHub
+milestone titled `R<n>: <outcome>`; its description says what changes for users and how we know it
+is done. Stories join it with `milestone: R<n>` in their front matter, and the PR Kind workflow
+(BITB-366) puts their PRs in the milestone. `docs/ROADMAP.md` names the current (Now) and next
+(Next) milestones.
+
+```
+stories with milestone: R1 ──► their PRs merge (kind/feature|nfr|fix, milestone R1)
+        │
+        ▼  release-please keeps the Release PR open the whole time
+Release Gate (release-gate.yml) on the Release PR:
+        • red while R1 has open stories or open PRs  ──► preview comment lists them
+        • green once R1 is done                     ──► merge the Release PR
+        ▼
+tag + Play upload (unchanged) ──► product-notes job: notes appended to the GitHub Release,
+                                   milestone R1 closed with "Shipped in vX.Y.Z"
+```
+
+- **The current milestone** is the lowest open `R<n>: …` milestone.
+- **Preview:** the Release Gate keeps one comment on the Release PR with what is still open and the
+  draft product notes. Locally: `make release-notes ARGS="--milestone R1"`.
+- **Product notes** have three sections: _New features_ (`feature`), _Quality & reliability_ (`nfr`)
+  and _Fixes_ (`fix`), one line per done story, plus a count of internal changes (`chore`, `spike`)
+  and _Still open_ for product stories that move to the next release. The developer
+  `CHANGELOG.md` stays as release-please writes it.
+- **Urgent fix before the milestone is done:** add the `release/hotfix` label to the Release PR. The
+  gate passes with a warning, the release ships, and the milestone stays open (no product notes are
+  added for a hotfix release).
+- **Not a required check:** the gate is advice the owner can override by merging.
+- **Starting the next milestone:** create `R<n+1>: <outcome>` with an `Outcome:` line in its
+  description, set `milestone: R<n+1>` on its stories, and update `docs/ROADMAP.md`.
+
+---
+
+## Writing the user What's New
+
+Users never see the developer `CHANGELOG.md`. After an update they see the curated notes in
+`release-notes/<version>/<locale>.md` (BITB-175): the web popup, the Android sheet and the Play
+Store "What's new" all read them, each in the user's language with English as the fallback.
+Rules: `release-notes/README.md`.
+
+1. **When:** once the milestone's stories are done, before merging the Release PR. The Release
+   Gate preview comment names the version the Release PR ships and says whether
+   `release-notes/<version>/` is ready.
+2. **Draft:** `python3 scripts/release_notes.py user --milestone R1` prints one English bullet per
+   done `feature`/`fix` story. Rewrite them in plain words, keep 3–5, and save as `en.md`.
+3. **Translate** into it, de, es, fr, pt, ar, ru, zh, hi and ko (the agent drafts them; a person
+   spot-checks at least two before merging), then run `python3 scripts/release_notes.py check`.
+4. **Open one PR** (`docs(release): user notes for vX.Y.Z (BITB-NNN)`) and merge it before the
+   Release PR. The tag build bakes the notes into the web image and the Android asset
+   (`assets/whats_new.json`) and stages them for Play.
+
+No folder for a release (a hotfix, say) means no popup and no sheet, and Play gets "Bug fixes and
+improvements." Play only accepts notes for languages that have a store listing: today en-US.
+Add the other listings in Play Console; their files then flow automatically.
+
+---
+
 ## Reviewing a Release PR before merging
 
 The Release PR is the manual review surface — you are not expected to merge
