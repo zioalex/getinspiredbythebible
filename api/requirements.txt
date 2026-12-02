@@ -13,7 +13,7 @@ psycopg2-binary==2.9.13
 pgvector==0.5.1
 
 # HTTP Client (for LLM providers)
-httpx==0.28.1
+httpx==0.29.0
 aiohttp==3.14.5
 
 # Anthropic (for Claude provider - optional)
