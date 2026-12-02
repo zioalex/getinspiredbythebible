@@ -6,6 +6,7 @@ kind: chore
 size: XS
 created: 2026-11-16
 prs: [1302]
+follow_ups: [BITB-381]
 ---
 
 # BITB-325: `make test-makefile` Is Red on `main` (Stale Doc References, Self-Scanning Report, Hook Drift)
@@ -56,3 +57,9 @@ every PR that ran it.
 ## Out of scope
 
 - Implementing `make check-llm-budget`. It stays with BITB-287.
+
+## Follow-ups
+
+- BITB-381: run `make test-makefile` in CI. No workflow runs it today, so a new Make target
+  added without regenerating the report leaves `main` stale. This happened twice while this PR
+  was open (BITB-363, BITB-377).
