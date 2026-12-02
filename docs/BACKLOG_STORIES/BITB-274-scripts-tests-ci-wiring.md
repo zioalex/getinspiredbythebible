@@ -1,11 +1,12 @@
 ---
 id: BITB-274
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
 rank: 80
 created: 2026-11-08
+prs: [1338]
 follow_ups: [BITB-361]
 ---
 

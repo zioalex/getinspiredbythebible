@@ -2,6 +2,7 @@
 id: BITB-361
 status: todo
 priority: P3
+kind: chore
 size: XS
 created: 2026-11-25
 depends_on: [BITB-274]
