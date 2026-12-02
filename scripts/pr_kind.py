@@ -58,6 +58,8 @@ WIP_LIMIT = 8
 
 _TITLE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?!?: (?P<subject>.+)$")
 _RELEASE_PLEASE_PREFIX = "release-please--"
+# BITB-378: the "Draft user release notes" workflow opens its PRs from release-notes--v<version>.
+_USER_NOTES_PREFIX = "release-notes--"
 
 
 @dataclass
@@ -76,8 +78,10 @@ class Result:
 
 
 def is_automation(author: str, head_ref: str) -> bool:
-    """Bot PRs and release-please Release PRs implement no story."""
-    return author.endswith("[bot]") or head_ref.startswith(_RELEASE_PLEASE_PREFIX)
+    """Bot PRs, release-please Release PRs and user-notes PRs implement no story."""
+    return author.endswith("[bot]") or head_ref.startswith(
+        (_RELEASE_PLEASE_PREFIX, _USER_NOTES_PREFIX)
+    )
 
 
 def classify(  # noqa: C901
