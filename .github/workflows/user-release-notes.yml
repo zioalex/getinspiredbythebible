@@ -58,9 +58,20 @@ jobs:
           # The PR is pushed with RELEASE_PLEASE_TOKEN; a persisted read-only GITHUB_TOKEN would win.
           persist-credentials: false
 
+      # BITB-304: this job checks out main, not the workflow's own commit. Read the Python
+      # version from the workflow commit (see auto-update-prs.yml) so the file always exists.
+      - name: Fetch .python-version from the workflow commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .pyver
+          sparse-checkout: .python-version
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - uses: actions/setup-python@v7
         with:
-          python-version-file: ".python-version"
+          python-version-file: ".pyver/.python-version"
 
       - name: Decide whether a draft is needed
         id: guard
