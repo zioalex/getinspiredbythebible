@@ -6,7 +6,7 @@
 # - Azure Database for PostgreSQL Flexible Server (with pgvector)
 # - Azure Container Registry (for Docker images)
 #
-# Estimated cost: ~$25-40/month within $50 budget
+# Cost: see the "Cost" section of deployment/README.md (budget $50/month).
 # =============================================================================
 
 terraform {
@@ -56,6 +56,14 @@ locals {
   # Use db_location if specified, otherwise use main location
   db_location = var.db_location != "" ? var.db_location : var.location
 
+  # BITB-294: effective ml_only failover chain. Empty variable = auto: add the `azure`
+  # hop only when the Content Safety account is provisioned. The default
+  # ("openai_moderation") equals the app default, so the OFF state changes nothing.
+  content_safety_ml_failover_chain = (
+    var.content_safety_ml_failover_chain != "" ? var.content_safety_ml_failover_chain :
+    var.enable_azure_content_safety ? "openai_moderation,azure" : "openai_moderation"
+  )
+
   tags = merge(var.tags, {
     "project"    = "voxquieta"
     "managed_by" = "terraform"
@@ -94,6 +102,10 @@ locals {
       }
       "CONTENT_SAFETY_MODE" = {
         value = var.content_safety_mode
+      }
+      # BITB-294: always set; the default equals the app default (openai_moderation).
+      "CONTENT_SAFETY_ML_FAILOVER_CHAIN" = {
+        value = local.content_safety_ml_failover_chain
       }
       "TTS_ENABLED" = {
         value = tostring(var.tts_enabled)
@@ -233,6 +245,23 @@ locals {
       }
     } : {},
 
+    # Azure AI Content Safety failover hop (only when provisioned) — BITB-294.
+    # The key is an out-of-band ACA secret (see the secret block + azure-deploy.yml).
+    var.enable_azure_content_safety ? {
+      "AZURE_CONTENT_SAFETY_ENABLED" = {
+        value = "true"
+      }
+      "AZURE_CONTENT_SAFETY_ENDPOINT" = {
+        value = azurerm_cognitive_account.content_safety[0].endpoint
+      }
+      "AZURE_CONTENT_SAFETY_TIMEOUT" = {
+        value = tostring(var.azure_content_safety_timeout)
+      }
+      "AZURE_CONTENT_SAFETY_KEY" = {
+        secret_name = "azure-content-safety-key" # pragma: allowlist secret
+      }
+    } : {},
+
     # Browser smoke-test bypass (only when secret is provided) — BITB-064
     var.smoke_probe_secret != "" ? {
       "SMOKE_PROBE_SECRET" = {
@@ -295,40 +324,10 @@ resource "azurerm_application_insights" "main" {
   tags = local.tags
 }
 
-# Standard availability test — pings the backend /health/ready endpoint every
-# 5 minutes from multiple Azure locations.  This populates the "Availability"
-# tab in Application Insights (which is 0% without an explicit test).
-# BITB-224: `enabled` is Optional with no default in the azurerm provider, so
-# omitting it created (and on every apply re-set) the test as DISABLED — both
-# availability tests sat at Enabled=false in production. Pin it explicitly.
-resource "azurerm_application_insights_standard_web_test" "backend_availability" {
-  count                   = var.enable_application_insights ? 1 : 0
-  name                    = "${local.name_prefix}-availability"
-  resource_group_name     = azurerm_resource_group.main.name
-  location                = azurerm_resource_group.main.location
-  application_insights_id = azurerm_application_insights.main[0].id
-
-  geo_locations = [
-    "emea-nl-ams-azr", # West Europe
-    "emea-gb-db3-azr", # UK South
-    "us-va-ash-azr",   # East US
-  ]
-
-  enabled       = true # BITB-224: provider default is false; omitting this kept both tests off
-  retry_enabled = true
-
-  frequency = 300 # every 5 minutes
-
-  request {
-    url = "https://${azurerm_container_app.backend.ingress[0].fqdn}/health/ready"
-  }
-
-  validation_rules {
-    expected_status_code = 200
-  }
-
-  tags = local.tags
-}
+# The /health/ready standard availability test (backend_availability) was retired
+# in BITB-372: 2 tests x 3 geos x every 5 min billed ~$29/month ("Standard Web Test
+# Execution", Nov 2026). /health/ready stays covered by the GitHub prod-monitor
+# health probe (every 5 min) and the backend_probe_failures alert.
 
 # Browser CORS-preflight availability test (BITB-064). The /health/ready GET
 # test above stayed green through the 2026-07-05 _IncludedRouter outage because
@@ -338,6 +337,9 @@ resource "azurerm_application_insights_standard_web_test" "backend_availability"
 # so an always-on Azure-native alert fires on a preflight-only failure — not
 # just the 5-minute GitHub cross-origin-smoke probe. Complements it as the
 # second, independent channel.
+# BITB-372 cost: one location, every 15 min (~2.9k executions/month, ~$0.05/day)
+# instead of 3 geos every 5 min. `enabled` is Optional with no default in the
+# azurerm provider (BITB-224): pin it explicitly or the test is created disabled.
 resource "azurerm_application_insights_standard_web_test" "backend_preflight" {
   count                   = var.enable_application_insights ? 1 : 0
   name                    = "${local.name_prefix}-preflight"
@@ -345,16 +347,12 @@ resource "azurerm_application_insights_standard_web_test" "backend_preflight" {
   location                = azurerm_resource_group.main.location
   application_insights_id = azurerm_application_insights.main[0].id
 
-  geo_locations = [
-    "emea-nl-ams-azr", # West Europe
-    "emea-gb-db3-azr", # UK South
-    "us-va-ash-azr",   # East US
-  ]
+  geo_locations = ["emea-nl-ams-azr"] # West Europe only (BITB-372: web tests bill per location)
 
   enabled       = true # BITB-224: provider default is false; omitting this kept both tests off
   retry_enabled = true
 
-  frequency = 300 # every 5 minutes
+  frequency = 900 # every 15 minutes (BITB-372)
 
   request {
     url       = "https://${azurerm_container_app.backend.ingress[0].fqdn}/api/v1/chat/stream"
@@ -534,18 +532,25 @@ resource "azurerm_postgresql_flexible_server_configuration" "work_mem" {
   value     = "16384" # 16MB (in KB) - higher than default 4MB for vector operations
 }
 
-# Enable slow query logging (queries slower than 100ms)
+# Slow query logging (queries slower than 100ms). KEPT deliberately (BITB-233):
+# it is the one log parameter with a plausible future reader (slow-query
+# diagnosis). Logs stay on the server's local disk until a sink exists; there is
+# NO azurerm_monitor_diagnostic_setting for PGSQLLogs. Adding one is a deliberate
+# decision that needs a cost estimate first (BITB-233 Option B).
 resource "azurerm_postgresql_flexible_server_configuration" "log_min_duration_statement" {
   name      = "log_min_duration_statement"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "100" # Log queries taking >100ms
 }
 
-# Enable checkpoint logging for performance analysis
+# Checkpoint logging OFF (BITB-233): only useful when tuning a write-heavy
+# server; this workload is read-dominated and nothing reads these local logs.
+# Kept as an explicit resource so Terraform manages the value (deleting it resets
+# the parameter to the Azure default, "on"). sighup context: no restart needed.
 resource "azurerm_postgresql_flexible_server_configuration" "log_checkpoints" {
   name      = "log_checkpoints"
   server_id = azurerm_postgresql_flexible_server.main.id
-  value     = "on"
+  value     = "off"
 }
 
 # Increase max_wal_size to reduce checkpoint frequency
@@ -555,11 +560,14 @@ resource "azurerm_postgresql_flexible_server_configuration" "max_wal_size" {
   value     = "2048" # 2GB (in MB) - reduces checkpoint storms
 }
 
-# Enable connection logging for monitoring
+# Connection logging OFF (BITB-233): on a pooled app this is a line per connection
+# establishment, pure noise. Kept as an explicit resource so Terraform manages
+# the value (deleting it resets the parameter to the Azure default, "on"). Applies to new
+# connections: no restart needed.
 resource "azurerm_postgresql_flexible_server_configuration" "log_connections" {
   name      = "log_connections"
   server_id = azurerm_postgresql_flexible_server.main.id
-  value     = "on"
+  value     = "off"
 }
 
 # Create the application database
@@ -736,6 +744,20 @@ resource "azurerm_container_app" "backend" {
     for_each = var.openai_api_key != "" ? [1] : []
     content {
       name  = "openai-api-key"
+      value = "set-out-of-band-see-azure-deploy-yml" # pragma: allowlist secret
+    }
+  }
+
+  # Azure AI Content Safety key (only when enable_azure_content_safety) — BITB-294.
+  # Out-of-band like openai-api-key above, but the real value is not a GitHub
+  # secret: azure-deploy.yml reads it from the `azure_content_safety_key`
+  # terraform output after apply and sets it via `az containerapp secret set`.
+  # The existing app ignores new secret blocks (ignore_changes = [secret]), so the
+  # workflow also pre-seeds this secret BEFORE apply (only if absent).
+  dynamic "secret" {
+    for_each = var.enable_azure_content_safety ? [1] : []
+    content {
+      name  = "azure-content-safety-key"
       value = "set-out-of-band-see-azure-deploy-yml" # pragma: allowlist secret
     }
   }
@@ -1142,6 +1164,29 @@ resource "azurerm_cognitive_account" "openai" {
   resource_group_name = azurerm_resource_group.main.name
   kind                = "OpenAI"
   sku_name            = "S0"
+
+  tags = local.tags
+}
+
+# -----------------------------------------------------------------------------
+# Azure AI Content Safety (optional failover hop, BITB-294)
+# -----------------------------------------------------------------------------
+# Provisions the account used by the `azure` hop of CONTENT_SAFETY_ML_FAILOVER_CHAIN
+# (BITB-292). Shipped OFF: the owner sets enable_azure_content_safety = true after
+# choosing the SKU and after the privacy policy discloses it (BITB-353). The key
+# follows the out-of-band secret pattern (BITB-288): placeholder ACA secret here,
+# pre-seed + populate steps in azure-deploy.yml. Not in backend_secret_trigger.
+
+resource "azurerm_cognitive_account" "content_safety" {
+  count = var.enable_azure_content_safety ? 1 : 0
+
+  name                  = "${local.name_prefix}-contentsafety-${local.resource_suffix}"
+  location              = coalesce(var.azure_content_safety_location, var.location)
+  resource_group_name   = azurerm_resource_group.main.name
+  kind                  = "ContentSafety"
+  sku_name              = var.azure_content_safety_sku
+  custom_subdomain_name = "${local.name_prefix}-contentsafety-${local.resource_suffix}"
+  local_auth_enabled    = true
 
   tags = local.tags
 }

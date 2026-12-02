@@ -1,5 +1,5 @@
 # Web Framework
-fastapi==0.162.5
+fastapi==0.165.0
 uvicorn[standard]==0.54.0
 pydantic==2.14.4
 pydantic-settings==2.16.3
@@ -13,7 +13,7 @@ psycopg2-binary==2.9.13
 pgvector==0.5.1
 
 # HTTP Client (for LLM providers)
-httpx==0.28.1
+httpx==0.29.0
 aiohttp==3.14.5
 
 # Anthropic (for Claude provider - optional)
@@ -43,7 +43,7 @@ python-dotenv==1.2.4
 # cp312-cp315 wheels.
 numpy==2.5.5
 lingua-language-detector==2.2.0
-pyyaml>=6.0.3
+pyyaml>=6.0.4
 
 # CORS
-python-multipart==0.0.33
+python-multipart==0.0.34
