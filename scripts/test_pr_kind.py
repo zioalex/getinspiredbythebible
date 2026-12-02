@@ -124,6 +124,7 @@ def test_story_older_than_cutover_without_kind_only_warns(root: Path) -> None:
         ("dependabot[bot]", "dependabot/pip/x"),
         ("github-actions[bot]", "anything"),
         ("zioalex", "release-please--branches--main"),
+        ("zioalex", "release-notes--v1.63.0"),
     ],
 )
 def test_automation_is_skipped_as_chore(root: Path, author: str, head_ref: str) -> None:
