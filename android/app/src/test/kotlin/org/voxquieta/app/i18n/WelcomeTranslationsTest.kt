@@ -55,9 +55,7 @@ class WelcomeTranslationsTest {
     @Test
     fun `portuguese strings use European Portuguese not Brazilian forms`() {
         val brazilian = Regex(
-            """\b(você|vocês|celular|celulares|arquivos?|baixar|baixe|baixado|salvar|salvo|salvas?|""" +
-                """compartilh\w*|usuários?|equipe|aplicativos?|trem|telas?|contato|conexão|""" +
-                """solicitação|excluir|digite|insira|configurações)\b""",
+            """(?<![\p{L}\p{N}])(você|voce|vocês|celulares?|arquivos?|baixar|baixe|baixado|salvar|salvo|salvas?|compartilh\w*|usuários?|equipe|aplicativos?|trem|telas?|contato|conexão|solicitação|excluir|digite|insira|configurações)(?![\p{L}\p{N}])""",
             RegexOption.IGNORE_CASE,
         )
         val progressive = Regex(

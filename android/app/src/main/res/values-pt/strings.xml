@@ -189,14 +189,14 @@
     <string name="whats_new_see_all">Ver tudo</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
-    <string name="about_intro_title">Por que o Vox Quieta</string>
+    <string name="about_intro_title">Porque o Vox Quieta</string>
     <string name="about_intro_body">A depressão e as dificuldades de saúde mental afetam tantas pessoas. O Vox Quieta foi criado para ser simples, acessível e enraizado nas Escrituras — um companheiro gentil nos momentos difíceis, não um substituto de terapia ou aconselhamento pastoral.</string>
     <string name="about_intro_primary_cta">Saiba mais</string>
     <string name="about_intro_secondary_cta">Continuar</string>
 
     <!-- Errors -->
     <string name="error_session_limit">Já enviou %1$d mensagens nesta sessão! Que tal fazer uma pausa e apreciar a criação de Deus ao ar livre? 🌳</string>
-    <string name="error_content_blocked">Não consegui responder a essa mensagem — o nosso sistema de segurança reteve-a e pode simplesmente ter interpretado mal as suas palavras. Tente reformular a sua ideia e, se algo ainda parecer estranho, escreva-nos para contact@voxquieta.org. Ficamos felizes por estar aqui.</string>
+    <string name="error_content_blocked">Não consegui responder a essa mensagem — o nosso sistema de segurança reteve-a e pode simplesmente ter interpretado mal as suas palavras. Tente reformular a sua ideia e, se algo ainda parecer estranho, escreva-nos para contact@voxquieta.org. Ficamos felizes por estar connosco.</string>
     <string name="chat_follow_ups_label">Perguntas de acompanhamento sugeridas</string>
 
     <!-- BITB-255: crisis resources card -->
@@ -239,7 +239,7 @@
     <string name="feedback_reason_tone">Tom</string>
     <string name="feedback_reason_other">Outro</string>
     <string name="backend_warming_up">A ligar ao servidor… (o primeiro pedido pode demorar até 30 s)</string>
-    <string name="action_scroll_to_bottom">Deslizar para baixo</string>
+    <string name="action_scroll_to_bottom">Deslocar para baixo</string>
 
     <!-- Verse detail bottom sheet -->
     <string name="read_full_chapter">Leia o capítulo completo</string>
@@ -247,7 +247,7 @@
     <!-- Church finder -->
     <string name="church_finder_banner_text">Procura uma comunidade de fé?</string>
     <string name="church_finder_find_church">Encontrar uma Igreja</string>
-    <string name="church_finder_dismiss">Fechar</string>
+    <string name="church_finder_dismiss">Ignorar</string>
     <string name="church_finder_modal_title">Encontrar uma Igreja</string>
     <string name="action_close_church_finder">Fechar pesquisa de igrejas</string>
     <string name="church_finder_search_placeholder">Cidade em inglês (ex. Rome, Munich, Zurich)</string>
@@ -284,7 +284,7 @@
     <string name="contact_email_label">O seu e-mail (para a nossa resposta)</string>
     <string name="contact_email_required">Introduza o seu e-mail para podermos responder</string>
     <string name="contact_email_invalid">Introduza um endereço de e-mail válido</string>
-    <string name="contact_email_placeholder">voce@exemplo.com</string>
+    <string name="contact_email_placeholder">nome@exemplo.com</string>
     <string name="contact_message_label">Mensagem</string>
     <string name="contact_message_placeholder">Partilhe os seus pensamentos, comunique um problema ou sugira uma melhoria…</string>
     <string name="contact_bug_steps_label">Passos para reproduzir</string>
@@ -331,7 +331,7 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Visita guiada da app</string>
     <string name="tour_step_indicator">Passo %1$d de %2$d</string>
-    <string name="tour_step_1_drawer">A sua lista de conversas, as definições e as novas conversas estão aqui.</string>
+    <string name="tour_step_1_drawer">O seu histórico de conversas, as definições e as novas conversas estão aqui.</string>
     <string name="tour_step_2_translation">Alternar versões da Bíblia.</string>
     <string name="tour_step_3_language">Alterar o idioma da app.</string>
     <string name="tour_step_4_input">Iniciar uma conversa.</string>
