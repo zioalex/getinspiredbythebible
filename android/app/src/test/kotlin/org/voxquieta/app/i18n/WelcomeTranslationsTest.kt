@@ -46,4 +46,30 @@ class WelcomeTranslationsTest {
             assertFalse("$dir: $subtitle", subtitle.contains(phrase))
         }
     }
+
+    /**
+     * BITB-335: the app's Portuguese is European Portuguese (pt-PT; owner decision 2026-12-03).
+     * Fails if known Brazilian-only forms reappear. Keep in sync with
+     * frontend/src/test/pt-european.test.ts. No exceptions are needed today.
+     */
+    @Test
+    fun `portuguese strings use European Portuguese not Brazilian forms`() {
+        val brazilian = Regex(
+            """\b(você|vocês|celular|celulares|arquivos?|baixar|baixe|baixado|salvar|salvo|salvas?|""" +
+                """compartilh\w*|usuários?|equipe|aplicativos?|trem|telas?|contato|conexão|""" +
+                """solicitação|excluir|digite|insira|configurações)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        val progressive = Regex(
+            """\b(estou|estava|está|estão|estás)\s+\w+(ando|endo|indo)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        val entry = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+        val hits = entry.findAll(stringsFile("values-pt").readText())
+            .map { it.groupValues[1] to it.groupValues[2] }
+            .filter { (_, v) -> brazilian.containsMatchIn(v) || progressive.containsMatchIn(v) }
+            .map { (k, v) -> "$k: $v" }
+            .toList()
+        assertTrue("Brazilian forms in values-pt: $hits", hits.isEmpty())
+    }
 }
