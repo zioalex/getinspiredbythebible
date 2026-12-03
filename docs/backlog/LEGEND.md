@@ -50,6 +50,9 @@ notes. Pick exactly one per story; a PR implements stories of a single kind.
 | `chore`   | Development, agents, CI, tests, dependencies, docs, backlog, internal reports                    | opencode/kubeopencode, golden-set test data, weekly report       | `chore`, `ci`, `build`, `docs`, `test`, `refactor`, `style` |
 | `spike`   | Research or a decision that ships nothing to users                                              | Decision records, evaluations, cost analyses                     | `chore`, `docs`    |
 
+Exception: a `docs(backlog): ...` PR that only records a story's status or results fits a story of
+any kind (it changes no product behaviour).
+
 Only `feature`, `nfr` and `fix` appear in the product release notes. A `chore` or `spike` never uses
 `feat:`/`fix:`, so agent and CI tooling stays out of the changelog users read.
 
