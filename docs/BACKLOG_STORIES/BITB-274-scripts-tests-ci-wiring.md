@@ -7,7 +7,7 @@ size: S
 rank: 80
 created: 2026-11-08
 prs: [1338]
-follow_ups: [BITB-361]
+follow_ups: [BITB-361, BITB-382]
 ---
 
 # BITB-274: Wire All scripts/test_*.py Into CI — One Job, Not One-off Wiring
@@ -86,6 +86,7 @@ Implementation: `make test-scripts` (Makefile, `SCRIPTS_TEST_EXCLUDE`), `.github
 ## Follow-ups
 
 - BITB-361: shrink the exclusion list to zero.
+- BITB-382: the opencode Live Config Gate (triggered here by the `Makefile` change) fails intermittently, on `main` too.
 - When PR #1302 (BITB-325) merges: drop `scripts/test_make_targets.py` from `SCRIPTS_TEST_EXCLUDE` and the
   CONTRIBUTING table row, and regenerate `docs/MAKE_TARGET_AUDIT.md` (`python3 scripts/audit_make_targets.py --write`;
   it is already stale on main and now also needs the `test-scripts` row).
