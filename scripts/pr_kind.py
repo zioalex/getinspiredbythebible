@@ -51,6 +51,10 @@ ALLOWED_TYPES: dict[str, frozenset[str]] = {
     "spike": frozenset({"chore", "docs"}),
 }
 ANY_KIND_TYPES = frozenset({"revert", "merge"})
+# `docs(backlog): ...` only records a story's status or results (e.g. closing BITB-307 after its
+# fix shipped); it changes no product behaviour and stays out of the user notes, so it fits a
+# story of any kind.
+BOOKKEEPING_SCOPE = "backlog"
 
 # Open, non-draft PRs labelled with a product kind before a new one is a warning (owner, 2026-11-26;
 # to be revisited). Read by the workflow so the number lives in one place.
@@ -100,6 +104,9 @@ def classify(  # noqa: C901
         )
         return result
     result.commit_type = match.group("type")
+    bookkeeping = result.commit_type == "docs" and BOOKKEEPING_SCOPE in (
+        part.strip() for part in (match.group("scope") or "").split(",")
+    )
 
     ids = backlog.expand_ids(title)
     result.stories = ids
@@ -147,7 +154,7 @@ def classify(  # noqa: C901
     elif kinds:
         result.kind = next(iter(kinds))
         allowed = ALLOWED_TYPES.get(result.kind, frozenset()) | ANY_KIND_TYPES
-        if result.commit_type not in allowed:
+        if result.commit_type not in allowed and not bookkeeping:
             result.errors.append(
                 f"a `{result.kind}` change may not use the `{result.commit_type}:` type — use "
                 + " / ".join(f"`{t}:`" for t in sorted(ALLOWED_TYPES[result.kind]))
