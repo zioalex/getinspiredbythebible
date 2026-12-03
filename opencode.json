@@ -76,6 +76,16 @@
       }
     }
   },
+  "session": {
+    "enabled": true,
+    "percentage": 0.5,
+    "min_threshold": 8000,
+    "recent_turns_to_keep": 15,
+    "context_overrides": {
+      "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": 128000,
+      "openrouter/deepseek/deepseek-v3.2-exp": 200000
+    }
+  },
   "agent": {
     "build": {
       "mode": "primary",
@@ -107,7 +117,13 @@
       "fallback_models": [
         "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
         "openrouter/deepseek/deepseek-v3.2-exp"
-      ]
+      ],
+      "compaction_threshold": {
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": 64000,
+        "openrouter/deepseek/deepseek-v3.2-exp": 100000,
+        "llama-cpp/gemma-4-26b": 16384
+      },
+      "prompt": "You are a session compaction specialist. Given conversation history and token budget, produce compacted version preserving: system prompt + agent instructions (always), last 15 user/assistant turns, key decisions/file paths/code changes, subagent results (objective\u2192outcome\u2192findings), tool outputs (summary + reference ID). Output JSON: {\"compacted_history\": [...], \"summary\": \"...\", \"dropped_tokens\": N}"
     },
     "title": {
       "fallback_models": [
