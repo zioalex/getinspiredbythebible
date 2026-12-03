@@ -5,6 +5,7 @@ priority: P3
 kind: fix
 size: M
 created: 2026-11-16
+follow_ups: [BITB-383, BITB-384]
 prs: [1312]
 ---
 
@@ -29,3 +30,4 @@ Owner decision (2026-12-03): the app's Portuguese is **European Portuguese (pt-P
 ## Out of scope (follow-up)
 
 - The text-to-speech voice locale is still pt-BR (`frontend/src/lib/speech.ts`, Android `SpeechEngine.kt`); switching it to pt-PT is a separate change.
+- Filed as BITB-383 (pt-PT read-aloud voice) and BITB-384 (Android `many` plural bug found during verification).
