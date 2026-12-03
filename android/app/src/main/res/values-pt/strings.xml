@@ -2,12 +2,12 @@
 <resources>
     <string name="app_name">Vox Quieta</string>
     <string name="splash_motto">Inspire-se diariamente pela Palavra de Deus</string>
-    <string name="chat_input_hint">Compartilhe o que está no seu coração…</string>
+    <string name="chat_input_hint">Partilhe o que está no seu coração…</string>
     <string name="chat_send_button">Enviar</string>
     <string name="chat_stop_button">Parar</string>
     <string name="action_clear_conversation">Limpar conversa</string>
     <string name="welcome_title">Inspire-se diariamente pela Palavra de Deus</string>
-    <string name="welcome_subtitle">Traga os seus fardos à Palavra de Deus. A Escritura fala conforto, força e esperança em cada fase da vida.</string>
+    <string name="welcome_subtitle">Traga os seus fardos à Palavra de Deus. A Escritura traz conforto, força e esperança em cada fase da vida.</string>
 
     <!-- Suggested prompts on welcome screen -->
     <string name="prompt_suggestion_1">Estou a lutar e preciso do conforto de Deus</string>
@@ -24,7 +24,7 @@
     <string name="prompt_suggestion_12">Versículos para encontrar paz no caos</string>
     <string name="prompt_suggestion_13">Preciso de forças para continuar</string>
     <string name="prompt_suggestion_14">O que diz a Bíblia sobre a esperança?</string>
-    <string name="prompt_suggestion_15">Ajuda-me a entender o propósito de Deus para a minha vida</string>
+    <string name="prompt_suggestion_15">Ajuda-me a compreender o propósito de Deus para a minha vida</string>
     <string name="prompt_suggestion_16">Estou a enfrentar uma decisão muito difícil</string>
     <string name="prompt_suggestion_17">O que diz a Escritura sobre o casamento?</string>
     <string name="prompt_suggestion_18">Sinto que Deus não está a ouvir as minhas orações</string>
@@ -49,11 +49,11 @@
     <string name="prompt_suggestion_37">Estou a lutar com sentimentos de vergonha</string>
     <string name="prompt_suggestion_38">Versículos sobre confiar no plano de Deus</string>
     <string name="prompt_suggestion_39">O que diz a Bíblia sobre a cura?</string>
-    <string name="prompt_suggestion_40">Preciso de orientação nos meus relacionamentos</string>
+    <string name="prompt_suggestion_40">Preciso de orientação nas minhas relações</string>
     <string name="prompt_suggestion_41">Como me aproximo de Deus a cada dia?</string>
     <string name="prompt_suggestion_42">O que diz a Escritura sobre a gratidão?</string>
     <string name="prompt_suggestion_43">Estou a sofrer perseguição pelas minhas crenças</string>
-    <string name="prompt_suggestion_44">Ajuda-me a entender o que é realmente a oração</string>
+    <string name="prompt_suggestion_44">Ajuda-me a compreender o que é realmente a oração</string>
     <string name="prompt_suggestion_45">O que diz a Bíblia sobre a morte?</string>
     <string name="prompt_suggestion_46">Estou a lutar com inveja e comparação</string>
     <string name="prompt_suggestion_47">Versículos sobre a fidelidade de Deus</string>
@@ -86,7 +86,7 @@
     <string name="prompt_suggestion_74">Versículos sobre o amor de Deus por mim</string>
     <string name="prompt_suggestion_75">O que diz a Bíblia sobre a humildade?</string>
     <string name="prompt_suggestion_76">Sinto-me sobrecarregado por tudo</string>
-    <string name="prompt_suggestion_77">Como lido com a decepção?</string>
+    <string name="prompt_suggestion_77">Como lido com a deceção?</string>
     <string name="prompt_suggestion_78">O que diz a Escritura sobre a renovação?</string>
     <string name="prompt_suggestion_79">Estou a lutar com dependência e fraqueza</string>
     <string name="prompt_suggestion_80">Versículos sobre a força na fraqueza</string>
@@ -111,37 +111,37 @@
     <string name="prompt_suggestion_99">O que diz a Bíblia sobre a generosidade?</string>
     <string name="prompt_suggestion_100">Preciso de ser lembrado de que Deus está comigo</string>
 
-    <string name="offline_notice">Você está offline. Pode ler mensagens anteriores, mas enviar novas requer conexão à internet.</string>
+    <string name="offline_notice">Está offline. Pode ler as mensagens anteriores, mas para enviar novas é necessária uma ligação à internet.</string>
 
-    <string name="error_network">Erro de rede. Verifique sua conexão.</string>
+    <string name="error_network">Erro de rede. Verifique a sua ligação.</string>
     <string name="error_timeout">Tempo esgotado. Por favor, tente novamente.</string>
     <string name="error_server">Erro no servidor. Por favor, tente mais tarde.</string>
     <string name="error_verification">Não foi possível verificar o seu dispositivo. Aguarde um momento e tente novamente.</string>
-    <string name="error_generic">Algo deu errado. Por favor, tente novamente.</string>
+    <string name="error_generic">Algo correu mal. Por favor, tente novamente.</string>
     <string name="error_message_too_long">A sua mensagem é um pouco longa (máximo %1$d caracteres). Encurte-a e tente novamente.</string>
-    <string name="error_contact_email_invalid">Insira um e-mail válido para podermos responder.</string>
+    <string name="error_contact_email_invalid">Introduza um e-mail válido para podermos responder.</string>
 
     <!-- Conversations screen -->
     <string name="conversations_title">Conversas</string>
-    <string name="conversations_empty_headline">Comece sua primeira conversa</string>
+    <string name="conversations_empty_headline">Comece a sua primeira conversa</string>
     <string name="conversations_empty_subtitle">Toque em + para iniciar uma nova conversa inspirada na Bíblia</string>
     <string name="conversations_clear_all_title">Apagar todas as conversas?</string>
-    <string name="conversations_clear_all_message">Isso excluirá permanentemente todo o histórico de conversas.</string>
+    <string name="conversations_clear_all_message">Isto eliminará permanentemente todo o histórico de conversas.</string>
     <string name="conversations_clear_all_confirm">Apagar tudo</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_done">Concluído</string>
     <string name="action_new_conversation">Nova conversa</string>
     <string name="action_clear_all_conversations">Apagar todas as conversas</string>
-    <string name="action_delete_conversation">Excluir conversa</string>
+    <string name="action_delete_conversation">Eliminar conversa</string>
 
     <!-- Settings screen -->
-    <string name="settings_title">Configurações</string>
-    <string name="action_open_settings">Configurações</string>
+    <string name="settings_title">Definições</string>
+    <string name="action_open_settings">Definições</string>
     <string name="action_back">Voltar</string>
-    <string name="action_open_chat_history">Abrir histórico de chats</string>
-    <string name="action_new_chat">Novo chat</string>
-    <string name="drawer_chat_history_title">Histórico de chats</string>
-    <string name="drawer_no_conversations">Sem conversas ainda</string>
+    <string name="action_open_chat_history">Abrir histórico de conversas</string>
+    <string name="action_new_chat">Nova conversa</string>
+    <string name="drawer_chat_history_title">Histórico de conversas</string>
+    <string name="drawer_no_conversations">Ainda sem conversas</string>
     <string name="drawer_see_all_conversations">Ver todas as conversas</string>
     <string name="drawer_change_language">Mudar idioma</string>
     <string name="drawer_change_bible_version">Mudar versão da Bíblia</string>
@@ -149,7 +149,7 @@
     <string name="settings_theme_title">Tema</string>
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_dark">Escuro</string>
-    <string name="settings_theme_system">Padrão do sistema</string>
+    <string name="settings_theme_system">Predefinição do sistema</string>
     <string name="settings_data_privacy_title">Dados e privacidade</string>
     <string name="settings_clear_history_title">Apagar o histórico?</string>
     <string name="settings_clear_history_message">Todas as conversas serão eliminadas permanentemente.</string>
@@ -160,19 +160,19 @@
 
     <!-- Diagnostic report bottom sheet -->
     <string name="diagnostic_title">Reportar um erro</string>
-    <string name="diagnostic_subtitle">Ajude-nos a entender o que deu errado. Suas respostas e o log do app serão anexados a um e-mail.</string>
-    <string name="diagnostic_doing_label">O que você estava fazendo?</string>
-    <string name="diagnostic_doing_placeholder">ex. Toquei em um versículo e a tela ficou em branco</string>
-    <string name="diagnostic_expected_label">O que você esperava que acontecesse?</string>
-    <string name="diagnostic_expected_placeholder">ex. O versículo deveria ter aberto em um painel</string>
-    <string name="diagnostic_attachment_note">Um log de depuração (sem dados pessoais) e informações básicas do dispositivo serão anexados.</string>
-    <string name="diagnostic_send_email_button">Enviar e-mail com o log</string>
-    <string name="diagnostic_save_locally_link">Ou salvar o log neste dispositivo</string>
+    <string name="diagnostic_subtitle">Ajude-nos a entender o que correu mal. As suas respostas e o registo da app serão anexados a um e-mail.</string>
+    <string name="diagnostic_doing_label">O que estava a fazer?</string>
+    <string name="diagnostic_doing_placeholder">ex. Toquei num versículo e o ecrã ficou em branco</string>
+    <string name="diagnostic_expected_label">O que esperava que acontecesse?</string>
+    <string name="diagnostic_expected_placeholder">ex. O versículo devia ter aberto num painel</string>
+    <string name="diagnostic_attachment_note">Um registo de depuração (sem dados pessoais) e informações básicas do dispositivo serão anexados.</string>
+    <string name="diagnostic_send_email_button">Enviar e-mail com o registo</string>
+    <string name="diagnostic_save_locally_link">Ou guardar o registo neste dispositivo</string>
     <string name="diagnostic_email_subject">Relatório de erro Vox Quieta</string>
-    <string name="diagnostic_no_email_app">Nenhum app de e-mail configurado. O log foi salvo.</string>
-    <string name="diagnostic_save_failed">Não foi possível salvar o log de diagnóstico.</string>
+    <string name="diagnostic_no_email_app">Nenhuma app de e-mail configurada. O registo foi guardado.</string>
+    <string name="diagnostic_save_failed">Não foi possível guardar o registo de diagnóstico.</string>
     <string name="diagnostic_success_title">Relatório enviado</string>
-    <string name="diagnostic_success_description">Obrigado — recebemos seu relatório e o analisaremos em breve.</string>
+    <string name="diagnostic_success_description">Obrigado — recebemos o seu relatório e iremos analisá-lo em breve.</string>
 
     <string name="settings_about_title">Sobre</string>
     <string name="settings_about_link">Sobre o Vox Quieta</string>
@@ -185,22 +185,22 @@
     <string name="drawer_support_us">Apoie o Vox Quieta</string>
     <string name="changelog_empty">Ainda não há notas de versão disponíveis.</string>
     <string name="whats_new_title">Novidades</string>
-    <string name="whats_new_dismiss">Entendi</string>
+    <string name="whats_new_dismiss">Percebi</string>
     <string name="whats_new_see_all">Ver tudo</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
-    <string name="about_intro_title">Por que o Vox Quieta</string>
+    <string name="about_intro_title">Porque o Vox Quieta</string>
     <string name="about_intro_body">A depressão e as dificuldades de saúde mental afetam tantas pessoas. O Vox Quieta foi criado para ser simples, acessível e enraizado nas Escrituras — um companheiro gentil nos momentos difíceis, não um substituto de terapia ou aconselhamento pastoral.</string>
     <string name="about_intro_primary_cta">Saiba mais</string>
     <string name="about_intro_secondary_cta">Continuar</string>
 
     <!-- Errors -->
-    <string name="error_session_limit">Você teve %1$d mensagens nesta sessão! Que tal fazer uma pausa e apreciar a criação de Deus ao ar livre? 🌳</string>
-    <string name="error_content_blocked">Não consegui responder a essa mensagem — nosso sistema de segurança a reteve e pode simplesmente ter interpretado mal suas palavras. Tente reformular sua ideia e, se algo ainda parecer estranho, escreva para nós em contact@voxquieta.org. Ficamos felizes por você estar aqui.</string>
+    <string name="error_session_limit">Já enviou %1$d mensagens nesta sessão! Que tal fazer uma pausa e apreciar a criação de Deus ao ar livre? 🌳</string>
+    <string name="error_content_blocked">Não consegui responder a essa mensagem — o nosso sistema de segurança reteve-a e pode simplesmente ter interpretado mal as suas palavras. Tente reformular a sua ideia e, se algo ainda parecer estranho, escreva-nos para contact@voxquieta.org. Ficamos felizes por estar connosco.</string>
     <string name="chat_follow_ups_label">Perguntas de acompanhamento sugeridas</string>
 
     <!-- BITB-255: crisis resources card -->
-    <string name="crisis_heading">Você não precisa enfrentar isso sozinho(a) — fale com alguém agora</string>
+    <string name="crisis_heading">Não tem de enfrentar isto sozinho(a) — fale com alguém agora</string>
     <string name="crisis_emergency_label">Número de emergência</string>
     <string name="crisis_emergency_aria">Ligar para o número de emergência %1$s</string>
     <string name="crisis_call">Ligar</string>
@@ -221,11 +221,11 @@
     <string name="chat_continue_prompt">Por favor, continue</string>
     <string name="action_continue_conversation">Continuar esta conversa</string>
     <string name="action_start_new_session">Nova sessão</string>
-    <string name="action_share_message">Compartilhar mensagem</string>
+    <string name="action_share_message">Partilhar mensagem</string>
     <string name="action_copy_message">Copiar mensagem</string>
     <string name="action_copied">Copiado</string>
-    <string name="action_feedback_helpful">Isso foi útil</string>
-    <string name="action_feedback_not_helpful">Isso não foi útil</string>
+    <string name="action_feedback_helpful">Isto foi útil</string>
+    <string name="action_feedback_not_helpful">Isto não foi útil</string>
     <string name="feedback_thanks">Obrigado pelo seu feedback!</string>
     <string name="feedback_undo">Anular</string>
     <string name="feedback_comment_hint">Conte-nos mais (opcional)</string>
@@ -238,8 +238,8 @@
     <string name="feedback_reason_wrong_verse">Versículo errado</string>
     <string name="feedback_reason_tone">Tom</string>
     <string name="feedback_reason_other">Outro</string>
-    <string name="backend_warming_up">Conectando ao servidor… (a primeira solicitação pode levar até 30 s)</string>
-    <string name="action_scroll_to_bottom">Rolar para baixo</string>
+    <string name="backend_warming_up">A ligar ao servidor… (o primeiro pedido pode demorar até 30 s)</string>
+    <string name="action_scroll_to_bottom">Deslocar para baixo</string>
 
     <!-- Verse detail bottom sheet -->
     <string name="read_full_chapter">Leia o capítulo completo</string>
@@ -249,12 +249,12 @@
     <string name="church_finder_find_church">Encontrar uma Igreja</string>
     <string name="church_finder_dismiss">Ignorar</string>
     <string name="church_finder_modal_title">Encontrar uma Igreja</string>
-    <string name="action_close_church_finder">Fechar busca de igrejas</string>
+    <string name="action_close_church_finder">Fechar pesquisa de igrejas</string>
     <string name="church_finder_search_placeholder">Cidade em inglês (ex. Rome, Munich, Zurich)</string>
     <string name="church_finder_search_button">Pesquisar</string>
     <string name="church_finder_location_hint">Use nomes de cidades em inglês</string>
-    <string name="church_finder_location_required">Por favor, insira uma cidade ou localização</string>
-    <string name="church_finder_enter_location">Insira um local para pesquisar</string>
+    <string name="church_finder_location_required">Por favor, introduza uma cidade ou localização</string>
+    <string name="church_finder_enter_location">Introduza um local para pesquisar</string>
     <plurals name="church_finder_found_count">
         <item quantity="one">%d igreja encontrada</item>
         <item quantity="many">%d milhões de igrejas encontradas</item>
@@ -262,40 +262,40 @@
     </plurals>
     <string name="church_finder_no_churches_found">Nenhuma igreja encontrada</string>
     <string name="church_finder_no_churches_hint">Tente um local diferente ou um termo de pesquisa mais amplo.</string>
-    <string name="church_finder_website">Site</string>
+    <string name="church_finder_website">Website</string>
     <string name="church_finder_email">E-mail</string>
 
     <!-- Language Switch Banner -->
-    <string name="language_switch_banner_text">Parece que você está digitando em %s. Mudar o idioma do aplicativo?</string>
+    <string name="language_switch_banner_text">Parece estar a escrever em %s. Mudar o idioma da app?</string>
     <string name="language_switch_banner_switch">Mudar</string>
     <string name="language_switch_banner_dismiss">Ignorar sugestão de idioma</string>
 
     <!-- Contact Form -->
-    <string name="contact_section_title">Contato</string>
-    <string name="contact_open_button">Entre em contato</string>
-    <string name="contact_title">Entre em contato</string>
-    <string name="contact_subtitle">Compartilhe seus pensamentos ou relate um problema</string>
+    <string name="contact_section_title">Contacto</string>
+    <string name="contact_open_button">Contacte-nos</string>
+    <string name="contact_title">Contacte-nos</string>
+    <string name="contact_subtitle">Partilhe os seus pensamentos ou comunique um problema</string>
     <string name="contact_subject_label">Assunto</string>
     <string name="contact_subject_spiritual">Pergunta espiritual / bíblica</string>
     <string name="contact_subject_feedback">Feedback geral</string>
-    <string name="contact_subject_bug">Relato de bug</string>
-    <string name="contact_subject_feature">Solicitação de funcionalidade</string>
+    <string name="contact_subject_bug">Relatório de erro</string>
+    <string name="contact_subject_feature">Pedido de funcionalidade</string>
     <string name="contact_subject_other">Outro</string>
-    <string name="contact_email_label">Seu e-mail (para a nossa resposta)</string>
-    <string name="contact_email_required">Insira o seu e-mail para podermos responder</string>
-    <string name="contact_email_invalid">Insira um endereço de e-mail válido</string>
-    <string name="contact_email_placeholder">voce@exemplo.com</string>
+    <string name="contact_email_label">O seu e-mail (para a nossa resposta)</string>
+    <string name="contact_email_required">Introduza o seu e-mail para podermos responder</string>
+    <string name="contact_email_invalid">Introduza um endereço de e-mail válido</string>
+    <string name="contact_email_placeholder">nome@exemplo.com</string>
     <string name="contact_message_label">Mensagem</string>
-    <string name="contact_message_placeholder">Compartilhe seus pensamentos, relate um problema ou sugira uma melhoria…</string>
+    <string name="contact_message_placeholder">Partilhe os seus pensamentos, comunique um problema ou sugira uma melhoria…</string>
     <string name="contact_bug_steps_label">Passos para reproduzir</string>
     <string name="contact_bug_steps_placeholder">ex. 1. Abrir a app, 2. Tocar num versículo, 3. ...</string>
     <string name="contact_bug_expected_label">Comportamento esperado vs. real</string>
     <string name="contact_bug_expected_placeholder">ex. Esperava que o versículo abrisse, mas a app bloqueou</string>
-    <string name="contact_message_required">Por favor, insira uma mensagem</string>
-    <string name="contact_privacy_note">Sua mensagem e seu e-mail serão mantidos por 90 dias, apenas para responder a você.</string>
+    <string name="contact_message_required">Por favor, introduza uma mensagem</string>
+    <string name="contact_privacy_note">A sua mensagem e o seu e-mail serão mantidos durante 90 dias, apenas para lhe responder.</string>
     <string name="contact_send_button">Enviar mensagem</string>
     <string name="contact_success_title">Mensagem enviada com sucesso!</string>
-    <string name="contact_success_description">Obrigado por entrar em contato. Analisaremos sua mensagem em breve.</string>
+    <string name="contact_success_description">Obrigado por entrar em contacto. Analisaremos a sua mensagem em breve.</string>
 
     <!-- Verses sidebar panel -->
     <string name="action_open_verses_panel">Versículos relacionados</string>
@@ -308,10 +308,10 @@
     <string name="translation_auto">Auto</string>
     <string name="translation_auto_description">O backend escolhe a melhor tradução para o seu idioma</string>
     <string name="translation_picker_title">Versão da Bíblia</string>
-    <string name="translation_picker_subtitle">Escolha sua tradução preferida da Bíblia</string>
+    <string name="translation_picker_subtitle">Escolha a sua tradução preferida da Bíblia</string>
 
     <!-- In-app update (BITB-057) -->
-    <string name="update_downloaded_message">Atualização baixada — toque para instalar</string>
+    <string name="update_downloaded_message">Atualização transferida — toque para instalar</string>
     <string name="update_install_action">Instalar atualização</string>
 
     <!-- Share -->
@@ -321,7 +321,7 @@
     <string name="action_listen">Ouvir a resposta</string>
     <string name="action_pause_listening">Pausar a leitura</string>
     <string name="action_resume_listening">Retomar a leitura</string>
-    <string name="state_listening">Lendo em voz alta</string>
+    <string name="state_listening">A ler em voz alta</string>
     <string name="state_not_listening">Leitura parada</string>
     <string name="state_paused_listening">Leitura pausada</string>
     <string name="settings_tts_title">Leitura em voz alta</string>
@@ -329,14 +329,14 @@
     <string name="settings_tts_show_listen_desc">Adiciona um botão Ouvir às respostas. As respostas são lidas pela voz do seu dispositivo; o texto nunca sai do seu dispositivo.</string>
 
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
-    <string name="tour_title">Tour do app</string>
+    <string name="tour_title">Visita guiada da app</string>
     <string name="tour_step_indicator">Passo %1$d de %2$d</string>
-    <string name="tour_step_1_drawer">Seu histórico de chats, configurações e novos chats estão aqui.</string>
+    <string name="tour_step_1_drawer">O seu histórico de conversas, as definições e as novas conversas estão aqui.</string>
     <string name="tour_step_2_translation">Alternar versões da Bíblia.</string>
-    <string name="tour_step_3_language">Alterar o idioma do app.</string>
+    <string name="tour_step_3_language">Alterar o idioma da app.</string>
     <string name="tour_step_4_input">Iniciar uma conversa.</string>
-    <string name="tour_next">Próximo</string>
-    <string name="tour_skip">Pular</string>
+    <string name="tour_next">Seguinte</string>
+    <string name="tour_skip">Saltar</string>
     <string name="tour_done">Concluído</string>
-    <string name="settings_show_app_tour">Mostrar tour do app novamente</string>
+    <string name="settings_show_app_tour">Mostrar a visita guiada da app novamente</string>
 </resources>
