@@ -15,10 +15,10 @@ Every target is dry-run with `make -n` (no recipe executes). *Executed* says how
 
 ## Summary
 
-- Targets: **144** (142 phony, 2 file rules)
-- Listed by `make help`: **140**; hidden on purpose: 4
-- Dry-run clean (`make -n`): **144/144**
-- Executed: real **0**, mocked **121**, static (blocked) **23**
+- Targets: **145** (143 phony, 2 file rules)
+- Listed by `make help`: **141**; hidden on purpose: 4
+- Dry-run clean (`make -n`): **145/145**
+- Executed: real **0**, mocked **122**, static (blocked) **23**
 
 | Safety class | Targets |
 |---|---|
@@ -27,7 +27,7 @@ Every target is dry-run with `make -n` (no recipe executes). *Executed* says how
 | `local-docker` | 32 |
 | `local-destructive` | 7 |
 | `network-read` | 7 |
-| `cloud-read` | 23 |
+| `cloud-read` | 24 |
 | `cloud-mutating` | 16 |
 | `cloud-destructive` | 3 |
 
@@ -95,6 +95,7 @@ Every target is dry-run with `make -n` (no recipe executes). *Executed* says how
 | `follow-up-checklist` | 341 | yes | yes | `read-only` | mocked | ok | Prints the offline on-device follow-up checklist. |
 | `golden-test` | 344 | yes | yes | `read-only` | mocked | ok | pytest tests/test_golden_set.py -m golden_set (mock mode; dummy DATABASE_URL never connected). |
 | `golden-live` | 350 | yes | yes | `network-read` | mocked | ok | scripts/run_golden_set.py against a running API; BASE_URL/CATEGORY quoted as single args. |
+| `safety-golden-set` | 361 | yes | yes | `cloud-read` | mocked | ok | scripts/run_safety_golden_set.py against one PAID classifier API (OpenAI Moderation / OpenRouter Llama Guard / Azure Content Safety); no default CLASSIFIER so a bare make never fires it (BITB-322); ARGS passed through verbatim, e.g. ARGS=--dry-run. |
 | `check-all` | 355 | yes | yes | `local-write` | mocked | ok | lint + type-check + security + test + validate-env; fails if any component fails. |
 | `pre-commit` | 358 | yes | yes | `local-write` | mocked | ok | pre-commit run --all-files (hooks may rewrite files); needs only the pre-commit binary, not install-deps. |
 | `parity-export` | 377 | yes | yes | `local-write` | static | ok | Runs scripts/export_openapi.py, which imports api/main.py:app and so needs the api/ Python dependencies (fastapi, pydantic-settings); exercised for real by scripts/test_export_openapi.py offline, but only dry-run (make -n) in the audit sandbox. BITB-261: regenerates the committed OpenAPI contract artifact docs/parity/openapi.json (offline, deterministic). |

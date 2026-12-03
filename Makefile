@@ -1,12 +1,12 @@
 # Every target except the two env-file rules (.env.local, .env.dev) is phony: none of them
 # produces a file of its own name, so a stray file called `test` or `lint` must never make
 # them silently "up to date". scripts/test_make_targets.py (make test-makefile) enforces this.
-.PHONY: backlog backlog-changelog backlog-check az-lint release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
+.PHONY: backlog backlog-changelog backlog-check az-lint clean-worktrees release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
 	test-backend test-frontend test check-all pre-commit alembic-roundtrip db-upgrade \
 	android-test android-test-compose android-build android-build-prod android-lint android-clean \
 	android-security-check \
 	test-functional test-functional-local test-e2e test-e2e-local \
-	follow-up-eval follow-up-checklist golden-test golden-live \
+	follow-up-eval follow-up-checklist golden-test golden-live safety-golden-set \
 	gen-opencode-config verify-opencode-config sync-opencode-configmap sync-opencode-workspace test-opencode-plugin \
 	test-opencode-config-live test-opencode-config-live-selftest \
 	parity-export parity-check parity-registry-check \
@@ -212,6 +212,9 @@ backlog-check: ## Validate every story file's front matter (BITB-313)
 az-lint: ## Lint every az command against the real Azure CLI (BITB-374); needs az on PATH, ARGS="--skip-missing-extensions" to skip extension commands
 	@$(SCRIPT_PYTHON) scripts/check_az_commands.py $(ARGS)
 
+clean-worktrees: ## List stale git worktrees and whether each is safe to delete (BITB-377); dry run unless ARGS="--apply"
+	@$(SCRIPT_PYTHON) scripts/clean_worktrees.py $(ARGS)
+
 release-notes: ## Product release notes for a milestone (BITB-367): make release-notes ARGS="--milestone R1"
 	@$(SCRIPT_PYTHON) scripts/release_notes.py notes $(or $(ARGS),--milestone R1)
 
@@ -354,6 +357,14 @@ golden-live: install-deps ## Run the interpretation golden cases against a runni
 	@echo "$(BLUE)Running golden set against $(or $(BASE_URL),http://localhost:8000) (live)...$(NC)"
 	@$(PYTHON) scripts/run_golden_set.py --base-url "$${BASE_URL:-http://localhost:8000}" --category "$${CATEGORY:-interpretation}" $(ARGS)
 	@echo "$(GREEN)✓ Live golden set run complete$(NC)"
+
+# BITB-322: no default CLASSIFIER on purpose -- a bare `make safety-golden-set` must never fire a
+# paid classifier API. Use `ARGS="--dry-run"` for the free offline dataset check. Live scoring of the
+# 11-language set is owner-run via the Safety Golden Set workflow (workflow_dispatch, never on PRs).
+safety-golden-set: install-deps ## Score ONE moderation classifier on the 11-language safety golden set (BITB-322; PAID API, owner-run). Usage: make safety-golden-set CLASSIFIER=openai_moderation|llama_guard|azure [ARGS="--dry-run|--languages ko,hi|..."]
+	@test -n "$(CLASSIFIER)" || { echo "ERROR: CLASSIFIER is required (openai_moderation | llama_guard | azure), e.g. make safety-golden-set CLASSIFIER=openai_moderation ARGS=--dry-run"; exit 2; }
+	@echo "$(BLUE)Safety golden set against $(CLASSIFIER) (single classifier, live)...$(NC)"
+	@$(PYTHON) scripts/run_safety_golden_set.py --classifier "$(CLASSIFIER)" $(ARGS)
 
 check-all: lint type-check security test validate-env ## Run all checks (pre-push validation)
 	@echo "$(GREEN)✓ All checks passed!$(NC)"
