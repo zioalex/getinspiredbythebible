@@ -70,6 +70,8 @@ def _classify(root: Path, title: str, author: str = "someone", head_ref: str = "
         ("docs(backlog): file stories (BITB-104)", "chore", ""),
         ("chore: decision record (BITB-105)", "spike", ""),
         ("revert: undo the feature (BITB-101)", "feature", "R1"),
+        ("docs(backlog): close the story (BITB-102)", "nfr", "R1"),
+        ("docs(backlog): record results (BITB-101)", "feature", "R1"),
         ("fix(api)!: breaking fix (BITB-103)", "fix", "R1"),
     ],
 )
@@ -96,6 +98,7 @@ def test_multiple_ids_same_kind_and_slash_form(root: Path) -> None:
         ("chore: new screen (BITB-101)", "a `feature` change may not use the `chore:` type"),
         ("feat(web): bug (BITB-103)", "a `fix` change may not use the `feat:` type"),
         ("ci: hardening (BITB-102)", "a `nfr` change may not use the `ci:` type"),
+        ("docs(api): describe it (BITB-102)", "a `nfr` change may not use the `docs:` type"),
         ("fix: mixed (BITB-101, BITB-103)", "different kinds (feature: BITB-101; fix: BITB-103)"),
         (
             "fix: two releases (BITB-103, BITB-106)",
