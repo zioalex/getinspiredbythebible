@@ -65,10 +65,10 @@ PR description. Tick each box here (and on the story it belongs to) when done.
 
 - [ ] **#1312 (R2, language change starts a new chat):** decide the Portuguese variant (pt-PT, pt-BR or
       split) for BITB-335; send a screenshot, phone model and font/display size for BITB-332.
-- [ ] **#1365 (Python 3.15):** now aligned (`.python-version`, Dockerfile, mypy). Merge only after its full
-      CI and a staging deploy on 3.15 look healthy; otherwise close it and pin Dependabot to 3.14.x.
-- [ ] **#1367 (minimatch 10 → 11, a major bump):** review the changelog for breaking changes before merging.
-- [ ] **#1319, #1317, #1338, #1306:** fixed or rebased; merge when green.
+- [ ] **#1365 (Python 3.15): cannot ship yet.** `lingua-language-detector==2.2.0` has no Python 3.15
+      build, so the backend does not install on 3.15. Close #1365 and make Dependabot skip Python minor
+      bumps on `/api` (`.github/dependabot.yml`) until lingua ships 3.15 wheels.
+- [ ] **#1371 (replaces #1317), #1319, #1338, #1306:** fixed or rebased; merge when green.
 
 ## 5. Store and process settings
 
