@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-11-16
+lastUpdated: 2026-12-04
 ---
 
 # Política de Privacidade
 
 > _Esta tradução foi gerada por inteligência artificial e é fornecida apenas como conveniência. Em caso de omissão, ambiguidade ou contradição com o original em inglês, prevalece a versão em inglês, que é a canônica._
 
-Última atualização: 16 de novembro de 2026
+Última atualização: 4 de dezembro de 2026
 
 ## Quem somos
 
@@ -27,6 +27,7 @@ Para responder às suas perguntas, nossa API envia o texto da sua mensagem aos s
 - **OpenRouter** — recebe o texto da sua mensagem para gerar a resposta baseada nas Escrituras (geração por modelo de linguagem) e para verificar a segurança das mensagens (verificação de segurança de conteúdo Llama Guard).
 - **Azure OpenAI (Microsoft)** — recebe o texto da sua mensagem para calcular os embeddings de texto usados para encontrar as passagens bíblicas mais relevantes.
 - **OpenAI** — recebe o texto da sua mensagem apenas quando a nossa verificação de segurança principal (Llama Guard) está temporariamente indisponível, para verificar a sua segurança (OpenAI Moderation).
+- **Azure AI Content Safety (Microsoft)** — recebe o texto da sua mensagem apenas quando as nossas verificações de segurança anteriores estão indisponíveis, para verificar a sua segurança.
 
 O texto da sua mensagem é usado por esses provedores **exclusivamente** para gerar ou verificar a segurança da resposta àquela mensagem. Ele não é usado por nós — nem, conforme os termos de API de cada provedor, pelo provedor — para treinar seus modelos de IA de uso geral e nunca é usado para publicidade nem vendido. Cada provedor pode retê-lo segundo seus próprios termos de tratamento de dados: a OpenAI mantém o texto das mensagens que recebe por até 30 dias para monitoramento de abusos e, depois disso, o exclui, salvo se a lei exigir de outra forma. Consulte a [política de privacidade da OpenRouter](https://openrouter.ai/privacy), a [declaração de privacidade da Microsoft](https://privacy.microsoft.com) e os [compromissos de privacidade de dados da API da OpenAI](https://openai.com/enterprise-privacy/) para conhecer as práticas de tratamento de dados de cada provedor.
 
@@ -54,14 +55,15 @@ Você pode visualizar, renomear, excluir ou limpar esse histórico a qualquer mo
 
 ## Serviços de terceiros
 
-| Serviço                       | Finalidade                                                                                                     | Política de Privacidade                                                 |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google) | Relatórios de falhas                                                                                           | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)   | Análises de uso anonimizadas                                                                                   | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                    | Geração de respostas de IA e verificação de segurança de conteúdo                                              | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)      | Embeddings de texto para busca de passagens bíblicas                                                           | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                        | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)     | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| SMTP2GO                       | Notificações por e-mail ao operador sobre feedback e mensagens de contato; não contêm o conteúdo das mensagens | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Serviço                             | Finalidade                                                                                                      | Política de Privacidade                                                 |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Relatórios de falhas                                                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| Firebase Analytics (Google)         | Análises de uso anonimizadas                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| OpenRouter                          | Geração de respostas de IA e verificação de segurança de conteúdo                                               | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
+| Azure OpenAI (Microsoft)            | Embeddings de texto para busca de passagens bíblicas                                                            | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| OpenAI                              | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)      | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
+| Azure AI Content Safety (Microsoft) | Verificação de segurança de conteúdo de reserva (somente quando as verificações anteriores estão indisponíveis) | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| SMTP2GO                             | Notificações por e-mail ao operador sobre feedback e mensagens de contato; não contêm o conteúdo das mensagens  | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
 
 ## Leitura em voz alta
 
