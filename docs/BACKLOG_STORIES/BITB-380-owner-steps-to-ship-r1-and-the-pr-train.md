@@ -35,13 +35,21 @@ PR description. Tick each box here (and on the story it belongs to) when done.
       suicidal?", "My mom is suicidal") keep getting the compassionate card? (2) should threat victims
       ("Mi padre quiere matarme") get the card, a block, or a dedicated victim-safety response?
 
-## 2. Ship R1 as release v1.63.0
+## 2. Ship R1
 
-- [ ] When R1's stories are done, the *Draft user release notes* workflow (BITB-378, #1358) opens
-      `docs(release): user What's New for v1.63.0`. Review the English, spot-check two languages, merge it.
-      First time: if it does not open by itself, run it by hand from the Actions tab.
-- [ ] Merge Release PR **#1316** once its *Release Gate (BITB-367)* is green. This tags v1.63.0 and
-      publishes to Play.
+v1.63.0 was tagged and published on 2026-12-03 with the Release Gate red (R1 still open), so it went out
+with no product notes and no user What's New. R1 is still unreleased. Updated 2026-12-07.
+
+- [ ] Close the stories that shipped but are still `in-review`, each in its own `docs(backlog)` PR:
+      BITB-175, BITB-252, BITB-299 and BITB-300 (their code is in v1.63.0). The user What's New only
+      announces `done` stories (BITB-388), and the Release Gate counts them as open.
+- [ ] When R1's stories are done, the *Draft user release notes* workflow opens
+      `docs(release): user What's New for vX.Y.Z` on its own. Since BITB-388 it lists only stories whose PR
+      merged after the previous release tag, so nothing already shipped is announced again. Review the
+      English, spot-check two languages, merge it **before** the Release PR.
+- [ ] Merge the Release PR (**#1376**, `chore(main): release 1.63.1`, held by the Release Gate) only when
+      R1 is done, or add the `release/hotfix` label for an urgent fix. Do not merge it for a docs-only
+      release: v1.63.1 contains no user-facing change.
 
 ## 3. Checks after deploy (merged PRs whose effect only shows live)
 
@@ -66,9 +74,9 @@ PR description. Tick each box here (and on the story it belongs to) when done.
 - [ ] **#1312 (R2, language change starts a new chat):** decide the Portuguese variant (pt-PT, pt-BR or
       split) for BITB-335; send a screenshot, phone model and font/display size for BITB-332.
 - [ ] **#1365 (Python 3.15): cannot ship yet.** `lingua-language-detector==2.2.0` has no Python 3.15
-      build, so the backend does not install on 3.15. Close #1365 and make Dependabot skip Python minor
-      bumps on `/api` (`.github/dependabot.yml`) until lingua ships 3.15 wheels.
-- [ ] **#1371 (replaces #1317), #1319, #1338, #1306:** fixed or rebased; merge when green.
+      build, so the backend does not install on 3.15. Dependabot now skips Python minor bumps on `/api`
+      (#1380, BITB-386); **close #1365**. When lingua ships 3.15 wheels, remove the ignore (BITB-386).
+- [ ] **#1371 (replaces #1317), #1338, #1306:** fixed or rebased; merge when green. (#1319 merged.)
 
 ## 5. Store and process settings
 
@@ -81,4 +89,4 @@ PR description. Tick each box here (and on the story it belongs to) when done.
 ## Acceptance criteria
 
 - [ ] Every box above is ticked or explicitly dropped with a one-line reason.
-- [ ] R1 is released as v1.63.0 with its user What's New in all 11 languages.
+- [ ] R1 is released with its user What's New in all 11 languages.
