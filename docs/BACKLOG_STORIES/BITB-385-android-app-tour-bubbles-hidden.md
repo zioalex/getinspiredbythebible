@@ -6,6 +6,7 @@ kind: fix
 size: M
 created: 2026-12-07
 prs: [1379]
+follow_ups: [BITB-387]
 depends_on: [BITB-142]
 ---
 
@@ -96,3 +97,8 @@ Mock-up agreed with the owner before the build:
 
 None. Owner decided: drawer stays closed on step 1; add per-step titles; build the mock-up
 as drawn.
+
+## Follow-ups
+
+- BITB-387: screen-level regression test that the tour draws above a closed drawer (no
+  `ChatScreen` Compose harness exists today).
