@@ -1,0 +1,3 @@
+- Wenn du uns sagst, dass du gerade in einer sehr dunklen Zeit steckst, antwortet Vox Quieta jetzt in viel mehr Formulierungen mit Fürsorge und behutsamer Unterstützung.
+- Das funktioniert in allen 11 Sprachen, auch bei den Ausdrucksweisen im Russischen, Chinesischen und Koreanischen.
+- Deine Bibelfragen zu schweren Geschichten und schwierigen Stellen werden wie gewohnt beantwortet.

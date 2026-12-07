@@ -1,0 +1,3 @@
+- Si nos cuentas que estás pasando por un momento muy oscuro, Vox Quieta ahora responde con cuidado y apoyo amable en muchas más formas de expresarlo.
+- Funciona en los 11 idiomas, incluidas las formas de decirlo en ruso, chino y coreano.
+- Tus preguntas sobre la Biblia, incluso sobre relatos y pasajes difíciles, se responden como siempre.

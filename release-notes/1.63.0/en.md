@@ -1,0 +1,3 @@
+- If you tell us you are in a very dark place, Vox Quieta now answers with care and gentle support in many more of the ways people put it.
+- This works in all 11 languages, including the way people say it in Russian, Chinese and Korean.
+- Your Bible questions about hard stories and difficult passages are still answered as usual.

@@ -1,0 +1,3 @@
+- Si vous nous confiez traverser un moment très sombre, Vox Quieta répond désormais avec attention et douceur, quelle que soit la façon dont vous l'exprimez.
+- Cela fonctionne dans les 11 langues, y compris les tournures du russe, du chinois et du coréen.
+- Vos questions sur la Bible, même sur des récits ou des passages difficiles, reçoivent toujours une réponse comme d'habitude.
