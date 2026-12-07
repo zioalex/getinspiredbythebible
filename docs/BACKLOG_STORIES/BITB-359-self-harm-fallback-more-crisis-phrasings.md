@@ -1,6 +1,6 @@
 ---
 id: BITB-359
-status: todo
+status: in-progress
 priority: P2
 kind: fix
 milestone: R1
