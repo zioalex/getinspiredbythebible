@@ -1,0 +1,3 @@
+- Se racconti di soffrire o di pensare di farla finita, l’app ora ti risponde con attenzione e ti indica un sostegno, anche con più modi di dirlo.
+- Funziona in tutte le 11 lingue, compresi russo, cinese e coreano.
+- Le domande bibliche di ogni giorno sulle storie difficili funzionano come prima.

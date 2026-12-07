@@ -1,0 +1,3 @@
+- Se você contar que está sofrendo ou pensando em acabar com a vida, o app agora responde com carinho e indica onde buscar apoio, mesmo com mais formas de dizer isso.
+- Funciona nos 11 idiomas, incluindo russo, chinês e coreano.
+- As perguntas bíblicas de sempre sobre histórias difíceis funcionam como antes.

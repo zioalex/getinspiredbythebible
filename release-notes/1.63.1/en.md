@@ -1,0 +1,3 @@
+- If you share that you are hurting or thinking about ending your life, the app now answers with care and points you to support in more of the ways people say it.
+- This works across all 11 languages, including Russian, Chinese and Korean.
+- Everyday Bible questions about hard stories work just as before.

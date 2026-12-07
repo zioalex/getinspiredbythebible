@@ -1,0 +1,3 @@
+- Si vous confiez que vous souffrez ou que vous pensez à mettre fin à vos jours, l’app répond désormais avec bienveillance et vous oriente vers de l’aide, même avec plus de façons de le dire.
+- Cela fonctionne dans les 11 langues, y compris le russe, le chinois et le coréen.
+- Les questions bibliques habituelles sur les récits difficiles fonctionnent comme avant.

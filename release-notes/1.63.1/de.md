@@ -1,0 +1,3 @@
+- Wenn du mitteilst, dass du leidest oder daran denkst, dir das Leben zu nehmen, antwortet die App jetzt einfühlsam und weist dir den Weg zu Hilfe – auch bei mehr Formulierungen.
+- Das funktioniert in allen 11 Sprachen, auch auf Russisch, Chinesisch und Koreanisch.
+- Alltägliche Bibelfragen zu schwierigen Geschichten funktionieren wie bisher.
