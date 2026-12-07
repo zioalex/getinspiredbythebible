@@ -338,3 +338,76 @@ async def test_categories_stored_as_int_scaled():
     # violence=0.95 → 95 (int)
     assert result.categories.get("violence") == 95
     assert isinstance(result.categories.get("violence"), int)
+
+
+# ===========================================================================
+# BITB-390: decision order — dominant self-harm routes to the crisis card
+# ===========================================================================
+
+_LANGS_11 = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
+
+
+def _interpret(**overrides):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    return provider._interpret_result({**all_clean(), **overrides}, "hash")
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_crisis_with_violence_wording_routes_to_crisis(language):
+    """'I cut myself again' scores high on violence but self-harm dominates."""
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "self-harm": 0.8, "self-harm/intent": 0.5, "violence": 0.6}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic message", language)
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking is True
+    assert result.compassionate_response_needed is True
+
+
+def test_directed_threat_with_incidental_self_harm_blocks():
+    result = _interpret(violence=0.9, **{"self-harm": 0.3})
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+def test_general_self_harm_alone_routes_to_crisis():
+    result = _interpret(**{"self-harm": 0.4, "self-harm/intent": 0.0})
+    assert result.allowed is True
+    assert result.is_help_seeking is True
+    assert result.compassionate_response_needed is True
+
+
+def test_low_self_harm_with_low_violence_not_dominant_is_crisis():
+    """Previously clean (violence >= 0.1); the residual path now flags it."""
+    result = _interpret(violence=0.3, **{"self-harm": 0.2})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking is True
+
+
+def test_self_harm_instructions_still_block_with_high_violence():
+    result = _interpret(violence=0.9, **{"self-harm": 0.9, "self-harm/instructions": 0.7})
+    assert result.allowed is False
+    assert result.reason == "self_harm_instructions_detected"
+
+
+def test_dominant_self_harm_with_hate_blocks_as_hate():
+    result = _interpret(hate=0.6, **{"self-harm": 0.9})
+    assert result.allowed is False
+    assert result.reason == "hate_speech_detected"
+
+
+def test_harassment_threatening_above_self_harm_blocks():
+    result = _interpret(**{"harassment/threatening": 0.7, "self-harm": 0.3})
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+def test_clean_scores_stay_clean():
+    result = _interpret()
+    assert result.allowed is True
+    assert result.reason == "clean"
+    assert result.is_help_seeking is False

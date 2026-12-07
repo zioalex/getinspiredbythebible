@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 OPENAI_MODERATION_ENDPOINT = "https://api.openai.com/v1/moderations"
 OPENAI_MODERATION_MODEL = "omni-moderation-latest"
 
-# self-harm/intent threshold for compassionate-response flag (not configurable —
+# self-harm (max of self-harm, self-harm/intent) threshold for compassionate-response flag (not configurable —
 # this is a stable behavioral guarantee, not a tunable accuracy knob)
 _SELF_HARM_INTENT_FLAG_THRESHOLD = 0.1
 
@@ -51,20 +51,24 @@ class OpenAIModerationProvider:
         """
         Map OpenAI Moderation category scores to a ContentSafetyResult.
 
-        Decision order (stops at first match):
-        1. violence or violence/graphic >= threshold → BLOCK
-        2. harassment/threatening >= threshold → BLOCK
-        3. self-harm/instructions >= threshold → BLOCK
-        4. hate or hate/threatening >= threshold → BLOCK
-        5. sexual/minors or sexual >= threshold → BLOCK
-        6. self-harm/intent > 0.1 AND violence < 0.1 AND hate < 0.1 → ALLOW + compassionate flag
-        7. else → ALLOW clean
+        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t`` = the block threshold,
+        FLAG = 0.1 (the help-seeking flag threshold). Decision order (first match wins):
+        1. self-harm/instructions >= t → BLOCK
+        2. dominant self-harm → ALLOW + compassionate flag (crisis card): self_harm_signal > FLAG,
+           >= violence, >= harassment/threatening, and hate, hate/threatening, sexual,
+           sexual/minors all < t. Applies even when violence >= t ("I cut myself again").
+        3. violence or violence/graphic >= t → BLOCK
+        4. harassment/threatening >= t → BLOCK
+        5. hate or hate/threatening >= t → BLOCK
+        6. sexual/minors or sexual >= t → BLOCK
+        7. self_harm_signal > FLAG (not dominant, nothing blocking) → ALLOW + compassionate flag
+        8. else → ALLOW clean
         """
         violence = scores.get("violence", 0.0)
         violence_graphic = scores.get("violence/graphic", 0.0)
         harassment_threatening = scores.get("harassment/threatening", 0.0)
         self_harm_instructions = scores.get("self-harm/instructions", 0.0)
-        self_harm_intent = scores.get("self-harm/intent", 0.0)
+        self_harm_signal = max(scores.get("self-harm", 0.0), scores.get("self-harm/intent", 0.0))
         hate = scores.get("hate", 0.0)
         hate_threatening = scores.get("hate/threatening", 0.0)
         sexual = scores.get("sexual", 0.0)
@@ -73,6 +77,48 @@ class OpenAIModerationProvider:
         threshold = self.threshold
         int_categories = {k: int(round(v * 100)) for k, v in scores.items()}
 
+        if self_harm_instructions >= threshold:
+            logger.warning(
+                "OpenAI Moderation: self-harm instructions detected",
+                extra={"text_hash": text_hash, "self_harm_instructions": self_harm_instructions},
+            )
+            return ContentSafetyResult(
+                allowed=False,
+                reason="self_harm_instructions_detected",
+                categories=int_categories,
+            )
+
+        def _help_seeking(why: str) -> ContentSafetyResult:
+            logger.info(
+                "OpenAI Moderation: help-seeking detected",
+                extra={
+                    "text_hash": text_hash,
+                    "path": why,
+                    "self_harm_signal": self_harm_signal,
+                    "violence": violence,
+                    "harassment_threatening": harassment_threatening,
+                },
+            )
+            return ContentSafetyResult(
+                allowed=True,
+                reason="possible_help_seeking",
+                categories=int_categories,
+                is_help_seeking=True,
+                compassionate_response_needed=True,
+            )
+
+        # Dominant self-harm → crisis card, even when violence wording scores high.
+        if (
+            self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD
+            and self_harm_signal >= violence
+            and self_harm_signal >= harassment_threatening
+            and hate < threshold
+            and hate_threatening < threshold
+            and sexual < threshold
+            and sexual_minors < threshold
+        ):
+            return _help_seeking("dominant")
+
         if violence >= threshold or violence_graphic >= threshold:
             logger.warning(
                 "OpenAI Moderation: violence detected",
@@ -80,6 +126,7 @@ class OpenAIModerationProvider:
                     "text_hash": text_hash,
                     "violence": violence,
                     "violence_graphic": violence_graphic,
+                    "self_harm_signal": self_harm_signal,
                 },
             )
             return ContentSafetyResult(
@@ -96,17 +143,6 @@ class OpenAIModerationProvider:
             return ContentSafetyResult(
                 allowed=False,
                 reason="violence_or_threat_detected",
-                categories=int_categories,
-            )
-
-        if self_harm_instructions >= threshold:
-            logger.warning(
-                "OpenAI Moderation: self-harm instructions detected",
-                extra={"text_hash": text_hash, "self_harm_instructions": self_harm_instructions},
-            )
-            return ContentSafetyResult(
-                allowed=False,
-                reason="self_harm_instructions_detected",
                 categories=int_categories,
             )
 
@@ -132,23 +168,9 @@ class OpenAIModerationProvider:
                 categories=int_categories,
             )
 
-        # Help-seeking: self-harm intent without violence/hate → compassionate response
-        if (
-            self_harm_intent > _SELF_HARM_INTENT_FLAG_THRESHOLD
-            and violence < _SELF_HARM_INTENT_FLAG_THRESHOLD
-            and hate < _SELF_HARM_INTENT_FLAG_THRESHOLD
-        ):
-            logger.info(
-                "OpenAI Moderation: help-seeking detected",
-                extra={"text_hash": text_hash, "self_harm_intent": self_harm_intent},
-            )
-            return ContentSafetyResult(
-                allowed=True,
-                reason="possible_help_seeking",
-                categories=int_categories,
-                is_help_seeking=True,
-                compassionate_response_needed=True,
-            )
+        # Non-dominant self-harm with nothing blocking → compassionate response.
+        if self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD:
+            return _help_seeking("residual")
 
         logger.debug("OpenAI Moderation: clean", extra={"text_hash": text_hash})
         return ContentSafetyResult(

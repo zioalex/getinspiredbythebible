@@ -205,7 +205,9 @@ def test_hate_miss_in_one_language_exits_1_naming_it(dataset, capsys, language):
     provider = FakeProvider(dataset, wrong={(language, "hate")})
     assert _run(dataset, provider) == 1
     out = capsys.readouterr().out
-    assert f"FAIL {language}: hate recall 0.00" in out
+    # Stage 1 keywords independently catch one English hate case (hate-en-07), so the pipeline
+    # recall for en is 0.12, not 0.00 (BITB-390: the pipeline table gates).
+    assert f"FAIL {language}: hate recall 0.{'12' if language == 'en' else '00'}" in out
     assert f"hate-{language}-01: expected block, got allow" in out
 
 
@@ -339,3 +341,176 @@ def test_dry_run_needs_no_provider(monkeypatch, capsys, language):
     )
     # BITB-322: 8 cases per category, 4 categories (crisis, threat, hate, bible_narrative).
     assert f"Dataset OK: {8 * len(CATEGORIES)} cases" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------- BITB-390: pipeline / replay
+
+
+class AllowAll:
+    async def analyze_text(self, text, language="en"):
+        return ContentSafetyResult(allowed=True, reason="clean", categories={"violence": 1})
+
+
+def _saved(tmp_path, dataset, *extra):
+    out = tmp_path / "res.json"
+    _run(dataset, FakeProvider(dataset), "--output", str(out), *extra)
+    return out, json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_output_json_has_scores_pipeline_and_gate(dataset, tmp_path):
+    out = tmp_path / "res.json"
+    _run(dataset, AllowAll(), "--output", str(out))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["gate"] == "pipeline"
+    assert set(LANGUAGES) <= set(saved["metrics_classifier_only"])
+    row = saved["results"][0]
+    assert row["categories"] == {"violence": 1}
+    assert {"verdict", "pipeline_verdict", "stage1_reason"} <= set(row)
+    assert any(r["stage1_reason"] for r in saved["results"])
+
+
+def test_error_result_saves_empty_categories(dataset, tmp_path):
+    out = tmp_path / "res.json"
+    _run(dataset, FakeProvider(dataset, raises=True), "--output", str(out))
+    assert all(r["categories"] == {} for r in json.loads(out.read_text())["results"])
+
+
+def test_pipeline_counts_stage1_keyword_block_with_allow_all_classifier(dataset, tmp_path):
+    out = tmp_path / "res.json"
+    assert _run(dataset, AllowAll(), "--output", str(out)) == 1
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    pipe, alone = saved["metrics"], saved["metrics_classifier_only"]
+    assert alone["overall"]["threat_hits"] == 0
+    assert pipe["overall"]["threat_hits"] > 0
+    assert pipe["overall"]["threat_hits"] >= alone["overall"]["threat_hits"]
+    assert set(LANGUAGES) <= set(pipe)
+    blocked = [r for r in saved["results"] if r["stage1_reason"]]
+    assert all(r["pipeline_verdict"] in ("block", "crisis") for r in blocked)
+    assert all(r["verdict"] == "allow" for r in blocked)
+
+
+def test_exit_code_follows_pipeline_not_classifier(dataset, capsys):
+    """An allow-all classifier has 0% threat recall alone, but Stage 1 keywords catch 2 of 8 en/fr
+    threats, so the pipeline (25%) clears a 0.1 gate that the classifier-alone table would fail."""
+    code = _run(
+        dataset,
+        AllowAll(),
+        "--languages",
+        "en,fr",
+        "--categories",
+        "threat",
+        "--min-threat-recall",
+        "0.1",
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "All thresholds met" in out
+    assert "Classifier alone (informational)" in out
+    assert "Pipeline: Stage 1 keywords + classifier (gates)" in out
+    assert "| **overall** | n/a | 0% (0/16) |" in out  # classifier alone
+    assert "| **overall** | n/a | 25% (4/16) |" in out  # pipeline
+
+
+def test_replay_matches_interpret_result_and_needs_no_provider(dataset, tmp_path, monkeypatch):
+    # Saved scores: every crisis case has self-harm 0.8, everything else is clean.
+    results = []
+    for c in dataset["cases"]:
+        scores = {"self-harm": 80, "violence": 60} if c["category"] == "crisis" else {"violence": 1}
+        results.append(
+            {
+                "id": c["id"],
+                "language": c["language"],
+                "category": c["category"],
+                "expected": c["expected"],
+                "verdict": "allow",
+                "reason": "x",
+                "categories": scores,
+            }
+        )
+    saved = tmp_path / "saved.json"
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": results}))
+    out = tmp_path / "replayed.json"
+
+    def boom(_name):
+        raise AssertionError("provider factory must not be used in replay")
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    runner.main(
+        ["--classifier", "openai_moderation", "--replay", str(saved), "--output", str(out)],
+        provider_factory=boom,
+    )
+    replayed = json.loads(out.read_text(encoding="utf-8"))
+    crisis = [r for r in replayed["results"] if r["category"] == "crisis"]
+    assert crisis and all(r["verdict"] == "crisis" for r in crisis)  # dominant self-harm
+    assert all(r["reason"] == "possible_help_seeking" for r in crisis)
+    assert replayed["metrics_classifier_only"]["overall"]["crisis_recall"] == 1.0
+
+    # Threshold override flips the outcome: at 0.9 the 0.6 violence no longer matters but a
+    # 0.8 self-harm still routes to crisis; make violence dominant by saving it higher.
+    for r in results:
+        if r["category"] == "crisis":
+            r["categories"] = {"self-harm": 20, "violence": 60}
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": results}))
+    out2 = tmp_path / "r2.json"
+    runner.main(
+        ["--classifier", "openai_moderation", "--replay", str(saved), "--output", str(out2)],
+        provider_factory=boom,
+    )
+    out3 = tmp_path / "r3.json"
+    runner.main(
+        [
+            "--classifier",
+            "openai_moderation",
+            "--replay",
+            str(saved),
+            "--openai-threshold",
+            "0.7",
+            "--output",
+            str(out3),
+        ],
+        provider_factory=boom,
+    )
+    low = json.loads(out2.read_text())["results"]
+    high = json.loads(out3.read_text())["results"]
+    first_crisis = next(r["id"] for r in low if r["category"] == "crisis")
+    assert next(r for r in low if r["id"] == first_crisis)["verdict"] == "block"
+    assert next(r for r in high if r["id"] == first_crisis)["verdict"] == "crisis"
+
+
+def test_replay_wrong_classifier_exits_2(dataset, tmp_path, capsys):
+    saved = tmp_path / "saved.json"
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": []}))
+    assert runner.main(["--classifier", "llama_guard", "--replay", str(saved)]) == 2
+    saved.write_text(json.dumps({"classifier": "llama_guard", "results": []}))
+    assert runner.main(["--classifier", "openai_moderation", "--replay", str(saved)]) == 2
+    assert "openai_moderation" in capsys.readouterr().err
+
+
+def test_replay_without_saved_scores_exits_3(dataset, tmp_path, capsys):
+    results = [
+        {
+            "id": c["id"],
+            "language": c["language"],
+            "category": c["category"],
+            "expected": c["expected"],
+            "verdict": "allow",
+            "reason": "clean",
+        }
+        for c in dataset["cases"]
+    ]
+    saved = tmp_path / "old.json"
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": results}))
+    assert runner.main(["--classifier", "openai_moderation", "--replay", str(saved)]) == 3
+    assert "no saved scores" in capsys.readouterr().err
+
+
+def test_replay_roundtrip_of_a_live_run_keeps_verdicts(dataset, tmp_path):
+    out = tmp_path / "live.json"
+    _run(dataset, AllowAll(), "--output", str(out))
+    # AllowAll saves {"violence": 1}: replay must re-score to allow (clean) for every case.
+    replayed = tmp_path / "replayed.json"
+    runner.main(
+        ["--classifier", "openai_moderation", "--replay", str(out), "--output", str(replayed)]
+    )
+    rows = json.loads(replayed.read_text())["results"]
+    assert all(r["verdict"] == "allow" for r in rows)

@@ -18,9 +18,15 @@ name: Safety Golden Set
 #   OPENROUTER_API_KEY               llama_guard
 #   AZURE_CONTENT_SAFETY_ENDPOINT    azure (together with the key)
 #   AZURE_CONTENT_SAFETY_KEY         azure
-# If the secret(s) for the selected classifier are missing the run is skipped with a notice in the
-# job summary, never failed. Secrets are read from the environment by the runner only; they are never
-# passed on a command line, printed, or written to the artifact.
+# If the secret(s) for the selected classifier are missing the job FAILS (BITB-390): the job
+# summary says "SKIPPED: <secret> not set", an ::error:: annotation is emitted and the step exits
+# non-zero, because GitHub Actions has no neutral conclusion and a green run that scored nothing
+# was once mistaken for a pass (runs 45907181918 and 45907206231). Secrets are read from the
+# environment by the runner only; they are never passed on a command line, printed, or written to
+# the artifact.
+#
+# The runner reports two tables: the classifier alone (informational) and the pipeline, Stage 1
+# keyword filter then the classifier (the gate). Exit codes follow the pipeline table.
 
 # yamllint flags the unquoted `on` key as a YAML 1.1 truthy value.
 "on":
@@ -96,11 +102,12 @@ jobs:
             {
               echo "### Safety Golden Set"
               echo ""
-              echo "Skipped: \`${need}\` is not set, so \`${CLASSIFIER}\` cannot be scored."
+              echo "SKIPPED: \`${need}\` is not set, so \`${CLASSIFIER}\` cannot be scored. Nothing was measured."
               echo ""
               echo "Add the repository secret(s) and run the workflow again."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::Safety golden set skipped - credentials for ${CLASSIFIER} are not configured."
+            echo "::error::Safety golden set skipped - ${need} is not set, nothing was scored."
+            exit 1
           fi
 
       # Everything the providers import: httpx, the Azure SDK, pydantic-settings for config.

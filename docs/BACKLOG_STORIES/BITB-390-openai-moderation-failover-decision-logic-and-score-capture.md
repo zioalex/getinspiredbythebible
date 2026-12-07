@@ -1,11 +1,12 @@
 ---
 id: BITB-390
-status: todo
+status: in-review
 priority: P1
 kind: nfr
 milestone: R1
 size: M
 created: 2026-12-07
+prs: [1391]
 follow_ups: [BITB-391]
 depends_on: [BITB-322]
 ---
@@ -94,16 +95,31 @@ can be checked without paying for another live run.
 
 ## Acceptance criteria
 
-- [ ] Unit tests for FR1-FR3: crisis-with-violence-wording routes to crisis; directed threat with
+- [x] Unit tests for FR1-FR3: crisis-with-violence-wording routes to crisis; directed threat with
       incidental self-harm wording still blocks; `self-harm` alone (no intent) routes to crisis;
       `self-harm/instructions` still blocks; existing `openai_moderation` tests stay green.
-- [ ] Runner tests: results JSON contains category scores (FR4); `--replay` reproduces a saved
+- [x] Runner tests: results JSON contains category scores (FR4); `--replay` reproduces a saved
       run's verdicts with no network and honours threshold overrides (FR5); pipeline table counts a
       Stage 1 keyword block as a block (FR6); missing credentials do not produce a green job (FR7).
 - [ ] `make backlog-check`, backend lint/type/test suites green; `make safety-golden-set
       CLASSIFIER=openai_moderation --dry-run`-style path still works.
 - [ ] Owner step: re-run *Safety Golden Set* for `openai_moderation`; record both tables here and
       on BITB-288; the saved artifact feeds BITB-391.
+
+## Implementation
+
+Files changed: `api/providers/openai_moderation.py`, `scripts/run_safety_golden_set.py`,
+`.github/workflows/safety-golden-set.yml`, `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md`, tests in
+`api/tests/test_openai_moderation.py`, `api/tests/test_safety_golden_set.py` and
+`api/tests/test_safety_golden_set_workflow.py`.
+
+Final decision order (`signal` = max(self-harm, self-harm/intent), first match wins):
+instructions >= t block; dominant self-harm (signal > 0.1, >= violence, >= harassment/threatening,
+hate/sexual categories < t) crisis; violence block; harassment/threatening block; hate block;
+sexual block; residual signal > 0.1 crisis; else clean.
+
+Runner: saves `categories`, reports classifier-alone and pipeline tables (pipeline gates),
+`--replay` and `--openai-threshold`. Workflow: missing credentials now fail the job.
 
 ## Out of scope
 

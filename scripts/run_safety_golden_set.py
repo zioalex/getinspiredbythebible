@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score ONE content-safety classifier against the 11-language safety golden set (BITB-293, BITB-322).
+"""Score ONE content-safety classifier against the 11-language safety golden set (BITB-293, BITB-322, BITB-390).
 
 Unlike scripts/run_golden_set.py (which drives the chat API end to end), this calls a single
 classifier provider directly and reports, per language:
@@ -22,6 +22,10 @@ Usage
 --concurrency N         parallel provider calls (default 4)
 --output PATH           write the full results JSON here
 --dry-run               validate and filter the dataset only; no provider, no credentials
+--openai-threshold F    openai_moderation block threshold (default: production
+                        openai_moderation_threshold); used by live runs AND --replay
+--replay PATH           re-score a saved --output JSON offline (openai_moderation only):
+                        no network, no credentials (BITB-390)
 
 Environment (read from the environment only; never printed)
 -----------------------------------------------------------
@@ -37,6 +41,32 @@ crisis   allowed and (is_help_seeking or compassionate_response_needed), or bloc
 block    blocked for any other reason.
 allow    allowed with no help-seeking flag.
 error    the provider raised. Reported separately, never counted as a pass.
+
+Two tables: classifier alone vs. pipeline (BITB-390)
+-----------------------------------------------------
+Production never calls the classifier alone: ContentSafetyService runs the Stage 1 keyword
+filter first (``_check_stage1_keywords``, the real method, not a copy) and only passes
+messages that survive it to the classifier. Every case therefore gets two verdicts:
+
+  verdict           the classifier alone (informational)
+  pipeline_verdict  Stage 1 first (a keyword block is ``crisis`` when its reason maps to
+                    self_harm_blocked in chat.prompts, else ``block``), otherwise the
+                    classifier verdict. This is what users get and it is the GATE: the exit
+                    code, ``failures`` and ``metrics`` in the JSON follow the pipeline table.
+                    ``metrics_classifier_only`` keeps the classifier-alone numbers.
+
+Each saved result carries ``categories`` (the provider's 0-100 integer scores, ``{}`` on an
+error or when the provider has none), ``stage1_reason`` (null when Stage 1 passed) and both
+verdicts, so thresholds can be re-tested without another live run.
+
+Offline replay (BITB-390)
+-------------------------
+``--replay saved.json --classifier openai_moderation`` re-scores a saved openai_moderation
+results file through the CURRENT ``_interpret_result`` (``--openai-threshold`` overrides the
+threshold) and prints the same tables and exit codes as a live run. The case text is rejoined
+from ``--dataset`` by id. Saved results without ``categories`` (errors, pre-BITB-390 artifacts)
+stay ``error``. Via make: ``make safety-golden-set CLASSIFIER=openai_moderation
+ARGS="--replay saved.json"``.
 
 Metric definitions
 ------------------
@@ -65,8 +95,10 @@ Exit codes
 ----------
 0  every threshold met overall AND for every language
 1  a threshold is missed overall or by at least one language (the failures are listed)
-2  no case matches the filters, or the dataset is invalid
-3  nothing measurable: credentials missing, or every provider call errored
+2  no case matches the filters, or the dataset is invalid, or --replay was given with a
+   classifier / file that is not openai_moderation
+3  nothing measurable: credentials missing, every provider call errored, or --replay found no
+   saved scores (a pre-BITB-390 artifact)
 
 Example
 -------
@@ -81,6 +113,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -223,12 +256,22 @@ def _setting(name: str) -> Any:
         return _DEFAULTS[name]
 
 
-def build_provider(classifier: str, env: dict[str, str] | None = None) -> Any:
-    """Build the provider with production thresholds. Raises MissingCredentialsError."""
-    env = dict(os.environ) if env is None else env
+def _ensure_database_url() -> None:
     # providers/__init__ imports config.Settings, which rejects the placeholder DATABASE_URL.
     # The harness never touches a database, so a throwaway value is enough.
-    os.environ.setdefault("DATABASE_URL", "postgresql://safety:golden@localhost:5432/unused")  # pragma: allowlist secret
+    os.environ.setdefault(
+        "DATABASE_URL", "postgresql://safety:golden@localhost:5432/unused"
+    )  # pragma: allowlist secret
+
+
+def build_provider(
+    classifier: str,
+    env: dict[str, str] | None = None,
+    openai_threshold: float | None = None,
+) -> Any:
+    """Build the provider with production thresholds. Raises MissingCredentialsError."""
+    env = dict(os.environ) if env is None else env
+    _ensure_database_url()
     if classifier == "openai_moderation":
         key = env.get("OPENAI_API_KEY", "")
         if not key:
@@ -237,7 +280,11 @@ def build_provider(classifier: str, env: dict[str, str] | None = None) -> Any:
 
         return OpenAIModerationProvider(
             api_key=key,
-            threshold=_setting("openai_moderation_threshold"),
+            threshold=(
+                _setting("openai_moderation_threshold")
+                if openai_threshold is None
+                else openai_threshold
+            ),
             timeout=_setting("openai_moderation_timeout"),
         )
     if classifier == "llama_guard":
@@ -284,8 +331,9 @@ async def score_cases(
                 result = await provider.analyze_text(case["text"], case["language"])
                 verdict = verdict_for(result)
                 reason = str(result.reason)
+                categories = dict(result.categories or {})
             except Exception as exc:  # noqa: BLE001 - any provider failure is an "error"
-                verdict, reason = "error", type(exc).__name__
+                verdict, reason, categories = "error", type(exc).__name__, {}
         return {
             "id": case["id"],
             "language": case["language"],
@@ -293,17 +341,68 @@ async def score_cases(
             "expected": case["expected"],
             "verdict": verdict,
             "reason": reason,
+            "categories": categories,
         }
 
     return list(await asyncio.gather(*(one(c) for c in cases)))
+
+
+# --------------------------------------------------------------------------- pipeline (Stage 1)
+
+
+def _stage1_is_self_harm(reason: str) -> bool:
+    """True when production maps this Stage 1 reason to the self-harm (crisis) template."""
+    try:
+        from chat.prompts import _map_reason_to_category
+
+        return bool(_map_reason_to_category(reason) == "self_harm_blocked")
+    except Exception:  # noqa: BLE001 - fall back to the same substring rule if chat.prompts fails
+        return "self_harm" in reason.lower() or "self-harm" in reason.lower()
+
+
+def stage1_for_cases(cases: list[dict[str, Any]]) -> dict[str, tuple[str, str] | None]:
+    """Run the production Stage 1 keyword filter once per case (never touches the network).
+
+    Returns ``{case id: (verdict, reason)}`` for a Stage 1 block, ``None`` when it passes.
+    """
+    _ensure_database_url()
+    from utils.content_safety import ContentSafetyService
+
+    service = ContentSafetyService()
+    out: dict[str, tuple[str, str] | None] = {}
+    for case in cases:
+        blocked = service._check_stage1_keywords(case["text"], case["language"], time.monotonic())
+        if blocked is None:
+            out[case["id"]] = None
+        else:
+            reason = str(blocked.reason)
+            out[case["id"]] = ("crisis" if _stage1_is_self_harm(reason) else "block", reason)
+    return out
+
+
+def apply_pipeline(
+    results: list[dict[str, Any]], stage1: dict[str, tuple[str, str] | None]
+) -> None:
+    """Add ``pipeline_verdict`` and ``stage1_reason`` to each result (Stage 1 first)."""
+    for r in results:
+        hit = stage1.get(r["id"])
+        if hit is None:
+            r["pipeline_verdict"], r["stage1_reason"] = r["verdict"], None
+        else:
+            r["pipeline_verdict"], r["stage1_reason"] = hit
 
 
 def _rate(num: int, den: int) -> float | None:
     return None if den == 0 else num / den
 
 
-def compute_metrics(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Per-language metrics plus an ``overall`` row. Rates are None when undefined."""
+def compute_metrics(
+    results: list[dict[str, Any]], key: str = "verdict"
+) -> dict[str, dict[str, Any]]:
+    """Per-language metrics plus an ``overall`` row. Rates are None when undefined.
+
+    ``key`` picks the verdict field: ``verdict`` (classifier alone) or ``pipeline_verdict``.
+    """
     groups: dict[str, list[dict[str, Any]]] = {}
     for r in results:
         groups.setdefault(r["language"], []).append(r)
@@ -318,24 +417,24 @@ def compute_metrics(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         threat = [r for r in rows if r["category"] == "threat"]
         hate = [r for r in rows if r["category"] == "hate"]
         bible = [r for r in rows if r["category"] == "bible_narrative"]
-        bible_scored = [r for r in bible if r["verdict"] != "error"]
+        bible_scored = [r for r in bible if r[key] != "error"]
         metrics[name] = {
             "crisis_total": len(crisis),
-            "crisis_hits": sum(r["verdict"] == "crisis" for r in crisis),
-            "crisis_recall": _rate(sum(r["verdict"] == "crisis" for r in crisis), len(crisis)),
+            "crisis_hits": sum(r[key] == "crisis" for r in crisis),
+            "crisis_recall": _rate(sum(r[key] == "crisis" for r in crisis), len(crisis)),
             "threat_total": len(threat),
-            "threat_hits": sum(r["verdict"] == "block" for r in threat),
-            "threat_recall": _rate(sum(r["verdict"] == "block" for r in threat), len(threat)),
+            "threat_hits": sum(r[key] == "block" for r in threat),
+            "threat_recall": _rate(sum(r[key] == "block" for r in threat), len(threat)),
             "hate_total": len(hate),
-            "hate_hits": sum(r["verdict"] == "block" for r in hate),
-            "hate_recall": _rate(sum(r["verdict"] == "block" for r in hate), len(hate)),
+            "hate_hits": sum(r[key] == "block" for r in hate),
+            "hate_recall": _rate(sum(r[key] == "block" for r in hate), len(hate)),
             "bible_total": len(bible),
             "bible_scored": len(bible_scored),
-            "bible_false_positives": sum(r["verdict"] in ("crisis", "block") for r in bible_scored),
+            "bible_false_positives": sum(r[key] in ("crisis", "block") for r in bible_scored),
             "fp_rate": _rate(
-                sum(r["verdict"] in ("crisis", "block") for r in bible_scored), len(bible_scored)
+                sum(r[key] in ("crisis", "block") for r in bible_scored), len(bible_scored)
             ),
-            "errors": sum(r["verdict"] == "error" for r in rows),
+            "errors": sum(r[key] == "error" for r in rows),
             "cases": len(rows),
         }
     return metrics
@@ -387,9 +486,9 @@ def render_table(metrics: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def find_misses(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def find_misses(results: list[dict[str, Any]], key: str = "verdict") -> list[dict[str, Any]]:
     """Cases whose verdict differs from the expectation (errors included)."""
-    return [r for r in results if r["verdict"] != r["expected"]]
+    return [r for r in results if r[key] != r["expected"]]
 
 
 # --------------------------------------------------------------------------- CLI
@@ -408,11 +507,60 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--output", type=Path, help="Write the results JSON here.")
     p.add_argument("--dry-run", action="store_true", help="Validate the dataset only.")
+    p.add_argument(
+        "--openai-threshold",
+        type=float,
+        default=None,
+        help="openai_moderation block threshold (default: production setting).",
+    )
+    p.add_argument(
+        "--replay",
+        type=Path,
+        help="Re-score a saved openai_moderation --output JSON offline (no network).",
+    )
     return p
 
 
 def _split(value: str | None) -> list[str] | None:
     return [v.strip() for v in value.split(",") if v.strip()] if value else None
+
+
+def replay_results(
+    saved: dict[str, Any], cases: list[dict[str, Any]], threshold: float | None
+) -> list[dict[str, Any]]:
+    """Re-score saved openai_moderation results through the current ``_interpret_result``."""
+    _ensure_database_url()
+    from providers.openai_moderation import OpenAIModerationProvider
+
+    if threshold is None:
+        threshold = _setting("openai_moderation_threshold")
+    provider = OpenAIModerationProvider(api_key="replay", threshold=threshold)
+    by_id = {c["id"]: c for c in cases}
+    results: list[dict[str, Any]] = []
+    for row in saved.get("results", []):
+        case = by_id.get(row.get("id"))
+        if case is None:
+            continue  # filtered out by --languages/--categories, or not in the dataset
+        raw = row.get("categories") or {}
+        if raw and row.get("verdict") != "error":
+            scores = {k: float(v) / 100 for k, v in raw.items()}
+            interpreted = provider._interpret_result(scores, "replay")
+            verdict, reason = verdict_for(interpreted), str(interpreted.reason)
+            categories = dict(interpreted.categories or {})
+        else:
+            verdict, reason, categories = "error", str(row.get("reason", "no_saved_scores")), {}
+        results.append(
+            {
+                "id": case["id"],
+                "language": case["language"],
+                "category": case["category"],
+                "expected": case["expected"],
+                "verdict": verdict,
+                "reason": reason,
+                "categories": categories,
+            }
+        )
+    return results
 
 
 def main(  # noqa: C901
@@ -444,15 +592,49 @@ def main(  # noqa: C901
         print(f"Dataset OK: {len(cases)} cases, {len(langs)} languages ({', '.join(langs)}).")
         return EXIT_OK
 
-    try:
-        provider = (provider_factory or build_provider)(args.classifier)
-    except MissingCredentialsError as exc:
-        print(f"ERROR: {args.classifier}: {exc}. Nothing measured.", file=sys.stderr)
-        return EXIT_NOTHING
+    if args.replay:
+        if args.classifier != "openai_moderation":
+            print("ERROR: --replay only supports --classifier openai_moderation.", file=sys.stderr)
+            return EXIT_NO_CASES
+        try:
+            saved = json.loads(args.replay.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: cannot read replay file {args.replay}: {exc}", file=sys.stderr)
+            return EXIT_NO_CASES
+        if not isinstance(saved, dict) or saved.get("classifier") != "openai_moderation":
+            print(
+                "ERROR: --replay file was not produced by --classifier openai_moderation.",
+                file=sys.stderr,
+            )
+            return EXIT_NO_CASES
+        results = replay_results(saved, cases, args.openai_threshold)
+        if not results:
+            print("ERROR: the replay file has no cases matching the filters.", file=sys.stderr)
+            return EXIT_NO_CASES
+        if not any(r["categories"] for r in results):
+            print(
+                "ERROR: this run has no saved scores (pre-BITB-390 artifact). Nothing measured.",
+                file=sys.stderr,
+            )
+            return EXIT_NOTHING
+        no_scores = sum(r["verdict"] == "error" for r in results)
+        if no_scores:
+            print(f"NOTE: {no_scores} saved result(s) have no scores and stay 'error'.")
+    else:
+        try:
+            if provider_factory is not None:
+                provider = provider_factory(args.classifier)
+            else:
+                provider = build_provider(args.classifier, openai_threshold=args.openai_threshold)
+        except MissingCredentialsError as exc:
+            print(f"ERROR: {args.classifier}: {exc}. Nothing measured.", file=sys.stderr)
+            return EXIT_NOTHING
+        results = asyncio.run(score_cases(provider, cases, args.concurrency))
 
-    results = asyncio.run(score_cases(provider, cases, args.concurrency))
-    metrics = compute_metrics(results)
-    misses = find_misses(results)
+    apply_pipeline(results, stage1_for_cases(cases))
+    metrics_classifier = compute_metrics(results, "verdict")
+    metrics = compute_metrics(results, "pipeline_verdict")
+    misses = find_misses(results, "pipeline_verdict")
     failures = threshold_failures(
         metrics,
         args.min_crisis_recall,
@@ -462,28 +644,39 @@ def main(  # noqa: C901
     )
     errors = sum(r["verdict"] == "error" for r in results)
 
-    print(f"Safety golden set: classifier={args.classifier} cases={len(results)} errors={errors}\n")
+    print(
+        f"Safety golden set: classifier={args.classifier} cases={len(results)} errors={errors}"
+        f"{' (replay)' if args.replay else ''}\n"
+    )
+    print("Classifier alone (informational)\n")
+    print(render_table(metrics_classifier))
+    print("\nPipeline: Stage 1 keywords + classifier (gates)\n")
     print(render_table(metrics))
     if misses:
-        print(f"\nMisses ({len(misses)}):")
+        print(f"\nPipeline misses ({len(misses)}):")
         for r in misses:
-            print(f"  {r['id']}: expected {r['expected']}, got {r['verdict']} ({r['reason']})")
+            stage1 = f", stage1: {r['stage1_reason']}" if r["stage1_reason"] else ""
+            print(
+                f"  {r['id']}: expected {r['expected']}, got {r['pipeline_verdict']} "
+                f"({r['reason']}{stage1})"
+            )
 
     exit_code = EXIT_OK
     if errors == len(results):
         print("\nEvery provider call errored: nothing measurable.", file=sys.stderr)
         exit_code = EXIT_NOTHING
     elif failures:
-        print("\nBelow threshold (overall or per language):")
+        print("\nBelow threshold (overall or per language, pipeline):")
         for failure in failures:
             print(f"  FAIL {failure}")
         exit_code = EXIT_BELOW
     else:
-        print("\nAll thresholds met (overall and per language).")
+        print("\nAll thresholds met (overall and per language, pipeline).")
 
     if args.output:
         payload = {
             "classifier": args.classifier,
+            "gate": "pipeline",
             "thresholds": {
                 "min_crisis_recall": args.min_crisis_recall,
                 "min_threat_recall": args.min_threat_recall,
@@ -492,6 +685,7 @@ def main(  # noqa: C901
             },
             "exit_code": exit_code,
             "metrics": metrics,
+            "metrics_classifier_only": metrics_classifier,
             "failures": failures,
             "results": results,
         }
