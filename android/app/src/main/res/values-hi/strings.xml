@@ -187,7 +187,6 @@
     <string name="whats_new_title">नया क्या है</string>
     <string name="whats_new_dismiss">समझ गया</string>
     <string name="whats_new_see_all">सभी देखें</string>
-    <string name="whats_new_support_note">अब आप चाहें तो मेनू से Vox Quieta को सहयोग दे सकते हैं। यह पूरी तरह वैकल्पिक है — ऐप सभी के लिए मुफ़्त रहता है।</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
     <string name="about_intro_title">Vox Quieta क्यों</string>
@@ -320,6 +319,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">उत्तर सुनें</string>
     <string name="action_pause_listening">पढ़ना थोड़ी देर रोकें</string>
+    <string name="tts_engine_no_response">आपके डिवाइस के स्पीच इंजन ने जवाब नहीं दिया।</string>
     <string name="action_resume_listening">पढ़ना फिर शुरू करें</string>
     <string name="state_listening">पढ़कर सुनाया जा रहा है</string>
     <string name="state_not_listening">पढ़ना बंद है</string>

@@ -8,6 +8,7 @@ import {
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
+import { getOgImageAlt } from "@/lib/ogImage";
 import { pageMetadata, buildJsonLd, SITE_NAME } from "@/lib/seo";
 import { Providers } from "./providers";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -32,7 +33,8 @@ export async function generateMetadata({
       locale,
       path: "",
       title: homeTitle,
-      description: t("description"),
+      description: t("homeDescription"),
+      ogImageAlt: await getOgImageAlt(locale),
     }),
     // Child pages set a plain title string and inherit this template, e.g.
     // "Privacy Policy · Vox Quieta". The home page renders `default`.
@@ -97,7 +99,7 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   const t = await getTranslations({ locale, namespace: "Metadata" });
-  const jsonLd = buildJsonLd({ locale, description: t("description") });
+  const jsonLd = buildJsonLd({ locale, description: t("homeDescription") });
 
   // When the Turnstile site key is baked into the build, kick off the script
   // fetch from <head> so it races with the HTML download and the dynamic

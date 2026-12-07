@@ -34,6 +34,8 @@ make docker-down        # stop
 First-run behavior:
 
 - Ollama pulls its models (`mistral:7b`, `mxbai-embed-large`) — 5–10 min.
+  The API container leaves `LLM_MODEL` empty unless you set it (so `LLM_PROVIDER=claude`
+  keeps its own default model) and gets `mistral:7b` for Ollama via `OLLAMA_LLM_MODEL` (BITB-311).
 - The `db-init` one-shot container runs `alembic upgrade head` and loads the
   KJV Bible and embeddings (`docker compose logs -f db-init` to follow). It
   exits and skips itself on subsequent starts. Schema comes only from
@@ -194,3 +196,17 @@ cd frontend && npm run dev
   `GET /health/ready`, full diagnostics `GET /health` (localhost only).
 - **Sanity checks** — `make functional-test` (main stack) or
   `make functional-test-dev` (dev stack).
+
+## Share (Open Graph) images
+
+Link-preview images are static PNGs, one per locale, at `frontend/public/og/<locale>.png`
+(1200x630), referenced by `pageMetadata` as `og:image` / `twitter:image` (BITB-299). They are
+pre-rendered with real Chromium because `next/og` cannot shape Arabic or Devanagari.
+
+- Regenerate: `cd frontend && npm ci && npx playwright install chromium && npm run og:generate`.
+  If you already have a Chromium and do not want Playwright's, point at it instead: `OG_CHROMIUM_PATH=/path/to/chrome npm run og:generate`.
+- When: whenever `Metadata.title` / `Metadata.description` change in any
+  `frontend/messages/<locale>.json`. `src/test/og-images.test.ts` compares the hashes in
+  `public/og/manifest.json` and fails with "run `npm run og:generate`" when they are stale.
+- Fonts come from the `@fontsource/noto-sans*` devDependencies (SIL OFL; licences ship in the
+  packages), not from system fonts, so output is reproducible.

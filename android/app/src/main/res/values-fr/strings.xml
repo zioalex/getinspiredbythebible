@@ -187,7 +187,6 @@
     <string name="whats_new_title">Nouveautés</string>
     <string name="whats_new_dismiss">J\'ai compris</string>
     <string name="whats_new_see_all">Tout voir</string>
-    <string name="whats_new_support_note">Vous pouvez désormais soutenir Vox Quieta depuis le menu, si vous le souhaitez. C\'est entièrement facultatif — l\'application reste gratuite pour tous.</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
     <string name="about_intro_title">Pourquoi Vox Quieta</string>
@@ -321,6 +320,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Écouter la réponse</string>
     <string name="action_pause_listening">Mettre la lecture en pause</string>
+    <string name="tts_engine_no_response">Le moteur de synthèse vocale de votre appareil n\'a pas répondu.</string>
     <string name="action_resume_listening">Reprendre la lecture</string>
     <string name="state_listening">Lecture en cours</string>
     <string name="state_not_listening">Lecture arrêtée</string>

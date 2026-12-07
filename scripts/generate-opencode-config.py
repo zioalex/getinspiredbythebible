@@ -12,7 +12,9 @@ file's output.
 
 import json
 import pathlib
+import subprocess
 import sys
+import os
 
 import yaml
 
@@ -42,13 +44,17 @@ SCHEMA = "https://opencode.ai/config.json"
 #   - Skeptics (4 agents):
 #     primary — `openrouter/deepseek/deepseek-v3.2-exp` (paid), tier 1 —
 #     ultra-free, tier 2 — `openrouter/z-ai/glm-5.3` (paid).
-#   - Mechanical (2 agents, free by design per BITB-236):
-#     primary — ultra-free, tier 1 —
-#     `openrouter/nvidia/nemotron-3.5-lightning:free` (de-duplicated: the
-#     ultra model IS the primary), tier 2 — `openrouter/z-ai/glm-5.3` (paid).
+#   - Mechanical (2 agents, free by design per BITB-236): primary — the
+#     local llama.cpp server `llama-cpp/gemma-4-26b` (BITB-365: mechanical
+#     lanes burn free-tier quota on low-value work; the local server is
+#     zero-cost, rate-limit-free, and private), tier 1 —
+#     `openrouter/nvidia/nemotron-3.5-lightning:free` (the safety net when
+#     the local server is unreachable), tier 2 — `openrouter/z-ai/glm-5.3`
+#     (paid).
 #   - small_model (title/summary/compaction) — lightning-free: cheap ops
 #     stay free-tier and light.
-#   - tier 2 is ALWAYS paid and always OpenRouter (enforce_openrouter_for_paid).
+#   - tier 2 is ALWAYS paid and always OpenRouter (enforce_openrouter_for_paid
+#     — whose one exemption is the zero-cost self-hosted llama-cpp provider).
 DEFAULT_MODEL = "openrouter/z-ai/glm-5.3"
 DEFAULT_SMALL_MODEL = "openrouter/nvidia/nemotron-3.5-lightning:free"
 # Live-catalog-verified IDs (glm/deepseek via `opencode models` 2026-10-24;
@@ -155,6 +161,95 @@ PLUGIN = [
     "file:///workspace/repo/.opencode/plugin/task-reliability.ts",
 ]
 
+# BITB-363: the privately-hosted llama.cpp server as an OPT-IN provider —
+# selected explicitly via `--model llama-cpp/gemma-4-26b` or a per-agent
+# `model:` frontmatter. It is never the global default and never a fallback
+# hop: the fallback graph stays OpenRouter-only (enforce_openrouter_for_paid
+# plus the BITB-279 free-tier tier-1 invariant), and this provider is
+# self-hosted and free. The egress path is opened by the supplemental netpol
+# `agent-egress-llama` (BITB-362). V1 config shape, validated live on
+# opencode 1.18.31 against the pod's working config: singular top-level
+# "provider", "api": "openai-compatible". The baseURL host is committed here
+# by design — the generator is the reproducible source for the generated
+# opencode.json — and follows the same single-home rule as the netpol
+# manifest: the address is not to be copy-pasted anywhere else.
+LLAMA_CPP_BASE_URL = os.environ.get(
+    "LLAMA_CPP_BASE_URL", "http://192.168.178.150:8080/v1"
+)
+
+# Session compaction configuration
+SESSION_COMPACTION = {
+    "enabled": True,
+    "percentage": 0.5,
+    "min_threshold": 8000,
+    "recent_turns_to_keep": 15,
+    "context_overrides": {
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": 128000,
+        "openrouter/deepseek/deepseek-v3.2-exp": 200000,
+    },
+}
+
+COMPACTION_AGENT_PROMPT = """You are a session compaction specialist. Given conversation history and token budget, produce compacted version preserving: system prompt + agent instructions (always), last 15 user/assistant turns, key decisions/file paths/code changes, subagent results (objective→outcome→findings), tool outputs (summary + reference ID). Output JSON: {"compacted_history": [...], "summary": "...", "dropped_tokens": N}"""
+
+
+def resolve_context_windows(config: dict) -> dict[str, int]:
+    """Resolve context windows for all configured models.
+
+    Returns mapping of model_id -> context_window.
+    """
+    # Start with static overrides from config
+    context_windows = dict(SESSION_COMPACTION["context_overrides"])
+
+    # Add provider-defined limits
+    provider = config.get("provider", {})
+    for provider_name, provider_config in provider.items():
+        models = provider_config.get("models", {})
+        for model_name, model_config in models.items():
+            limit = model_config.get("limit", {})
+            context = limit.get("context")
+            if context:
+                model_id = f"{provider_name}/{model_name}"
+                context_windows[model_id] = context
+
+    # Query llama.cpp for local models
+    llama_cpp_config = provider.get("llama-cpp", {})
+    base_url = llama_cpp_config.get("options", {}).get("baseURL", LLAMA_CPP_BASE_URL)
+    if base_url:
+        # Try to get dynamic context from llama.cpp
+        try:
+            script_path = pathlib.Path(__file__).parent / "get_llama_context.py"
+            if script_path.exists():
+                env = os.environ.copy()
+                env["LLAMA_CPP_BASE_URL"] = base_url
+                result = subprocess.run(
+                    [sys.executable, str(script_path), "--base-url", base_url],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    env=env,
+                )
+                if result.returncode == 0:
+                    dynamic = json.loads(result.stdout)
+                    for model_id, ctx in dynamic.items():
+                        full_id = f"llama-cpp/{model_id}"
+                        context_windows[full_id] = ctx
+        except Exception as e:
+            print(f"Warning: Failed to query llama.cpp context: {e}", file=sys.stderr)
+
+    return context_windows
+
+
+def calculate_compaction_thresholds(context_windows: dict[str, int]) -> dict[str, int]:
+    """Calculate compaction threshold per model."""
+    percentage = SESSION_COMPACTION["percentage"]
+    min_threshold = SESSION_COMPACTION["min_threshold"]
+    thresholds = {}
+    for model_id, window in context_windows.items():
+        threshold = max(int(window * percentage), min_threshold)
+        thresholds[model_id] = threshold
+    return thresholds
+
+
 PROVIDER = {
     "opencode": {
         "options": {
@@ -163,7 +258,63 @@ PROVIDER = {
             "chunkTimeout": 120000,
             "setCacheKey": True,
         }
-    }
+    },
+    # BITB-286 (2026-11-27 OpenRouter degradation): every paid/openrouter/*
+    # model ran on opencode's defaults because only the "opencode" provider
+    # had explicit options. Verified against the opencode 1.18.31 binary
+    # (/tools/opencode): `V.chunkTimeout ?? 300000`, `V.headerTimeout ??
+    # 300000` — the "timeout" knob applies ONLY when set (AbortSignal.timeout
+    # is pushed only when V.timeout is defined, so there is NO overall cap by
+    # default). Observed failure profile (Nov 27 runtime log, 81/82 stream
+    # errors same-day): 24× "SSE read timed out" (mid-stream stalls during
+    # long reasoning phases) and 10× "ProviderHeaderTimeoutError: headers
+    # timed out after 300000ms" (first-byte delay hitting the 5-min default).
+    # Knob mapping:
+    #   - headerTimeout 180000 (3 min): healthy requests return headers in
+    #     seconds; a genuinely dead first byte now aborts ~2 min sooner than
+    #     the 300000 default, so the fallback chain engages that much faster.
+    #   - chunkTimeout 300000 (5 min): pins the default max silence between
+    #     SSE chunks — long silent reasoning phases survive; the value is
+    #     explicit so a future default change cannot silently reintroduce
+    #     the mid-stream kills.
+    #   - timeout 1800000 (30 min): adds the missing overall cap for big
+    #     turns without the 5-min header window misfiring on them.
+    # Interplay with the task-reliability plugin (STREAM_IDLE_SECONDS=180):
+    # the plugin only watches tracked CHILD sessions, so the raised
+    # chunkTimeout protects the parent/orchestrator session; child streams
+    # keep the tighter 180s watchdog as their effective idle bound (see
+    # .opencode/plugin/task-reliability.ts).
+    "openrouter": {
+        "options": {
+            "timeout": 1800000,  # 30 min overall request cap (big turns)
+            "headerTimeout": 180000,  # 3 min first-byte wait
+            "chunkTimeout": 300000,  # 5 min max silence between SSE chunks
+        }
+    },
+    "llama-cpp": {
+        "api": "openai-compatible",
+        "name": "llama.cpp Server",
+        "options": {
+            "baseURL": LLAMA_CPP_BASE_URL,
+            # Not a secret: the LAN llama.cpp server ignores auth; "dummy"
+            # only satisfies opencode's non-empty-key requirement (mirrored
+            # from the live-validated workspace config, BITB-363).
+            "apiKey": "dummy",  # pragma: allowlist secret
+            "timeout": False,
+            "headerTimeout": False,
+            "chunkTimeout": False,
+        },
+        "models": {
+            "gemma-4-26b": {
+                "id": "unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_M",
+                "name": "Gemma 4 26B (Q4_K_M)",
+                "limit": {
+                    "context": 32768,
+                    "output": 8192,
+                },
+            }
+        },
+    },
 }
 
 
@@ -242,7 +393,7 @@ def parse_agent_md(path: pathlib.Path):
 
 
 def enforce_openrouter_for_paid(config: dict) -> None:
-    """Fail generation if a paid model is not served via OpenRouter.
+    """Fail generation if a billable model is not served via OpenRouter.
 
     Convention: free-tier models (":free" / "-free" suffix) may live on any
     provider; anything billable must be "openrouter/..." — the only provider
@@ -250,7 +401,14 @@ def enforce_openrouter_for_paid(config: dict) -> None:
     from silently re-attaching a paid primary elsewhere (cf. the retired
     github-copilot/claude-opus-5 primary, which died with exhausted
     subscription credits and returned empty responses).
+
+    One exemption (BITB-365): the self-hosted llama.cpp provider
+    ("llama-cpp") serves models on local hardware at ZERO cost — a
+    non-":free" id there is not billable, so the two mechanical lanes may
+    run it as their per-agent primary. The exemption is provider-narrow:
+    any other non-openrouter, non-free model still fails generation loudly.
     """
+    zero_cost_providers = {"llama-cpp"}
     violations = []
     checked = {
         "<global>/model": config["model"],
@@ -263,7 +421,11 @@ def enforce_openrouter_for_paid(config: dict) -> None:
             checked[f"{name}/fallback_models[{i}]"] = fb
     for where, model_id in checked.items():
         provider, _, model = model_id.partition("/")
-        if not (model.endswith(":free") or model.endswith("-free")) and provider != "openrouter":
+        if (
+            not (model.endswith(":free") or model.endswith("-free"))
+            and provider != "openrouter"
+            and provider not in zero_cost_providers
+        ):
             violations.append(f"{where}={model_id}")
     if violations:
         raise SystemExit("Paid models must use the openrouter provider: " + ", ".join(violations))
@@ -287,17 +449,31 @@ def main():
         for name, spec in BUILTIN_AGENTS.items()
     }
 
+    # Resolve context windows and compaction thresholds
+    provider_config = PROVIDER
+    context_windows = resolve_context_windows({"provider": provider_config})
+    compaction_thresholds = calculate_compaction_thresholds(context_windows)
+
+    # Inject compaction threshold into compaction agent
+    if "compaction" in builtins:
+        builtins["compaction"]["compaction_threshold"] = compaction_thresholds
+
     config = {
         "$schema": SCHEMA,
         "model": DEFAULT_MODEL,
         "small_model": DEFAULT_SMALL_MODEL,
         "plugin": PLUGIN,
         "provider": PROVIDER,
+        "session": SESSION_COMPACTION,
         "agent": {
             **builtins,
             **agents,
         },
     }
+    # Update compaction agent prompt if it exists in builtins
+    if "compaction" in config["agent"]:
+        config["agent"]["compaction"]["prompt"] = COMPACTION_AGENT_PROMPT
+
     enforce_openrouter_for_paid(config)
     json.dump(config, sys.stdout, indent=2)
     sys.stdout.write("\n")

@@ -187,7 +187,6 @@
     <string name="whats_new_title">更新内容</string>
     <string name="whats_new_dismiss">知道了</string>
     <string name="whats_new_see_all">查看全部</string>
-    <string name="whats_new_support_note">现在你可以通过菜单支持 Vox Quieta，完全自愿。应用对所有人始终免费。</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
     <string name="about_intro_title">为什么会有 Vox Quieta</string>
@@ -319,6 +318,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">朗读回答</string>
     <string name="action_pause_listening">暂停朗读</string>
+    <string name="tts_engine_no_response">设备的语音引擎没有响应。</string>
     <string name="action_resume_listening">继续朗读</string>
     <string name="state_listening">正在朗读</string>
     <string name="state_not_listening">未在朗读</string>

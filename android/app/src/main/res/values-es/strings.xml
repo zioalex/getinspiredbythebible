@@ -187,7 +187,6 @@
     <string name="whats_new_title">Novedades</string>
     <string name="whats_new_dismiss">Entendido</string>
     <string name="whats_new_see_all">Ver todo</string>
-    <string name="whats_new_support_note">Ahora puedes apoyar a Vox Quieta desde el menú, si lo deseas. Es totalmente opcional — la app sigue siendo gratis para todos.</string>
 
     <!-- About intro bottom sheet (BITB-082) -->
     <string name="about_intro_title">Por qué Vox Quieta</string>
@@ -321,6 +320,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Escuchar la respuesta</string>
     <string name="action_pause_listening">Pausar la lectura</string>
+    <string name="tts_engine_no_response">El motor de voz de tu dispositivo no respondió.</string>
     <string name="action_resume_listening">Reanudar la lectura</string>
     <string name="state_listening">Leyendo en voz alta</string>
     <string name="state_not_listening">Sin leer en voz alta</string>

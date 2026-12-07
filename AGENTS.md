@@ -109,6 +109,40 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   hand-copied branch names.** The 2026-11-07 hang was triggered by a brief
   naming the wrong branch (PR 1241's for PR 1248's), sending the child after
   a lint violation that did not exist there until it asked.
+- **Builder briefs never poll CI to green (BITB-369).** A brief that tells a
+  builder to "poll until green" parks a paid session in sleep loops —
+  observed 2026-11-26: 14 bounded status reads over ~7 idle minutes on the
+  netpol PR. The contract: ONE status read after push to confirm CI
+  started, then return. CI watching is the orchestrator's job (single
+  bounded reads) or, if delegated at all, a free-tier lane's
+  (i18n-qa / verse-parity-keeper). A red check found at that single read
+  goes back to the builder as a fix brief with the job name and a
+  ≤20-line excerpt.
+- **Dispatch briefs never carry raw host addresses (BITB-369).** The
+  redaction middleware that masks addresses in agent tool output also
+  rejects tool calls whose arguments carry address-shaped literals: a
+  brief containing a bare endpoint URL or an address-shaped regex dies
+  with "Request blocked by content filter", on dispatch AND on resume
+  (the poisoned brief text stays in the child's context). Real addresses
+  move ONLY by shell expansion from an on-disk file (jq/cut out of the
+  committed manifest or the workspace config) into a placeholder in
+  authored files — never as literal text in a brief, tool argument,
+  commit message, PR body, or prose. Observed both ways 2026-11-26: the
+  literal-carrying brief was blocked twice; the placeholder-plus-extraction
+  briefs shipped three PRs.
+- **A content-filter dispatch failure ≠ no work done — audit the worktree
+  before re-dispatching.** Observed 2026-11-21 (BITB-322): two `fullstack-engineer`
+  dispatches died with `Request blocked by content filter: Content filter
+  redaction would produce invalid tool call arguments` — on every fallback
+  model — yet each had already written most of the implementation uncommitted
+  in the worktree. The filter strikes mid-session (on requests echoing
+  safety-domain fixture text), not on the brief alone, so the parent's terminal
+  error does not mean "nothing happened". The recovery brief must (a) strip
+  safety-domain vocabulary and stay purely mechanical — story files carry the
+  semantics, and file reads pass the filter where brief prose does not — and
+  (b) instruct the child to AUDIT any uncommitted work from prior attempts and
+  salvage the sound parts instead of rebuilding. The recovering dispatch
+  salvaged ~90% of a "failed" dispatch's work this way (BITB-357).
 - **A run is not complete while a dispatched token lacks a terminal outcome**
   (result delivered / recovered via `task_id` / confirmed dead). See the
   orchestrator agent definition (`.opencode/agents/orchestrator.md`) for the
@@ -381,6 +415,11 @@ Format commands: `make format` (auto-fix Python + frontend)
 | `integration-tests` | Docker Compose: health check, scripture search, chat, streaming, frontend |
 | `security-check` | Python + npm dependency vulnerability scans |
 
+### Azure CLI lint (`az-lint.yml`, BITB-374)
+
+`az` commands are linted against the real Azure CLI (`make az-lint`, `az-lint.yml`, BITB-374): check
+every new az command with it before proposing it. Path-filtered; no Azure login or secrets.
+
 ### Android CI (`android-ci.yml`)
 
 | Job | What it does |
@@ -437,24 +476,31 @@ Deploys to Azure on push to `main`.
   - `docs: add BITB-025 backlog item`
 - **Branch naming:** `feature/description`, `fix/description`, or `claude/description`
 
-### Choosing the right type: `feat` vs `chore`
+### Choosing the right type: `feat` vs `chore`, and the story's `kind`
 
-> **If a user can see or feel the change → `feat:`**
-> **If only the codebase or pipeline changes → `chore:`/`ci:`/`build:`**
+Two labels describe every change, and they answer different questions:
 
+- **The story's `kind`** (front matter, BITB-368): what the change means for the product —
+  `feature`, `nfr`, `fix`, `chore` or `spike`. It decides whether the change appears in the
+  product release notes. Definitions and examples: `docs/backlog/LEGEND.md`.
+- **The commit type** (PR title): how the change lands — it drives the semver bump and the
+  CHANGELOG section.
+
+They must agree. `.github/workflows/pr-kind.yml` (BITB-366) fails a PR whose type does not fit
+its stories' kind, and labels every PR `kind/<kind>`:
+
+| Story `kind` | Allowed PR types | Example |
+|--------------|------------------|---------|
+| `feature` | `feat:` | `feat(android): enable follow-up chips (BITB-278)` |
+| `nfr` | `feat:`, `fix:`, `perf:` | `fix(api): rate-limit search and church endpoints (BITB-298)` |
+| `fix` | `fix:` | `fix(web,android): start a new chat when the language changes (BITB-331)` |
+| `chore` | `chore:`, `ci:`, `build:`, `docs:`, `test:`, `refactor:`, `style:` | `ci(opencode): pre-merge live-config gate (BITB-280)` |
+| `spike` | `chore:`, `docs:` | `docs: decision record for intent routing (BITB-259)` |
+
+**Agent, opencode/kubeopencode, CI and test tooling is `chore`, never `fix:`/`feat:`**, even
+when it fixes a real bug in the tooling: `fix:` puts it in the release notes users read (v1.60.0
+listed five opencode fixes). Conversely, a change a user can see or feel is never `chore:` —
 `chore:` is hidden in the changelog (`"hidden": true` in `release-please-config.json`).
-Using it for user-visible work causes those changes to be silently absent from the
-release notes. When in doubt, prefer `feat:`.
-
-| Change | Correct type |
-|--------|-------------|
-| New icon, splash screen, or graphics | `feat:` |
-| New screen or UI component | `feat:` |
-| Copy/text change visible to the user | `feat:` |
-| Bug the user could observe | `fix:` |
-| Internal refactor with no user impact | `chore:` |
-| CI workflow or tooling change | `ci:` |
-| Dependency bump | `build:` |
 
 ### Conventional Commits enforcement
 
@@ -527,6 +573,9 @@ The `.gitignore` entry keeps it out of `git status` and, critically, out of
 
 **Always clean up** worktrees with `git worktree remove` after pushing, to
 avoid stale entries accumulating in `.git/worktrees/`.
+When worktrees have piled up anyway, `make clean-worktrees` (BITB-377) lists each one with a
+safe-to-delete verdict, including the PR check this squash-merge repo needs; see
+`docs/CONTRIBUTING.md` -> *Cleaning up stale git worktrees*.
 
 ### Backlog Hygiene
 
@@ -539,9 +588,11 @@ avoid stale entries accumulating in `.git/worktrees/`.
 - **Story files are the single source of truth (BITB-313).** Every story file in
   `docs/BACKLOG_STORIES/` (and the older ones in `docs/DONE/`) starts with a YAML front-matter
   block: `id`, `status` (`todo | in-progress | in-review | blocked | done | cancelled`),
-  `priority` (`P0..P3 | icebox`), `size` (`XS..XL`), optional `rank`, `created`, `prs`,
+  `priority` (`P0..P3 | icebox`), `kind` (`feature | nfr | fix | chore | spike`), optional
+  `milestone` (`R1`, `R2`, ...), `size` (`XS..XL`), optional `rank`, `created`, `prs`,
   `follow_ups`, `depends_on`, `supersedes` — one key per line, fixed order, schema in
-  `docs/backlog/LEGEND.md`. The title is the single `# BITB-NNN: Title` heading.
+  `docs/backlog/LEGEND.md`. **Every new story gets a `kind`** (BITB-368): it decides whether
+  the change reaches the product release notes, independently of the commit type. The title is the single `# BITB-NNN: Title` heading.
   `docs/BACKLOG.md` is a ~50-line stub that **feature PRs never edit** (the `backlog-stub-guard`
   CI job fails any PR that touches it); there is no hand-written index and no hand-written changelog.
 - **Find stories with `make backlog`, never by reading a big file.** `make backlog ARGS="list"`
@@ -556,6 +607,12 @@ avoid stale entries accumulating in `.git/worktrees/`.
   story). Nothing else to update. Open the PR immediately (it is the id claim, see below).
 - **When completing a story:** edit its front matter only: `status: done` and `prs: [N]`. The
   file stays where it is; no index entry to update, no file to move.
+- **The PR that completes a story sets `status: done` in that same PR** (BITB-175). A story left
+  `in-review` after its PR merged looks open to the Release Gate and holds back its milestone's
+  release. A partial fix keeps the story open and says so in the PR description.
+- **A product release ships user notes:** before its Release PR merges, `release-notes/<version>/`
+  holds the plain-language What's New in all 11 languages (`release-notes/README.md`,
+  `docs/RELEASE_PROCESS.md` "Writing the user What's New").
 - **File follow-up stories when the PR is opened, not when it merges.** Before you open (or
   materially update) a story's PR, go through the story, the diff and the PR description: known
   gaps (xfails, pinned limitations), open questions, deferred decisions, "watch this" notes,
@@ -612,6 +669,15 @@ avoid stale entries accumulating in `.git/worktrees/`.
   open PR.
 
 ### Branch & PR Hygiene
+
+**One outcome per PR.** A PR implements stories of a single `kind` and a single release
+`milestone`; `pr-kind.yml` fails a PR that mixes them. Split the work instead.
+
+**WIP limit: at most 8 open product PRs** (labelled `kind/feature`, `kind/nfr` or `kind/fix`,
+drafts excluded; owner, 2026-11-26, to be revisited). Before opening another product PR, check
+the count (`gh pr list --state open --label kind/fix` etc.); above the limit, finish, merge or
+close one first. `chore`/`spike` PRs do not count. `pr-kind.yml` posts a one-time warning
+comment when the limit is exceeded; the number lives in `scripts/pr_kind.py` (`WIP_LIMIT`).
 
 **Never push to a branch that has a closed or merged PR.** If the PR for
 a branch has been closed or merged, that branch is done. Create a new
@@ -769,3 +835,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
 8. **Android string validation** - CI checks that all strings in `values/strings.xml` exist in every locale directory
 9. **Never push to closed/merged PR branches** - Always create a fresh branch from `main` for new work
 10. **`chore:` hides from changelog** - Asset, graphic, and UI changes that users can see must use `feat:`, not `chore:`. Using `chore:` for user-visible work causes the change to be silently dropped from release notes by release-please (see Git Conventions → Choosing the right type)
+11. **Check every `az` command against the real CLI** - A wrong flag only fails when the
+    command finally runs (BITB-372: `az acr show-usage --registry` failed in production, the
+    flag is `--name`). Run `make az-lint` (needs `pip install azure-cli`) before proposing or
+    reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
+    `docs/CONTRIBUTING.md` -> *Azure CLI command lint*

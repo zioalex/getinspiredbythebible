@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Users, CheckCircle2, Smartphone, ArrowLeft } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { getOgImageAlt } from "@/lib/ogImage";
 import { pageMetadata } from "@/lib/seo";
 import {
   TESTER_GROUP_URL,
@@ -22,12 +23,17 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Tester" });
 
-  return pageMetadata({
-    locale,
-    path: "/tester",
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-  });
+  return {
+    ...pageMetadata({
+      locale,
+      path: "/tester",
+      title: t("metaTitle"),
+      description: t("metaDescription"),
+      ogImageAlt: await getOgImageAlt(locale),
+    }),
+    // The beta funnel is reachable by URL but must not be indexed.
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function TesterPage({
@@ -95,7 +101,7 @@ export default async function TesterPage({
                 </div>
                 <div>
                   <p className="font-medium text-gray-800">
-                    <span className="text-primary-500 mr-2">{index + 1}.</span>
+                    <span className="text-primary-500 me-2">{index + 1}.</span>
                     {step.title}
                   </p>
                   <p className="text-sm text-gray-500 mt-1 leading-relaxed">

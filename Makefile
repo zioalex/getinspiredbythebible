@@ -1,16 +1,16 @@
 # Every target except the two env-file rules (.env.local, .env.dev) is phony: none of them
 # produces a file of its own name, so a stray file called `test` or `lint` must never make
 # them silently "up to date". scripts/test_make_targets.py (make test-makefile) enforces this.
-.PHONY: backlog backlog-changelog backlog-check help venv install-hooks setup-dev lint format type-check security install-deps \
+.PHONY: backlog backlog-changelog backlog-check az-lint clean-worktrees release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
 	test-backend test-frontend test check-all pre-commit alembic-roundtrip db-upgrade \
 	android-test android-test-compose android-build android-build-prod android-lint android-clean \
 	android-security-check \
 	test-functional test-functional-local test-e2e test-e2e-local \
-	follow-up-eval follow-up-checklist golden-test golden-live \
+	follow-up-eval follow-up-checklist golden-test golden-live safety-golden-set \
 	gen-opencode-config verify-opencode-config sync-opencode-configmap sync-opencode-workspace test-opencode-plugin \
 	test-opencode-config-live test-opencode-config-live-selftest \
 	parity-export parity-check parity-registry-check \
-	test-kubeopencode-netpol verify-kubeopencode-netpol test-cluster-triage collect-k8s-diagnostics \
+	test-kubeopencode-netpol verify-kubeopencode-netpol verify-llama-egress test-cluster-triage collect-k8s-diagnostics \
 	test-dns-watchdog deploy-dns-watchdog lint-kubeopencode-dev-image build-kubeopencode-dev-image \
 	validate-env validate-env-strict export-blocked-samples export-feedback \
 	clean clean-all fix-permissions update-baseline \
@@ -209,6 +209,15 @@ backlog-changelog: ## Changelog derived from git history (BITB-313): make backlo
 backlog-check: ## Validate every story file's front matter (BITB-313)
 	@$(SCRIPT_PYTHON) scripts/backlog.py check
 
+az-lint: ## Lint every az command against the real Azure CLI (BITB-374); needs az on PATH, ARGS="--skip-missing-extensions" to skip extension commands
+	@$(SCRIPT_PYTHON) scripts/check_az_commands.py $(ARGS)
+
+clean-worktrees: ## List stale git worktrees and whether each is safe to delete (BITB-377); dry run unless ARGS="--apply"
+	@$(SCRIPT_PYTHON) scripts/clean_worktrees.py $(ARGS)
+
+release-notes: ## Product release notes for a milestone (BITB-367): make release-notes ARGS="--milestone R1"
+	@$(SCRIPT_PYTHON) scripts/release_notes.py notes $(or $(ARGS),--milestone R1)
+
 test-makefile: ## Audit the Makefile itself: unit tests + doc freshness (no docker/cloud/network)
 	@$(SCRIPT_PYTHON) -m unittest scripts.test_make_targets scripts.test_az_logs -v
 	@$(SCRIPT_PYTHON) scripts/audit_make_targets.py --check
@@ -349,6 +358,14 @@ golden-live: install-deps ## Run the interpretation golden cases against a runni
 	@$(PYTHON) scripts/run_golden_set.py --base-url "$${BASE_URL:-http://localhost:8000}" --category "$${CATEGORY:-interpretation}" $(ARGS)
 	@echo "$(GREEN)✓ Live golden set run complete$(NC)"
 
+# BITB-322: no default CLASSIFIER on purpose -- a bare `make safety-golden-set` must never fire a
+# paid classifier API. Use `ARGS="--dry-run"` for the free offline dataset check. Live scoring of the
+# 11-language set is owner-run via the Safety Golden Set workflow (workflow_dispatch, never on PRs).
+safety-golden-set: install-deps ## Score ONE moderation classifier on the 11-language safety golden set (BITB-322; PAID API, owner-run). Usage: make safety-golden-set CLASSIFIER=openai_moderation|llama_guard|azure [ARGS="--dry-run|--languages ko,hi|..."]
+	@test -n "$(CLASSIFIER)" || { echo "ERROR: CLASSIFIER is required (openai_moderation | llama_guard | azure), e.g. make safety-golden-set CLASSIFIER=openai_moderation ARGS=--dry-run"; exit 2; }
+	@echo "$(BLUE)Safety golden set against $(CLASSIFIER) (single classifier, live)...$(NC)"
+	@$(PYTHON) scripts/run_safety_golden_set.py --classifier "$(CLASSIFIER)" $(ARGS)
+
 check-all: lint type-check security test validate-env ## Run all checks (pre-push validation)
 	@echo "$(GREEN)✓ All checks passed!$(NC)"
 
@@ -457,6 +474,10 @@ test-kubeopencode-netpol: ## Static checks on the strict-tier NetworkPolicies (n
 verify-kubeopencode-netpol: ## Verify strict-tier NetworkPolicies against the LIVE cluster (BITB-152)
 	@echo "$(BLUE)Verifying KubeOpenCode strict-tier NetworkPolicies...$(NC)"
 	@bash scripts/verify-kubeopencode-netpol.sh
+
+verify-llama-egress: ## Live check: agent pods reach the llama.cpp provider via agent-egress-llama (BITB-362; pre-merge runbook in k8s/kubeopencode/README.md)
+	@echo "$(BLUE)Verifying the llama.cpp egress allow (agent tier)...$(NC)"
+	@bash scripts/verify-kubeopencode-netpol.sh --llama-only
 
 test-cluster-triage: ## Static checks on the cluster triage tooling (no cluster needed)
 	@$(SCRIPT_PYTHON) -m pytest scripts/test_cluster_triage.py -q

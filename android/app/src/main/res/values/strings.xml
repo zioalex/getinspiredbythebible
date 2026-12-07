@@ -180,7 +180,6 @@
     <string name="whats_new_title">What\'s New</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_see_all">See all</string>
-    <string name="whats_new_support_note">You can now support Vox Quieta from the menu, if you\'d like. It\'s entirely optional — the app stays free for everyone.</string>
 
     <!-- About intro bottom sheet (BITB-082) — condensed from the web About.intro* copy -->
     <string name="about_intro_title">Why Vox Quieta</string>
@@ -329,6 +328,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Listen to this answer</string>
     <string name="action_pause_listening">Pause reading</string>
+    <string name="tts_engine_no_response">Your device\'s speech engine didn\'t respond.</string>
     <string name="action_resume_listening">Resume reading</string>
     <string name="state_listening">Reading aloud</string>
     <string name="state_not_listening">Not reading aloud</string>

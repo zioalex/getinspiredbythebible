@@ -13,6 +13,7 @@ Most workflows are path-filtered so they only run when relevant files change:
 | `commitlint.yml`     | every PR (lints commit messages)                                                  |
 | `story-id-check.yml` | `docs/BACKLOG_STORIES/**`, `scripts/check_story_ids.py`, the workflow file        |
 | `parity-ci.yml`      | `api/**`, `docs/parity/**`, `scripts/export_openapi.py` + its test, the workflow file |
+| `az-lint.yml`        | `.github/workflows/**`, `.github/actions/**`, `scripts/**`, `deployment/**/*.sh`, `deployment/**/*.tf`, `.python-version`, `Makefile`, `api/**/*.py` |
 
 A PR that changes **only** files under `docs/` (e.g. a backlog story) will skip
 `android-ci.yml`, `azure-deploy.yml`, and `test_update.yml`. Only `pre-commit.yml`,
@@ -23,16 +24,102 @@ export-script tests and the warn-only breaking-change report via the official
 
 ### Scheduled workflows (BITB-304)
 
-Two workflows run on a schedule (and by hand via *Run workflow*), never on pull requests:
+Three workflows run on a schedule (and by hand via *Run workflow*), never on pull requests:
 
 | Workflow                        | Schedule                         | What it does |
 | ------------------------------- | -------------------------------- | ------------ |
 | `model-existence-probe.yml`     | Mondays 06:17 UTC                | Runs `scripts/check_configured_models.py`: every model ID configured in `api/config.py`, `api/providers/llama_guard.py`, `api/providers/claude.py` and `deployment/variables.tf` must exist in OpenRouter's public `/api/v1/models` list; the Claude default is checked against Anthropic's `/v1/models` only when the optional `ANTHROPIC_API_KEY` secret is set (otherwise reported as skipped). No completion calls. Exit 1 = ID missing (a model was retired: fix the config), exit 2 = network/HTTP error (re-run). |
 | `dependency-majors-report.yml`  | 1 Jan/Apr/Jul/Oct, 07:23 UTC     | Runs `scripts/report_dependency_majors.py`: writes a table of direct dependencies in `api/requirements.txt` and `frontend/package.json` whose latest major is ahead to the job summary. Report only, never fails on "behind", no GitHub Issue: file follow-up stories from it. Dependabot keeps ignoring majors. |
+| `acr-purge.yml`                 | Sundays 03:23 UTC                | BITB-372: `acr purge` via `az acr run` on `bible-backend` / `bible-frontend`: every tag newer than 14 days is kept, and of the older tags only the newest 10 per repo are kept (`--ago 14d --keep 10`); the rest and untagged manifests are deleted. The tags of the images running in the backend/frontend Container Apps are locked first (so purge skips them) and unlocked in an `if: always()` step; the job fails if it cannot read the deployed images. Manual runs have a `dry_run` input (default true); scheduled runs delete. Needs the `ARM_*` and `TELEGRAM_*` secrets; the deploy SPN (Contributor) already has the required ACR Tasks/metadata permissions. Side effect: `skip_build` rollbacks can only target tags newer than 14 days plus ~10 older ones. |
 
-Run either locally: `python3 scripts/check_configured_models.py` (set `ANTHROPIC_API_KEY` to include
+Run the first two locally: `python3 scripts/check_configured_models.py` (set `ANTHROPIC_API_KEY` to include
 the Claude check) or `python3 scripts/report_dependency_majors.py`. Their tests are
 `scripts/test_check_configured_models.py` and `scripts/test_report_dependency_majors.py`.
+
+### Azure CLI command lint (BITB-374)
+
+`az-lint.yml` checks every `az ...` command in the repo against the real Azure CLI, so a wrong flag
+fails the PR instead of failing in production (BITB-372's `az acr show-usage --registry` was the
+trigger). `scripts/check_az_commands.py` reads the `run:` scripts of the workflows and composite
+actions, `scripts/**/*.sh`, `deployment/**/*.sh`, Terraform `local-exec` `command` strings and heredocs in
+`deployment/**/*.tf` (`${...}` read as variables), the `Makefile` recipes and `["az", ...]` argv lists in
+`scripts/**/*.py` and `api/**/*.py` (including the list passed to a module-local wrapper such as
+`_az([...])` whose body is `["az", *args]`; a call with no literal command path is listed as a notice), then asks `az <command> --help` whether the command and each flag
+exists. It needs no Azure login and no secrets. `az` inside `echo`, comments, heredocs and other prose
+is ignored, and so is the content of `az acr run --cmd "..."`.
+
+```bash
+pip install azure-cli==2.93.0      # the version pinned in az-lint.yml (AZ_CLI_VERSION)
+make az-lint                       # lint everything (exit 0 clean, 1 findings, 2 no az binary)
+make az-lint ARGS="--list"         # print every extracted invocation, no az needed
+make az-lint ARGS="--skip-missing-extensions"   # local run without the extensions installed
+python3 scripts/check_az_commands.py .github/workflows/acr-purge.yml   # one file
+python3 -m pytest scripts/test_check_az_commands.py -q                  # the linter's own tests
+```
+
+The pre-push hook `az-lint` runs the same check when `az` is on your PATH and prints a skip notice
+otherwise; CI always runs it.
+
+- **Add an extension.** If a command lives in an Azure CLI extension (with dynamic install off the CLI
+  reports it as "misspelled", so the linter names the extension itself), add `name==version` to
+  `scripts/az-extensions.txt` (versions: `src/index.json` in `Azure/azure-cli-extensions`) and, for a
+  new extension command group, a prefix to `KNOWN_EXTENSION_PREFIXES` in the script. CI runs
+  `az extension add` for each line. The CLI version is pinned once, in `az-lint.yml`.
+- **Allowlist a finding.** Add `path:pattern  # reason` to `scripts/az-lint-allowlist.txt`: `path` is the
+  repo-relative file, `pattern` a substring of the normalised command (`az acr show-usage --registry`).
+  A reason is mandatory, and an entry that matches no finding fails the run as stale, so delete the
+  entry when the command is fixed. Prefer fixing the command; allowlist only what cannot be fixed in the
+  same PR, and file a story.
+- **Wrapper functions** (`retry az ...`, `xargs az ...`, `bash -c "az ..."`) are not in command position
+  and are not linted: call `az` directly where you can.
+
+### Cleaning up stale git worktrees (BITB-377)
+
+Agent sessions leave a full checkout behind per task (`.claude/worktrees`, `$WORKSPACE_DIR/worktrees`).
+`scripts/clean_worktrees.py` classifies every linked worktree and removes only the ones where nothing
+can be lost. It needs only `git`; install and authenticate `gh` (`gh auth login`) for the PR check,
+without it merged-PR worktrees are reported as `REVIEW` instead of `REMOVE`.
+
+```bash
+make clean-worktrees                                        # dry run: table + verdict per worktree
+make clean-worktrees ARGS="--under .claude/worktrees"       # only worktrees below one directory
+make clean-worktrees ARGS="--apply"                         # remove REMOVE, prune PRUNE (asks first)
+make clean-worktrees ARGS="--apply --review"                # ...then ask y/N/q for each REVIEW worktree
+make clean-worktrees ARGS="--apply --include-keep"            # ...and for each KEEP worktree too (guarded, see below)
+make clean-worktrees ARGS="--apply --yes --delete-branches" # unattended, also drop the local branches
+python3 -m pytest scripts/test_clean_worktrees.py -q        # the tool's own tests (real temp git repos)
+```
+
+| Verdict | Meaning | `--apply` |
+| ------- | ------- | --------- |
+| `KEEP` | main/current checkout, locked, uncommitted or untracked files, rebase/merge in progress, commits on no remote, open PR | never touched unless `--apply --include-keep` (typed branch name when work would be lost; main/current/locked never offered) |
+| `REMOVE` | HEAD is already in `origin/main`, or its PR is merged **and** the PR's head commit is exactly this HEAD | `git worktree remove` (no `--force`) |
+| `PRUNE` | the directory is already gone, only git's entry is left | `git worktree prune` |
+| `REVIEW` | clean and pushed, but not provably finished: no PR, PR closed unmerged, merged PR with later commits, `gh` unavailable | left alone unless `--apply --review` (asks for each one); `--include-closed` opts the closed-PR case into `REMOVE` |
+
+`--apply --review` walks the `REVIEW` worktrees one at a time, showing the branch, the reason and the newest
+commits beyond `origin/main`, and asks `[y/N/q]` for each (`q` stops). It always needs a terminal, and
+`--yes` does not skip these prompts: every removal of a `REVIEW` worktree is an explicit `y`. Only the
+local checkout goes; the pushed branch stays on the remote, and `--delete-branches` uses the safe
+`git branch -d` for them.
+
+`--apply --include-keep` does the same for `KEEP` worktrees (uncommitted files, commits on no remote, open
+PR, rebase in progress), because you sometimes do want to throw such a checkout away. Each one first
+prints what would be lost: the uncommitted/untracked paths that die with the directory, the commits that
+exist on no remote, any operation in progress. Where files or an operation would be lost, a plain `y` is
+not accepted: you must type the branch name (the directory name for a detached HEAD) and only then
+`git worktree remove --force` runs. A clean worktree with only unpushed commits or an open PR takes `y`,
+and its commits stay on the local branch (`--delete-branches` uses `-d`, which refuses an unmerged
+branch). The main checkout, the directory you are in and locked worktrees (`git worktree unlock` first)
+are never offered. Ctrl-C or a closed stdin stops the walk without removing anything.
+
+The PR check is what makes squash-merged branches (this repo's merge style) removable: the squashed
+commit on `main` is not an ancestor of the branch, so `git branch --merged` would call them unmerged.
+Matching the PR's head commit to the worktree's HEAD keeps a branch name that was reused after a
+merge, with new commits, out of `REMOVE`. The tool fetches first (`git fetch origin --prune`) and
+aborts if that fails, because stale remote refs can make unpushed work look pushed; `--no-fetch`
+overrides. Remote branches are never deleted, and `--delete-branches` uses `git branch -D` only for
+work that is provably in the base branch or a merged PR, otherwise `-d`.
 
 ### Python version (BITB-304)
 

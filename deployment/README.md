@@ -8,10 +8,10 @@ Deploy the **Vox Quieta** application on Azure using Container Apps with scale-t
 | Service | Actual Configuration |
 |---------|---------------------|
 | PostgreSQL Flexible | `Standard_B2s` (2 vCore, 4 GB), 64 GB storage (auto-grow ratchet; Terraform declares 32 GB — see BITB-150) |
-| Container Registry | Basic |
+| Container Registry | Basic (weekly `acr-purge.yml` keeps storage under the included 10 GB, BITB-372) |
 | Container Apps | Consumption, `min_replicas = 1` on both (always-on; scale-to-zero NOT in use — cold starts on a chat UI) |
 | Log Analytics | PerGB2018, 30-day retention |
-| Monitoring | App Insights (workspace-based), 2 availability web tests, 32 alert rules |
+| Monitoring | App Insights (workspace-based), 1 CORS-preflight web test (1 location, every 15 min), ~28 alert rules |
 
 Actual spend is measured and tracked by the Phase 0 cost-evidence tooling
 (`scripts/collect_cost_evidence.py`, weekly via `.github/workflows/cost-evidence-weekly.yml`).
@@ -20,6 +20,26 @@ removed — see `docs/BACKLOG_STORIES/BITB-150-azure-cost-analysis-monitoring-an
 and its follow-up stories (BITB-223…234) for the evidence-based analysis and the
 accepted optimization levers. `monthly_budget` in `terraform.tfvars` is set from
 the measured run rate, not from this README.
+
+### November 2026 meter breakdown (BITB-372)
+
+Cost Management export for `bible-app-rg`, 1-26 Nov 2026: 96.72 CHF (~$116), about $134/month projected
+against the $50 budget. Projected to 30 days:
+
+| Line | ~USD/month | Status |
+|------|-----------:|--------|
+| Postgres B2s compute + 64 GB storage | 57 | Unchanged; DB track BITB-228 -> 230 -> 229 -> 231 |
+| App Insights Standard Web Test Execution | 29 | Phase 1: one preflight test, 1 location, every 15 min (~$0.05/day) |
+| Log-search alert rules | 15 | Phase 1: all but `rate_limiter_fail_closed` / `backend_asgi_exceptions` evaluate every 15 min instead of 5 |
+| Container Apps | 16 | Unchanged |
+| Container Registry | 9 | Phase 1: weekly `.github/workflows/acr-purge.yml` (keep every tag newer than 14 days plus the 10 newest older tags per repo, drop the rest and untagged manifests; deployed tags are locked during the run) |
+| Log Analytics ingestion | 6.5 | Postgres log volume handled by BITB-233 |
+
+Phase 1 removes about $40/month, so the expected run rate is **~$90-95/month**. That does **not** reach $50:
+the remaining gap is the Postgres SKU and storage (BITB-231, gated on BITB-230). Re-export Cost Management
+about 7 days after deploying to confirm. The ACR purge needs the `ARM_*` deploy principal to be Contributor
+(ACR Tasks run + image lock permissions); run it first with `dry_run=true`. Cadence is guarded by
+`api/tests/test_monitoring_alert_cadence.py`.
 
 ## 🏗️ Architecture
 
@@ -634,6 +654,19 @@ backend_cpu    = 1.0    # More CPU for embeddings
 backend_memory = "2Gi"  # More memory for vector operations
 ```
 
+### PostgreSQL server logs (BITB-233)
+
+- **No diagnostic setting:** PostgreSQL server logs are not shipped anywhere
+  (no `azurerm_monitor_diagnostic_setting` for the server), so they stay on the
+  server's local disk and cost nothing in Log Analytics.
+- `log_connections` and `log_checkpoints` are **off** (noise on a pooled,
+  read-dominated app).
+- `log_min_duration_statement` is kept at **100 ms** for slow-query diagnosis.
+- **Warning:** do not add a PostgreSQL diagnostic setting by hand in the portal.
+  That creates Terraform-invisible ingestion that `prod-deploy-drift.yml` does
+  not watch. If query logs are wanted, codify the setting in Terraform with a
+  cost estimate first (see BITB-233 Option B).
+
 ## 🔄 CI/CD with GitHub Actions
 
 ### Terraform Infrastructure Pipeline
@@ -645,6 +678,8 @@ The repository includes a GitHub Actions workflow (`.github/workflows/azure-depl
 | Pull Request | Plan only (shows what would change) |
 | Push to main | Plan + Apply (with approval) |
 | Manual dispatch | Plan, Apply, or Destroy |
+
+Plan, apply and destroy pass `-lock-timeout=10m`, so a run that meets a concurrent run holding the Terraform state lease waits up to 10 minutes instead of failing immediately (BITB-330).
 
 **Configuration in CI/CD:**
 
@@ -895,6 +930,18 @@ step. Optional: unset = content-safety OpenAI Moderation failover disabled. It s
 text to OpenAI's Moderation endpoint, so confirm OpenAI data retention is acceptable first. Setup
 and verification: `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md` -> *Production wiring*.
 
+### Azure AI Content Safety (`enable_azure_content_safety`, BITB-294)
+
+Optional, off by default (`enable_azure_content_safety = false` in `terraform.tfvars`). When true,
+Terraform creates an `azurerm_cognitive_account` (kind `ContentSafety`, SKU `azure_content_safety_sku`
+= `F0` or `S0`, region `azure_content_safety_location` or `location`) and wires
+`AZURE_CONTENT_SAFETY_*` plus `CONTENT_SAFETY_ML_FAILOVER_CHAIN=openai_moderation,azure` into the
+backend. No GitHub secret is needed: `azure-deploy.yml` pre-seeds a placeholder ACA secret named
+`azure-content-safety-key` before apply and sets the real key (from the `azure_content_safety_key` terraform output) after
+apply, in the *Populate out-of-band secrets* step. It sends user message text to Azure, so the privacy
+policy must disclose it first (BITB-353). Keep `content_safety_mode = "ml_only"`: in `hybrid` mode Azure
+screens every message (not just failovers), which would exhaust the F0 quota. Details: `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md`.
+
 ### Verifying Setup
 
 ```bash
@@ -1039,6 +1086,31 @@ View your spending in Azure Portal:
 3. Filter by resource group: `bible-app-rg`
 
 Budget alerts will email you at 80% and 100% of your $50 limit.
+
+### PostgreSQL storage auto-grow guards (BITB-232)
+
+`auto_grow_enabled` stays on, but each auto-grow is a permanent cost step (Azure cannot
+shrink the disk; see BITB-229). Two guards watch it:
+
+- **Pre-grow warning:** `db_storage_pregrow` in `monitoring.tf` (sev3, `storage_percent`
+  >70% averaged over 15 min, same action group as `db_storage`). Tuned above the observed
+  p95 (63.6%). Investigate what is writing before the disk doubles.
+- **Post-grow tripwire:** the `db-storage-size` job in `.github/workflows/prod-deploy-drift.yml`
+  (every 15 min) runs `scripts/monitor/check_db_storage_size.py`, which compares the
+  provisioned `storageSizeGb` of every server in the resource group to
+  `EXPECTED_DB_STORAGE_GB` and pages Telegram on any mismatch (or if it cannot verify).
+  Utilization drops after a grow, so only this check sees the event itself.
+  A grow cannot be undone, so the mismatch persists: expect a re-page about every 30 min
+  (the notify action's repeat cadence) until a PR updates `EXPECTED_DB_STORAGE_GB`. That
+  is deliberate — it forces the baseline to be acknowledged in code. It is not a 3am
+  action: acknowledge it the next morning.
+
+**Expected size is 64 GB, not the declared 32 GB.** `main.tf` declares `storage_mb = 32768`
+(with `ignore_changes`), but the live disk already ratcheted to 64 GB. The workflow's
+`EXPECTED_DB_STORAGE_GB` is therefore `64`; lower it to `32` when BITB-229's dump/restore
+shrinks the disk, and update it after any deliberate resize. Needs the same `ARM_*` and
+`TELEGRAM_*` secrets as the other drift jobs. Test-fire via Actions -> Prod Deploy Drift
+-> `force_alert=true`.
 
 ## 🔗 Resources
 
