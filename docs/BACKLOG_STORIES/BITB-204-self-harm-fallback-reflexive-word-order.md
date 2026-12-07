@@ -1,6 +1,6 @@
 ---
 id: BITB-204
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R1
@@ -19,9 +19,9 @@ clean and the person gets no compassionate path.
 
 ## Acceptance criteria
 
-- [ ] The three phrasings (and close variants) take the compassionate path in the fallback
-- [ ] BITB-186 / BITB-198 benign Bible-study cases stay clean
-- [ ] Parametrized across all 11 UI languages
+- [x] The three phrasings (and close variants) take the compassionate path in the fallback
+- [x] BITB-186 / BITB-198 benign Bible-study cases stay clean
+- [x] Parametrized across all 11 UI languages
 
 ## Spec (2026-11-24)
 

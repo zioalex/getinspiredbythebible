@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.63.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.62.0...v1.63.0) (2026-12-03)
+
+
+### Features
+
+* **infra:** provision Azure Content Safety and wire the azure failover hop, off by default (BITB-294) ([#1323](https://github.com/zioalex/getinspiredbythebible/issues/1323)) ([37b06fb](https://github.com/zioalex/getinspiredbythebible/commit/37b06fb90ae765ee228b734a1ac7a7e22c22e30c))
+* **infra:** warn before Postgres storage auto-grow and page when it fires (BITB-232) ([#1340](https://github.com/zioalex/getinspiredbythebible/issues/1340)) ([076ea24](https://github.com/zioalex/getinspiredbythebible/commit/076ea246ba564f13908f2d4768b424723cd15286))
+* **kubeopencode:** allow agent egress to the llama.cpp server + pre-merge verify target (BITB-362) ([#1342](https://github.com/zioalex/getinspiredbythebible/issues/1342)) ([b4d4be3](https://github.com/zioalex/getinspiredbythebible/commit/b4d4be31b89f603e842a206d58b83088c8e149a0))
+* **opencode:** add session compaction and dynamic context windows (BITB-363) ([#1357](https://github.com/zioalex/getinspiredbythebible/issues/1357)) ([ae1fed1](https://github.com/zioalex/getinspiredbythebible/commit/ae1fed1b220eebda5ba7cd8a31b53d30ce7aebcf))
+* **opencode:** add the llama.cpp server as an opt-in provider (BITB-363) ([#1343](https://github.com/zioalex/getinspiredbythebible/issues/1343)) ([4ec33b2](https://github.com/zioalex/getinspiredbythebible/commit/4ec33b24cff174795fedb0a0a685f00fcfd3aad3))
+* **opencode:** run the mechanical lanes on the local llama.cpp server (BITB-365) ([#1344](https://github.com/zioalex/getinspiredbythebible/issues/1344)) ([4a68536](https://github.com/zioalex/getinspiredbythebible/commit/4a68536e6d39725c774a9d3980c95f332ad0ec2d))
+* **web,android:** show users curated What's New in their language, not the developer changelog (BITB-175) ([#1354](https://github.com/zioalex/getinspiredbythebible/issues/1354)) ([6610a52](https://github.com/zioalex/getinspiredbythebible/commit/6610a52ca4a89142075892f0e3b5323d8edd9c9a))
+
+
+### Bug Fixes
+
+* **android:** stop a reading whose speech engine never starts (BITB-252) ([#1339](https://github.com/zioalex/getinspiredbythebible/issues/1339)) ([13d30c2](https://github.com/zioalex/getinspiredbythebible/commit/13d30c239cf50f06a39eb1a9901e56232d29e741))
+* **api:** catch common suicidal phrasings in the keyword safety fallback (BITB-203, BITB-204) ([#1336](https://github.com/zioalex/getinspiredbythebible/issues/1336)) ([a07e40e](https://github.com/zioalex/getinspiredbythebible/commit/a07e40e5883390c928eef07e28fd308fd411a8fe))
+* **api:** diagnose and tolerate null Llama Guard primary content (BITB-321) ([#1313](https://github.com/zioalex/getinspiredbythebible/issues/1313)) ([86be0da](https://github.com/zioalex/getinspiredbythebible/commit/86be0da675aae950d98128c3a1655a1a1ed62279))
+* **api:** give telemetry endpoints their own IP rate limit (BITB-310) ([#1320](https://github.com/zioalex/getinspiredbythebible/issues/1320)) ([8dc4b1b](https://github.com/zioalex/getinspiredbythebible/commit/8dc4b1b68027fff140de81795c4d21379f082cba))
+* **api:** stop echoing raw exception text from public routes (BITB-317) ([#1321](https://github.com/zioalex/getinspiredbythebible/issues/1321)) ([b92c272](https://github.com/zioalex/getinspiredbythebible/commit/b92c272dd47120d9c1603d630d81b93e9fd459aa))
+* **api:** trim public config, generic upstream errors, bounded metric labels (BITB-307) ([#1297](https://github.com/zioalex/getinspiredbythebible/issues/1297)) ([7caa36f](https://github.com/zioalex/getinspiredbythebible/commit/7caa36ffde979fee151c20d7fdfdb61d337f02ec))
+* **ci:** use --name for az acr show-usage in the ACR purge workflow (BITB-372) ([#1353](https://github.com/zioalex/getinspiredbythebible/issues/1353)) ([43b1e86](https://github.com/zioalex/getinspiredbythebible/commit/43b1e86fa5126efded301796055fcb1ab5c6a849))
+* **frontend:** allowlist picomatch ReDoS advisory with no patched release (BITB-339) ([#1315](https://github.com/zioalex/getinspiredbythebible/issues/1315)) ([2f2b587](https://github.com/zioalex/getinspiredbythebible/commit/2f2b5874d855357974991dfb0df4ec7012644ff7))
+* **frontend:** fix SEO headings, descriptions, noindex, 404 and sitemap dates (BITB-300) ([#1301](https://github.com/zioalex/getinspiredbythebible/issues/1301)) ([4dbb76d](https://github.com/zioalex/getinspiredbythebible/commit/4dbb76d67c067d0d5a62720be42198965e281ee5))
+* **frontend:** pre-rendered share images for all 11 locales (BITB-299) ([#1293](https://github.com/zioalex/getinspiredbythebible/issues/1293)) ([3f1419d](https://github.com/zioalex/getinspiredbythebible/commit/3f1419dcda7aa47286405307b6e6808e9cebf641))
+* **opencode:** codify delegation-hygiene lessons from the llama.cpp arc (BITB-369) ([#1346](https://github.com/zioalex/getinspiredbythebible/issues/1346)) ([e12dd98](https://github.com/zioalex/getinspiredbythebible/commit/e12dd9873b96eccb0d55119b122fbd326e9e85f8))
+* **scripts:** use Azure root CA bundle for export scripts (BITB-338) ([#1314](https://github.com/zioalex/getinspiredbythebible/issues/1314)) ([02572bd](https://github.com/zioalex/getinspiredbythebible/commit/02572bdc8da8a878fb2a445303bc5712f79aaf47))
+
+
+### Performance Improvements
+
+* **infra:** turn off unread PostgreSQL connection and checkpoint logs (BITB-233) ([#1341](https://github.com/zioalex/getinspiredbythebible/issues/1341)) ([8ae7cd2](https://github.com/zioalex/getinspiredbythebible/commit/8ae7cd2a2430c7d011e5ec2445207f8f1e8d3a50))
+
+
+### Documentation
+
+* **backlog:** codify filter-recovery ritual, file CI double-trigger story (BITB-357) ([#1326](https://github.com/zioalex/getinspiredbythebible/issues/1326)) ([5382753](https://github.com/zioalex/getinspiredbythebible/commit/53827537e0d0951ca441a9c13d8a6b02e844613d))
+* **backlog:** record BITB-293 golden set live results and hold the failover rollout ([#1324](https://github.com/zioalex/getinspiredbythebible/issues/1324)) ([57b032c](https://github.com/zioalex/getinspiredbythebible/commit/57b032c42dc620493d12aa94ddae21cb9d7f767f))
+
 ## [1.62.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.61.0...v1.62.0) (2026-11-16)
 
 
