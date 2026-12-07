@@ -372,16 +372,23 @@ Rules: `release-notes/README.md`.
 
 1. **Automatic draft (BITB-378):** when the Release PR's milestone is done, the _Draft user release
    notes_ workflow (`.github/workflows/user-release-notes.yml`) drafts the English from the done
-   `feature`/`fix` stories, has Claude rewrite it in plain words and translate it into the 11
-   languages, checks it with `release_notes.py check`, and opens
+   `feature`/`fix` stories **that shipped in this release** (BITB-388): those with a PR merged after
+   the previous `v*` tag, read from the `(#N)` suffix of the squash-merge subjects and the story's
+   `prs`. A fix that already shipped earlier is never announced again, even if its story was only
+   marked done now, and a release with nothing user-visible gets no draft (no popup; Play says
+   "Bug fixes and improvements."). It has Claude rewrite the draft in plain words and translate it
+   into the 11 languages, checks it with `release_notes.py check`, and opens
    `docs(release): user What's New for vX.Y.Z` from `release-notes--vX.Y.Z`, assigned to the owner.
    It runs once per release, and can be started by hand from the Actions tab (inputs: version,
    milestone), e.g. for a hotfix or after closing a draft you did not like.
+   **Close a story in the PR that ships it** (`status: done`): a shipped story that is still
+   `in-review` is not announced. The script prints a `::notice::` for each one it finds.
+   Replay a draft locally with `python3 scripts/release_notes.py user --release X.Y.Z`.
 2. **Review (owner):** read the English, spot-check at least two translations, edit in the PR if
    needed, and merge it **before** the Release PR. A draft PR means the check still failed; its
    description lists what to fix.
-3. **By hand, if needed:** `python3 scripts/release_notes.py user --milestone R1` prints the English
-   draft; rewrite it, save as `release-notes/<version>/en.md`, translate, run
+3. **By hand, if needed:** `python3 scripts/release_notes.py user --release X.Y.Z` prints the English
+   draft (`--milestone R1` narrows it to one milestone); rewrite it, save as `release-notes/<version>/en.md`, translate, run
    `python3 scripts/release_notes.py check`, and open the PR yourself.
 
 The tag build bakes the notes into the web image and the Android asset (`assets/whats_new.json`)
