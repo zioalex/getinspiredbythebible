@@ -196,6 +196,8 @@ fun ChatScreen(
     // Whether the language picker bottom sheet should be open.
     var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
     // Feature Spotlight tour (BITB-054)
     var showTour by remember { mutableStateOf(false) }
     // One nullable slot per tour step (0 = drawer icon, 1 = translation chip,
@@ -238,6 +240,11 @@ fun ChatScreen(
                 showTour = true
             }
         }
+    }
+
+    // BITB-385: the tour highlights the menu icon with the drawer closed.
+    LaunchedEffect(showTour) {
+        if (showTour && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
     }
 
     // Auto-scroll to bottom when messages change, or when the follow-up chips
@@ -327,13 +334,14 @@ fun ChatScreen(
         )
     }
 
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val conversations by conversationsViewModel.conversations.collectAsState()
     val topBarPolicy = chatTopBarPolicy(
         versesCount = uiState.allVerses.size,
         messagesCount = uiState.messages.size,
     )
 
+    // BITB-385: the tour is a sibling of the drawer so it paints above it.
+    Box(modifier = Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -397,8 +405,8 @@ fun ChatScreen(
                             .onGloballyPositioned { coordinates ->
                                 tourTargetSlots[0] = SpotlightTarget(
                                     bounds = coordinates.boundsInWindow(),
+                                    titleRes = R.string.tour_step_1_title,
                                     captionRes = R.string.tour_step_1_drawer,
-                                    autoOpenDrawer = { scope.launch { drawerState.open() } },
                                 )
                             }
                     ) {
@@ -431,6 +439,7 @@ fun ChatScreen(
                             .onGloballyPositioned { coordinates ->
                                 tourTargetSlots[1] = SpotlightTarget(
                                     bounds = coordinates.boundsInWindow(),
+                                    titleRes = R.string.tour_step_2_title,
                                     captionRes = R.string.tour_step_2_translation,
                                 )
                             }
@@ -447,6 +456,7 @@ fun ChatScreen(
                             .onGloballyPositioned { coordinates ->
                                 tourTargetSlots[2] = SpotlightTarget(
                                     bounds = coordinates.boundsInWindow(),
+                                    titleRes = R.string.tour_step_3_title,
                                     captionRes = R.string.tour_step_3_language,
                                 )
                             }
@@ -722,13 +732,15 @@ fun ChatScreen(
                     .onGloballyPositioned { coordinates ->
                         tourTargetSlots[3] = SpotlightTarget(
                             bounds = coordinates.boundsInWindow(),
+                            titleRes = R.string.tour_step_4_title,
                             captionRes = R.string.tour_step_4_input,
                         )
                     },
             )
         }
     }
-    // Feature Spotlight overlay (BITB-054)
+    } // ModalNavigationDrawer
+    // Feature Spotlight overlay (BITB-054, BITB-385)
     if (showTour) {
         FeatureSpotlight(
             targets = tourTargetSlots.mapNotNull { it },
@@ -736,13 +748,9 @@ fun ChatScreen(
                 context.markTourSeen()
                 showTour = false
             },
-            onStepChange = { step ->
-                // Step 0 (drawer) auto-opens drawer via SpotlightTarget.autoOpenDrawer
-                // Other steps don't need special handling
-            },
         )
     }
-    } // ModalNavigationDrawer
+    } // Box
 }
 
 @Composable

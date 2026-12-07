@@ -1,6 +1,6 @@
 ---
 id: BITB-388
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
@@ -60,7 +60,7 @@ re-announced every time.
       announced for 1.63.0, never for 1.63.1) and prints a notice for BITB-299, BITB-252 and BITB-175,
       which shipped in 1.63.0 but are still `in-review`.
 - [x] `docs/RELEASE_PROCESS.md` ("Writing the user What's New") describes the new selection.
-- [ ] Owner step: run *Draft user release notes* for 1.63.1 once after merge; it must stop with
+- [x] Owner step: run *Draft user release notes* for 1.63.1 once after merge; it must stop with
       "no done feature or fix stories shipped since v1.63.0" and open no PR.
 
 ## Out of scope

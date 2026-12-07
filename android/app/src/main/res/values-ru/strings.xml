@@ -333,6 +333,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Обзор приложения</string>
     <string name="tour_step_indicator">Шаг %1$d из %2$d</string>
+    <string name="tour_step_1_title">Ваше меню</string>
+    <string name="tour_step_2_title">Перевод Библии</string>
+    <string name="tour_step_3_title">Язык</string>
+    <string name="tour_step_4_title">Задайте вопрос</string>
     <string name="tour_step_1_drawer">Здесь находятся ваша история чатов, настройки и новые чаты.</string>
     <string name="tour_step_2_translation">Сменить версию Библии.</string>
     <string name="tour_step_3_language">Сменить язык приложения.</string>

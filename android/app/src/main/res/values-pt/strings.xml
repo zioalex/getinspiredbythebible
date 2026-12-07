@@ -332,6 +332,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Visita guiada da app</string>
     <string name="tour_step_indicator">Passo %1$d de %2$d</string>
+    <string name="tour_step_1_title">O seu menu</string>
+    <string name="tour_step_2_title">Versão da Bíblia</string>
+    <string name="tour_step_3_title">Idioma</string>
+    <string name="tour_step_4_title">Pergunte o que quiser</string>
     <string name="tour_step_1_drawer">O seu histórico de conversas, as definições e as novas conversas estão aqui.</string>
     <string name="tour_step_2_translation">Alternar versões da Bíblia.</string>
     <string name="tour_step_3_language">Alterar o idioma da app.</string>
