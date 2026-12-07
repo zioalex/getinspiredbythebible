@@ -330,7 +330,7 @@
 
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">ऐप टूर</string>
-    <string name="tour_step_indicator">चरण %1$d का %2$d</string>
+    <string name="tour_step_indicator">चरण %1$d / %2$d</string>
     <string name="tour_step_1_title">आपका मेनू</string>
     <string name="tour_step_2_title">बाइबल संस्करण</string>
     <string name="tour_step_3_title">भाषा</string>
