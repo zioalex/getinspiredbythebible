@@ -24,8 +24,9 @@ data class BubblePlacement(
  * Pure placement of a tour bubble next to its [target] (BITB-385).
  *
  * - A target in the top half of the container gets a bubble below it; otherwise above it.
- * - The bubble never overlaps the hole (target grown by [holePadding]); [gap] must leave room
- *   for the arrow.
+ * - The bubble does not overlap the hole (target grown by [holePadding]); [gap] must leave room
+ *   for the arrow. Exception: in a container too short to fit the bubble beside the hole
+ *   (e.g. a landscape phone), staying on screen wins and the bubble may cover the hole.
  * - Horizontally the bubble is clamped inside [margin]; only the arrow slides to stay under the
  *   target, kept [arrowEdgeInset] + [arrowHalfWidth] away from the bubble's side edges.
  * - Vertically the bubble stays between [topInset] + [margin] and the bottom inset + [margin]

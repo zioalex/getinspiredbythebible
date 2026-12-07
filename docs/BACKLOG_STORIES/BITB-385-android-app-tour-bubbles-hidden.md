@@ -47,7 +47,8 @@ Mock-up agreed with the owner before the build:
   centre:
   - target in the top half of the screen → bubble below it, arrow on top;
   - target in the bottom half → bubble above it, arrow on the bottom.
-  - The bubble never overlaps the highlighted hole (hole = target bounds + 8dp padding).
+  - The bubble never overlaps the highlighted hole (hole = target bounds + 8dp padding),
+    except in a container too short to fit it (e.g. landscape), where staying on screen wins.
   - The bubble is clamped horizontally inside the screen with a 16dp margin; only the arrow
     slides to stay under the target (arrow clamped away from the rounded corners).
   - Bubble width: screen width − 32dp, capped at 360dp (tablets).
@@ -83,7 +84,7 @@ Mock-up agreed with the owner before the build:
       clamping, tablet max width, RTL-mirrored target, inset handling).
 - [x] Compose tests cover: bubble shows title + caption, controls inside the bubble, Back
       completes the tour, scrim does not pass taps through.
-- [ ] Android unit, Compose and lint CI jobs green.
+- [x] Android unit, Compose and lint CI jobs green.
 
 ## Out of Scope
 
