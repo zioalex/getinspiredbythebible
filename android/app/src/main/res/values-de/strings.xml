@@ -7,7 +7,7 @@
     <string name="chat_stop_button">Stoppen</string>
     <string name="action_clear_conversation">Gespräch löschen</string>
     <string name="welcome_title">Lass dich täglich von Gottes Wort inspirieren</string>
-    <string name="welcome_subtitle">Bringe deine Lasten zu Gottes Wort. Die Heilige Schrift spricht Trost, Kraft und Hoffnung in jede Lebenslage.</string>
+    <string name="welcome_subtitle">Bringe deine Lasten zu Gottes Wort. Die Heilige Schrift schenkt Trost, Kraft und Hoffnung in jeder Lebenslage.</string>
 
     <!-- Suggested prompts on welcome screen -->
     <string name="prompt_suggestion_1">Ich kämpfe und brauche Gottes Trost</string>
@@ -331,6 +331,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">App-Tour</string>
     <string name="tour_step_indicator">Schritt %1$d von %2$d</string>
+    <string name="tour_step_1_title">Dein Menü</string>
+    <string name="tour_step_2_title">Bibelübersetzung</string>
+    <string name="tour_step_3_title">Sprache</string>
+    <string name="tour_step_4_title">Frag einfach</string>
     <string name="tour_step_1_drawer">Dein Chat-Verlauf, Einstellungen &amp; neue Chats findest du hier.</string>
     <string name="tour_step_2_translation">Bibelversion wechseln.</string>
     <string name="tour_step_3_language">App-Sprache ändern.</string>

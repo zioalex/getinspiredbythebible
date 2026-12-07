@@ -123,6 +123,15 @@ updates:
       - "docker"
     commit-message:
       prefix: "build(deps-docker)"
+    # BITB-386: lingua-language-detector has no Python 3.15 wheels (and no sdist), so a
+    # python 3.15-slim base cannot install api/requirements.txt. Keep minor/major bumps off
+    # until it ships them, then remove this rule and bump the base image and
+    # .python-version together.
+    ignore:
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
 
   - package-ecosystem: "docker"
     directory: "/frontend"

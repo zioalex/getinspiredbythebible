@@ -1,6 +1,6 @@
 ---
 id: BITB-203
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R1
@@ -16,9 +16,9 @@ Follow-up to BITB-196 (Opus verifier finding, pre-existing at main). With no sel
 
 ## Acceptance criteria
 
-- [ ] Add the missing self-harm phrasings per language
-- [ ] A murder-suicide match with no self-harm span goes to the ambiguous branch
-- [ ] Parametrized across 11 languages
+- [x] Add the missing self-harm phrasings per language
+- [x] A murder-suicide match with no self-harm span goes to the ambiguous branch
+- [x] Parametrized across 11 languages
 
 ## Spec (2026-11-24)
 
