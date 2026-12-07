@@ -330,6 +330,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">앱 둘러보기</string>
     <string name="tour_step_indicator">%1$d/%2$d단계</string>
+    <string name="tour_step_1_title">메뉴</string>
+    <string name="tour_step_2_title">성경 번역본</string>
+    <string name="tour_step_3_title">언어</string>
+    <string name="tour_step_4_title">무엇이든 물어보세요</string>
     <string name="tour_step_1_drawer">채팅 기록, 설정, 새 채팅이 여기에 있습니다.</string>
     <string name="tour_step_2_translation">성경 번역본 변경.</string>
     <string name="tour_step_3_language">앱 언어 변경.</string>
