@@ -5,6 +5,7 @@ priority: P3
 kind: chore
 size: XS
 created: 2026-12-07
+prs: [1380]
 ---
 
 # BITB-386: Keep the API Docker Python Base on 3.14 Until lingua Supports 3.15
