@@ -226,7 +226,7 @@ def test_real_release_notes_folder_is_valid() -> None:
     assert release_notes.check_user_notes(_SCRIPTS_DIR.parent) == []
 
 
-# --- BITB-386: announce only what shipped since the last release -----------------------------
+# --- BITB-388: announce only what shipped since the last release -----------------------------
 
 
 @pytest.mark.parametrize(
@@ -280,7 +280,7 @@ def test_draft_excludes_stories_that_shipped_in_an_earlier_release(tmp_path: Pat
     assert release_notes.draft_user_notes(stories, shipped_prs=shipped) == (
         "- Shipped now: read aloud\n- Shipped now: header fits\n"
     )
-    # Without the release filter the old fix is announced again: the BITB-386 bug.
+    # Without the release filter the old fix is announced again: the BITB-388 bug.
     assert "Shipped before" in release_notes.draft_user_notes(stories, "R1")
 
 

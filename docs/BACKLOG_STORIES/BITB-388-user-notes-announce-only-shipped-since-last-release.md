@@ -1,5 +1,5 @@
 ---
-id: BITB-386
+id: BITB-388
 status: in-review
 priority: P2
 kind: chore
@@ -9,7 +9,7 @@ prs: [1387]
 depends_on: [BITB-378]
 ---
 
-# BITB-386: User What's New Must Announce Only What Shipped Since the Last Release
+# BITB-388: User What's New Must Announce Only What Shipped Since the Last Release
 
 ## User story
 

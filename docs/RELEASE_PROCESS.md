@@ -372,7 +372,7 @@ Rules: `release-notes/README.md`.
 
 1. **Automatic draft (BITB-378):** when the Release PR's milestone is done, the _Draft user release
    notes_ workflow (`.github/workflows/user-release-notes.yml`) drafts the English from the done
-   `feature`/`fix` stories **that shipped in this release** (BITB-386): those with a PR merged after
+   `feature`/`fix` stories **that shipped in this release** (BITB-388): those with a PR merged after
    the previous `v*` tag, read from the `(#N)` suffix of the squash-merge subjects and the story's
    `prs`. A fix that already shipped earlier is never announced again, even if its story was only
    marked done now, and a release with nothing user-visible gets no draft (no popup; Play says

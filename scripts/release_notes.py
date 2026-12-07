@@ -23,7 +23,7 @@ Release PR whether the milestone is done:
   as JSON ``{"number", "key", "title", "outcome"}`` (``{}`` when there is none).
 * ``user``: a first English draft of the end-user What's New (BITB-175) — one plain bullet per
   done feature/fix story — to edit, translate and save as ``release-notes/<version>/<locale>.md``.
-  ``--release X.Y.Z`` (BITB-386) keeps only stories whose PR was merged after the previous
+  ``--release X.Y.Z`` (BITB-388) keeps only stories whose PR was merged after the previous
   ``v*`` tag (and, when ``vX.Y.Z`` exists, no later than it), so a fix that already shipped in an
   earlier release is never announced again; ``--milestone`` narrows the list to one milestone.
 * ``check``: validate every ``release-notes/<version>/`` folder (all 11 locales, at most 500
@@ -146,7 +146,7 @@ def _version_tuple(version: str) -> tuple[int, int, int]:
 
 
 def release_range(version: str, tags: list[str]) -> tuple[str, str]:
-    """``(previous_tag, end_ref)`` for the notes of ``version`` (BITB-386).
+    """``(previous_tag, end_ref)`` for the notes of ``version`` (BITB-388).
 
     ``previous_tag`` is the highest ``vX.Y.Z`` tag below ``version`` (empty when there is none).
     ``end_ref`` is the tag ``v<version>`` once it exists (re-drafting a shipped release) and
@@ -195,7 +195,7 @@ def draft_user_notes(
 ) -> str:
     """English draft: one bullet per done feature, then fix, story.
 
-    ``milestone`` (optional) narrows the list to one milestone. ``shipped_prs`` (BITB-386) keeps
+    ``milestone`` (optional) narrows the list to one milestone. ``shipped_prs`` (BITB-388) keeps
     only stories with a PR in that set, i.e. work that shipped in the release being announced.
     """
     pool = in_milestone(stories, milestone) if milestone else sorted(stories, key=backlog.sort_key)
@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     p_user.add_argument(
         "--release",
         default="",
-        help="X.Y.Z: only stories whose PR was merged after the previous v* tag (BITB-386)",
+        help="X.Y.Z: only stories whose PR was merged after the previous v* tag (BITB-388)",
     )
     p_check = sub.add_parser("check", help="validate release-notes/<version>/<locale>.md")
     p_check.add_argument("--version", default="", help="also require this release's folder")
