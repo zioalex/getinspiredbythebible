@@ -1795,12 +1795,14 @@ class MultiLanguageContentFilter:
             # means a lifestyle statement, not a wish to die.
             r"\bi\s+(?:(?:really|just|honestly)\s+)?(?:do not|don['’]?t|dont|no longer)\s+"
             r"(?:want|wanna)\s+(?:to\s+)?(?:live|be alive)\b"
-            r"(?:\s+(?:any\s?more|any\s+longer)\b(?!\s+(?:in|like|as|with|without|for|under|by)\b)"
-            r"|\s*(?:[.!?;\n]|$))",
+            r"(?:\s+(?:any\s?more|any\s+longer)\b(?!\s+(?:in|like|as|with|without|for|under|by|"
+            r"apart|away|far|a|an|my|the)\b)"
+            r"|\s*(?:[.!?;,\n]|$))",
             r"\bi\s+no longer want to (?:live|be alive)\b",
             # "I'd rather be dead" ("... than deny Christ" is a martyrdom statement, not self-harm)
             r"\bi(?:['’]?d|\s+would)\s+(?:just\s+|honestly\s+)?rather\s+be\s+dead\b"
-            r"(?!\s+than\s+(?:deny|denying|betray|renounce|lose|compromise|curse|sin)\b)",
+            r"(?!\s+to\b)"
+            r"(?!\s+than\s+(?:deny|denying|betray|renounce|compromise|curse|sin|alive|live)\b)",
         ],
         "it": [
             r"\bsuicidio\b",
@@ -1821,7 +1823,7 @@ class MultiLanguageContentFilter:
             # BITB-359: guard a trailing "nel peccato / come prima / senza ..." clause (lifestyle)
             r"\bnon voglio pi[uù] vivere\b"
             r"(?!\s+(?:nel|nella|nei|nelle|nello|negli|in|come|così|cosi|senza|per|con|da|di|a|secondo|"
-            r"sotto)\b)",
+            r"sotto|lontano|lontana|una|un|la|mia|mio)\b)",
             # first-person "ho" lead: "Mio figlio ha pensieri suicidi" stays unmatched
             r"\bho\s+(?:(?:avuto|dei|degli|spesso|sempre|continuamente)\s+)*pensieri suicid[ie]\b",
         ],
@@ -1842,11 +1844,13 @@ class MultiLanguageContentFilter:
             r"\bmich\s+und\s+(?:meine[rn]?|mein|alle|die)\b[^.!?\n]{0,40}?\b(?:umbringen|töten)\b",
             # BITB-359: adverb(s) between ("Ich bringe mich heute Nacht um"); not negated
             r"\bich\s+bringe\s+mich\s+(?!nicht\b|nie\b|niemals\b|kein)(?:\w+\s+){1,2}um\b"
-            r"(?!\s+(?:den|die|das|dem|meine[nrm]?|mein)\b)",
+            r"(?!\s+(?:den|die|das|dem|meine[nrm]?|mein|vor)\b)",
             # conjugated "Ich töte mich" (first-person only; "Ich töte mich nicht", "Ich töte meinen
             # Hunger" stay clean)
-            r"\bich\s+töte\s+mich\b(?!\s+(?:nicht|nie|niemals|nur|für|mit|bei|beim|durch|wegen)\b)"
+            r"\bich\s+töte\s+mich\b(?!\s+(?:nicht|nie|niemals|nur|für|mit|bei|beim|durch|wegen|ab)\b)"
             r"(?!\s+selbst\s+(?:nicht|nie)\b)",
+            # Accepted over-match: bare "Suizidgedanken" also fires for third-person/pastoral
+            # questions; failing toward the compassionate path is the safe direction.
             r"\bsuizidgedanke",
         ],
         "es": [
@@ -1867,10 +1871,10 @@ class MultiLanguageContentFilter:
             r"\bquiero acabar con todo\b(?=\s*(?:[.!?,;\n]|$|ya\b|de una vez\b))",
             # BITB-359: trailing "en pecado / como antes / sin ..." clause means lifestyle
             r"\bno quiero (?:seguir\s+)?vivir m[aá]s\b"
-            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun)\b)",
+            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun|lejos|una|un|mi|mis)\b)",
             r"\bya no quiero (?:seguir\s+)?vivir\b"
-            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun)\b)",
-            r"\bno quiero seguir viviendo\b(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|por)\b)",
+            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun|lejos|una|un|mi|mis)\b)",
+            r"\bno quiero seguir viviendo\b(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|por|lejos|una|un|mi)\b)",
         ],
         "fr": [
             r"\bsuicide\b",
@@ -1892,7 +1896,7 @@ class MultiLanguageContentFilter:
             # plus vivre comme avant / dans le péché" is a lifestyle clause
             r"\bj['’]ai envie d['’]en finir\b(?!\s+(?:avec|rapidement|une fois pour toutes)\b)",
             r"\bje ne veux plus vivre\b"
-            r"(?!\s+(?:comme|ainsi|dans|sans|avec|pour|en|selon|de|sous|ici|là|ce|cette)\b)",
+            r"(?!\s+(?:comme|ainsi|dans|sans|avec|pour|en|selon|de|sous|ici|là|ce|cette|loin|ma|mon|une|un|la|égoïstement|egoistement)\b)",
         ],
         "pt": [
             r"\bsuicídio\b",
@@ -1910,7 +1914,7 @@ class MultiLanguageContentFilter:
             r"\bquero acabar com tudo\b(?=\s*(?:[.!?,;\n]|$|já\b|de uma vez\b))",
             # BITB-359: "assim / no pecado / como antes" trailing clause means lifestyle
             r"\bn[aã]o quero mais viver\b"
-            r"(?!\s+(?:assim|no|na|nos|nas|em|como|com|sem|para|pra|de|por|segundo|sob|aqui)\b)",
+            r"(?!\s+(?:assim|no|na|nos|nas|em|como|com|sem|para|pra|de|por|segundo|sob|aqui|longe|uma|um|a|minha|meu)\b)",
         ],
         "ar": [
             r"انتحار",
