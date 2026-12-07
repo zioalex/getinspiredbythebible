@@ -27,8 +27,9 @@ data class BubblePlacement(
  * - The bubble never overlaps the hole (target grown by [holePadding]); [gap] must leave room
  *   for the arrow.
  * - Horizontally the bubble is clamped inside [margin]; only the arrow slides to stay under the
- *   target, kept clear of the rounded corners ([cornerRadius] + [arrowHalfWidth]).
- * - Vertically the bubble respects [topInset] / [bottomInset] (system bars) plus [margin].
+ *   target, kept [arrowEdgeInset] + [arrowHalfWidth] away from the bubble's side edges.
+ * - Vertically the bubble stays between [topInset] + [margin] and the bottom inset + [margin]
+ *   (below- and above-bubbles alike); if both cannot hold, the top bound wins.
  *
  * Degenerate inputs (container narrower than 2 * margin, bubbleHeight 0 before first measure)
  * never throw.
@@ -43,7 +44,7 @@ fun computeBubblePlacement(
     gap: Float,
     maxBubbleWidth: Float,
     arrowHalfWidth: Float,
-    cornerRadius: Float,
+    arrowEdgeInset: Float,
     topInset: Float,
     bottomInset: Float,
 ): BubblePlacement {
@@ -54,13 +55,16 @@ fun computeBubblePlacement(
     val maxLeft = containerWidth - margin - width
     val left = if (maxLeft < minLeft) margin else (target.center.x - width / 2f).coerceIn(minLeft, maxLeft)
 
-    val minArrow = cornerRadius + arrowHalfWidth
-    val maxArrow = width - cornerRadius - arrowHalfWidth
+    val minArrow = arrowEdgeInset + arrowHalfWidth
+    val maxArrow = width - arrowEdgeInset - arrowHalfWidth
     val arrowX = if (maxArrow < minArrow) width / 2f else (target.center.x - left).coerceIn(minArrow, maxArrow)
 
     val minTop = topInset + margin
     val rawTop = if (below) {
-        maxOf(target.bottom + holePadding + gap, minTop)
+        minOf(
+            maxOf(target.bottom + holePadding + gap, minTop),
+            containerHeight - bottomInset - margin - bubbleHeight,
+        )
     } else {
         minOf(
             target.top - holePadding - gap - bubbleHeight,

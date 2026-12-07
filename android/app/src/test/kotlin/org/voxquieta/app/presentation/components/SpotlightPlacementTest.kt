@@ -16,7 +16,7 @@ class SpotlightPlacementTest {
     private val gap = 12f
     private val maxW = 360f
     private val arrowHalf = 8f
-    private val corner = 18f
+    private val edgeInset = 12f
     private val topInset = 24f
     private val bottomInset = 48f
     private val bubbleH = 160f
@@ -30,7 +30,7 @@ class SpotlightPlacementTest {
         top: Float = topInset,
         bottom: Float = bottomInset,
     ) = computeBubblePlacement(
-        target, cw, ch, bh, pad, margin, gap, max, arrowHalf, corner, top, bottom,
+        target, cw, ch, bh, pad, margin, gap, max, arrowHalf, edgeInset, top, bottom,
     )
 
     private val menu = Rect(4f, 40f, 52f, 88f)
@@ -48,8 +48,8 @@ class SpotlightPlacementTest {
         val p = place(menu)
         assertTrue(p.below)
         assertEquals(margin, p.left, 0.01f)
-        // Icon centre is 12px from the bubble's left edge: the arrow stops short of the corner.
-        assertEquals(corner + arrowHalf, p.arrowX, 0.01f)
+        // Icon centre is 12px from the bubble's left edge: the arrow stops short of the edge.
+        assertEquals(edgeInset + arrowHalf, p.arrowX, 0.01f)
     }
 
     @Test
@@ -93,17 +93,18 @@ class SpotlightPlacementTest {
         val p = place(menuRtl)
         assertTrue(p.below)
         assertEquals(w - margin, p.left + p.width, 0.01f)
-        assertEquals(menuRtl.center.x, p.left + p.arrowX, 0.01f)
+        // Icon centre (372) is past the clamp limit: the arrow stops at the right edge inset.
+        assertEquals(p.width - edgeInset - arrowHalf, p.arrowX, 0.01f)
     }
 
     @Test
     fun `arrow is clamped away from corners for a target at the far edge`() {
         val edge = Rect(0f, 40f, 10f, 60f)
         val p = place(edge)
-        assertEquals(corner + arrowHalf, p.arrowX, 0.01f)
+        assertEquals(edgeInset + arrowHalf, p.arrowX, 0.01f)
         val edgeR = Rect(w - 10f, 40f, w, 60f)
         val q = place(edgeR)
-        assertEquals(q.width - corner - arrowHalf, q.arrowX, 0.01f)
+        assertEquals(q.width - edgeInset - arrowHalf, q.arrowX, 0.01f)
     }
 
     @Test
@@ -133,5 +134,19 @@ class SpotlightPlacementTest {
         assertEquals(0f, p.width, 0.01f)
         assertEquals(margin, p.left, 0.01f)
         assertEquals(0f, p.arrowX, 0.01f)
+    }
+
+    @Test
+    fun `below bubble is lifted to stay above the bottom inset in a short container`() {
+        // Landscape-like height: raw top 108 would end at 268 > 300 - 48 - 16.
+        val p = place(menu, ch = 300f)
+        assertTrue(p.below)
+        assertEquals(300f - bottomInset - margin - bubbleH, p.top, 0.01f)
+    }
+
+    @Test
+    fun `top bound wins when the container is too short for the bubble`() {
+        val p = place(menu, ch = 200f)
+        assertEquals(topInset + margin, p.top, 0.01f)
     }
 }

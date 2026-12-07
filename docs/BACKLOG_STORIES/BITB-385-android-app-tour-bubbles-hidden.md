@@ -1,10 +1,11 @@
 ---
 id: BITB-385
-status: in-progress
+status: done
 priority: P1
 kind: fix
 size: M
 created: 2026-12-07
+prs: [1379]
 depends_on: [BITB-142]
 ---
 
@@ -71,16 +72,16 @@ Mock-up agreed with the owner before the build:
 
 ## Acceptance Criteria
 
-- [ ] Step 1 starts with the drawer closed; the bubble sits below the ☰ icon and is fully
+- [x] Step 1 starts with the drawer closed; the bubble sits below the ☰ icon and is fully
       visible.
-- [ ] Steps 1–3 bubbles sit below the top bar and do not overlap their highlighted icon.
-- [ ] Step 4's bubble sits above the message input; no control overlaps the input.
-- [ ] The bubble stays inside the screen on a narrow phone, a tablet width, and in RTL.
-- [ ] Each bubble shows the localized title + caption; all 11 locales have the 4 new strings.
-- [ ] Taps on the scrim do nothing; Back skips the tour and sets `tour_seen`.
-- [ ] Unit tests cover the placement function (top/bottom flip, left/right clamping, arrow
+- [x] Steps 1–3 bubbles sit below the top bar and do not overlap their highlighted icon.
+- [x] Step 4's bubble sits above the message input; no control overlaps the input.
+- [x] The bubble stays inside the screen on a narrow phone, a tablet width, and in RTL.
+- [x] Each bubble shows the localized title + caption; all 11 locales have the 4 new strings.
+- [x] Taps on the scrim do nothing; Back skips the tour and sets `tour_seen`.
+- [x] Unit tests cover the placement function (top/bottom flip, left/right clamping, arrow
       clamping, tablet max width, RTL-mirrored target, inset handling).
-- [ ] Compose tests cover: bubble shows title + caption, controls inside the bubble, Back
+- [x] Compose tests cover: bubble shows title + caption, controls inside the bubble, Back
       completes the tour, scrim does not pass taps through.
 - [ ] Android unit, Compose and lint CI jobs green.
 

@@ -26,7 +26,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onNode
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import org.robolectric.annotation.Config
 import androidx.test.core.app.ApplicationProvider
@@ -37,7 +40,7 @@ import org.voxquieta.app.R
 import org.voxquieta.app.testing.ComposeTestHarness
 
 /**
- * Robolectric-backed Compose UI tests for [FeatureSpotlight] (BITB-142).
+ * Robolectric-backed Compose UI tests for [FeatureSpotlight] (BITB-142, BITB-385).
  *
  * Verifies the overlay shows when tour_seen=false, hides after completion,
  * and basic RTL layout works.
@@ -246,5 +249,34 @@ class FeatureSpotlightComposeTest : ComposeTestHarness() {
         // Title renders localized (Arabic) and is the Arabic string, not the English fallback.
         composeRule.onNodeWithText(str(R.string.tour_step_1_title)).assertIsDisplayed()
         assertEquals("قائمتك", str(R.string.tour_step_1_title))
+    }
+
+    @Test
+    fun `bubble stays on screen and arrow stays under a top-right target in RTL`() {
+        var density = 1f
+        var rootW = 0f
+        val menuRtl = { w: Float -> Rect(w - 52f, 40f, w - 4f, 88f) }
+
+        setContentThemed {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                density = LocalDensity.current.density
+                val w = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * density
+                rootW = w
+                FeatureSpotlight(targets = listOf(target(menuRtl(w), 1)), onComplete = {})
+            }
+        }
+        composeRule.waitForIdle()
+
+        val m = 16f * density
+        val bubble = composeRule.onNodeWithTag("spotlight_bubble").fetchSemanticsNode().boundsInRoot
+        assertTrue("left ${bubble.left}", bubble.left >= m - 1f)
+        assertTrue("right ${bubble.right} of $rootW", bubble.right <= rootW - m + 1f)
+
+        val arrow = composeRule.onNodeWithTag("spotlight_arrow").fetchSemanticsNode().boundsInRoot
+        val t = menuRtl(rootW)
+        assertTrue(
+            "arrow ${arrow.center.x} vs ${t.left}..${t.right}",
+            arrow.center.x >= t.left - 4f && arrow.center.x <= t.right + 4f,
+        )
     }
 }

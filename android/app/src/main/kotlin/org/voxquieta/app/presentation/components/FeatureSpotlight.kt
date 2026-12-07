@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -80,6 +81,7 @@ private val BubbleMargin = 16.dp
 private val BubbleGap = 12.dp
 private val BubbleMaxWidth = 360.dp
 private val BubbleCornerRadius = 18.dp
+private val ArrowEdgeInset = 12.dp
 private val ArrowWidth = 16.dp
 private val ArrowHeight = 8.dp
 
@@ -135,6 +137,9 @@ fun FeatureSpotlight(
     }
 
     BoxWithConstraints(
+        // Absolute (not Start) alignment: placement is in absolute window px, so RTL must not
+        // flip the origin.
+        contentAlignment = AbsoluteAlignment.TopLeft,
         modifier = Modifier
             .fillMaxSize()
             .testTag("spotlight_overlay")
@@ -154,7 +159,8 @@ fun FeatureSpotlight(
         val topInset = WindowInsets.systemBars.getTop(density).toFloat()
         val bottomInset = WindowInsets.systemBars.getBottom(density).toFloat()
 
-        var bubbleHeightPx by remember { mutableStateOf(0) }
+        // Keyed to the step so an above-bubble never uses the previous step's height.
+        var bubbleHeightPx by remember(step) { mutableStateOf(0) }
 
         val placement = computeBubblePlacement(
             target = localBounds,
@@ -166,7 +172,7 @@ fun FeatureSpotlight(
             gap = with(density) { (ArrowHeight + 4.dp).toPx() },
             maxBubbleWidth = with(density) { BubbleMaxWidth.toPx() },
             arrowHalfWidth = with(density) { (ArrowWidth / 2).toPx() },
-            cornerRadius = with(density) { BubbleCornerRadius.toPx() },
+            arrowEdgeInset = with(density) { ArrowEdgeInset.toPx() },
             topInset = topInset,
             bottomInset = bottomInset,
         )
@@ -307,7 +313,7 @@ private fun SpotlightBubble(
         // Arrow pointing at the target, in the surface colour so it merges with the bubble.
         Canvas(
             modifier = Modifier
-                .align(if (placement.below) Alignment.TopStart else Alignment.BottomStart)
+                .align(if (placement.below) AbsoluteAlignment.TopLeft else AbsoluteAlignment.BottomLeft)
                 .absoluteOffset {
                     // The arrow overhangs the bubble edge (children are not clipped) so the
                     // placement gap measures from the bubble body to the hole.
