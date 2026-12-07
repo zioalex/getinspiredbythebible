@@ -224,3 +224,130 @@ def test_locales_match_the_frontend_messages() -> None:
 
 def test_real_release_notes_folder_is_valid() -> None:
     assert release_notes.check_user_notes(_SCRIPTS_DIR.parent) == []
+
+
+# --- BITB-386: announce only what shipped since the last release -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("version", "tags", "expected"),
+    [
+        ("1.63.1", ["v1.62.0", "v1.63.0"], ("v1.63.0", "HEAD")),  # the release is still ahead
+        ("1.63.0", ["v1.62.0", "v1.63.0"], ("v1.62.0", "v1.63.0")),  # already tagged: bounded
+        ("1.9.0", ["v1.10.0", "v1.8.0", "v1.9.1"], ("v1.8.0", "HEAD")),  # numeric, not text, order
+        ("1.0.0", [], ("", "HEAD")),  # first release: no previous tag
+        ("2.0.0", ["v1.63.0", "weird", "v1.2"], ("v1.63.0", "HEAD")),  # non-semver tags ignored
+    ],
+)
+def test_release_range(version: str, tags: list[str], expected: tuple[str, str]) -> None:
+    assert release_notes.release_range(version, tags) == expected
+
+
+def test_merged_prs_reads_only_the_squash_suffix() -> None:
+    subjects = [
+        "fix(api): catch common suicidal phrasings (BITB-203, BITB-204) (#1336)",
+        "chore(main): release 1.63.0 (#1316)",
+        "merge: bring main into the language-change branch (BITB-331)",  # no PR suffix
+        "docs: mentions (#999) in the middle of the line",  # not a suffix
+        "feat: trailing space (#12) ",
+    ]
+    assert release_notes.merged_prs(subjects) == {1336, 1316, 12}
+
+
+def _shipping_stories(tmp_path: Path) -> list[backlog.Story]:
+    rows = [
+        # id, kind, status, milestone, prs, title
+        ("BITB-201", "fix", "done", "R1", "[1336]", "Shipped before: crisis fallback"),
+        ("BITB-202", "feature", "done", None, "[1400]", "Shipped now: read aloud"),
+        ("BITB-203", "fix", "done", "R2", "[1401]", "Shipped now: header fits"),
+        ("BITB-204", "fix", "in-review", "R1", "[1402]", "Shipped now but still in review"),
+        ("BITB-205", "chore", "done", "R1", "[1403]", "Shipped now: tooling"),
+        ("BITB-206", "fix", "done", "R1", "[]", "Done but no PR recorded"),
+    ]
+    for story_id, kind, status, milestone, prs, title in rows:
+        text = _story(story_id, kind, status, milestone, title).replace(
+            "size: S", f"size: S\nprs: {prs}"
+        )
+        path = tmp_path / S / f"{story_id}-x.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return backlog.load_all(tmp_path)
+
+
+def test_draft_excludes_stories_that_shipped_in_an_earlier_release(tmp_path: Path) -> None:
+    stories = _shipping_stories(tmp_path)
+    shipped = {1400, 1401, 1402, 1403}
+    assert release_notes.draft_user_notes(stories, shipped_prs=shipped) == (
+        "- Shipped now: read aloud\n- Shipped now: header fits\n"
+    )
+    # Without the release filter the old fix is announced again: the BITB-386 bug.
+    assert "Shipped before" in release_notes.draft_user_notes(stories, "R1")
+
+
+def test_draft_milestone_narrows_the_release_list(tmp_path: Path) -> None:
+    stories = _shipping_stories(tmp_path)
+    shipped = {1336, 1400, 1401}
+    assert release_notes.draft_user_notes(stories, "R2", shipped) == "- Shipped now: header fits\n"
+    assert release_notes.draft_user_notes(stories, "R1", shipped) == (
+        "- Shipped before: crisis fallback\n"
+    )
+
+
+def test_draft_is_empty_when_nothing_shipped(tmp_path: Path) -> None:
+    stories = _shipping_stories(tmp_path)
+    assert release_notes.draft_user_notes(stories, shipped_prs=set()) == ""
+    assert release_notes.draft_user_notes(stories, shipped_prs={1403}) == ""  # chore only
+
+
+def test_shipped_but_open_and_unmatched_are_reported(tmp_path: Path) -> None:
+    stories = _shipping_stories(tmp_path)
+    open_ids = [s.id for s in release_notes.shipped_but_open(stories, {1400, 1402, 1403})]
+    assert open_ids == ["BITB-204"]  # done, cancelled and chore stories are not reported
+    assert release_notes.unmatched_done_stories(stories) == ["BITB-206"]
+
+
+def _git(root: Path, *args: str) -> None:
+    import subprocess
+
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_cli_release_replays_a_real_git_history(tmp_path: Path, capsys) -> None:
+    _shipping_stories(tmp_path)
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "fix(api): crisis fallback (BITB-201) (#1336)")
+    _git(tmp_path, "tag", "v1.0.0")
+    _git(
+        tmp_path, "commit", "-q", "--allow-empty", "-m", "feat(web): read aloud (BITB-202) (#1400)"
+    )
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "fix(web): header (BITB-203) (#1401)")
+    root = ["--root", str(tmp_path)]
+
+    assert release_notes.main([*root, "user", "--release", "1.1.0"]) == 0
+    out = capsys.readouterr()
+    assert out.out == "- Shipped now: read aloud\n- Shipped now: header fits\n"
+    assert "BITB-204" not in out.out
+    assert "BITB-206 is done but has no prs" in out.err
+
+    _git(tmp_path, "tag", "v1.1.0")  # tagged: re-drafting v1.1.0 stays bounded to its own range
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "fix: later (BITB-204) (#1402)")
+    assert release_notes.main([*root, "user", "--release", "1.1.0"]) == 0
+    assert "later" not in capsys.readouterr().out
+    # The next release contains only the new commit; BITB-204 is still in review.
+    assert release_notes.main([*root, "user", "--release", "1.2.0"]) == 0
+    out = capsys.readouterr()
+    assert out.out.startswith("(no done feature or fix stories shipped in v1.1.0..HEAD)")
+    assert "BITB-204 (in-review) has a PR in v1.1.0..HEAD but is not done" in out.err
+
+
+def test_cli_user_needs_a_release_or_a_milestone_and_a_valid_version(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        release_notes.main(["--root", str(tmp_path), "user"])
+    with pytest.raises(SystemExit):
+        release_notes.main(["--root", str(tmp_path), "user", "--release", "v1.2"])

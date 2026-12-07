@@ -9,6 +9,7 @@ Release PR whether the milestone is done:
     python3 scripts/release_notes.py notes --milestone R1 [--title "R1: ..."] [--outcome TEXT]
     python3 scripts/release_notes.py gate --milestone R1
     python3 scripts/release_notes.py current
+    python3 scripts/release_notes.py user --release 1.63.1 [--milestone R1]
     python3 scripts/release_notes.py user --milestone R1
     python3 scripts/release_notes.py check [--version 1.63.0]
     gh api repos/OWNER/REPO/milestones | python3 scripts/release_notes.py github-milestone
@@ -20,9 +21,11 @@ Release PR whether the milestone is done:
 * ``current``: the lowest ``R<n>`` that still has open stories (empty when none).
 * ``github-milestone``: from the GitHub milestones JSON on stdin, the lowest open ``R<n>: ...``
   as JSON ``{"number", "key", "title", "outcome"}`` (``{}`` when there is none).
-* ``user``: a first English draft of the end-user What's New for a milestone (BITB-175) — one
-  plain bullet per done feature/fix story — to edit, translate and save as
-  ``release-notes/<version>/<locale>.md``.
+* ``user``: a first English draft of the end-user What's New (BITB-175) — one plain bullet per
+  done feature/fix story — to edit, translate and save as ``release-notes/<version>/<locale>.md``.
+  ``--release X.Y.Z`` (BITB-386) keeps only stories whose PR was merged after the previous
+  ``v*`` tag (and, when ``vX.Y.Z`` exists, no later than it), so a fix that already shipped in an
+  earlier release is never announced again; ``--milestone`` narrows the list to one milestone.
 * ``check``: validate every ``release-notes/<version>/`` folder (all 11 locales, at most 500
   characters, bullets only, no story ids or code); ``--version X.Y.Z`` also requires that folder.
 
@@ -35,6 +38,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -59,6 +63,9 @@ USER_NOTES_DIR = "release-notes"
 LOCALES: tuple[str, ...] = ("en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko")
 MAX_USER_NOTE_CHARS = 500
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# A squash-merged PR ends its subject with "(#1234)" (repository rule: squash-merge only).
+_SQUASH_PR_RE = re.compile(r"\(#(\d+)\)\s*$")
 _TITLE_ID_RE = re.compile(r"\s*\(?BITB-\d+(?:/\d+)*\)?")
 _FORBIDDEN_IN_USER_NOTES = (
     (re.compile(r"BITB-\d+", re.IGNORECASE), "a story id"),
@@ -133,13 +140,96 @@ def gate(stories: list[backlog.Story], milestone: str) -> tuple[bool, str]:
     return False, "\n".join(lines) + "\n"
 
 
-def draft_user_notes(stories: list[backlog.Story], milestone: str) -> str:
-    """English draft: one bullet per done feature, then fix, story in the milestone."""
-    done = [s for s in in_milestone(stories, milestone) if s.status == "done"]
+def _version_tuple(version: str) -> tuple[int, int, int]:
+    major, minor, patch = version.split(".")
+    return int(major), int(minor), int(patch)
+
+
+def release_range(version: str, tags: list[str]) -> tuple[str, str]:
+    """``(previous_tag, end_ref)`` for the notes of ``version`` (BITB-386).
+
+    ``previous_tag`` is the highest ``vX.Y.Z`` tag below ``version`` (empty when there is none).
+    ``end_ref`` is the tag ``v<version>`` once it exists (re-drafting a shipped release) and
+    ``HEAD`` while the release is still ahead of ``main``.
+    """
+    wanted = _version_tuple(version)
+    found = {_TAG_RE.match(t).groups(): t for t in tags if _TAG_RE.match(t)}  # type: ignore[union-attr]
+    below = [key for key in found if tuple(map(int, key)) < wanted]
+    previous = found[max(below, key=lambda k: tuple(map(int, k)))] if below else ""
+    end = f"v{version}" if f"v{version}" in tags else "HEAD"
+    return previous, end
+
+
+def merged_prs(subjects: list[str]) -> set[int]:
+    """PR numbers from squash-merge subjects, e.g. ``fix(api): x (BITB-1) (#1336)`` -> 1336."""
+    found = (_SQUASH_PR_RE.search(subject.strip()) for subject in subjects)
+    return {int(match.group(1)) for match in found if match}
+
+
+def git_tags(root: Path) -> list[str]:
+    result = subprocess.run(
+        ["git", "tag", "--list", "v*"], cwd=root, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"git tag failed: {result.stderr.strip()}")
+    return result.stdout.split()
+
+
+def git_subjects(root: Path, previous: str, end: str) -> list[str]:
+    """First-parent commit subjects in ``previous..end`` (everything up to ``end`` if no tag)."""
+    target = f"{previous}..{end}" if previous else end
+    result = subprocess.run(
+        ["git", "log", "--first-parent", "--format=%s", target],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"git log {target} failed: {result.stderr.strip()}")
+    return result.stdout.splitlines()
+
+
+def draft_user_notes(
+    stories: list[backlog.Story], milestone: str = "", shipped_prs: set[int] | None = None
+) -> str:
+    """English draft: one bullet per done feature, then fix, story.
+
+    ``milestone`` (optional) narrows the list to one milestone. ``shipped_prs`` (BITB-386) keeps
+    only stories with a PR in that set, i.e. work that shipped in the release being announced.
+    """
+    pool = in_milestone(stories, milestone) if milestone else sorted(stories, key=backlog.sort_key)
+    done = [s for s in pool if s.status == "done"]
+    if shipped_prs is not None:
+        done = [s for s in done if shipped_prs.intersection(s.prs)]
     picked = [s for kind in ("feature", "fix") for s in done if s.kind == kind]
     if not picked:
         return ""
     return "".join(f"- {_TITLE_ID_RE.sub('', s.title).strip()}\n" for s in picked)
+
+
+def shipped_but_open(
+    stories: list[backlog.Story], shipped_prs: set[int], milestone: str = ""
+) -> list[backlog.Story]:
+    """Feature/fix stories with a PR in this release that are not marked done or cancelled.
+
+    Their code shipped but the story file was not closed, so the draft cannot announce them
+    (observed with BITB-203/204 and BITB-252, BITB-299 in 1.63.0).
+    """
+    pool = in_milestone(stories, milestone) if milestone else sorted(stories, key=backlog.sort_key)
+    return [
+        s
+        for s in pool
+        if s.status not in backlog.CLOSED_STATUSES
+        and s.kind in ("feature", "fix")
+        and shipped_prs.intersection(s.prs)
+    ]
+
+
+def unmatched_done_stories(stories: list[backlog.Story], milestone: str = "") -> list[str]:
+    """Done feature/fix stories with no ``prs``: they can never be matched to a release."""
+    pool = in_milestone(stories, milestone) if milestone else stories
+    return [s.id for s in pool if s.status == "done" and s.kind in ("feature", "fix") and not s.prs]
 
 
 def _check_note_file(path: Path, rel: str) -> list[str]:
@@ -205,6 +295,42 @@ def pick_github_milestone(milestones: list[dict]) -> dict:
     return {"number": item.get("number"), "key": key, "title": item["title"], "outcome": outcome}
 
 
+def _run_user(args: argparse.Namespace, stories: list[backlog.Story]) -> int:
+    """``user``: the English draft, for one milestone and/or the stories shipped in a release."""
+    shipped: set[int] | None = None
+    scope = args.milestone.upper() or "any milestone"
+    if args.release:
+        previous, end = release_range(args.release, git_tags(args.root))
+        shipped = merged_prs(git_subjects(args.root, previous, end))
+        scope = f"{previous or 'the first commit'}..{end}"
+        for story_id in unmatched_done_stories(stories, args.milestone):
+            print(
+                f"::notice::{story_id} is done but has no prs; it cannot be matched",
+                file=sys.stderr,
+            )
+        for story in shipped_but_open(stories, shipped, args.milestone):
+            print(
+                f"::notice::{story.id} ({story.status}) has a PR in {scope} but is not done;"
+                " close it to announce it",
+                file=sys.stderr,
+            )
+    draft = draft_user_notes(stories, args.milestone, shipped)
+    sys.stdout.write(draft or f"(no done feature or fix stories shipped in {scope})\n")
+    return 0
+
+
+def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.command == "user":
+        if not args.milestone and not args.release:
+            parser.error("user: give --release X.Y.Z and/or --milestone R<n>")
+        if args.release and not _VERSION_RE.fullmatch(args.release):
+            parser.error(f"--release: expected X.Y.Z, got {args.release!r}")
+    if getattr(args, "milestone", None) and not re.fullmatch(
+        r"R[1-9]\d*", args.milestone, re.IGNORECASE
+    ):
+        parser.error(f"--milestone: expected R1, R2, ..., got {args.milestone!r}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="release_notes.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", type=Path, default=backlog._DEFAULT_ROOT, help=argparse.SUPPRESS)
@@ -218,7 +344,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("current", help="lowest milestone that still has open stories")
     sub.add_parser("github-milestone", help="pick the current milestone from GitHub JSON on stdin")
     p_user = sub.add_parser("user", help="English draft of the end-user What's New")
-    p_user.add_argument("--milestone", required=True)
+    p_user.add_argument("--milestone", default="", help="only stories of this milestone")
+    p_user.add_argument(
+        "--release",
+        default="",
+        help="X.Y.Z: only stories whose PR was merged after the previous v* tag (BITB-386)",
+    )
     p_check = sub.add_parser("check", help="validate release-notes/<version>/<locale>.md")
     p_check.add_argument("--version", default="", help="also require this release's folder")
     args = parser.parse_args(argv)
@@ -233,18 +364,13 @@ def main(argv: list[str] | None = None) -> int:
         if not problems:
             print("OK: release-notes/ is valid.")
         return 1 if problems else 0
-    if getattr(args, "milestone", None) is not None and not re.fullmatch(
-        r"R[1-9]\d*", args.milestone, re.IGNORECASE
-    ):
-        parser.error(f"--milestone: expected R1, R2, ..., got {args.milestone!r}")
+    _validate_args(parser, args)
     stories = backlog.load_all(args.root)
     if args.command == "notes":
         sys.stdout.write(render_notes(stories, args.milestone, args.title, args.outcome))
         return 0
     if args.command == "user":
-        draft = draft_user_notes(stories, args.milestone)
-        sys.stdout.write(draft or f"(no done feature or fix stories in {args.milestone.upper()})\n")
-        return 0
+        return _run_user(args, stories)
     if args.command == "gate":
         ok, report = gate(stories, args.milestone)
         sys.stdout.write(report)

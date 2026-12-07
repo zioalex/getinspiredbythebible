@@ -7,7 +7,8 @@ name: Draft user release notes
 # the Play Store. When the release-please Release PR is ready to ship (its milestone is done, the
 # Release Gate is green) and that folder does not exist yet, this workflow:
 #
-#   1. drafts the English from the milestone's done feature/fix stories (release_notes.py user),
+#   1. drafts the English from the done feature/fix stories whose PR shipped in this release, i.e.
+#      after the previous v* tag (release_notes.py user --release, BITB-386),
 #   2. has Claude rewrite it in plain words and translate it into the 11 app languages, writing
 #      only under release-notes/<version>/ and running release_notes.py check until it passes,
 #   3. opens the PR "docs(release): user What's New for v<version>" from release-notes--v<version>
@@ -54,7 +55,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-          fetch-depth: 1
+          # BITB-386: the draft lists what shipped since the previous v* tag, so it needs the
+          # history and the tags (a shallow clone has neither).
+          fetch-depth: 0
           # The PR is pushed with RELEASE_PLEASE_TOKEN; a persisted read-only GITHUB_TOKEN would win.
           persist-credentials: false
 
@@ -119,9 +122,12 @@ jobs:
             stop "$milestone is not complete yet; the draft is opened when it is (or run this workflow by hand)."
           fi
 
-          python3 scripts/release_notes.py user --milestone "$milestone" > draft_en.md
+          # BITB-386: only stories whose PR shipped since the previous release tag; a story that
+          # already shipped (even if it was only marked done now) is never announced again. The
+          # milestone is the release gate, not the filter: user-visible stories outside it count too.
+          python3 scripts/release_notes.py user --release "$version" > draft_en.md
           if ! grep -q '^- ' draft_en.md; then
-            stop "No done feature or fix stories in $milestone; users have nothing new to read."
+            stop "Nothing user-visible shipped in v$version: $(head -1 draft_en.md)"
           fi
           {
             echo "run=true"
@@ -199,7 +205,8 @@ jobs:
 
           {
             echo "What users will see after updating to **v$VERSION**, drafted by the *Draft user release notes*"
-            echo "workflow (BITB-378) from the done stories of **$MILESTONE_TITLE** and translated by Claude."
+            echo "workflow (BITB-378) from the done stories that shipped in this release (merged after"
+            echo "the previous release tag; **${MILESTONE_TITLE:-no milestone}** is the gate) and translated by Claude."
             echo
             echo "### English"
             echo
