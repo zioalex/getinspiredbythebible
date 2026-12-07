@@ -18,6 +18,9 @@ PR description. Tick each box here (and on the story it belongs to) when done.
 
 ## 1. Unblock R1 ("Safe and secure chat")
 
+**Scope decision (2026-12-07):** the three P3 hardening stories BITB-348, BITB-349 and BITB-351 moved from
+R1 to R2 so R1 can ship without them. R1 now has six open stories, listed below with what each still needs.
+
 - [ ] **Llama Guard root cause (BITB-321, after #1313 deployed):** read the
       `Llama Guard API returned malformed response shape` log fields (`finish_reason`, `upstream_provider`,
       `has_reasoning`, token usage), or capture one direct OpenRouter response with your key; then
