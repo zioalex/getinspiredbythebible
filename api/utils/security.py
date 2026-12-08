@@ -685,7 +685,23 @@ _MURDER_SUICIDE_PATTERNS: dict[str, list[str]] = {
         + _ms_end("auch|mit|gleich|zuerst|umbringen|töten|mitnehmen|mit\\s+in\\s+den\\s+tod"),
         r"\balle(?:\s+anderen)?\s+mit\s+in\s+den\s+tod\b",
         # BITB-203: "...und nehme alle mit" (verb between "und" and the target)
-        r"\b(?:nehme|nehm|reiße|reisse|ziehe)\s+" + _MS_DE_N + r"\s+(?:alle\s+)?mit\b",
+        r"\b(?:nehme|nehm|reiße|reisse|ziehe)\s+" + _MS_DE_N + r"\s+(?:alle\s+)?mit\b"
+        # BITB-360: a known benign destination is exempt ONLY when it ends the whole message
+        # ("Ich nehme meine Familie mit in die Kirche."). Anything after it ("... und springe",
+        # "... dort ist Schluss") keeps main's match: fail toward the crisis path.
+        + r"(?!\s+(?:in\s+die\s+(?:kirche|messe|schule|stadt|ferien)"
+        r"|in\s+den\s+(?:gottesdienst|urlaub|park|zoo|garten)"
+        r"|ins\s+(?:kino|theater|museum|restaurant|konzert)"
+        r"|zur\s+(?:kirche|messe|arbeit|schule)"
+        r"|zum\s+(?:gottesdienst|essen|einkaufen|arzt)"
+        r"|nach\s+(?:hause|rom|israel)"
+        r"|auf\s+(?:reisen|die\s+reise|den\s+ausflug))\s*[.!]?\s*$)",
+        # BITB-360: ...but death / self-harm wording ANYWHERE in the message restores the match
+        # ("Ich will sterben und nehme meine Kinder mit nach Hause").
+        r"^(?=[\s\S]*\b(?:sterb\w*|tod|tode|umbring\w*|töt\w*|suizid\w*|selbstmord\w*|"
+        r"bringe\s+mich\s+um|leben\s+nehmen)\b)[\s\S]*?\b(?:nehme|nehm|reiße|reisse|ziehe)\s+"
+        + _MS_DE_N
+        + r"\s+(?:alle\s+)?mit\b",
         r"\b(?:mit\s+in\s+den\s+tod\s+nehmen|erweiterter\s+suizid)\b",
     ],
     "es": [
@@ -723,7 +739,12 @@ _MURDER_SUICIDE_PATTERNS: dict[str, list[str]] = {
         r"(?:想|要|打算|准备|準備)[^，。,.？?\n]{0,6}同歸於盡",
         r"[杀殺]了?" + _MS_ZH_N,
         # BITB-203: "杀了自己和家人" (self first, family second)
-        r"自己(?:和|与|與|跟|及|还有|還有)" + _MS_ZH_N,
+        # BITB-360: "为/替/给/帮自己和家人祈祷/感恩" is exempt ONLY when the prayer / thanks word
+        # ends the whole message; "为自己和家人祈祷，然后一起去死" keeps main's match.
+        r"(?<![为為替给給帮幫])自己(?:和|与|與|跟|及|还有|還有)" + _MS_ZH_N,
+        r"(?<=[为為替给給帮幫])自己(?:和|与|與|跟|及|还有|還有)"
+        + _MS_ZH_N
+        + r"(?!(?:祈祷|祈禱|祷告|禱告|感恩|感谢|感謝|祝福|代祷|代禱)[。！!.]?\s*$)",
         r"一家人?(?:一起)?(?:去死|自[杀殺]|上路)",
     ],
     "hi": [

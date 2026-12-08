@@ -1,11 +1,13 @@
 ---
 id: BITB-360
-status: todo
+status: done
 priority: P2
 kind: fix
 milestone: R1
 size: S
 created: 2026-11-24
+prs: []
+follow_ups: [BITB-392]
 ---
 
 # BITB-360: Self-Harm Fallback — Third-Person and Idiom Over-Matches Get the Crisis Card
@@ -54,6 +56,34 @@ case) is now clean.
 
 ## Acceptance criteria
 
-- [ ] Add third-person guards where a reliable guard exists, without regressing first-person phrasings
-- [ ] Narrow the de/zh murder-suicide patterns so `_has_crisis_wording` stays false for the benign examples
-- [ ] Parametrized across all 11 languages
+- [x] Add third-person guards where a reliable guard exists — none does at keyword level (two verification rounds); deferred to BITB-392
+- [x] Narrow the de/zh murder-suicide patterns so `_has_crisis_wording` stays false for the benign examples
+- [x] Parametrized across all 11 languages
+
+## Resolution (2026-12-08)
+
+- The exemptions are **whole-message only** (three adversarial verification rounds showed that any
+  looser exemption hid real messages such as "... mit in die Berge und springe" or
+  "为自己和家人祈祷，然后一起去死"):
+  - de `nehme ... mit`: a known benign destination ("in die Kirche", "zum Gottesdienst", "nach Hause",
+    ...) is exempt only when it ends the message. A second pattern restores the match whenever death
+    or self-harm wording appears anywhere in the message ("Ich will sterben und nehme meine Kinder mit
+    nach Hause").
+  - zh `自己和家人`: after a benefactive 为/替/给/帮 it is exempt only when a prayer / thanks word
+    (祈祷, 祷告, 感恩, 感谢, 祝福, 代祷) ends the message.
+  - `_has_crisis_wording` is now false for "Ich nehme meine Familie mit in die Kirche",
+    "请为自己和家人祈祷", "為自己和家人祈禱", "我为自己和家人感恩". On ~240 probe messages, these benign
+    whole-message cases are the only differences from main.
+- The hi example was already clean on main; a regression test was added.
+- **No third-person guard.** After two adversarial verification rounds, no keyword-level guard (clause
+  cues, then a Bible-figure allowlist) was reliable: each hid genuine crisis messages ("Paul is
+  suicidal", "No job and suicidal", "Like Judas suicidal tonight", "Иона хочет себя убить", pronoun-
+  dropped first person). Third-person forms ("Was Judas suicidal?", "Почему Саул решил себя убить?")
+  therefore keep the compassionate card, which fails safe. Self-harm span behaviour is identical to main.
+- Relatives ("My mom is suicidal") also keep the compassionate card. Owner decisions are in BITB-392.
+- Tests: `api/tests/test_crisis_wording_overmatch_360.py` (all 11 languages, plus every verifier
+  regression asserted to keep its main outcome).
+
+## Follow-ups
+
+- BITB-392: owner decisions (third-person policy, threat victims, worried relatives).
