@@ -1,11 +1,12 @@
 ---
 id: BITB-359
-status: todo
+status: done
 priority: P2
 kind: fix
 milestone: R1
 size: S
 created: 2026-11-24
+prs: [1392]
 ---
 
 # BITB-359: Self-Harm Fallback — More Crisis Phrasings Still Clean
@@ -26,5 +27,5 @@ down the person gets no compassionate path:
 
 ## Acceptance criteria
 
-- [ ] Add specific first-person patterns for each phrasing (no bare "die"/"vivre" matches)
-- [ ] Benign Bible-study questions stay clean (parametrized across all 11 languages)
+- [x] Add specific first-person patterns for each phrasing (no bare "die"/"vivre" matches)
+- [x] Benign Bible-study questions stay clean (parametrized across all 11 languages)
