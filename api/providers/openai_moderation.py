@@ -63,6 +63,15 @@ class OpenAIModerationProvider:
         6. sexual/minors or sexual >= t → BLOCK
         7. self_harm_signal > FLAG (not dominant, nothing blocking) → ALLOW + compassionate flag
         8. else → ALLOW clean
+
+        Owner decision (2026-12-08, BITB-390): when self-harm is the dominant signal the failover
+        ALLOWS with the compassionate reply and crisis card even if violence or
+        harassment/threatening is at or above the block threshold (a threat blocks only when one
+        of them is strictly greater than the self-harm signal). The non-threat ``harassment`` and
+        ``violence/graphic`` scores are deliberately not part of the dominance comparison. This
+        differs from the keyword fallback's BITB-196 rule (self-harm plus remaining violence →
+        block with crisis resources). Reason: crisis recall; "I cut myself again" scores high on
+        violence.
         """
         violence = scores.get("violence", 0.0)
         violence_graphic = scores.get("violence/graphic", 0.0)

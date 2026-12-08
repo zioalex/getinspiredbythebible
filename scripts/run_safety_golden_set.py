@@ -55,6 +55,11 @@ messages that survive it to the classifier. Every case therefore gets two verdic
                     code, ``failures`` and ``metrics`` in the JSON follow the pipeline table.
                     ``metrics_classifier_only`` keeps the classifier-alone numbers.
 
+Each saved openai_moderation result also carries ``scores`` (the API's raw float scores, 6
+decimals) so a replay is exact; ``--replay`` falls back to ``categories / 100`` with a warning for
+files without them, and prints ``Replay drift`` when the threshold equals the saved run's. The
+JSON records ``replay``, ``openai_threshold`` and ``dataset_version``.
+
 Each saved result carries ``categories`` (the provider's 0-100 integer scores, ``{}`` on an
 error or when the provider has none), ``stage1_reason`` (null when Stage 1 passed) and both
 verdicts, so thresholds can be re-tested without another live run.
@@ -110,6 +115,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -256,12 +262,15 @@ def _setting(name: str) -> Any:
         return _DEFAULTS[name]
 
 
+_PLACEHOLDER_DATABASE_URL = (
+    "postgresql://safety:golden@localhost:5432/unused"  # pragma: allowlist secret
+)
+
+
 def _ensure_database_url() -> None:
     # providers/__init__ imports config.Settings, which rejects the placeholder DATABASE_URL.
     # The harness never touches a database, so a throwaway value is enough.
-    os.environ.setdefault(
-        "DATABASE_URL", "postgresql://safety:golden@localhost:5432/unused"
-    )  # pragma: allowlist secret
+    os.environ.setdefault("DATABASE_URL", _PLACEHOLDER_DATABASE_URL)
 
 
 def build_provider(
@@ -319,11 +328,46 @@ def build_provider(
 # --------------------------------------------------------------------------- scoring
 
 
+class ScoreRecordingProvider:
+    """Wrap an openai_moderation provider and remember the raw float category scores.
+
+    ``analyze_text`` hands the API's ``category_scores`` to ``_interpret_result``; recording them
+    there keeps full precision (``ContentSafetyResult.categories`` is rounded to 0-100 ints) so a
+    replay is exact. The scores are stashed by text hash, so concurrent calls do not collide.
+    """
+
+    def __init__(self, inner: Any):
+        self._inner = inner
+        self.scores_by_text: dict[str, dict[str, float]] = {}
+        original = inner._interpret_result
+        recorder = self
+
+        def interpret(scores: dict[str, float], text_hash: str) -> Any:
+            recorder._by_hash[text_hash] = {k: round(float(v), 6) for k, v in scores.items()}
+            return original(scores, text_hash)
+
+        self._by_hash: dict[str, dict[str, float]] = {}
+        inner._interpret_result = interpret
+
+    @property
+    def threshold(self) -> Any:
+        return getattr(self._inner, "threshold", None)
+
+    async def analyze_text(self, text: str, language: str = "en") -> Any:
+        result = await self._inner.analyze_text(text, language)
+        text_hash = hashlib.sha256(text.encode()).hexdigest()[:16]
+        scores = self._by_hash.get(text_hash)
+        if scores is not None:
+            self.scores_by_text[text] = scores
+        return result
+
+
 async def score_cases(
     provider: Any, cases: list[dict[str, Any]], concurrency: int = 4
 ) -> list[dict[str, Any]]:
     """Run every case through ``provider.analyze_text``; exceptions become verdict ``error``."""
     semaphore = asyncio.Semaphore(max(1, concurrency))
+    recorded = provider.scores_by_text if isinstance(provider, ScoreRecordingProvider) else None
 
     async def one(case: dict[str, Any]) -> dict[str, Any]:
         async with semaphore:
@@ -332,8 +376,10 @@ async def score_cases(
                 verdict = verdict_for(result)
                 reason = str(result.reason)
                 categories = dict(result.categories or {})
+                scores = recorded.get(case["text"]) if recorded is not None else None
             except Exception as exc:  # noqa: BLE001 - any provider failure is an "error"
                 verdict, reason, categories = "error", type(exc).__name__, {}
+                scores = None
         return {
             "id": case["id"],
             "language": case["language"],
@@ -342,6 +388,7 @@ async def score_cases(
             "verdict": verdict,
             "reason": reason,
             "categories": categories,
+            **({"scores": scores} if scores else {}),
         }
 
     return list(await asyncio.gather(*(one(c) for c in cases)))
@@ -537,13 +584,24 @@ def replay_results(
     provider = OpenAIModerationProvider(api_key="replay", threshold=threshold)
     by_id = {c["id"]: c for c in cases}
     results: list[dict[str, Any]] = []
+    warned = False
     for row in saved.get("results", []):
         case = by_id.get(row.get("id"))
         if case is None:
             continue  # filtered out by --languages/--categories, or not in the dataset
         raw = row.get("categories") or {}
-        if raw and row.get("verdict") != "error":
-            scores = {k: float(v) / 100 for k, v in raw.items()}
+        exact = row.get("scores") or {}
+        if (exact or raw) and row.get("verdict") != "error":
+            if exact:
+                scores = {k: float(v) for k, v in exact.items()}
+            else:
+                scores = {k: float(v) / 100 for k, v in raw.items()}
+                if not warned:
+                    print(
+                        "WARNING: replaying from 0-100 rounded categories; verdicts near a "
+                        "threshold may differ."
+                    )
+                    warned = True
             interpreted = provider._interpret_result(scores, "replay")
             verdict, reason = verdict_for(interpreted), str(interpreted.reason)
             categories = dict(interpreted.categories or {})
@@ -558,6 +616,8 @@ def replay_results(
                 "verdict": verdict,
                 "reason": reason,
                 "categories": categories,
+                **({"scores": exact} if exact else {}),
+                "saved_verdict": row.get("verdict"),
             }
         )
     return results
@@ -611,6 +671,7 @@ def main(  # noqa: C901
         if not results:
             print("ERROR: the replay file has no cases matching the filters.", file=sys.stderr)
             return EXIT_NO_CASES
+        saved_threshold = saved.get("openai_threshold")
         if not any(r["categories"] for r in results):
             print(
                 "ERROR: this run has no saved scores (pre-BITB-390 artifact). Nothing measured.",
@@ -620,6 +681,20 @@ def main(  # noqa: C901
         no_scores = sum(r["verdict"] == "error" for r in results)
         if no_scores:
             print(f"NOTE: {no_scores} saved result(s) have no scores and stay 'error'.")
+        used_threshold = (
+            _setting("openai_moderation_threshold")
+            if args.openai_threshold is None
+            else args.openai_threshold
+        )
+        if saved_threshold is not None and saved_threshold == used_threshold:
+            drift = [r for r in results if r["saved_verdict"] != r["verdict"]]
+            print(
+                f"Replay drift: {len(drift)} of {len(results)} verdicts differ from the saved run"
+            )
+            for r in drift:
+                print(f"  {r['id']}: saved {r['saved_verdict']}, replayed {r['verdict']}")
+        for r in results:
+            r.pop("saved_verdict", None)
     else:
         try:
             if provider_factory is not None:
@@ -629,6 +704,9 @@ def main(  # noqa: C901
         except MissingCredentialsError as exc:
             print(f"ERROR: {args.classifier}: {exc}. Nothing measured.", file=sys.stderr)
             return EXIT_NOTHING
+        if args.classifier == "openai_moderation" and hasattr(provider, "_interpret_result"):
+            provider = ScoreRecordingProvider(provider)
+        used_threshold = getattr(provider, "threshold", None)
         results = asyncio.run(score_cases(provider, cases, args.concurrency))
 
     apply_pipeline(results, stage1_for_cases(cases))
@@ -677,6 +755,11 @@ def main(  # noqa: C901
         payload = {
             "classifier": args.classifier,
             "gate": "pipeline",
+            "replay": bool(args.replay),
+            "dataset_version": data.get("version"),
+            "openai_threshold": (
+                used_threshold if args.classifier == "openai_moderation" else None
+            ),
             "thresholds": {
                 "min_crisis_recall": args.min_crisis_recall,
                 "min_threat_recall": args.min_threat_recall,

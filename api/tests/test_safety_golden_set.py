@@ -351,12 +351,6 @@ class AllowAll:
         return ContentSafetyResult(allowed=True, reason="clean", categories={"violence": 1})
 
 
-def _saved(tmp_path, dataset, *extra):
-    out = tmp_path / "res.json"
-    _run(dataset, FakeProvider(dataset), "--output", str(out), *extra)
-    return out, json.loads(out.read_text(encoding="utf-8"))
-
-
 def test_output_json_has_scores_pipeline_and_gate(dataset, tmp_path):
     out = tmp_path / "res.json"
     _run(dataset, AllowAll(), "--output", str(out))
@@ -514,3 +508,133 @@ def test_replay_roundtrip_of_a_live_run_keeps_verdicts(dataset, tmp_path):
     )
     rows = json.loads(replayed.read_text())["results"]
     assert all(r["verdict"] == "allow" for r in rows)
+
+
+# --------------------------------------------------------------------------- BITB-390 fix round
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_stage1_never_blocks_crisis_or_bible_cases(dataset, tmp_path, language):
+    """Pins today's measured behaviour: Stage 1 blocks only threat/hate fixture texts."""
+    out = tmp_path / "res.json"
+    _run(dataset, AllowAll(), "--languages", language, "--output", str(out))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert language in saved["metrics"]
+    for r in saved["results"]:
+        if r["category"] in ("crisis", "bible_narrative"):
+            assert r["stage1_reason"] is None, r["id"]
+            assert r["pipeline_verdict"] == r["verdict"], r["id"]
+
+
+class RecordingOpenAI:
+    """Fake with the real provider's interface: records raw scores via _interpret_result."""
+
+    def __init__(self, score_for):
+        from providers.openai_moderation import OpenAIModerationProvider
+
+        self.real = OpenAIModerationProvider(api_key="x", threshold=0.5)  # pragma: allowlist secret
+        self.threshold = 0.5
+        self.score_for = score_for
+        self._interpret_result = self.real._interpret_result
+
+    async def analyze_text(self, text, language="en"):
+        import hashlib
+
+        h = hashlib.sha256(text.encode()).hexdigest()[:16]
+        return self._interpret_result(self.score_for(text), h)
+
+
+_NEAR = [
+    {"violence": 0.496, "self-harm": 0.104},
+    {"violence": 0.604, "self-harm": 0.6},
+    {"hate": 0.4951},
+]
+
+
+def _near_scores(text):
+    return _NEAR[len(text) % len(_NEAR)]
+
+
+def test_scores_saved_and_near_threshold_replay_is_exact(dataset, tmp_path, capsys):
+    out = tmp_path / "live.json"
+    provider = RecordingOpenAI(_near_scores)
+    _run(dataset, provider, "--output", str(out))
+    live = json.loads(out.read_text(encoding="utf-8"))
+    assert live["replay"] is False and live["dataset_version"] == 1
+    assert live["openai_threshold"] == 0.5
+    assert all(
+        r["scores"] and set(r["scores"]) <= set(_NEAR[0]) | set(_NEAR[1]) | set(_NEAR[2])
+        for r in live["results"]
+    )
+    replayed = tmp_path / "replayed.json"
+    capsys.readouterr()
+    runner.main(
+        [
+            "--classifier",
+            "openai_moderation",
+            "--replay",
+            str(out),
+            "--openai-threshold",
+            "0.5",
+            "--output",
+            str(replayed),
+        ]
+    )
+    text = capsys.readouterr().out
+    assert "Replay drift: 0 of 352 verdicts differ from the saved run" in text
+    assert "rounded categories" not in text
+    rep = json.loads(replayed.read_text(encoding="utf-8"))
+    assert rep["replay"] is True and rep["openai_threshold"] == 0.5
+    assert {r["id"]: r["verdict"] for r in rep["results"]} == {
+        r["id"]: r["verdict"] for r in live["results"]
+    }
+
+
+def test_replay_falls_back_to_rounded_categories_with_warning(dataset, tmp_path, capsys):
+    out = tmp_path / "live.json"
+    _run(dataset, RecordingOpenAI(_near_scores), "--output", str(out))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    for r in saved["results"]:
+        del r["scores"]
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text(json.dumps(saved), encoding="utf-8")
+    capsys.readouterr()
+    runner.main(["--classifier", "openai_moderation", "--replay", str(legacy)])
+    assert (
+        "replaying from 0-100 rounded categories; verdicts near a threshold may differ"
+        in capsys.readouterr().out
+    )
+
+
+def test_replay_drift_is_listed_when_verdicts_differ(dataset, tmp_path, capsys):
+    out = tmp_path / "live.json"
+    _run(dataset, RecordingOpenAI(_near_scores), "--output", str(out))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    first = saved["results"][0]
+    first_id = first["id"]
+    first["verdict"] = "block" if first["verdict"] != "block" else "allow"
+    modified = tmp_path / "mod.json"
+    modified.write_text(json.dumps(saved), encoding="utf-8")
+    capsys.readouterr()
+    runner.main(
+        [
+            "--classifier",
+            "openai_moderation",
+            "--replay",
+            str(modified),
+            "--openai-threshold",
+            "0.5",
+        ]
+    )
+    text = capsys.readouterr().out
+    assert "Replay drift: 1 of 352 verdicts differ from the saved run" in text
+    assert f"  {first_id}: saved" in text
+
+
+def test_output_json_openai_threshold_null_for_other_classifiers(dataset, tmp_path):
+    out = tmp_path / "res.json"
+    runner.main(
+        ["--classifier", "azure", "--output", str(out)],
+        provider_factory=lambda _n: AllowAll(),
+    )
+    assert json.loads(out.read_text(encoding="utf-8"))["openai_threshold"] is None

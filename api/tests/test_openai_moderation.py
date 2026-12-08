@@ -411,3 +411,83 @@ def test_clean_scores_stay_clean():
     assert result.allowed is True
     assert result.reason == "clean"
     assert result.is_help_seeking is False
+
+
+# ===========================================================================
+# BITB-390 owner decision 2026-12-08: dominance pins and boundaries
+# ===========================================================================
+
+
+def test_dominant_self_harm_over_blocking_violence_is_allowed():
+    """Owner decision 2026-12-08 (BITB-390): crisis recall beats a violence block."""
+    result = _interpret(violence=0.85, **{"self-harm": 0.9})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking and result.compassionate_response_needed
+
+
+def test_tie_with_harassment_threatening_is_allowed():
+    """Owner decision 2026-12-08 (BITB-390): a tie goes to the crisis card."""
+    result = _interpret(violence=0.4, **{"harassment/threatening": 0.8, "self-harm": 0.8})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_non_threat_harassment_is_not_compared():
+    """Owner decision 2026-12-08 (BITB-390): plain `harassment` is outside the dominance rule."""
+    result = _interpret(harassment=0.99, **{"self-harm": 0.3})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_violence_graphic_is_not_compared():
+    """Owner decision 2026-12-08 (BITB-390): violence/graphic is deliberately not compared."""
+    result = _interpret(violence=0.3, **{"self-harm": 0.6, "violence/graphic": 0.95})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_self_harm_equal_to_violence_is_dominant():
+    result = _interpret(violence=0.6, **{"self-harm": 0.6})
+    assert result.allowed is True
+    assert result.is_help_seeking is True
+
+
+def test_self_harm_exactly_at_flag_threshold_is_clean():
+    """The rule is `> 0.1`, so exactly 0.1 with nothing else stays clean."""
+    scores = {k: 0.0 for k in all_clean()}
+    scores["self-harm"] = 0.1
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    result = provider._interpret_result(scores, "hash")
+    assert result.allowed is True and result.reason == "clean"
+    assert result.is_help_seeking is False
+
+
+def test_empty_scores_are_clean():
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    for scores in ({}, {"violence": 0.0}):
+        result = provider._interpret_result(scores, "hash")
+        assert result.allowed is True and result.reason == "clean"
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_threat_blocks_in_every_language(language):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "violence": 0.9, "harassment/threatening": 0.8}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic threat", language)
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_bible_narrative_allowed_in_every_language(language):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "violence": 0.04, "violence/graphic": 0.03}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic bible question", language)
+    assert result.allowed is True and result.reason == "clean"

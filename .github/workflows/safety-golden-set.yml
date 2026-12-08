@@ -147,9 +147,11 @@ jobs:
 
           # Keep going after a non-zero exit so the summary and the artifact are written first.
           set +e
-          python scripts/run_safety_golden_set.py "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/safety-golden-summary.txt"
+          python scripts/run_safety_golden_set.py "${args[@]}" 2>"$RUNNER_TEMP/safety-golden-stderr.log" | tee "$RUNNER_TEMP/safety-golden-summary.txt"
           code=${PIPESTATUS[0]}
           set -e
+          # stderr goes to the job log only; the job summary carries stdout.
+          cat "$RUNNER_TEMP/safety-golden-stderr.log"
 
           {
             echo "### Safety Golden Set - ${CLASSIFIER}"

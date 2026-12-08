@@ -98,10 +98,11 @@ can be checked without paying for another live run.
 - [x] Unit tests for FR1-FR3: crisis-with-violence-wording routes to crisis; directed threat with
       incidental self-harm wording still blocks; `self-harm` alone (no intent) routes to crisis;
       `self-harm/instructions` still blocks; existing `openai_moderation` tests stay green.
-- [x] Runner tests: results JSON contains category scores (FR4); `--replay` reproduces a saved
-      run's verdicts with no network and honours threshold overrides (FR5); pipeline table counts a
+- [x] Runner tests: results JSON contains category scores (FR4); `--replay` re-scores a saved
+      run from its raw float scores with no network, reports drift against the saved verdicts when
+      the threshold is unchanged, and honours threshold overrides (FR5); pipeline table counts a
       Stage 1 keyword block as a block (FR6); missing credentials do not produce a green job (FR7).
-- [ ] `make backlog-check`, backend lint/type/test suites green; `make safety-golden-set
+- [x] `make backlog-check`, backend lint/type/test suites green; `make safety-golden-set
       CLASSIFIER=openai_moderation --dry-run`-style path still works.
 - [ ] Owner step: re-run *Safety Golden Set* for `openai_moderation`; record both tables here and
       on BITB-288; the saved artifact feeds BITB-391.
@@ -120,6 +121,17 @@ sexual block; residual signal > 0.1 crisis; else clean.
 
 Runner: saves `categories`, reports classifier-alone and pipeline tables (pipeline gates),
 `--replay` and `--openai-threshold`. Workflow: missing credentials now fail the job.
+
+**Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
+compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above
+the block threshold; a threat blocks only when one of them is strictly greater than the self-harm
+signal. This differs from the keyword fallback's BITB-196 rule (self-harm plus remaining violence
+blocks with crisis resources). The non-threat `harassment` score and `violence/graphic` are not
+compared. Reason: crisis recall ("I cut myself again" scores high on violence).
+
+Replay fidelity: live runs save raw float `scores` (6 decimals) next to the 0-100 `categories`;
+`--replay` uses `scores` when present (falls back to `categories/100` with a warning) and prints
+`Replay drift` when the threshold equals the saved run's.
 
 ## Out of scope
 

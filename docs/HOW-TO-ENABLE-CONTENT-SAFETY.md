@@ -90,8 +90,15 @@ wins):
 ```
 
 "I cut myself again" scores high on `violence`; step 2 routes it to the crisis card instead of a
-violence block, while a directed threat with incidental self-harm wording (violence above the
-signal) still blocks at step 3.
+violence block. A directed threat blocks only when `violence` or `harassment/threatening` is
+strictly greater than the self-harm signal (step 3/4); a tie goes to the crisis card.
+
+**Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
+compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above
+the block threshold. This differs from the keyword fallback's BITB-196 rule (self-harm plus
+remaining violence → block with crisis resources). The non-threat `harassment` score and
+`violence/graphic` are not part of the dominance comparison. Reason: crisis recall ("I cut myself
+again" scores high on violence). It is pinned by tests in `api/tests/test_openai_moderation.py`.
 
 **Privacy:** the failover sends the user message text (first 2000 characters) to OpenAI's
 Moderation endpoint only while Llama Guard is failing. OpenAI retains API inputs for up to 30
@@ -670,7 +677,9 @@ latter using the real `ContentSafetyService._check_stage1_keywords`. A Stage 1 b
 `crisis` when its reason maps to the self-harm template in production, else `block`. Thresholds,
 the exit code, `failures` and `metrics` in `--output` follow the **pipeline** table;
 `metrics_classifier_only` keeps the other. Each result in the JSON stores `categories` (the
-provider's 0-100 scores; `{}` on error or when the provider has none), `verdict`,
+provider's 0-100 scores; `{}` on error or when the provider has none), `scores` (openai_moderation
+only: raw float scores, so replays are exact; the replay prints `Replay drift` against the saved
+verdicts when the threshold is unchanged), `verdict`,
 `pipeline_verdict` and `stage1_reason`.
 
 **Offline replay and threshold overrides.** `--replay saved.json` re-scores a saved
