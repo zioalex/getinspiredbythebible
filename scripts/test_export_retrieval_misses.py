@@ -95,6 +95,11 @@ class TestHelpers:
         spec = importlib.util.spec_from_file_location("export_blocked_samples_ssl", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        # BITB-338: the default root is machine-dependent (a temp CA bundle when certifi is
+        # installed, None when ~/.postgresql/root.crt exists). Pin it; scripts/pg_tls.py's own
+        # behaviour is covered in api/tests/test_export_feedback.py.
+        monkeypatch.setattr(exporter, "default_sslrootcert", lambda: "system")
+        monkeypatch.setattr(mod, "default_sslrootcert", lambda: "system")
         assert exporter.sync_database_url(url) == expected
         assert mod.sync_database_url(url) == expected
 
