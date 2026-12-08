@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vox Quieta</string>
-    <string name="splash_motto">Вдохновляйся каждый день Словом Божьим</string>
+    <string name="splash_motto">Вдохновляйтесь каждый день Словом Божьим</string>
     <string name="chat_input_hint">Поделитесь тем, что у вас на сердце…</string>
     <string name="chat_send_button">Отправить</string>
     <string name="chat_stop_button">Остановить</string>
     <string name="action_clear_conversation">Очистить беседу</string>
-    <string name="welcome_title">Вдохновляйся каждый день Словом Божьим</string>
+    <string name="welcome_title">Вдохновляйтесь каждый день Словом Божьим</string>
     <string name="welcome_subtitle">Принесите свои тяготы к Слову Божьему. Писание несёт утешение, силу и надежду в каждый период жизни.</string>
 
     <!-- Suggested prompts on welcome screen -->
@@ -333,6 +333,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Обзор приложения</string>
     <string name="tour_step_indicator">Шаг %1$d из %2$d</string>
+    <string name="tour_step_1_title">Ваше меню</string>
+    <string name="tour_step_2_title">Перевод Библии</string>
+    <string name="tour_step_3_title">Язык</string>
+    <string name="tour_step_4_title">Задайте вопрос</string>
     <string name="tour_step_1_drawer">Здесь находятся ваша история чатов, настройки и новые чаты.</string>
     <string name="tour_step_2_translation">Сменить версию Библии.</string>
     <string name="tour_step_3_language">Сменить язык приложения.</string>

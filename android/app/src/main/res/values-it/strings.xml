@@ -7,7 +7,7 @@
     <string name="chat_stop_button">Interrompi</string>
     <string name="action_clear_conversation">Cancella conversazione</string>
     <string name="welcome_title">Lasciati ispirare ogni giorno dalla Parola di Dio</string>
-    <string name="welcome_subtitle">Porta i tuoi pesi alla Parola di Dio. Le Scritture parlano conforto, forza e speranza in ogni stagione della vita.</string>
+    <string name="welcome_subtitle">Porta i tuoi pesi alla Parola di Dio. Le Scritture portano conforto, forza e speranza in ogni stagione della vita.</string>
 
     <!-- Suggested prompts on welcome screen -->
     <string name="prompt_suggestion_1">Sto lottando e ho bisogno del conforto di Dio</string>
@@ -332,6 +332,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Tour dell\'app</string>
     <string name="tour_step_indicator">Passo %1$d di %2$d</string>
+    <string name="tour_step_1_title">Il tuo menu</string>
+    <string name="tour_step_2_title">Versione della Bibbia</string>
+    <string name="tour_step_3_title">Lingua</string>
+    <string name="tour_step_4_title">Chiedi qualsiasi cosa</string>
     <string name="tour_step_1_drawer">Qui trovi la cronologia chat, le impostazioni e le nuove chat.</string>
     <string name="tour_step_2_translation">Cambia versione della Bibbia.</string>
     <string name="tour_step_3_language">Cambia la lingua dell\'app.</string>
