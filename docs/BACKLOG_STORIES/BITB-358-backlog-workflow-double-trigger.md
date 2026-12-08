@@ -1,10 +1,11 @@
 ---
 id: BITB-358
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-11-21
+prs: [1393]
 ---
 
 # BITB-358: Backlog Workflow Double-Trigger Cancels Its Own Twin and Blocks PR Merges
