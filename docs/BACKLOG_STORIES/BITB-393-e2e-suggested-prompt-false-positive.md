@@ -1,11 +1,11 @@
 ---
 id: BITB-393
-status: in-review
+status: done
 priority: P1
 kind: chore
 size: XS
 created: 2026-12-08
-prs: []
+prs: [1395]
 ---
 
 # BITB-393: Post-Deploy E2E Test Checked a Class the Prompt Buttons Never Server-Render
