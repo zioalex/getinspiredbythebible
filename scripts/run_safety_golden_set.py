@@ -69,8 +69,9 @@ Offline replay (BITB-390)
 ``--replay saved.json --classifier openai_moderation`` re-scores a saved openai_moderation
 results file through the CURRENT ``_interpret_result`` (``--openai-threshold`` overrides the
 threshold) and prints the same tables and exit codes as a live run. The case text is rejoined
-from ``--dataset`` by id. Saved results without ``categories`` (errors, pre-BITB-390 artifacts)
-stay ``error``. Via make: ``make safety-golden-set CLASSIFIER=openai_moderation
+from ``--dataset`` by id. Saved results with neither ``scores`` nor ``categories``
+(errors, pre-BITB-390 artifacts) stay ``error``; ``scores`` (raw floats) are preferred, and
+``categories`` (0-100) are used with a warning. Via make: ``make safety-golden-set CLASSIFIER=openai_moderation
 ARGS="--replay saved.json"``.
 
 Metric definitions

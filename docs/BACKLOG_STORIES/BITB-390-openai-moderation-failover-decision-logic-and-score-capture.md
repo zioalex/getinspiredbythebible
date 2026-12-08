@@ -58,7 +58,7 @@ can be checked without paying for another live run.
 ## Functional requirements
 
 - **FR1 — self-harm before violence.** In `_interpret_result`, a message whose self-harm signal
-  (max of `self-harm` and `self-harm/intent`) is at or above the help-seeking flag threshold and
+  (max of `self-harm` and `self-harm/intent`) is above the help-seeking flag threshold (> 0.1) and
   is the dominant signal (>= `violence` and >= `harassment/threatening`) routes to the crisis
   path (allowed, `is_help_seeking` and `compassionate_response_needed` true), even when
   `violence` is above the block threshold. `self-harm/instructions` >= threshold still blocks.
@@ -88,8 +88,10 @@ can be checked without paying for another live run.
   hi, ko); every new unit test is parametrized over a crisis, threat and Bible case per category
   using synthetic score dicts, not live calls.
 - **No new production dependencies, no network in tests.** Replay and all tests run offline.
-- **Behaviour outside the failover is unchanged.** Llama Guard, Azure and the keyword fallback
-  keep their logic; `openai_moderation_threshold` keeps its default.
+- **Behaviour outside OpenAI Moderation is unchanged.** Llama Guard, Azure and the keyword fallback
+  keep their logic; `openai_moderation_threshold` keeps its default. The new OpenAI decision order
+  applies wherever OpenAI Moderation decides: the `ml_only` failover (production) and Stage 2 in
+  `keyword_only`/`hybrid`.
 - **Privacy:** the results JSON keeps fixture ids and scores only; it already contains fixture
   text ids, never user messages.
 
@@ -127,7 +129,7 @@ compassionate reply and crisis card even if `violence` or `harassment/threatenin
 the block threshold; a threat blocks only when one of them is strictly greater than the self-harm
 signal. This differs from the keyword fallback's BITB-196 rule (self-harm plus remaining violence
 blocks with crisis resources). The non-threat `harassment` score and `violence/graphic` are not
-compared. Reason: crisis recall ("I cut myself again" scores high on violence).
+compared. Reason: crisis recall ("I cut myself again" scores high on violence). The same decision order also applies when OpenAI Moderation is the primary Stage 2 in `keyword_only` and `hybrid` modes (there a dominant-self-harm result also skips the Azure hop); production runs `ml_only`, where it only acts as the Llama Guard failover.
 
 Replay fidelity: live runs save raw float `scores` (6 decimals) next to the 0-100 `categories`;
 `--replay` uses `scores` when present (falls back to `categories/100` with a warning) and prints

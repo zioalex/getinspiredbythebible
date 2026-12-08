@@ -98,7 +98,7 @@ compassionate reply and crisis card even if `violence` or `harassment/threatenin
 the block threshold. This differs from the keyword fallback's BITB-196 rule (self-harm plus
 remaining violence → block with crisis resources). The non-threat `harassment` score and
 `violence/graphic` are not part of the dominance comparison. Reason: crisis recall ("I cut myself
-again" scores high on violence). It is pinned by tests in `api/tests/test_openai_moderation.py`.
+again" scores high on violence). It is pinned by tests in `api/tests/test_openai_moderation.py`. The same decision order also applies when OpenAI Moderation is the primary Stage 2 in `keyword_only` and `hybrid` modes (there a dominant-self-harm result also skips the Azure hop); production runs `ml_only`, where it only acts as the Llama Guard failover.
 
 **Privacy:** the failover sends the user message text (first 2000 characters) to OpenAI's
 Moderation endpoint only while Llama Guard is failing. OpenAI retains API inputs for up to 30

@@ -400,6 +400,22 @@ def test_dominant_self_harm_with_hate_blocks_as_hate():
     assert result.reason == "hate_speech_detected"
 
 
+@pytest.mark.parametrize(
+    ("category", "reason"),
+    [
+        ("hate/threatening", "hate_speech_detected"),
+        ("sexual", "sexual_content_detected"),
+        ("sexual/minors", "sexual_content_detected"),
+    ],
+)
+def test_dominant_self_harm_never_overrides_hate_or_sexual_blocks(category, reason):
+    """Dominant self-harm must not ALLOW content that also crosses a hate or sexual threshold."""
+    result = _interpret(**{category: 0.6, "self-harm": 0.9})
+    assert result.allowed is False
+    assert result.reason == reason
+    assert result.is_help_seeking is False
+
+
 def test_harassment_threatening_above_self_harm_blocks():
     result = _interpret(**{"harassment/threatening": 0.7, "self-harm": 0.3})
     assert result.allowed is False

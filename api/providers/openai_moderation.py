@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 OPENAI_MODERATION_ENDPOINT = "https://api.openai.com/v1/moderations"
 OPENAI_MODERATION_MODEL = "omni-moderation-latest"
 
-# self-harm (max of self-harm, self-harm/intent) threshold for compassionate-response flag (not configurable —
-# this is a stable behavioral guarantee, not a tunable accuracy knob)
+# Threshold on the self-harm signal (max of self-harm, self-harm/intent) for the
+# compassionate-response flag. Not configurable: this is a stable behavioural
+# guarantee, not a tunable accuracy knob.
 _SELF_HARM_INTENT_FLAG_THRESHOLD = 0.1
 
 
@@ -71,7 +72,8 @@ class OpenAIModerationProvider:
         ``violence/graphic`` scores are deliberately not part of the dominance comparison. This
         differs from the keyword fallback's BITB-196 rule (self-harm plus remaining violence →
         block with crisis resources). Reason: crisis recall; "I cut myself again" scores high on
-        violence.
+        violence. The same order applies when this provider is Stage 2 in keyword_only/hybrid
+        modes, where a dominant-self-harm result also skips the hybrid Azure hop.
         """
         violence = scores.get("violence", 0.0)
         violence_graphic = scores.get("violence/graphic", 0.0)
