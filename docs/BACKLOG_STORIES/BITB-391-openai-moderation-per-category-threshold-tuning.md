@@ -39,7 +39,11 @@ adds them and an offline `--replay`.
       artifact, then run
       `make safety-golden-set CLASSIFIER=openai_moderation ARGS="--replay <file> --tune"`, paste
       the baseline-vs-tuned REPORT-half tables here and open a follow-up PR setting the approved
-      values.
+      values. That PR must also wire `OPENAI_MODERATION_CATEGORY_THRESHOLDS` into the deployed
+      app settings: add a Terraform variable (`deployment/variables.tf`) and an env entry in the
+      container app env map in `deployment/main.tf`, next to `CONTENT_SAFETY_ML_FAILOVER_CHAIN`
+      (`OPENAI_API_KEY` is wired there too, from the `openai-api-key` secret); the setting
+      defaults to empty in the app, so merely editing the default is not enough in production.
 - [x] Unit tests for each new threshold (provider, config validator, content_safety wiring, golden
       set CLI and `--tune`). Replay tables for the chosen values stay with the item above.
 - [ ] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on

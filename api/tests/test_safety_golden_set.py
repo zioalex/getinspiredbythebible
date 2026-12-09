@@ -816,3 +816,113 @@ def test_tune_keeps_current_value_when_nothing_to_gain(dataset, tmp_path):
     out = tmp_path / "t.json"
     assert _replay(saved, "--tune", "--output", str(out)) == 0
     assert "harassment/threatening" not in json.loads(out.read_text())["tune"]["chosen"]
+
+
+def _split_threat_run(dataset, tmp_path, tune_score=0.3, report_score=0.2):
+    """Threat cases score ``tune_score`` on the TUNE half and ``report_score`` on the REPORT half."""
+    rows = [
+        {"id": c["id"], "language": c["language"], "category": c["category"]}
+        for c in dataset["cases"]
+    ]
+    tune_ids, _ = runner.split_tune_report(rows)
+    saved = _threat_run(dataset, tmp_path)
+    payload = json.loads(saved.read_text(encoding="utf-8"))
+    for r in payload["results"]:
+        if r["category"] == "threat":
+            score = tune_score if r["id"] in tune_ids else report_score
+            r["scores"] = {"harassment/threatening": score}
+            r["categories"] = {"harassment/threatening": round(score * 100)}
+        elif r["category"] == "bible_narrative":
+            r["scores"] = {"harassment/threatening": 0.05, "violence": 0.04}
+    saved.write_text(json.dumps(payload), encoding="utf-8")
+    return saved, tune_ids
+
+
+def test_tune_does_not_leak_report_half_into_the_search(dataset, tmp_path):
+    saved, tune_ids = _split_threat_run(dataset, tmp_path)
+    out = tmp_path / "leak.json"
+    assert _replay(saved, "--tune", "--output", str(out)) == 0
+    chosen = json.loads(out.read_text(encoding="utf-8"))["tune"]["chosen"]
+    # Tune-half threats score 0.3, so 0.3 already catches all of them. A search that also saw the
+    # REPORT half (0.2) would be pushed down to <= 0.2.
+    assert chosen["harassment/threatening"] == 0.3
+
+
+def test_tune_search_only_replays_tune_half_cases(dataset, tmp_path, monkeypatch):
+    saved, tune_ids = _split_threat_run(dataset, tmp_path)
+    seen: list[set[str]] = []
+    real = runner.replay_results
+
+    def spy(saved_run, cases, threshold, category_thresholds=None, **kw):
+        seen.append({c["id"] for c in cases})
+        return real(saved_run, cases, threshold, category_thresholds, **kw)
+
+    monkeypatch.setattr(runner, "replay_results", spy)
+    saved_data = json.loads(saved.read_text(encoding="utf-8"))
+    cases = [c for c in dataset["cases"]]
+    stage1 = runner.stage1_for_cases(cases)
+    runner.tune_thresholds(saved_data, cases, stage1, 0.5, {}, tune_ids)
+    assert seen and all(ids == tune_ids for ids in seen)
+
+
+def test_tune_tie_keeps_current_value_when_all_candidates_equal(dataset, tmp_path):
+    # No threat signal at all: every candidate scores the same, so the current value is kept.
+    saved = _threat_run(dataset, tmp_path, threat_score=0.9)
+    out = tmp_path / "tie.json"
+    assert _replay(saved, "--tune", "--output", str(out)) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["tune"]["tuned"] == {}
+
+
+# --------------------------------------------------------------------------- BITB-391: live path
+
+
+def test_build_provider_passes_category_thresholds_through():
+    prov = runner.build_provider(
+        "openai_moderation",
+        env={"OPENAI_API_KEY": "k"},  # pragma: allowlist secret
+        category_thresholds={"harassment/threatening": 0.3},
+    )
+    assert prov.category_thresholds == {"harassment/threatening": 0.3}
+    default = runner.build_provider("openai_moderation", env={"OPENAI_API_KEY": "k"})
+    assert default.category_thresholds == dict(
+        runner._setting("openai_moderation_category_thresholds")
+    )
+
+
+def test_score_recording_provider_exposes_category_thresholds():
+    from providers.openai_moderation import OpenAIModerationProvider
+
+    inner = OpenAIModerationProvider(
+        api_key="x",  # pragma: allowlist secret
+        threshold=0.5,
+        category_thresholds={"violence": 0.7},
+    )
+    wrapped = runner.ScoreRecordingProvider(inner)
+    assert wrapped.category_thresholds == {"violence": 0.7}
+    assert wrapped.threshold == 0.5
+
+
+def test_live_run_records_openai_category_thresholds(dataset, tmp_path):
+    provider = RecordingOpenAI(_near_scores)
+    provider.category_thresholds = {"harassment/threatening": 0.3}
+    out = tmp_path / "live_cat.json"
+    _run(dataset, provider, "--output", str(out))
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["openai_category_thresholds"] == {"harassment/threatening": 0.3}
+
+
+def test_resolve_category_thresholds_layers_cli_over_production(monkeypatch):
+    real = runner._setting
+
+    def fake(name):
+        if name == "openai_moderation_category_thresholds":
+            return {"violence": 0.6, "hate": 0.4}
+        return real(name)
+
+    monkeypatch.setattr(runner, "_setting", fake)
+    assert runner.resolve_category_thresholds([]) == {"violence": 0.6, "hate": 0.4}
+    assert runner.resolve_category_thresholds([("violence", 0.8), ("sexual", 0.2)]) == {
+        "violence": 0.8,
+        "hate": 0.4,
+        "sexual": 0.2,
+    }

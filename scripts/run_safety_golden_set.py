@@ -98,11 +98,12 @@ only when both equal the saved run's (a missing saved key counts as ``{}``).
            self-harm/instructions in that order, grid 0.05..0.95 step 0.05 plus the current
            value, minimising on the TUNE half the pipeline errors (crisis misses + threat misses
            + hate misses + bible_narrative false positives). Ties keep the value closest to the
-           current one.
+           current one; equal distance goes to the lower value (the stricter threshold).
   report   per-language tables on the REPORT half only, baseline vs tuned, the chosen values and
            a ready-to-paste ``OPENAI_MODERATION_CATEGORY_THRESHOLDS='{...}'`` line. Tuning is a
            report, not a gate: exit 0 when it ran (3 when the file has no saved scores; 2 when
-           --tune is used without --replay). ``--output`` adds ``tune: {split, chosen, baseline}``.
+           --tune is used without --replay). ``--output`` adds ``tune: {split, chosen, baseline, tuned,
+           metrics_report_baseline, metrics_report_tuned}``.
 
 Metric definitions
 ------------------
@@ -766,6 +767,8 @@ def tune_thresholds(
     for category in TUNE_ORDER:
         now = current.get(category, threshold)
         values = sorted({*TUNE_GRID, now})
+        # Tie rule: fewest errors, then closest to the current value, then (equal distance) the
+        # lower value, i.e. the stricter threshold. Tuple ordering gives exactly that.
         scored = [(errors({**current, category: v}), abs(v - now), v) for v in values]
         best = min(scored)[2]
         if best != now:

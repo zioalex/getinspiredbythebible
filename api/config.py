@@ -585,7 +585,8 @@ class Settings(BaseSettings):
                 raise ValueError(f"OPENAI_MODERATION_CATEGORY_THRESHOLDS[{key!r}] must be a number")
             if not 0 < value <= 1:
                 raise ValueError(
-                    f"OPENAI_MODERATION_CATEGORY_THRESHOLDS[{key!r}]={value} must satisfy 0 < v <= 1"
+                    f"OPENAI_MODERATION_CATEGORY_THRESHOLDS[{key!r}]={value} "
+                    "must satisfy 0 < v <= 1"
                 )
         return {k: float(x) for k, x in v.items()}
 

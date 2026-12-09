@@ -82,14 +82,17 @@ class OpenAIModerationProvider:
         """
         Map OpenAI Moderation category scores to a ContentSafetyResult.
 
-        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t(category)`` = the block threshold
-        for that category (its per-category override, else the global threshold; BITB-391).
+        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t(category)`` = the block
+        threshold for that category (its per-category override, else the global threshold;
+        BITB-391).
         FLAG = 0.1 (the help-seeking flag threshold), fixed and NOT tunable: the tunable
-        self-harm threshold is the one on ``self-harm/instructions``. Decision order (first match wins):
+        self-harm threshold is the one on ``self-harm/instructions``.
+        Decision order (first match wins):
         1. self-harm/instructions >= t(self-harm/instructions) → BLOCK
         2. dominant self-harm → ALLOW + compassionate flag (crisis card): self_harm_signal > FLAG,
            >= violence, >= harassment/threatening, and hate, hate/threatening, sexual,
-           sexual/minors are each < their t(category). Applies even when violence >= t ("I cut myself again").
+           sexual/minors are each < their t(category). Applies even when violence >= t
+           ("I cut myself again").
         3. violence >= t(violence) or violence/graphic >= t(violence/graphic) → BLOCK
         4. harassment/threatening >= t(harassment/threatening) → BLOCK
         5. hate >= t(hate) or hate/threatening >= t(hate/threatening) → BLOCK
