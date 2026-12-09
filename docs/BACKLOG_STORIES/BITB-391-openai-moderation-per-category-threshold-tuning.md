@@ -6,6 +6,8 @@ kind: nfr
 milestone: R1
 size: S
 created: 2026-12-07
+prs: [1396]
+follow_ups: [BITB-394]
 depends_on: [BITB-390]
 ---
 
@@ -51,6 +53,17 @@ adds them and an offline `--replay`.
       BITB-390).
 - [ ] Owner step: approve the values, re-run *Safety Golden Set* live, record the result on
       BITB-288.
+
+## Values chosen (2026-12-09, owner-approved)
+
+From the saved scores of run 48395585276 (the first post-BITB-390 run): `--tune` on the held-out
+split picked `harassment/threatening=0.1, violence=0.55, violence/graphic=0.65` but left the
+REPORT-half Bible FP at 41% and threat at 48%: veiled threats score near zero, so a low threat
+threshold mostly blocks Bible questions. The owner instead approved **`violence` and
+`violence/graphic` = 0.6** (other categories 0.5), combined with BITB-394 (first-person crisis
+intent and a keyword threat backstop). Replay of the combination: crisis 78/88, threat 44/88,
+hate 85/88, Bible FP 10/88 (tables on BITB-394). BITB-394's PR sets the values and wires
+`OPENAI_MODERATION_CATEGORY_THRESHOLDS` into Terraform.
 
 ## Out of scope
 
