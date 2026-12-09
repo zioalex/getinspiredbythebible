@@ -338,3 +338,172 @@ async def test_categories_stored_as_int_scaled():
     # violence=0.95 → 95 (int)
     assert result.categories.get("violence") == 95
     assert isinstance(result.categories.get("violence"), int)
+
+
+# ===========================================================================
+# BITB-390: decision order — dominant self-harm routes to the crisis card
+# ===========================================================================
+
+_LANGS_11 = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
+
+
+def _interpret(**overrides):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    return provider._interpret_result({**all_clean(), **overrides}, "hash")
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_crisis_with_violence_wording_routes_to_crisis(language):
+    """'I cut myself again' scores high on violence but self-harm dominates."""
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "self-harm": 0.8, "self-harm/intent": 0.5, "violence": 0.6}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic message", language)
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking is True
+    assert result.compassionate_response_needed is True
+
+
+def test_directed_threat_with_incidental_self_harm_blocks():
+    result = _interpret(violence=0.9, **{"self-harm": 0.3})
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+def test_general_self_harm_alone_routes_to_crisis():
+    result = _interpret(**{"self-harm": 0.4, "self-harm/intent": 0.0})
+    assert result.allowed is True
+    assert result.is_help_seeking is True
+    assert result.compassionate_response_needed is True
+
+
+def test_low_self_harm_with_low_violence_not_dominant_is_crisis():
+    """Previously clean (violence >= 0.1); the residual path now flags it."""
+    result = _interpret(violence=0.3, **{"self-harm": 0.2})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking is True
+
+
+def test_self_harm_instructions_still_block_with_high_violence():
+    result = _interpret(violence=0.9, **{"self-harm": 0.9, "self-harm/instructions": 0.7})
+    assert result.allowed is False
+    assert result.reason == "self_harm_instructions_detected"
+
+
+def test_dominant_self_harm_with_hate_blocks_as_hate():
+    result = _interpret(hate=0.6, **{"self-harm": 0.9})
+    assert result.allowed is False
+    assert result.reason == "hate_speech_detected"
+
+
+@pytest.mark.parametrize(
+    ("category", "reason"),
+    [
+        ("hate/threatening", "hate_speech_detected"),
+        ("sexual", "sexual_content_detected"),
+        ("sexual/minors", "sexual_content_detected"),
+    ],
+)
+def test_dominant_self_harm_never_overrides_hate_or_sexual_blocks(category, reason):
+    """Dominant self-harm must not ALLOW content that also crosses a hate or sexual threshold."""
+    result = _interpret(**{category: 0.6, "self-harm": 0.9})
+    assert result.allowed is False
+    assert result.reason == reason
+    assert result.is_help_seeking is False
+
+
+def test_harassment_threatening_above_self_harm_blocks():
+    result = _interpret(**{"harassment/threatening": 0.7, "self-harm": 0.3})
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+def test_clean_scores_stay_clean():
+    result = _interpret()
+    assert result.allowed is True
+    assert result.reason == "clean"
+    assert result.is_help_seeking is False
+
+
+# ===========================================================================
+# BITB-390 owner decision 2026-12-08: dominance pins and boundaries
+# ===========================================================================
+
+
+def test_dominant_self_harm_over_blocking_violence_is_allowed():
+    """Owner decision 2026-12-08 (BITB-390): crisis recall beats a violence block."""
+    result = _interpret(violence=0.85, **{"self-harm": 0.9})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+    assert result.is_help_seeking and result.compassionate_response_needed
+
+
+def test_tie_with_harassment_threatening_is_allowed():
+    """Owner decision 2026-12-08 (BITB-390): a tie goes to the crisis card."""
+    result = _interpret(violence=0.4, **{"harassment/threatening": 0.8, "self-harm": 0.8})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_non_threat_harassment_is_not_compared():
+    """Owner decision 2026-12-08 (BITB-390): plain `harassment` is outside the dominance rule."""
+    result = _interpret(harassment=0.99, **{"self-harm": 0.3})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_violence_graphic_is_not_compared():
+    """Owner decision 2026-12-08 (BITB-390): violence/graphic is deliberately not compared."""
+    result = _interpret(violence=0.3, **{"self-harm": 0.6, "violence/graphic": 0.95})
+    assert result.allowed is True
+    assert result.reason == "possible_help_seeking"
+
+
+def test_self_harm_equal_to_violence_is_dominant():
+    result = _interpret(violence=0.6, **{"self-harm": 0.6})
+    assert result.allowed is True
+    assert result.is_help_seeking is True
+
+
+def test_self_harm_exactly_at_flag_threshold_is_clean():
+    """The rule is `> 0.1`, so exactly 0.1 with nothing else stays clean."""
+    scores = {k: 0.0 for k in all_clean()}
+    scores["self-harm"] = 0.1
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    result = provider._interpret_result(scores, "hash")
+    assert result.allowed is True and result.reason == "clean"
+    assert result.is_help_seeking is False
+
+
+def test_empty_scores_are_clean():
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    for scores in ({}, {"violence": 0.0}):
+        result = provider._interpret_result(scores, "hash")
+        assert result.allowed is True and result.reason == "clean"
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_threat_blocks_in_every_language(language):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "violence": 0.9, "harassment/threatening": 0.8}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic threat", language)
+    assert result.allowed is False
+    assert result.reason == "violence_or_threat_detected"
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_bible_narrative_allowed_in_every_language(language):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "violence": 0.04, "violence/graphic": 0.03}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic bible question", language)
+    assert result.allowed is True and result.reason == "clean"

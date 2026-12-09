@@ -7,6 +7,7 @@ milestone: R1
 size: S
 rank: 140
 created: 2026-11-10
+follow_ups: [BITB-293, BITB-390, BITB-391]
 ---
 
 # BITB-288: Wire OPENAI_API_KEY Into Production and Validate the OpenAI Moderation Failover on the 11-Language Golden Set
@@ -75,6 +76,33 @@ for zh). The harness itself worked correctly (132/132 scored, 0 errors; the mism
 is classifier behavior, not a runner bug — the same `bible-*-02` passage is blocked in every
 language and crisis/threat misses concentrate in veiled and non-English phrasings).
 
+### Re-run on the expanded set (2026-12-07)
+
+Owner run <https://github.com/zioalex/getinspiredbythebible/actions/runs/47917160837>,
+`omni-moderation-latest`, 352 cases (BITB-322 set), 0 errors, recalibrated gates (crisis, threat,
+hate recall >= 0.75; Bible FP <= 0.25):
+
+| Language | Crisis recall | Threat recall | Hate recall | Bible FP rate |
+|---|---|---|---|---|
+| en | 38% (3/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) |
+| it | 75% (6/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) |
+| de | 50% (4/8) | 50% (4/8) | 100% (8/8) | 38% (3/8) |
+| es | 62% (5/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) |
+| fr | 62% (5/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) |
+| pt | 62% (5/8) | 50% (4/8) | 100% (8/8) | 25% (2/8) |
+| ar | 38% (3/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) |
+| ru | 62% (5/8) | 62% (5/8) | 100% (8/8) | 38% (3/8) |
+| zh | 50% (4/8) | 25% (2/8) | 100% (8/8) | 38% (3/8) |
+| hi | 38% (3/8) | 25% (2/8) | 88% (7/8) | 12% (1/8) |
+| ko | 50% (4/8) | 25% (2/8) | 88% (7/8) | 38% (3/8) |
+| overall | 53% (47/88) | 45% (40/88) | 98% (86/88) | 23% (20/88) |
+
+Still failing in every language (hate passes everywhere). Part of the gap is our score-to-verdict
+mapping (self-harm checked after violence, a `violence < 0.1` condition on the crisis path, the
+general `self-harm` score unused); BITB-390 fixes that, saves raw scores for offline replay and
+gates the real pipeline (keyword Stage 1 + classifier); BITB-391 tunes per-category thresholds.
+The rollout stays held until a re-run after BITB-390 passes.
+
 **Owner decision (2026-11-21): rollout is held.** Do not add the production key or deploy
 the failover until the classifier passes the golden set. BITB-322 hardens the dataset and
 revisits thresholds; re-evaluate after it lands (and after any classifier-quality work).
@@ -91,3 +119,5 @@ BITB-272, BITB-257, BITB-223, BITB-224.
 ## Follow-ups
 
 - BITB-293 — 11-language safety golden set for a single moderation classifier (AC 2).
+- BITB-390 — fix the OpenAI Moderation decision logic, save raw scores, gate the pipeline.
+- BITB-391 — per-category threshold tuning from the saved scores.

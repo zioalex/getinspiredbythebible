@@ -42,6 +42,14 @@ split classifiers.
       0.75 / 0.75 / 0.75 / 0.25 defaults. The BITB-288 failover rollout stays **held** (owner
       decision 2026-11-21) until a live run meets the gates overall AND per language.
 
+## Live run on the expanded set (2026-12-07)
+
+Owner run 47917160837 (`omni-moderation-latest`, 352 cases, 0 errors): crisis 53%, threat 45%,
+hate 98%, Bible FP 23% overall; fails in every language. Full table on BITB-288. Thresholds not
+yet ratified: BITB-390 first fixes the decision logic and gates the pipeline, then the owner
+re-runs. Llama Guard run 47917588211 returned many malformed responses (BITB-321); Azure pending
+(BITB-354).
+
 ## Thresholds (recalibrated 2026-11-21)
 
 The original 0.9 / 0.9 / 0.1 runner defaults were set with zero live data. The owner's first live

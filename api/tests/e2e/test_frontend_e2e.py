@@ -33,6 +33,7 @@ FRONTEND_URL   Base URL of the frontend to test against.
 """
 
 import os
+import re
 
 import httpx
 import pytest
@@ -48,6 +49,13 @@ TIMEOUT = 60.0
 SUPPORTED_LOCALES = ["en", "it", "de", "es", "fr", "pt", "ar"]
 
 pytestmark = pytest.mark.e2e
+
+_CLASS_ATTR = re.compile(r'\bclass="([^"]*)"')
+
+
+def _class_token_sets(html: str) -> list[set[str]]:
+    """The class tokens of every element in `html`, one set per class attribute."""
+    return [set(value.split()) for value in _CLASS_ATTR.findall(html)]
 
 
 # ---------------------------------------------------------------------------
@@ -301,11 +309,18 @@ class TestTurnstileReadyState:
     React client-side, so these tests only verify what's present in the
     server-rendered HTML.
 
+    The four suggested prompts are a random pick from 100, chosen in a
+    client-side effect (ChatIsland.tsx) to avoid a hydration mismatch, so the
+    server renders the prompt grid EMPTY: no prompt <button> is ever in the
+    server HTML.
+
     What CAN be tested here (server-rendered):
-      - Suggested prompt text is present in HTML
-      - Button CSS class structure is present
+      - The prompt texts ship in the page's next-intl messages payload
+      - The (empty) prompt grid container is rendered
+      - The welcome screen uses logical, RTL-safe text alignment (BITB-300)
 
     What CANNOT be tested here (client-side React):
+      - The prompt buttons themselves and their CSS classes
       - The `disabled` attribute on buttons (set by React state)
       - Turnstile widget initialization / script loading
       - "Preparing secure connection..." loading indicator visibility
@@ -316,11 +331,12 @@ class TestTurnstileReadyState:
 
     def test_suggested_prompts_present_in_server_rendered_html(self, frontend):
         """
-        Suggested prompt text is present in the server-rendered HTML.
+        Suggested prompt text ships in the server-rendered page.
 
-        The welcome screen renders the prompt text server-side so it's
-        immediately visible. React then controls whether the buttons are
-        enabled/disabled based on Turnstile readiness.
+        The texts arrive in the next-intl messages payload embedded in the
+        HTML (the buttons are built from it client-side), so the client can
+        show the prompts without another request. React then controls whether
+        the buttons are enabled/disabled based on Turnstile readiness.
         """
         r = frontend.get("/en")
         assert r.status_code == 200
@@ -335,22 +351,46 @@ class TestTurnstileReadyState:
             "These prompts should be present even when buttons are disabled."
         )
 
-    def test_suggested_prompt_button_styles_present(self, frontend):
+    def test_suggested_prompt_grid_present(self, frontend):
         """
-        The suggested prompt buttons' CSS classes are present in the HTML.
+        The (empty) suggested-prompt grid is in the server-rendered HTML.
 
-        Verifies the button elements are rendered server-side with the
-        correct styling. The `disabled` attribute is added client-side by
-        React when Turnstile is not yet ready.
+        The buttons are added client-side, so the grid container is the only
+        part of the prompt area the server renders. (BITB-393: this test used
+        to look for the buttons' `text-left` class, which only ever matched
+        the Google Play card below the grid, and broke when BITB-300 switched
+        that card to `text-start`.)
         """
         r = frontend.get("/en")
         assert r.status_code == 200
-        html = r.text.lower()
 
-        # Buttons have: text-left px-4 py-3 bg-white border-primary-200
-        assert (
-            "text-left" in html
-        ), "Expected suggested prompt button CSS class 'text-left' not found in HTML"
+        grids = [
+            classes
+            for classes in _class_token_sets(r.text)
+            if {"grid", "grid-cols-1", "sm:grid-cols-2"} <= classes
+        ]
+        assert grids, "Suggested prompt grid (grid grid-cols-1 sm:grid-cols-2) not found in HTML"
+
+    @pytest.mark.parametrize("locale", ["en", "ar"])
+    def test_welcome_uses_logical_text_alignment(self, frontend, locale):
+        """
+        The welcome page aligns text with logical classes, so it mirrors in RTL.
+
+        BITB-300 replaced every physical `text-left` / `text-right` with
+        `text-start` / `text-end`. Checked on an LTR (en) and an RTL (ar) page.
+        An element that must stay direction-fixed belongs inside `dir="ltr"`
+        and, if it needs a physical class, gets an explicit exception here.
+        """
+        r = frontend.get(f"/{locale}")
+        assert r.status_code == 200
+
+        tokens = set().union(*_class_token_sets(r.text))
+        physical = sorted(tokens & {"text-left", "text-right"})
+        assert not physical, (
+            f"/{locale} uses physical text alignment {physical}; use text-start/text-end "
+            "so the layout mirrors in RTL locales (BITB-300)"
+        )
+        assert "text-start" in tokens, f"/{locale} has no text-start class at all"
 
     def test_suggested_prompts_not_in_other_locales_unexpectedly(self, frontend):
         """
