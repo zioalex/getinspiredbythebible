@@ -7,7 +7,7 @@
     <string name="chat_stop_button">Detener</string>
     <string name="action_clear_conversation">Borrar conversación</string>
     <string name="welcome_title">Inspírate cada día con la Palabra de Dios</string>
-    <string name="welcome_subtitle">Trae tus cargas a la Palabra de Dios. Las Escrituras hablan consuelo, fortaleza y esperanza en cada etapa de la vida.</string>
+    <string name="welcome_subtitle">Trae tus cargas a la Palabra de Dios. Las Escrituras traen consuelo, fortaleza y esperanza en cada etapa de la vida.</string>
 
     <!-- Suggested prompts on welcome screen -->
     <string name="prompt_suggestion_1">Estoy luchando y necesito el consuelo de Dios</string>
@@ -320,6 +320,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Escuchar la respuesta</string>
     <string name="action_pause_listening">Pausar la lectura</string>
+    <string name="tts_engine_no_response">El motor de voz de tu dispositivo no respondió.</string>
     <string name="action_resume_listening">Reanudar la lectura</string>
     <string name="state_listening">Leyendo en voz alta</string>
     <string name="state_not_listening">Sin leer en voz alta</string>
@@ -331,6 +332,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Recorrido por la app</string>
     <string name="tour_step_indicator">Paso %1$d de %2$d</string>
+    <string name="tour_step_1_title">Tu menú</string>
+    <string name="tour_step_2_title">Versión de la Biblia</string>
+    <string name="tour_step_3_title">Idioma</string>
+    <string name="tour_step_4_title">Pregunta lo que quieras</string>
     <string name="tour_step_1_drawer">Tu historial de chats, ajustes y nuevos chats están aquí.</string>
     <string name="tour_step_2_translation">Cambiar versión de la Biblia.</string>
     <string name="tour_step_3_language">Cambiar el idioma de la app.</string>

@@ -300,6 +300,7 @@ class ContentSafetyService:
                         api_key=api_key,
                         threshold=settings.openai_moderation_threshold,
                         timeout=settings.openai_moderation_timeout,
+                        category_thresholds=settings.openai_moderation_category_thresholds,
                     )
                     logger.info("OpenAI Moderation provider initialized")
                 except Exception as e:

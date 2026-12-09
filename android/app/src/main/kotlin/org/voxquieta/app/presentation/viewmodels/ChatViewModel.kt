@@ -100,6 +100,8 @@ data class ChatUiState(
     val messages: List<Message> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** BITB-252: one-shot notice that the TTS engine never started; shown as a snackbar. */
+    val speechNotice: String? = null,
     // Empty string = no explicit user preference; backend auto-detects from message text.
     val currentLocale: String = "",
     val isTurnstileReady: Boolean = false,
@@ -429,8 +431,17 @@ class ChatViewModel @Inject constructor(
                     is SpeechEvent.Completed -> AnalyticsHelper.EVENT_TTS_COMPLETED
                     is SpeechEvent.Error -> AnalyticsHelper.EVENT_TTS_ERROR
                     is SpeechEvent.StartFailed -> AnalyticsHelper.EVENT_TTS_START_FAILED
+                    // BITB-252: UI-only; tts_start_failed was already reported by StartFailed.
+                    is SpeechEvent.GaveUp -> {
+                        _uiState.update {
+                            it.copy(speechNotice = context.getString(R.string.tts_engine_no_response))
+                        }
+                        null
+                    }
                 }
-                reportTtsEvent(name, speechLanguage(_uiState.value.currentLocale))
+                if (name != null) {
+                    reportTtsEvent(name, speechLanguage(_uiState.value.currentLocale))
+                }
             }
         }
         // BITB-119: count devices that would show Listen but have no on-device voice for the
@@ -1189,7 +1200,9 @@ class ChatViewModel @Inject constructor(
     fun startNewConversation() {
         speechEngine.stop() // BITB-119
         viewModelScope.launch {
-            sessionPreferences.resetSessionId()
+            // NonCancellable: setLocale() calls this right before the Activity recreate and
+            // the nav pop (BITB-331), which can clear this ViewModel mid-write.
+            withContext(NonCancellable) { sessionPreferences.resetSessionId() }
         }
         _uiState.update {
             it.copy(
@@ -1305,16 +1318,30 @@ class ChatViewModel @Inject constructor(
      * If apply() fires first, the init-block languageFlow collector sees the old
      * DataStore value and overwrites _uiState back to the previous locale for the
      * duration of the recreation window, causing a visible revert to the old language.
+     *
+     * BITB-331: a real language change also starts a new conversation (the old one stays in
+     * history), so the previous language's thread is not shown after the switch. Callers
+     * navigate to `chat/new` when this returns true; the NavHost survives Activity recreation,
+     * so the destination must be made explicit.
+     *
+     * @return true when the locale actually changed (and a new conversation was started).
      */
-    fun setLocale(locale: String) {
-        if (locale == _uiState.value.currentLocale) return
+    fun setLocale(locale: String): Boolean {
+        if (locale == _uiState.value.currentLocale) return false
         Timber.tag("VoxLocale").i("ChatViewModel.setLocale(%s) called", locale)
         speechEngine.stop() // BITB-119: the answer language no longer matches the UI language
+        startNewConversation() // BITB-331: reset thread + rotate session before the recreate
         _uiState.update { it.copy(currentLocale = locale) }
+        // NonCancellable (BITB-331): navigating to chat/new pops this screen's back-stack entry,
+        // which may clear this ViewModel; the persist + apply must still finish. There is no
+        // application-scoped CoroutineScope in the repo yet (see BITB-337).
         viewModelScope.launch {
-            languagePreferences.setLanguage(locale)
-            localeApplier.apply(locale)
+            withContext(NonCancellable) {
+                languagePreferences.setLanguage(locale)
+                localeApplier.apply(locale)
+            }
         }
+        return true
     }
 
     /**
@@ -1342,6 +1369,11 @@ class ChatViewModel @Inject constructor(
 
     fun clearError() {
         _uiState.update { it.copy(error = null) }
+    }
+
+    /** BITB-252: clears the one-shot "speech engine didn't respond" notice once shown. */
+    fun clearSpeechNotice() {
+        _uiState.update { it.copy(speechNotice = null) }
     }
 
     /** Clears the session-limit flag without starting a new conversation. */

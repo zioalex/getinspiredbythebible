@@ -319,6 +319,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">उत्तर सुनें</string>
     <string name="action_pause_listening">पढ़ना थोड़ी देर रोकें</string>
+    <string name="tts_engine_no_response">आपके डिवाइस के स्पीच इंजन ने जवाब नहीं दिया।</string>
     <string name="action_resume_listening">पढ़ना फिर शुरू करें</string>
     <string name="state_listening">पढ़कर सुनाया जा रहा है</string>
     <string name="state_not_listening">पढ़ना बंद है</string>
@@ -329,7 +330,11 @@
 
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">ऐप टूर</string>
-    <string name="tour_step_indicator">चरण %1$d का %2$d</string>
+    <string name="tour_step_indicator">चरण %1$d / %2$d</string>
+    <string name="tour_step_1_title">आपका मेनू</string>
+    <string name="tour_step_2_title">बाइबल संस्करण</string>
+    <string name="tour_step_3_title">भाषा</string>
+    <string name="tour_step_4_title">कुछ भी पूछें</string>
     <string name="tour_step_1_drawer">आपका चैट इतिहास, सेटिंग्स और नए चैट यहाँ हैं।</string>
     <string name="tour_step_2_translation">बाइबिल संस्करण बदलें।</string>
     <string name="tour_step_3_language">ऐप की भाषा बदलें।</string>

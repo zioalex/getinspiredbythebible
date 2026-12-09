@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vox Quieta</string>
-    <string name="splash_motto">Laisse-toi inspirer chaque jour par la Parole de Dieu</string>
+    <string name="splash_motto">Laissez-vous inspirer chaque jour par la Parole de Dieu</string>
     <string name="chat_input_hint">Partagez ce qui est sur votre cœur…</string>
     <string name="chat_send_button">Envoyer</string>
     <string name="chat_stop_button">Arrêter</string>
     <string name="action_clear_conversation">Effacer la conversation</string>
-    <string name="welcome_title">Laisse-toi inspirer chaque jour par la Parole de Dieu</string>
+    <string name="welcome_title">Laissez-vous inspirer chaque jour par la Parole de Dieu</string>
     <string name="welcome_subtitle">Apportez vos fardeaux à la Parole de Dieu. L\'Écriture apporte réconfort, force et espoir à chaque saison de la vie.</string>
 
     <!-- Suggested prompts on welcome screen -->
@@ -320,6 +320,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Écouter la réponse</string>
     <string name="action_pause_listening">Mettre la lecture en pause</string>
+    <string name="tts_engine_no_response">Le moteur de synthèse vocale de votre appareil n\'a pas répondu.</string>
     <string name="action_resume_listening">Reprendre la lecture</string>
     <string name="state_listening">Lecture en cours</string>
     <string name="state_not_listening">Lecture arrêtée</string>
@@ -331,6 +332,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">Visite de l\'app</string>
     <string name="tour_step_indicator">Étape %1$d sur %2$d</string>
+    <string name="tour_step_1_title">Votre menu</string>
+    <string name="tour_step_2_title">Version de la Bible</string>
+    <string name="tour_step_3_title">Langue</string>
+    <string name="tour_step_4_title">Posez votre question</string>
     <string name="tour_step_1_drawer">Votre historique de discussions, paramètres et nouvelles discussions sont ici.</string>
     <string name="tour_step_2_translation">Changer de version de la Bible.</string>
     <string name="tour_step_3_language">Changer la langue de l\'app.</string>

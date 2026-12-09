@@ -328,6 +328,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">Listen to this answer</string>
     <string name="action_pause_listening">Pause reading</string>
+    <string name="tts_engine_no_response">Your device\'s speech engine didn\'t respond.</string>
     <string name="action_resume_listening">Resume reading</string>
     <string name="state_listening">Reading aloud</string>
     <string name="state_not_listening">Not reading aloud</string>
@@ -339,6 +340,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">App Tour</string>
     <string name="tour_step_indicator">Step %1$d of %2$d</string>
+    <string name="tour_step_1_title">Your menu</string>
+    <string name="tour_step_2_title">Bible version</string>
+    <string name="tour_step_3_title">Language</string>
+    <string name="tour_step_4_title">Ask anything</string>
     <string name="tour_step_1_drawer">Your chat history, settings &amp; new chats live here.</string>
     <string name="tour_step_2_translation">Switch Bible versions.</string>
     <string name="tour_step_3_language">Change the app language.</string>

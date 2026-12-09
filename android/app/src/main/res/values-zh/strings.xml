@@ -318,6 +318,7 @@
     <!-- Read aloud (BITB-119) -->
     <string name="action_listen">朗读回答</string>
     <string name="action_pause_listening">暂停朗读</string>
+    <string name="tts_engine_no_response">设备的语音引擎没有响应。</string>
     <string name="action_resume_listening">继续朗读</string>
     <string name="state_listening">正在朗读</string>
     <string name="state_not_listening">未在朗读</string>
@@ -329,6 +330,10 @@
     <!-- Feature Spotlight / Coach Marks (BITB-054) -->
     <string name="tour_title">应用导览</string>
     <string name="tour_step_indicator">第 %1$d 步，共 %2$d 步</string>
+    <string name="tour_step_1_title">您的菜单</string>
+    <string name="tour_step_2_title">圣经译本</string>
+    <string name="tour_step_3_title">语言</string>
+    <string name="tour_step_4_title">尽管提问</string>
     <string name="tour_step_1_drawer">您的聊天记录、设置和新对话都在这里。</string>
     <string name="tour_step_2_translation">切换圣经版本。</string>
     <string name="tour_step_3_language">更改应用语言。</string>

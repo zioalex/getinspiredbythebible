@@ -348,6 +348,13 @@ tag + Play upload (unchanged) ──► product-notes job: notes appended to the
 ```
 
 - **The current milestone** is the lowest open `R<n>: …` milestone.
+- **What is required (BITB-389):** the Release Gate writes a block at the **top of the Release PR
+  description**: the stories that are not done, grouped as blocked, in progress, in review and not
+  started, each with the first unfinished acceptance criterion and who has to act (you, a build
+  session, or only bookkeeping). It also says whether the user What's New exists. release-please
+  rewrites the description when it updates the PR; the gate puts the block back right after (the
+  block sits above release-please's header and has no `---` line, so the tag and the GitHub Release
+  are unaffected). Locally: `python3 scripts/release_notes.py status --milestone R1`.
 - **Preview:** the Release Gate keeps one comment on the Release PR with what is still open and the
   draft product notes. Locally: `make release-notes ARGS="--milestone R1"`.
 - **Product notes** have three sections: _New features_ (`feature`), _Quality & reliability_ (`nfr`)
@@ -370,16 +377,29 @@ Users never see the developer `CHANGELOG.md`. After an update they see the curat
 Store "What's new" all read them, each in the user's language with English as the fallback.
 Rules: `release-notes/README.md`.
 
-1. **When:** once the milestone's stories are done, before merging the Release PR. The Release
-   Gate preview comment names the version the Release PR ships and says whether
-   `release-notes/<version>/` is ready.
-2. **Draft:** `python3 scripts/release_notes.py user --milestone R1` prints one English bullet per
-   done `feature`/`fix` story. Rewrite them in plain words, keep 3–5, and save as `en.md`.
-3. **Translate** into it, de, es, fr, pt, ar, ru, zh, hi and ko (the agent drafts them; a person
-   spot-checks at least two before merging), then run `python3 scripts/release_notes.py check`.
-4. **Open one PR** (`docs(release): user notes for vX.Y.Z (BITB-NNN)`) and merge it before the
-   Release PR. The tag build bakes the notes into the web image and the Android asset
-   (`assets/whats_new.json`) and stages them for Play.
+1. **Automatic draft (BITB-378):** when the Release PR's milestone is done, the _Draft user release
+   notes_ workflow (`.github/workflows/user-release-notes.yml`) drafts the English from the done
+   `feature`/`fix` stories **that shipped in this release** (BITB-388): those with a PR merged after
+   the previous `v*` tag, read from the `(#N)` suffix of the squash-merge subjects and the story's
+   `prs`. A fix that already shipped earlier is never announced again, even if its story was only
+   marked done now, and a release with nothing user-visible gets no draft (no popup; Play says
+   "Bug fixes and improvements."). It has Claude rewrite the draft in plain words and translate it
+   into the 11 languages, checks it with `release_notes.py check`, and opens
+   `docs(release): user What's New for vX.Y.Z` from `release-notes--vX.Y.Z`, assigned to the owner.
+   It runs once per release, and can be started by hand from the Actions tab (inputs: version,
+   milestone), e.g. for a hotfix or after closing a draft you did not like.
+   **Close a story in the PR that ships it** (`status: done`): a shipped story that is still
+   `in-review` is not announced. The script prints a `::notice::` for each one it finds.
+   Replay a draft locally with `python3 scripts/release_notes.py user --release X.Y.Z`.
+2. **Review (owner):** read the English, spot-check at least two translations, edit in the PR if
+   needed, and merge it **before** the Release PR. A draft PR means the check still failed; its
+   description lists what to fix.
+3. **By hand, if needed:** `python3 scripts/release_notes.py user --release X.Y.Z` prints the English
+   draft (`--milestone R1` narrows it to one milestone); rewrite it, save as `release-notes/<version>/en.md`, translate, run
+   `python3 scripts/release_notes.py check`, and open the PR yourself.
+
+The tag build bakes the notes into the web image and the Android asset (`assets/whats_new.json`)
+and stages them for Play.
 
 No folder for a release (a hotfix, say) means no popup and no sheet, and Play gets "Bug fixes and
 improvements." Play only accepts notes for languages that have a store listing: today en-US.

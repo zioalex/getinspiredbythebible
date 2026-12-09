@@ -12,6 +12,7 @@
     "docs/DONE/",
     "docs/metrics/",
     "docs/BACKLOG_STORIES/",
+    "docs/backlog/CHANGELOG-archive.md",
     "CHANGELOG.md"
   ],
   "doc_ref_ignore": ["eval-smoke"],
@@ -121,6 +122,14 @@
       "test": "DockerTests.test_acr_backend_stack_passes_tag_and_warns_on_remote_api_url"
     },
     {
+      "id": "D14",
+      "severity": "low",
+      "status": "fixed",
+      "targets": ["test-makefile"],
+      "summary": "The doc-reference scan read the generated audit report itself, which quotes every bad `make <target>` it lists, so each --write re-reported its own quotes and the list grew without bound (BITB-325). The report is now excluded from the scan, as is the frozen docs/backlog/CHANGELOG-archive.md.",
+      "test": "InventoryTests.test_doc_scan_skips_generated_report_and_frozen_archive"
+    },
+    {
       "id": "O1",
       "severity": "medium",
       "status": "open",
@@ -148,7 +157,7 @@
   "targets": {
     "help": {"safety": "read-only", "execution": "mocked", "tests": ["MakePlumbingTests.test_default_goal_prints_help_not_first_recipe"], "note": "Default goal; prints the command list, runs nothing else."},
     "venv": {"safety": "local-write", "execution": "static", "blocked_reason": "Creates a real Python virtualenv (python3 -m venv); exercised only indirectly as an install-deps prerequisite where a pre-seeded fake venv already exists, so no behaviour is asserted."},
-    "install-hooks": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_frontend_and_hook_targets"], "note": "pip-installs pre-commit then registers the pre-commit and commit-msg hooks."},
+    "install-hooks": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_frontend_and_hook_targets"], "note": "pip-installs pre-commit then registers the pre-commit, commit-msg and pre-push hooks (BITB-243)."},
     "setup-dev": {"safety": "local-write", "execution": "static", "blocked_reason": "Installs Python (requirements-dev + tools) and Node dependencies via `npm install` against live package indexes; never run in the offline sandbox."},
     "lint": {"safety": "read-only", "execution": "mocked", "tests": ["PythonTargetTests.test_lint_format_typecheck_security_command_lines", "MakePlumbingTests.test_absolute_venv_override_is_not_prefixed_with_cwd"], "note": "ruff + black --check (api) and npm run lint (frontend); read-only checks."},
     "format": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_lint_format_typecheck_security_command_lines"], "note": "Rewrites source: black, isort, ruff --fix, prettier --write."},
@@ -176,6 +185,7 @@
     "follow-up-checklist": {"safety": "read-only", "execution": "mocked", "tests": ["PythonTargetTests.test_python_tool_targets_pass_through_user_args"], "note": "Prints the offline on-device follow-up checklist."},
     "golden-test": {"safety": "read-only", "execution": "mocked", "tests": ["PythonTargetTests.test_golden_test_does_not_need_a_real_database_url"], "note": "pytest tests/test_golden_set.py -m golden_set (mock mode; dummy DATABASE_URL never connected)."},
     "golden-live": {"safety": "network-read", "execution": "mocked", "tests": ["PythonTargetTests.test_golden_live_quotes_user_values"], "note": "scripts/run_golden_set.py against a running API; BASE_URL/CATEGORY quoted as single args."},
+    "safety-golden-set": {"safety": "cloud-read", "execution": "mocked", "tests": ["PythonTargetTests.test_safety_golden_set_requires_a_classifier_and_quotes_it", "PythonTargetTests.test_safety_golden_set_passes_args_through"], "note": "scripts/run_safety_golden_set.py against one PAID classifier API (OpenAI Moderation / OpenRouter Llama Guard / Azure Content Safety); no default CLASSIFIER so a bare make never fires it (BITB-322); ARGS passed through verbatim, e.g. ARGS=--dry-run."},
     "check-all": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_check_all_fails_when_backend_pytest_fails"], "note": "lint + type-check + security + test + validate-env; fails if any component fails."},
     "pre-commit": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_frontend_and_hook_targets"], "note": "pre-commit run --all-files (hooks may rewrite files); needs only the pre-commit binary, not install-deps."},
     "gen-opencode-config": {"safety": "local-write", "execution": "mocked", "tests": ["PythonTargetTests.test_gen_opencode_config_replaces_atomically", "PythonTargetTests.test_gen_opencode_config_failure_keeps_the_committed_file"], "note": "Regenerates opencode.json via temp-file + rename (D3)."},
@@ -190,6 +200,7 @@
     "backlog": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `python3 scripts/backlog.py $(or $(ARGS),list)`, a stdlib-only read of docs/BACKLOG_STORIES and docs/DONE; the audit sandbox never executes recipes. Behaviour is covered by scripts/test_backlog.py (CI: backlog.yml).", "note": "BITB-313: offline, deterministic story queries for agents and humans."},
     "backlog-changelog": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `python3 scripts/backlog.py changelog $(ARGS)`, which only reads `git log`; the audit sandbox never executes recipes. Behaviour is covered by scripts/test_backlog.py::test_changelog_from_git_subjects.", "note": "BITB-313: changelog derived from first-parent commit subjects, never hand-written."},
     "backlog-check": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `python3 scripts/backlog.py check`, a stdlib-only validation of story front matter; the audit sandbox never executes recipes. Covered by scripts/test_backlog.py and the backlog.yml CI job.", "note": "BITB-313: also a prerequisite of `make test`."},
+    "clean-worktrees": {"safety": "local-write", "execution": "static", "blocked_reason": "Runs `python3 scripts/clean_worktrees.py`: a read-only dry run unless ARGS carries --apply (then `git worktree remove` without --force); it also runs `git fetch` and `gh pr list`. The audit sandbox never executes recipes. Covered by scripts/test_clean_worktrees.py against real throwaway git repositories.", "note": "BITB-377: lists linked git worktrees and whether each is safe to delete (merged, squash-merged PR, dirty, unpushed)."},
     "az-lint": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `python3 scripts/check_az_commands.py`, which only runs `az <command> --help` (offline, no login); the audit sandbox never executes recipes and has no az binary. Covered by scripts/test_check_az_commands.py and the az-lint.yml CI job.", "note": "BITB-374: lints every az invocation in workflows, scripts, Makefile and Python argv lists against the real Azure CLI."},
     "release-notes": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `python3 scripts/release_notes.py notes`, a stdlib-only read of story front matter that prints markdown; the audit sandbox never executes recipes. Covered by scripts/test_release_notes.py and the release-gate.yml CI job.", "note": "BITB-367: product release notes for one milestone."},
     "test-opencode-plugin": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `node --experimental-strip-types --test .opencode/plugin/task-reliability.test.ts`; the audit sandbox never executes recipes, and the suite needs node 22+ type stripping. Run for real by the opencode-ci.yml plugin-tests step, the BITB-280 live gate's [6/8] step, and the pod pre-flight (sync-opencode-workspace.sh).", "note": "BITB-269: enforces the opencode 1.18.31 plugin-loader contract (single default function export; helpers in task-reliability-helpers.ts) and the stuck-watchdog event shape."},
@@ -199,6 +210,7 @@
     "test-cluster-triage": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `pytest scripts/test_cluster_triage.py -q`; fake pytest asserts nothing. Command line pinned by MiscTargetTests.test_pytest_static_check_targets_run_their_suite (make -n)."},
     "collect-k8s-diagnostics": {"safety": "cloud-read", "execution": "mocked", "tests": ["MiscTargetTests.test_k8s_script_targets"], "note": "bash scripts/collect-k8s-diagnostics.sh; NAMESPACE/POD_IP passed as single args."},
     "test-dns-watchdog": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `pytest scripts/test_dns_watchdog.py -q`; fake pytest asserts nothing. SCRIPT_PYTHON selection pinned by ScriptPythonTests.test_script_python_prefers_venv_and_falls_back_to_python3 (make -n)."},
+    "test-scripts": {"safety": "read-only", "execution": "static", "blocked_reason": "Runs `pytest` over every scripts/test_*.py minus SCRIPTS_TEST_EXCLUDE; the sandbox pytest is a fake, so executing it asserts nothing. Command line and exclusion list pinned by scripts/test_scripts_tests_guard.py (make -n)."},
     "deploy-dns-watchdog": {"safety": "cloud-mutating", "execution": "mocked", "tests": ["MiscTargetTests.test_deploy_dns_watchdog_applies_the_manifests"], "note": "kubectl apply of the five dns-watchdog manifests to the live cluster."},
     "lint-kubeopencode-dev-image": {"safety": "local-docker", "execution": "mocked", "tests": ["DockerTests.test_kubeopencode_dev_image_targets"], "note": "docker run hadolint on the dev-image Dockerfile."},
     "build-kubeopencode-dev-image": {"safety": "local-docker", "execution": "mocked", "tests": ["DockerTests.test_kubeopencode_dev_image_targets"], "note": "docker build of the dev-toolchain image; TAG passed as a single arg."},

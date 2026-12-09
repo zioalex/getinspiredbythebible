@@ -7,7 +7,9 @@ name: Release Gate
 #   - finds the current milestone: the lowest open GitHub milestone titled "R<n>: <outcome>",
 #   - fails while that milestone still has open stories (scripts/release_notes.py gate) or open
 #     PRs, unless the Release PR carries the `release/hotfix` label (urgent fix/nfr patches),
-#   - keeps one comment on the Release PR with what is still open and the draft release notes.
+#   - keeps one comment on the Release PR with what is still open and the draft release notes,
+#   - writes a block at the top of the Release PR description: what is still required to ship, by
+#     state, with who has to act (BITB-389).
 #
 # Not a required check: the owner can still merge past it. See docs/RELEASE_PROCESS.md,
 # "Product releases (milestones)".
@@ -126,8 +128,8 @@ jobs:
               echo "**User What's New:** ✅ \`release-notes/$VERSION/\` is ready in all 11 languages."
             else
               echo "**User What's New:** ⚠️ \`release-notes/$VERSION/\` is missing or incomplete, so users"
-              echo "will see no popup. Draft it with \`python3 scripts/release_notes.py user --milestone <R>\`"
-              echo "(docs/RELEASE_PROCESS.md, \"Writing the user What's New\")."
+              echo "will see no popup. Once the milestone is done, the *Draft user release notes* workflow"
+              echo "(BITB-378) opens a PR with it for review; it can also be run by hand from the Actions tab."
               echo
               sed 's/^::error:://; s/^/- /' user_notes.txt
             fi
@@ -144,6 +146,37 @@ jobs:
             gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@body.md > /dev/null
           else
             gh pr comment "$PR" --repo "$REPO" --body-file body.md
+          fi
+
+      # BITB-389: the Release PR description itself says what is still required, because the
+      # description is what the owner reads first. release-please rewrites the body whenever it
+      # updates the PR (a PAT edit fires `edited`, so this step runs again and re-applies the
+      # block). The block goes ABOVE release-please's header and has no '---' line: release-please
+      # only reads what lies between the first and last '---', so the tag and the GitHub Release are
+      # unaffected (scripts/test_release_notes.py ports its parser to prove it). Edits made with
+      # GITHUB_TOKEN do not trigger workflows, so this cannot loop.
+      - name: Put what is required in the Release PR description
+        if: steps.ms.outputs.key != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          KEY: ${{ steps.ms.outputs.key }}
+          TITLE: ${{ steps.ms.outputs.title }}
+          VERSION: ${{ steps.gate.outputs.version }}
+          HOTFIX: ${{ contains(github.event.pull_request.labels.*.name, 'release/hotfix') }}
+        run: |
+          set -euo pipefail
+          args=(--milestone "$KEY" --title "$TITLE" --version "$VERSION" --open-prs open_prs.txt)
+          if [ "$HOTFIX" = "true" ]; then args+=(--hotfix); fi
+          python3 scripts/release_notes.py status "${args[@]}" > status_block.md
+          gh api "repos/$REPO/pulls/$PR" --jq .body > body_current.md
+          python3 scripts/release_notes.py splice-status status_block.md < body_current.md > body_new.md
+          if [ "$(cat body_current.md)" = "$(cat body_new.md)" ]; then
+            echo "The Release PR description is already up to date."
+          else
+            gh api -X PATCH "repos/$REPO/pulls/$PR" -F body=@body_new.md > /dev/null
+            echo "Updated the Release PR description."
           fi
 
       - name: Pass, or hold the release

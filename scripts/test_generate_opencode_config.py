@@ -341,6 +341,23 @@ def test_provider_timeouts_present(config):
     assert opts["setCacheKey"] is True
 
 
+def test_openrouter_provider_timeouts(config):
+    """BITB-286: the built-in openrouter provider must carry explicit
+    timeout options — it was running on opencode's defaults
+    (headerTimeout=300000ms, chunkTimeout=300000ms, NO overall cap),
+    which killed healthy-but-silent reasoning streams mid-flight and let
+    hung requests burn the full 5-min header window before the fallback
+    chain engaged (2026-11-27 degradation: 24× "SSE read timed out",
+    10× ProviderHeaderTimeoutError at 300000ms).
+    """
+    or_opts = config["provider"]["openrouter"]["options"]
+    assert or_opts["timeout"] == 1800000, "30-min overall cap for big turns"
+    assert or_opts["headerTimeout"] == 180000, "3-min first-byte wait"
+    assert or_opts["chunkTimeout"] == 300000, "5-min max inter-chunk silence"
+    # No stray keys: unknown options would be silently ignored by the SDK.
+    assert set(or_opts) == {"timeout", "headerTimeout", "chunkTimeout"}
+
+
 def test_llama_cpp_provider_v1_shape(config):
     """BITB-363: the self-hosted llama.cpp server is emitted with the exact
     V1 shape validated live on opencode 1.18.31 — singular top-level
@@ -514,3 +531,36 @@ def test_agent_body_precedes_shared_context(config):
     """Shared context is a suffix — it must not shadow the agent's own brief."""
     prompt = config["agent"]["verifier"]["prompt"]
     assert prompt.index("independent verifier") < prompt.index("Repository layout")
+
+
+def test_session_compaction_config_present(config):
+    """Session compaction is emitted with the documented thresholds."""
+    session = config["session"]
+    assert session["enabled"] is True
+    assert session["percentage"] == 0.5
+    assert session["min_threshold"] == 8000
+    assert session["recent_turns_to_keep"] == 15
+    assert session["context_overrides"] == {
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": 128000,
+        "openrouter/deepseek/deepseek-v3.2-exp": 200000,
+    }
+
+
+def test_compaction_thresholds_derived_from_context(config):
+    """Compaction thresholds are max(50% of context, min_threshold)."""
+    session = config["session"]
+    thresholds = config["agent"]["compaction"]["compaction_threshold"]
+    for model_id, context in session["context_overrides"].items():
+        expected = max(int(context * session["percentage"]), session["min_threshold"])
+        assert thresholds[model_id] == expected
+    llama_context = config["provider"]["llama-cpp"]["models"]["gemma-4-26b"]["limit"]["context"]
+    assert thresholds[LLAMA_MODEL] == max(
+        int(llama_context * session["percentage"]), session["min_threshold"]
+    )
+
+
+def test_llama_cpp_base_url_is_not_loopback(config):
+    """The netpol only allows the LAN host; a loopback default is unreachable."""
+    base_url = config["provider"]["llama-cpp"]["options"]["baseURL"]
+    host = base_url.split("//", 1)[1].split(":", 1)[0]
+    assert host not in {"127.0.0.1", "localhost", "::1"}
