@@ -565,6 +565,28 @@ def test_openai_moderation_provider_requires_openai_api_key(monkeypatch):
     assert provider is None
 
 
+def test_openai_moderation_provider_gets_category_thresholds(monkeypatch):
+    """BITB-391: the per-category override setting is passed to the provider."""
+    monkeypatch.setattr(
+        "utils.content_safety.settings",
+        MagicMock(
+            content_safety_enabled=True,
+            content_safety_mode="keyword_only",
+            openai_api_key="test-key",  # pragma: allowlist secret
+            openai_moderation_threshold=0.5,
+            openai_moderation_timeout=3,
+            openai_moderation_category_thresholds={"harassment/threatening": 0.3},
+        ),
+    )
+
+    provider = ContentSafetyService()._get_openai_moderation_provider()
+
+    assert provider is not None
+    assert provider.category_thresholds == {"harassment/threatening": 0.3}
+    assert provider._threshold_for("harassment/threatening") == 0.3
+    assert provider._threshold_for("violence") == 0.5
+
+
 @pytest.fixture
 def safety_service_ml_only(monkeypatch):
     """Create ContentSafetyService with ml_only mode (Llama Guard only, no Azure)."""

@@ -24,6 +24,12 @@ Usage
 --dry-run               validate and filter the dataset only; no provider, no credentials
 --openai-threshold F    openai_moderation block threshold (default: production
                         openai_moderation_threshold); used by live runs AND --replay
+--openai-category-threshold CAT=VALUE
+                        repeatable per-category override of the openai_moderation threshold,
+                        e.g. harassment/threatening=0.3 (CAT must be tunable, 0 < VALUE <= 1;
+                        bad input exits 2). Layered over production
+                        openai_moderation_category_thresholds; used by live runs AND --replay
+--tune                  with --replay only: held-out per-category threshold search (BITB-391)
 --replay PATH           re-score a saved --output JSON offline (openai_moderation only):
                         no network, no credentials (BITB-390)
 
@@ -73,6 +79,31 @@ from ``--dataset`` by id. Saved results with neither ``scores`` nor ``categories
 (errors, pre-BITB-390 artifacts) stay ``error``; ``scores`` (raw floats) are preferred, and
 ``categories`` (0-100) are used with a warning. Via make: ``make safety-golden-set CLASSIFIER=openai_moderation
 ARGS="--replay saved.json"``.
+
+Per-category thresholds and tuning (BITB-391)
+---------------------------------------------
+OpenAIModerationProvider accepts a per-category threshold for violence, violence/graphic,
+harassment/threatening, self-harm/instructions, hate, hate/threatening, sexual and
+sexual/minors (production: OPENAI_MODERATION_CATEGORY_THRESHOLDS, JSON, default empty = the one
+global threshold). The help-seeking flag (self-harm signal > 0.1) is deliberately NOT tunable.
+The JSON records ``openai_category_thresholds`` next to ``openai_threshold``; "Replay drift" runs
+only when both equal the saved run's (a missing saved key counts as ``{}``).
+
+``--replay saved.json --classifier openai_moderation --tune`` searches the values offline:
+
+  split    replayed cases are grouped by (language, category), sorted by case id; even positions
+           (0, 2, 4, ...) are the TUNE half, odd positions the REPORT half. Deterministic and
+           disjoint, so the cases that pick the thresholds never grade them.
+  search   coordinate search over harassment/threatening, violence, violence/graphic,
+           self-harm/instructions in that order, grid 0.05..0.95 step 0.05 plus the current
+           value, minimising on the TUNE half the pipeline errors (crisis misses + threat misses
+           + hate misses + bible_narrative false positives). Ties keep the value closest to the
+           current one; equal distance goes to the lower value (the stricter threshold).
+  report   per-language tables on the REPORT half only, baseline vs tuned, the chosen values and
+           a ready-to-paste ``OPENAI_MODERATION_CATEGORY_THRESHOLDS='{...}'`` line. Tuning is a
+           report, not a gate: exit 0 when it ran (3 when the file has no saved scores; 2 when
+           --tune is used without --replay). ``--output`` adds ``tune: {split, chosen, baseline, tuned,
+           metrics_report_baseline, metrics_report_tuned}``.
 
 Metric definitions
 ------------------
@@ -161,6 +192,7 @@ DEFAULT_MAX_FP_RATE = 0.25
 _DEFAULTS = {
     "openai_moderation_threshold": 0.5,
     "openai_moderation_timeout": 3,
+    "openai_moderation_category_thresholds": {},
     "llama_guard_threshold": 0.5,
     "llama_guard_timeout": 3,
     "azure_content_safety_threshold": 4,
@@ -278,6 +310,7 @@ def build_provider(
     classifier: str,
     env: dict[str, str] | None = None,
     openai_threshold: float | None = None,
+    category_thresholds: dict[str, float] | None = None,
 ) -> Any:
     """Build the provider with production thresholds. Raises MissingCredentialsError."""
     env = dict(os.environ) if env is None else env
@@ -296,6 +329,11 @@ def build_provider(
                 else openai_threshold
             ),
             timeout=_setting("openai_moderation_timeout"),
+            category_thresholds=(
+                _setting("openai_moderation_category_thresholds")
+                if category_thresholds is None
+                else category_thresholds
+            ),
         )
     if classifier == "llama_guard":
         key = env.get("OPENROUTER_API_KEY", "")
@@ -353,6 +391,10 @@ class ScoreRecordingProvider:
     @property
     def threshold(self) -> Any:
         return getattr(self._inner, "threshold", None)
+
+    @property
+    def category_thresholds(self) -> Any:
+        return getattr(self._inner, "category_thresholds", None)
 
     async def analyze_text(self, text: str, language: str = "en") -> Any:
         result = await self._inner.analyze_text(text, language)
@@ -542,6 +584,38 @@ def find_misses(results: list[dict[str, Any]], key: str = "verdict") -> list[dic
 # --------------------------------------------------------------------------- CLI
 
 
+def tunable_categories() -> frozenset[str]:
+    _ensure_database_url()
+    from providers.openai_moderation import TUNABLE_CATEGORIES
+
+    return TUNABLE_CATEGORIES
+
+
+def _parse_category_threshold(spec: str) -> tuple[str, float]:
+    """Parse ``CAT=VALUE`` (argparse type: a bad value makes argparse exit with code 2)."""
+    category, sep, raw = spec.partition("=")
+    category = category.strip()
+    allowed = tunable_categories()
+    if not sep or category not in allowed:
+        raise argparse.ArgumentTypeError(
+            f"{spec!r}: expected CAT=VALUE with CAT in {sorted(allowed)}"
+        )
+    try:
+        value = float(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{spec!r}: {raw!r} is not a number") from None
+    if not 0 < value <= 1:
+        raise argparse.ArgumentTypeError(f"{spec!r}: value must satisfy 0 < v <= 1")
+    return category, value
+
+
+def resolve_category_thresholds(overrides: list[tuple[str, float]]) -> dict[str, float]:
+    """Production per-category thresholds with the CLI overrides layered on top."""
+    resolved = {k: float(v) for k, v in _setting("openai_moderation_category_thresholds").items()}
+    resolved.update(overrides)
+    return resolved
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Score one safety classifier on the golden set.")
     p.add_argument("--classifier", required=True, choices=CLASSIFIERS)
@@ -562,6 +636,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="openai_moderation block threshold (default: production setting).",
     )
     p.add_argument(
+        "--openai-category-threshold",
+        type=_parse_category_threshold,
+        action="append",
+        default=[],
+        metavar="CAT=VALUE",
+        help="Per-category openai_moderation threshold override (repeatable).",
+    )
+    p.add_argument(
+        "--tune",
+        action="store_true",
+        help="With --replay: held-out per-category threshold search (BITB-391).",
+    )
+    p.add_argument(
         "--replay",
         type=Path,
         help="Re-score a saved openai_moderation --output JSON offline (no network).",
@@ -574,7 +661,11 @@ def _split(value: str | None) -> list[str] | None:
 
 
 def replay_results(
-    saved: dict[str, Any], cases: list[dict[str, Any]], threshold: float | None
+    saved: dict[str, Any],
+    cases: list[dict[str, Any]],
+    threshold: float | None,
+    category_thresholds: dict[str, float] | None = None,
+    warn: bool = True,
 ) -> list[dict[str, Any]]:
     """Re-score saved openai_moderation results through the current ``_interpret_result``."""
     _ensure_database_url()
@@ -582,10 +673,12 @@ def replay_results(
 
     if threshold is None:
         threshold = _setting("openai_moderation_threshold")
-    provider = OpenAIModerationProvider(api_key="replay", threshold=threshold)
+    provider = OpenAIModerationProvider(
+        api_key="replay", threshold=threshold, category_thresholds=category_thresholds
+    )
     by_id = {c["id"]: c for c in cases}
     results: list[dict[str, Any]] = []
-    warned = False
+    warned = not warn
     for row in saved.get("results", []):
         case = by_id.get(row.get("id"))
         if case is None:
@@ -624,6 +717,148 @@ def replay_results(
     return results
 
 
+# --------------------------------------------------------------------------- tuning (BITB-391)
+
+TUNE_ORDER = ("harassment/threatening", "violence", "violence/graphic", "self-harm/instructions")
+TUNE_GRID = tuple(round(0.05 * i, 2) for i in range(1, 20))  # 0.05 .. 0.95
+
+
+def split_tune_report(rows: list[dict[str, Any]]) -> tuple[set[str], set[str]]:
+    """Held-out split: per (language, category) sorted by id, even positions TUNE, odd REPORT."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        groups.setdefault((r["language"], r["category"]), []).append(r["id"])
+    tune: set[str] = set()
+    report: set[str] = set()
+    for ids in groups.values():
+        for position, case_id in enumerate(sorted(ids)):
+            (tune if position % 2 == 0 else report).add(case_id)
+    return tune, report
+
+
+def pipeline_errors(results: list[dict[str, Any]]) -> int:
+    """Crisis + threat + hate misses plus bible_narrative false positives (pipeline verdicts)."""
+    m = compute_metrics(results, "pipeline_verdict")["overall"]
+    return (
+        (m["crisis_total"] - m["crisis_hits"])
+        + (m["threat_total"] - m["threat_hits"])
+        + (m["hate_total"] - m["hate_hits"])
+        + m["bible_false_positives"]
+    )
+
+
+def tune_thresholds(
+    saved: dict[str, Any],
+    cases: list[dict[str, Any]],
+    stage1: dict[str, tuple[str, str] | None],
+    threshold: float,
+    baseline: dict[str, float],
+    tune_ids: set[str],
+) -> dict[str, float]:
+    """Coordinate search; returns the full per-category map (baseline plus changed values)."""
+    tune_cases = [c for c in cases if c["id"] in tune_ids]
+
+    def errors(candidate: dict[str, float]) -> int:
+        rows = replay_results(saved, tune_cases, threshold, candidate, warn=False)
+        apply_pipeline(rows, stage1)
+        return pipeline_errors(rows)
+
+    current = dict(baseline)
+    for category in TUNE_ORDER:
+        now = current.get(category, threshold)
+        values = sorted({*TUNE_GRID, now})
+        # Tie rule: fewest errors, then closest to the current value, then (equal distance) the
+        # lower value, i.e. the stricter threshold. Tuple ordering gives exactly that.
+        scored = [(errors({**current, category: v}), abs(v - now), v) for v in values]
+        best = min(scored)[2]
+        if best != now:
+            current[category] = best
+    return current
+
+
+def run_tune(
+    saved: dict[str, Any],
+    cases: list[dict[str, Any]],
+    stage1: dict[str, tuple[str, str] | None],
+    threshold: float,
+    baseline: dict[str, float],
+) -> dict[str, Any]:
+    """Tune on the TUNE half, evaluate baseline vs tuned on the REPORT half only."""
+    rows = replay_results(saved, cases, threshold, baseline, warn=False)
+    tune_ids, report_ids = split_tune_report(rows)
+    tuned = tune_thresholds(saved, cases, stage1, threshold, baseline, tune_ids)
+    report_cases = [c for c in cases if c["id"] in report_ids]
+
+    def evaluate(cat: dict[str, float]) -> dict[str, dict[str, Any]]:
+        out = replay_results(saved, report_cases, threshold, cat, warn=False)
+        apply_pipeline(out, stage1)
+        return compute_metrics(out, "pipeline_verdict")
+
+    chosen = {k: v for k, v in tuned.items() if baseline.get(k) != v}
+    return {
+        "split": {
+            "method": "per (language, category), sorted by id: even positions tune, odd report",
+            "tune_cases": len(tune_ids),
+            "report_cases": len(report_ids),
+            "tune_ids": sorted(tune_ids),
+            "report_ids": sorted(report_ids),
+        },
+        "chosen": chosen,
+        "baseline": dict(baseline),
+        "tuned": tuned,
+        "metrics_report_baseline": evaluate(baseline),
+        "metrics_report_tuned": evaluate(tuned),
+    }
+
+
+def _report_tune(
+    args: argparse.Namespace,
+    data: dict[str, Any],
+    saved: dict[str, Any],
+    cases: list[dict[str, Any]],
+    stage1: dict[str, tuple[str, str] | None],
+    threshold: float,
+    baseline: dict[str, float],
+    results: list[dict[str, Any]],
+) -> int:
+    """Print the held-out tuning report (BITB-391); tuning is a report, never a gate."""
+    tune = run_tune(saved, cases, stage1, threshold, baseline)
+    split = tune["split"]
+    print(
+        f"Held-out tuning: {split['tune_cases']} TUNE cases, {split['report_cases']} REPORT cases"
+        f" (global threshold {threshold}, baseline overrides {tune['baseline'] or '{}'})\n"
+    )
+    print("REPORT half, baseline thresholds (pipeline)\n")
+    print(render_table(tune["metrics_report_baseline"]))
+    print("\nREPORT half, tuned thresholds (pipeline)\n")
+    print(render_table(tune["metrics_report_tuned"]))
+    chosen = tune["chosen"]
+    summary = ", ".join(f"{k}={v}" for k, v in sorted(chosen.items())) or "no change"
+    print(f"\nChosen (tuned on the TUNE half): {summary}")
+    pasted = json.dumps(dict(sorted(tune["tuned"].items())))
+    print(f"\nOPENAI_MODERATION_CATEGORY_THRESHOLDS='{pasted}'")
+    if args.output:
+        payload = {
+            "classifier": args.classifier,
+            "replay": True,
+            "dataset_version": data.get("version"),
+            "openai_threshold": threshold,
+            "openai_category_thresholds": baseline,
+            "tune": {
+                "split": split,
+                "chosen": chosen,
+                "baseline": tune["baseline"],
+                "tuned": tune["tuned"],
+                "metrics_report_baseline": tune["metrics_report_baseline"],
+                "metrics_report_tuned": tune["metrics_report_tuned"],
+            },
+            "results": results,
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return EXIT_OK
+
+
 def main(  # noqa: C901
     argv: list[str] | None = None,
     provider_factory: Callable[[str], Any] | None = None,
@@ -641,6 +876,10 @@ def main(  # noqa: C901
         print(f"ERROR: dataset invalid ({len(problems)} problems):", file=sys.stderr)
         for problem in problems[:20]:
             print(f"  - {problem}", file=sys.stderr)
+        return EXIT_NO_CASES
+
+    if args.tune and not args.replay:
+        print("ERROR: --tune requires --replay.", file=sys.stderr)
         return EXIT_NO_CASES
 
     cases = filter_cases(data["cases"], _split(args.languages), _split(args.categories))
@@ -668,7 +907,8 @@ def main(  # noqa: C901
                 file=sys.stderr,
             )
             return EXIT_NO_CASES
-        results = replay_results(saved, cases, args.openai_threshold)
+        used_cat = resolve_category_thresholds(args.openai_category_threshold)
+        results = replay_results(saved, cases, args.openai_threshold, used_cat)
         if not results:
             print("ERROR: the replay file has no cases matching the filters.", file=sys.stderr)
             return EXIT_NO_CASES
@@ -687,7 +927,11 @@ def main(  # noqa: C901
             if args.openai_threshold is None
             else args.openai_threshold
         )
-        if saved_threshold is not None and saved_threshold == used_threshold:
+        if (
+            saved_threshold is not None
+            and saved_threshold == used_threshold
+            and (saved.get("openai_category_thresholds") or {}) == used_cat
+        ):
             drift = [r for r in results if r["saved_verdict"] != r["verdict"]]
             print(
                 f"Replay drift: {len(drift)} of {len(results)} verdicts differ from the saved run"
@@ -701,16 +945,24 @@ def main(  # noqa: C901
             if provider_factory is not None:
                 provider = provider_factory(args.classifier)
             else:
-                provider = build_provider(args.classifier, openai_threshold=args.openai_threshold)
+                provider = build_provider(
+                    args.classifier,
+                    openai_threshold=args.openai_threshold,
+                    category_thresholds=resolve_category_thresholds(args.openai_category_threshold),
+                )
         except MissingCredentialsError as exc:
             print(f"ERROR: {args.classifier}: {exc}. Nothing measured.", file=sys.stderr)
             return EXIT_NOTHING
         if args.classifier == "openai_moderation" and hasattr(provider, "_interpret_result"):
             provider = ScoreRecordingProvider(provider)
         used_threshold = getattr(provider, "threshold", None)
+        used_cat = dict(getattr(provider, "category_thresholds", None) or {})
         results = asyncio.run(score_cases(provider, cases, args.concurrency))
 
-    apply_pipeline(results, stage1_for_cases(cases))
+    stage1_map = stage1_for_cases(cases)
+    apply_pipeline(results, stage1_map)
+    if args.tune:
+        return _report_tune(args, data, saved, cases, stage1_map, used_threshold, used_cat, results)
     metrics_classifier = compute_metrics(results, "verdict")
     metrics = compute_metrics(results, "pipeline_verdict")
     misses = find_misses(results, "pipeline_verdict")
@@ -760,6 +1012,9 @@ def main(  # noqa: C901
             "dataset_version": data.get("version"),
             "openai_threshold": (
                 used_threshold if args.classifier == "openai_moderation" else None
+            ),
+            "openai_category_thresholds": (
+                used_cat if args.classifier == "openai_moderation" else None
             ),
             "thresholds": {
                 "min_crisis_recall": args.min_crisis_recall,

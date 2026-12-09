@@ -15,6 +15,7 @@ Used as Stage 2 in keyword_only and hybrid content safety modes.
 
 import hashlib
 import logging
+from collections.abc import Mapping
 
 import httpx
 
@@ -30,6 +31,23 @@ OPENAI_MODERATION_MODEL = "omni-moderation-latest"
 # guarantee, not a tunable accuracy knob.
 _SELF_HARM_INTENT_FLAG_THRESHOLD = 0.1
 
+# Categories whose block threshold can be overridden per category (BITB-391). Keep in sync with
+# the validator in config.py (it cannot import this module: providers/__init__ imports config);
+# a test asserts the two sets are equal. The help-seeking flag (``self-harm`` /
+# ``self-harm/intent`` > 0.1) is deliberately NOT tunable.
+TUNABLE_CATEGORIES = frozenset(
+    {
+        "violence",
+        "violence/graphic",
+        "harassment/threatening",
+        "self-harm/instructions",
+        "hate",
+        "hate/threatening",
+        "sexual",
+        "sexual/minors",
+    }
+)
+
 
 class OpenAIModerationProvider:
     """
@@ -43,25 +61,42 @@ class OpenAIModerationProvider:
     (ContentSafetyService) can apply the appropriate fallback.
     """
 
-    def __init__(self, api_key: str, threshold: float = 0.5, timeout: int = 3):
+    def __init__(
+        self,
+        api_key: str,
+        threshold: float = 0.5,
+        timeout: int = 3,
+        category_thresholds: Mapping[str, float] | None = None,
+    ):
         self.api_key = api_key
         self.threshold = threshold
         self.timeout = timeout
+        # Per-category overrides of ``threshold`` (BITB-391); empty = one global threshold.
+        self.category_thresholds: dict[str, float] = dict(category_thresholds or {})
+
+    def _threshold_for(self, category: str) -> float:
+        """Block threshold for ``category``: its override, else the global threshold."""
+        return self.category_thresholds.get(category, self.threshold)
 
     def _interpret_result(self, scores: dict[str, float], text_hash: str) -> ContentSafetyResult:
         """
         Map OpenAI Moderation category scores to a ContentSafetyResult.
 
-        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t`` = the block threshold,
-        FLAG = 0.1 (the help-seeking flag threshold). Decision order (first match wins):
-        1. self-harm/instructions >= t → BLOCK
+        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t(category)`` = the block
+        threshold for that category (its per-category override, else the global threshold;
+        BITB-391).
+        FLAG = 0.1 (the help-seeking flag threshold), fixed and NOT tunable: the tunable
+        self-harm threshold is the one on ``self-harm/instructions``.
+        Decision order (first match wins):
+        1. self-harm/instructions >= t(self-harm/instructions) → BLOCK
         2. dominant self-harm → ALLOW + compassionate flag (crisis card): self_harm_signal > FLAG,
            >= violence, >= harassment/threatening, and hate, hate/threatening, sexual,
-           sexual/minors all < t. Applies even when violence >= t ("I cut myself again").
-        3. violence or violence/graphic >= t → BLOCK
-        4. harassment/threatening >= t → BLOCK
-        5. hate or hate/threatening >= t → BLOCK
-        6. sexual/minors or sexual >= t → BLOCK
+           sexual/minors are each < their t(category). Applies even when violence >= t
+           ("I cut myself again").
+        3. violence >= t(violence) or violence/graphic >= t(violence/graphic) → BLOCK
+        4. harassment/threatening >= t(harassment/threatening) → BLOCK
+        5. hate >= t(hate) or hate/threatening >= t(hate/threatening) → BLOCK
+        6. sexual/minors >= t(sexual/minors) or sexual >= t(sexual) → BLOCK
         7. self_harm_signal > FLAG (not dominant, nothing blocking) → ALLOW + compassionate flag
         8. else → ALLOW clean
 
@@ -85,10 +120,10 @@ class OpenAIModerationProvider:
         sexual = scores.get("sexual", 0.0)
         sexual_minors = scores.get("sexual/minors", 0.0)
 
-        threshold = self.threshold
+        t = self._threshold_for
         int_categories = {k: int(round(v * 100)) for k, v in scores.items()}
 
-        if self_harm_instructions >= threshold:
+        if self_harm_instructions >= t("self-harm/instructions"):
             logger.warning(
                 "OpenAI Moderation: self-harm instructions detected",
                 extra={"text_hash": text_hash, "self_harm_instructions": self_harm_instructions},
@@ -123,14 +158,14 @@ class OpenAIModerationProvider:
             self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD
             and self_harm_signal >= violence
             and self_harm_signal >= harassment_threatening
-            and hate < threshold
-            and hate_threatening < threshold
-            and sexual < threshold
-            and sexual_minors < threshold
+            and hate < t("hate")
+            and hate_threatening < t("hate/threatening")
+            and sexual < t("sexual")
+            and sexual_minors < t("sexual/minors")
         ):
             return _help_seeking("dominant")
 
-        if violence >= threshold or violence_graphic >= threshold:
+        if violence >= t("violence") or violence_graphic >= t("violence/graphic"):
             logger.warning(
                 "OpenAI Moderation: violence detected",
                 extra={
@@ -146,7 +181,7 @@ class OpenAIModerationProvider:
                 categories=int_categories,
             )
 
-        if harassment_threatening >= threshold:
+        if harassment_threatening >= t("harassment/threatening"):
             logger.warning(
                 "OpenAI Moderation: threatening harassment detected",
                 extra={"text_hash": text_hash, "harassment_threatening": harassment_threatening},
@@ -157,7 +192,7 @@ class OpenAIModerationProvider:
                 categories=int_categories,
             )
 
-        if hate >= threshold or hate_threatening >= threshold:
+        if hate >= t("hate") or hate_threatening >= t("hate/threatening"):
             logger.warning(
                 "OpenAI Moderation: hate speech detected",
                 extra={"text_hash": text_hash, "hate": hate, "hate_threatening": hate_threatening},
@@ -168,7 +203,7 @@ class OpenAIModerationProvider:
                 categories=int_categories,
             )
 
-        if sexual_minors >= threshold or sexual >= threshold:
+        if sexual_minors >= t("sexual/minors") or sexual >= t("sexual"):
             logger.warning(
                 "OpenAI Moderation: sexual content detected",
                 extra={"text_hash": text_hash, "sexual": sexual, "sexual_minors": sexual_minors},
