@@ -135,6 +135,17 @@ engine = create_async_engine(
     pool_pre_ping=True,
 )
 
+# BITB-143: report live pool usage (checked-out connections) so the db_pool_saturation
+# alert can fire at >=80% of the pool ceiling. Must never break startup.
+try:
+    from utils.metrics import register_db_pool_gauge
+
+    register_db_pool_gauge(
+        engine.sync_engine.pool, settings.db_pool_size + settings.db_max_overflow
+    )
+except Exception as _exc:  # noqa: BLE001
+    logger.warning("Could not register db.connections.active gauge: %s", _exc)
+
 
 @event.listens_for(engine.sync_engine, "connect")
 def _apply_session_hnsw_ef_search(dbapi_connection, connection_record):
