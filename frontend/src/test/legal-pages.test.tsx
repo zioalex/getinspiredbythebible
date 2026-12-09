@@ -117,6 +117,34 @@ describe("Localized legal documents", () => {
   }
 });
 
+// BITB-353: the policy must name Azure AI Content Safety (moderation failover
+// hop that receives message text) in prose and in the third-party table.
+describe("privacy policy discloses Azure AI Content Safety (BITB-353)", () => {
+  const allLocales = ["en", ...nonEnglishLocales];
+
+  for (const locale of allLocales) {
+    const file =
+      locale === "en" ? "privacy-policy.md" : `privacy-policy.${locale}.md`;
+    const raw = readFileSync(join(legalDir, file), "utf8");
+
+    describe(locale, () => {
+      it("has lastUpdated >= 2026-12-04", () => {
+        const m = raw.match(/^lastUpdated:\s*(\d{4}-\d{2}-\d{2})\s*$/m);
+        expect(m).not.toBeNull();
+        expect(m![1] >= "2026-12-04").toBe(true);
+      });
+
+      it("mentions Azure AI Content Safety in a prose bullet", () => {
+        expect(raw).toMatch(/^- \*\*Azure AI Content Safety/m);
+      });
+
+      it("has an Azure AI Content Safety row in the third-party table", () => {
+        expect(raw).toMatch(/^\|\s*Azure AI Content Safety/m);
+      });
+    });
+  }
+});
+
 // BITB-309: the policy must name OpenAI (moderation fallback) and state its
 // 30-day abuse-monitoring retention honestly, in every language.
 describe("privacy policy discloses OpenAI moderation (BITB-309)", () => {

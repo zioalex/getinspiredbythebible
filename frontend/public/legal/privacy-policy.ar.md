@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-11-16
+lastUpdated: 2026-12-04
 ---
 
 # سياسة الخصوصية
 
 > _تمّت ترجمة هذا المستند بواسطة الذكاء الاصطناعي ويُقدَّم للملاءمة فقط. في حال وجود إغفال أو غموض أو تعارض مع النص الإنجليزي الأصلي، تُعدّ النسخة الإنجليزية المرجعية وتسود._
 
-آخر تحديث: 16 نوفمبر 2026
+آخر تحديث: 4 ديسمبر 2026
 
 ## من نحن
 
@@ -27,6 +27,7 @@ Vox Quieta (يُشار إليها فيما يلي بـ"نحن" و"لنا" و"ا�
 - **OpenRouter** — يتلقى نص رسالتك لإنشاء الرد المستند إلى الكتاب المقدس (إكمال بواسطة نموذج لغوي كبير) وللتحقق من سلامة الرسائل (فحص سلامة المحتوى Llama Guard).
 - **Azure OpenAI (Microsoft)** — يتلقى نص رسالتك لحساب التمثيلات المتجهة (embeddings) المستخدمة للعثور على مقاطع الكتاب المقدس الأكثر صلة.
 - **OpenAI** — يتلقى نص رسالتك فقط عندما يكون فحص السلامة الأساسي لدينا (Llama Guard) غير متاح مؤقتًا، وذلك للتحقق من سلامتها (OpenAI Moderation).
+- **Azure AI Content Safety (Microsoft)** — يتلقى نص رسالتك فقط عندما تكون فحوصات السلامة السابقة لدينا غير متاحة، وذلك للتحقق من سلامتها.
 
 يُستخدم نص رسالتك من قِبل هؤلاء المزوّدين **حصريًا** لإنشاء الرد على تلك الرسالة أو التحقق من سلامتها. ولا نستخدمه نحن — ولا المزوّد، وفقًا لشروط واجهة برمجة التطبيقات لكل مزوّد — لتدريب نماذج الذكاء الاصطناعي العامة الخاصة بهم، ولا يُستخدم أبدًا للإعلانات ولا يُباع. وقد يحتفظ به كل مزوّد وفق شروطه الخاصة بمعالجة البيانات: تحتفظ OpenAI بنص الرسائل التي تتلقاها لمدة تصل إلى 30 يومًا لمراقبة إساءة الاستخدام، ثم يُحذف ما لم يقتضِ القانون خلاف ذلك. راجع [سياسة خصوصية OpenRouter](https://openrouter.ai/privacy) و[بيان خصوصية Microsoft](https://privacy.microsoft.com) و[التزامات OpenAI بشأن خصوصية بيانات واجهة برمجة التطبيقات](https://openai.com/enterprise-privacy/) للاطلاع على ممارسات معالجة البيانات لدى كل مزوّد.
 
@@ -54,14 +55,15 @@ Vox Quieta (يُشار إليها فيما يلي بـ"نحن" و"لنا" و"ا�
 
 ## خدمات الطرف الثالث
 
-| الخدمة                        | الغرض                                                                                         | سياسة الخصوصية                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google) | تقارير الأعطال                                                                                | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)   | تحليلات الاستخدام المجهولة                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                    | إنشاء ردود الذكاء الاصطناعي وفحص سلامة المحتوى                                                | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)      | تمثيلات نصية متجهة للبحث في مقاطع الكتاب المقدس                                               | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                        | فحص احتياطي لسلامة المحتوى (فقط عند عدم توفر الفحص الأساسي)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| SMTP2GO                       | إشعارات بالبريد الإلكتروني إلى المشغّل بشأن الملاحظات ورسائل التواصل؛ ولا تتضمن محتوى الرسائل | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| الخدمة                              | الغرض                                                                                         | سياسة الخصوصية                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | تقارير الأعطال                                                                                | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| Firebase Analytics (Google)         | تحليلات الاستخدام المجهولة                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| OpenRouter                          | إنشاء ردود الذكاء الاصطناعي وفحص سلامة المحتوى                                                | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
+| Azure OpenAI (Microsoft)            | تمثيلات نصية متجهة للبحث في مقاطع الكتاب المقدس                                               | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| OpenAI                              | فحص احتياطي لسلامة المحتوى (فقط عند عدم توفر الفحص الأساسي)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
+| Azure AI Content Safety (Microsoft) | فحص احتياطي لسلامة المحتوى (فقط عند عدم توفر الفحوصات السابقة)                                | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| SMTP2GO                             | إشعارات بالبريد الإلكتروني إلى المشغّل بشأن الملاحظات ورسائل التواصل؛ ولا تتضمن محتوى الرسائل | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
 
 ## القراءة بصوت عالٍ
 
