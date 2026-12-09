@@ -1,11 +1,12 @@
 ---
 id: BITB-395
-status: in-progress
+status: in-review
 priority: P1
 kind: chore
 milestone: R1
 size: S
 created: 2026-12-09
+prs: [1399]
 depends_on: [BITB-390]
 ---
 
@@ -66,14 +67,31 @@ ar 3, ru 5, zh 2, hi 2, ko 3 of 8 against today's 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 
 
 ## Acceptance criteria
 
-- [ ] Runner tests: baseline verdicts and table; `--gate failover` passes when the pipeline
+- [x] Runner tests: baseline verdicts and table; `--gate failover` passes when the pipeline
       matches or beats the baseline and the absolute crisis/hate/FP gates, fails per language and
       overall otherwise (threat below baseline in one language; Bible FP above 0.25); `--gate
       absolute` unchanged; replay computes the baseline too.
-- [ ] Workflow input wired and covered by the workflow test; docs updated.
-- [ ] Backend lint/test suites green; `make backlog-check` OK.
+- [x] Workflow input wired and covered by the workflow test; docs updated.
+- [x] Backend lint/test suites green; `make backlog-check` OK (CI is the authoritative gate).
 - [ ] Owner step: after BITB-394 deploys, run *Safety Golden Set* with
       `classifier=openai_moderation` and `gate=failover`; record the result here and on BITB-288.
+
+## Implementation
+
+- `scripts/run_safety_golden_set.py`: additive `baseline_for_cases` (production
+  `_check_stage1_keywords`, then sync `_full_keyword_fallback`; no LLM, no network),
+  `baseline_verdict_for`, `apply_baseline`, `failover_failures`, and `--gate {absolute,failover}`
+  (default `absolute`, unchanged). Every live and `--replay` run prints the third table and saves
+  `baseline_verdict`/`baseline_reason` per result and `metrics_baseline`.
+- `failover` = pipeline crisis/threat/hate hits >= baseline hits per language and overall (failure
+  line: `hi: threat recall 0.12 < today's 0.25`) plus the absolute crisis, hate and Bible FP gates;
+  the absolute threat gate is not applied.
+- JSON: `gate` stays `"pipeline"` (which table gates, BITB-390, backward compatible); new
+  `gate_mode` (`absolute` | `failover`) and `metrics_baseline`; `failures` is the applied gate's.
+- Measured baseline on the 352-case set: crisis 26/88, threat 29/88 (3 of 8 in en, it, de, es, fr, pt, ar;
+  2 of 8 in ru, zh, hi, ko), hate 1/88, Bible FP 4/88; pinned per language in
+  `api/tests/test_safety_golden_set.py`.
+- Workflow `gate` choice input -> `--gate`; docs in `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md`.
 
 ## Out of scope
 

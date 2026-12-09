@@ -711,8 +711,33 @@ quality everywhere, are reachable by a meaningfully better one, and the owner ra
 next live run. Until a live run meets the gates overall AND per language, the BITB-288 OpenAI
 Moderation failover rollout stays **held** (owner decision 2026-11-21).
 
+**Baseline and the two gates (BITB-395).** Every run (live and `--replay`) also computes
+**today's outage path** locally: the keyword-only fallback production uses while the primary
+classifier is down (`_check_stage1_keywords`, then `_full_keyword_fallback`; never the second-LLM
+opinion, never the network), mapped to verdicts exactly like the pipeline. It is printed as a third
+table, `Today's outage path: keyword-only fallback (baseline)`, and saved as `baseline_verdict` /
+`baseline_reason` per result plus `metrics_baseline` in the JSON. On the 352-case set it scores
+crisis 26/88, threat 29/88, hate 1/88 and Bible FP 4/88.
+`--gate {absolute,failover}` picks the rule:
+
+- `absolute` (default): the thresholds above. Use it for the **primary** classifier.
+- `failover`: for a classifier that only decides while the primary is failing. Per language AND
+  overall, pipeline crisis, threat and hate recall must be >= the baseline's on the same cases
+  (failure lines read `FAIL hi: threat recall 0.12 < today's 0.25`), plus the absolute crisis
+  (`--min-crisis-recall`), hate (`--min-hate-recall`) and Bible FP (`--max-fp-rate`) gates. The
+  absolute threat gate (`--min-threat-recall`) is **not** applied. Bible FP is deliberately not held
+  to "never worse than today": the keyword path flags few Bible questions mainly because it blocks
+  almost nothing (hate 1%), so matching it would reward a classifier for blocking less.
+
+Why: during an outage users get the keyword-only path, so that, not an ideal classifier, is the
+real alternative to rolling the failover out; holding the failover to the primary's 0.75 threat
+gate would keep users on a path that is worse on every recall metric. Reasoning and owner decision
+(2026-12-09): `docs/BACKLOG_STORIES/BITB-395-safety-golden-set-failover-gate-never-worse-than-today.md`.
+The JSON keeps `gate: "pipeline"` (which table gates) and adds `gate_mode: "absolute" | "failover"`;
+`failures` holds the applied gate's failures. In CI choose the `gate` input of *Safety Golden Set*.
+
 **In CI:** Actions -> *Safety Golden Set* -> Run workflow (`workflow_dispatch` only, never on PRs).
-Pick the classifier, optionally languages and thresholds (the input defaults mirror the runner's
+Pick the classifier and the `gate` (`absolute` default, `failover`), optionally languages and thresholds (the input defaults mirror the runner's
 recalibrated 0.75 / 0.75 / 0.75 / 0.25). It needs the repo secret for that
 classifier (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `AZURE_CONTENT_SAFETY_ENDPOINT` +
 `AZURE_CONTENT_SAFETY_KEY`); if it is missing the job **fails** (BITB-390): the summary says `SKIPPED: <secret> not set`, an
