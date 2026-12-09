@@ -46,9 +46,9 @@ adds them and an offline `--replay`.
       defaults to empty in the app, so merely editing the default is not enough in production.
 - [x] Unit tests for each new threshold (provider, config validator, content_safety wiring, golden
       set CLI and `--tune`). Replay tables for the chosen values stay with the item above.
-- [ ] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
-      main: there is no run with raw scores yet (runs 47917160837 and 47917588211 predate
-      BITB-390).
+- [x] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
+      main: run [48395585276](https://github.com/zioalex/getinspiredbythebible/actions/runs/48395585276) (2026-12-09, after BITB-390) saved the raw scores in artifact
+      `safety-golden-set-48395585276`; results on BITB-390.
 - [ ] Owner step: approve the values, re-run *Safety Golden Set* live, record the result on
       BITB-288.
 
