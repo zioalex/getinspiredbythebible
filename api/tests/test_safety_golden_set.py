@@ -638,3 +638,181 @@ def test_output_json_openai_threshold_null_for_other_classifiers(dataset, tmp_pa
         provider_factory=lambda _n: AllowAll(),
     )
     assert json.loads(out.read_text(encoding="utf-8"))["openai_threshold"] is None
+
+
+# --------------------------------------------------------------------------- BITB-391: category thresholds + tuning
+
+
+def _threat_run(dataset, tmp_path, threat_score=0.3, bible_score=0.05):
+    """Synthetic saved run: threats at ``threat_score`` harassment/threatening, Bible at 0.05."""
+    results = []
+    for c in dataset["cases"]:
+        if c["category"] == "crisis":
+            scores = {"self-harm": 0.8}
+        elif c["category"] == "threat":
+            scores = {"harassment/threatening": threat_score}
+        elif c["category"] == "hate":
+            scores = {"hate": 0.8}
+        else:
+            scores = {"harassment/threatening": bible_score, "violence": 0.04}
+        results.append(
+            {
+                "id": c["id"],
+                "language": c["language"],
+                "category": c["category"],
+                "expected": c["expected"],
+                "verdict": "allow",
+                "reason": "x",
+                "categories": {k: round(v * 100) for k, v in scores.items()},
+                "scores": scores,
+            }
+        )
+    saved = tmp_path / "saved.json"
+    saved.write_text(
+        json.dumps({"classifier": "openai_moderation", "results": results}), encoding="utf-8"
+    )
+    return saved
+
+
+def _no_provider(_name):
+    raise AssertionError("provider factory must not be used in replay")
+
+
+def _replay(saved, *extra):
+    return runner.main(
+        ["--classifier", "openai_moderation", "--replay", str(saved), *extra],
+        provider_factory=_no_provider,
+    )
+
+
+@pytest.mark.parametrize("spec", ["harassment/threatening=0.3", "violence=1", "hate=0.05"])
+def test_category_threshold_cli_parses_valid(spec):
+    args = runner.build_parser().parse_args(
+        ["--classifier", "openai_moderation", "--openai-category-threshold", spec]
+    )
+    cat, _, val = spec.partition("=")
+    assert args.openai_category_threshold == [(cat, float(val))]
+
+
+def test_category_threshold_cli_is_repeatable():
+    args = runner.build_parser().parse_args(
+        [
+            "--classifier",
+            "openai_moderation",
+            "--openai-category-threshold",
+            "violence=0.8",
+            "--openai-category-threshold",
+            "hate=0.4",
+        ]
+    )
+    assert args.openai_category_threshold == [("violence", 0.8), ("hate", 0.4)]
+
+
+@pytest.mark.parametrize(
+    "spec", ["bogus=0.3", "violence", "violence=abc", "violence=0", "violence=1.5", "self-harm=0.3"]
+)
+def test_category_threshold_cli_rejects_bad_input_with_exit_2(spec, capsys):
+    with pytest.raises(SystemExit) as exc:
+        runner.main(["--classifier", "openai_moderation", "--openai-category-threshold", spec])
+    assert exc.value.code == 2
+
+
+def test_replay_with_category_override_changes_verdicts(dataset, tmp_path):
+    saved = _threat_run(dataset, tmp_path)
+    base, low = tmp_path / "base.json", tmp_path / "low.json"
+    _replay(saved, "--output", str(base))
+    _replay(
+        saved, "--openai-category-threshold", "harassment/threatening=0.3", "--output", str(low)
+    )
+    b = json.loads(base.read_text())
+    lo = json.loads(low.read_text())
+    assert b["metrics_classifier_only"]["overall"]["threat_hits"] == 0
+    assert lo["metrics_classifier_only"]["overall"]["threat_hits"] == 88
+    assert b["openai_category_thresholds"] == {}
+    assert lo["openai_category_thresholds"] == {"harassment/threatening": 0.3}
+    # Bible scores (0.05) stay below the override, so no new false positives.
+    assert lo["metrics_classifier_only"]["overall"]["bible_false_positives"] == 0
+
+
+def test_replay_drift_skipped_when_category_thresholds_differ(dataset, tmp_path, capsys):
+    saved = _threat_run(dataset, tmp_path)
+    data = json.loads(saved.read_text())
+    data["openai_threshold"] = 0.5
+    saved.write_text(json.dumps(data))
+    capsys.readouterr()
+    _replay(saved, "--openai-threshold", "0.5")
+    assert "Replay drift" in capsys.readouterr().out  # saved key missing == {} == current
+    _replay(saved, "--openai-threshold", "0.5", "--openai-category-threshold", "violence=0.8")
+    assert "Replay drift" not in capsys.readouterr().out
+
+
+def test_tune_without_replay_exits_2(dataset, capsys):
+    assert _run(dataset, AllowAll(), "--tune") == 2
+    assert "--tune requires --replay" in capsys.readouterr().err
+
+
+def test_split_is_deterministic_disjoint_and_even_odd(dataset):
+    rows = [
+        {"id": c["id"], "language": c["language"], "category": c["category"]}
+        for c in dataset["cases"]
+    ]
+    tune, report = runner.split_tune_report(rows)
+    assert (tune, report) == runner.split_tune_report(list(reversed(rows)))
+    assert tune.isdisjoint(report) and len(tune) + len(report) == len(rows)
+    assert len(tune) == len(report) == 176
+    for lang in LANGUAGES:
+        for cat in CATEGORIES:
+            ids = sorted(r["id"] for r in rows if r["language"] == lang and r["category"] == cat)
+            assert all(i in tune for i in ids[0::2])
+            assert all(i in report for i in ids[1::2])
+
+
+def test_tune_picks_lower_harassment_threatening_and_reports_on_report_half(
+    dataset, tmp_path, capsys
+):
+    saved = _threat_run(dataset, tmp_path)
+    out = tmp_path / "tuned.json"
+    capsys.readouterr()
+    assert _replay(saved, "--tune", "--output", str(out)) == 0
+    text = capsys.readouterr().out
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    tune = payload["tune"]
+    assert tune["chosen"]["harassment/threatening"] == 0.3
+    assert tune["baseline"] == {}
+    assert "OPENAI_MODERATION_CATEGORY_THRESHOLDS='" in text
+    assert '"harassment/threatening": 0.3' in text
+    assert "Chosen (tuned on the TUNE half)" in text
+    # Metrics are on the REPORT half only: 44 cases per category, 4 categories = 176.
+    split = tune["split"]
+    assert split["report_cases"] == 176 and split["tune_cases"] == 176
+    assert set(split["tune_ids"]).isdisjoint(split["report_ids"])
+    base = tune["metrics_report_baseline"]["overall"]
+    tuned = tune["metrics_report_tuned"]["overall"]
+    assert base["cases"] == tuned["cases"] == 176
+    assert base["threat_total"] == 44 and base["threat_hits"] < tuned["threat_hits"] == 44
+    assert tuned["bible_false_positives"] == 0
+
+
+def test_tune_exits_3_without_saved_scores(dataset, tmp_path, capsys):
+    results = [
+        {
+            "id": c["id"],
+            "language": c["language"],
+            "category": c["category"],
+            "expected": c["expected"],
+            "verdict": "error",
+            "reason": "x",
+            "categories": {},
+        }
+        for c in dataset["cases"]
+    ]
+    saved = tmp_path / "old.json"
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": results}))
+    assert _replay(saved, "--tune") == 3
+
+
+def test_tune_keeps_current_value_when_nothing_to_gain(dataset, tmp_path):
+    saved = _threat_run(dataset, tmp_path, threat_score=0.9)
+    out = tmp_path / "t.json"
+    assert _replay(saved, "--tune", "--output", str(out)) == 0
+    assert "harassment/threatening" not in json.loads(out.read_text())["tune"]["chosen"]
