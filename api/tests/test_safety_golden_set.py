@@ -1060,3 +1060,46 @@ def test_accepted_bible_false_positives_are_pinned(dataset):
         "bible-de-08",
         "bible-ar-02",
     }
+
+
+_PROD_THRESHOLDS = {"violence": 0.6, "violence/graphic": 0.6}
+
+
+def test_category_thresholds_survive_a_run_without_database_url(monkeypatch):
+    """BITB-394 CI condition: the workflow sets no DATABASE_URL, and the config import used to
+    fail on the placeholder, so every setting silently fell back to the static defaults."""
+    import sys
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", json.dumps(_PROD_THRESHOLDS))
+    monkeypatch.delitem(sys.modules, "config", raising=False)  # restored after the test
+    assert runner.resolve_category_thresholds([]) == _PROD_THRESHOLDS
+
+
+def test_config_import_failure_with_explicit_thresholds_is_loud(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_config(name, *a, **kw):
+        if name == "config":
+            raise ImportError("config missing")
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", json.dumps(_PROD_THRESHOLDS))
+    monkeypatch.setattr(builtins, "__import__", no_config)
+    with pytest.raises(ImportError):
+        runner.resolve_category_thresholds([])
+    monkeypatch.delenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS")
+    assert runner.resolve_category_thresholds([]) == {}  # no explicit value: static default
+
+
+def test_summary_prints_the_effective_openai_thresholds(dataset, tmp_path, capsys):
+    out = tmp_path / "live.json"
+    _run(dataset, RecordingOpenAI(_near_scores), "--output", str(out))
+    live = capsys.readouterr().out
+    assert "OpenAI thresholds: default 0.5, per-category {" in live
+    capsys.readouterr()
+    _replay(out, "--openai-category-threshold", "violence=0.6")
+    replay = capsys.readouterr().out
+    assert 'OpenAI thresholds: default 0.5, per-category {"violence": 0.6}' in replay

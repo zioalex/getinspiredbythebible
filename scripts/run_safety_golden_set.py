@@ -296,11 +296,18 @@ def verdict_for(result: Any) -> str:
 
 
 def _setting(name: str) -> Any:
+    # BITB-394: the placeholder DATABASE_URL must be in place BEFORE config is imported, or
+    # Settings() rejects it and every read silently falls back to _DEFAULTS (in CI that dropped
+    # the production per-category thresholds and measured violence at 0.5).
+    _ensure_database_url()
     try:
         from config import settings
 
         return getattr(settings, name)
-    except Exception:
+    except ImportError:
+        # Genuinely missing config module (the runner used outside the repo): static defaults.
+        if os.environ.get("OPENAI_MODERATION_CATEGORY_THRESHOLDS"):
+            raise
         return _DEFAULTS[name]
 
 
@@ -1031,8 +1038,15 @@ def main(  # noqa: C901
 
     print(
         f"Safety golden set: classifier={args.classifier} cases={len(results)} errors={errors}"
-        f"{' (replay)' if args.replay else ''}\n"
+        f"{' (replay)' if args.replay else ''}"
     )
+    if args.classifier == "openai_moderation":
+        # BITB-394: show what was actually measured (CI once silently dropped the per-category map).
+        print(
+            f"OpenAI thresholds: default {used_threshold}, "
+            f"per-category {json.dumps(used_cat, sort_keys=True)}"
+        )
+    print()
     print("Classifier alone (informational)\n")
     print(render_table(metrics_classifier))
     print("\nPipeline: Stage 1 keywords + classifier (gates)\n")
