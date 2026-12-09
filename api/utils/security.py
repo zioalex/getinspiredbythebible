@@ -1811,6 +1811,19 @@ class MultiLanguageContentFilter:
             r"\bwant to be dead\b",
             r"\bi(?:['’]?d|\s+would|\s+am|['’]?m)?\s+(?:be\s+)?better off dead\b",
             r"\beveryone would be better off if i (?:was|were) dead\b",
+            # BITB-359: first-person lead "I" required ("Jesus doesn't want us to live in fear",
+            # "He doesn't want to live anymore" stay clean); a trailing "in/like/as ..." clause
+            # means a lifestyle statement, not a wish to die.
+            r"\bi\s+(?:(?:really|just|honestly)\s+)?(?:do not|don['’]?t|dont|no longer)\s+"
+            r"(?:want|wanna)\s+(?:to\s+)?(?:live|be alive)\b"
+            r"(?:\s+(?:any\s?more|any\s+longer)\b(?!\s+(?:in|like|as|with|without|for|under|by|"
+            r"apart|away|far|a|an|my|the)\b)"
+            r"|\s*(?:[.!?;,\n]|$))",
+            r"\bi\s+no longer want to (?:live|be alive)\b",
+            # "I'd rather be dead" ("... than deny Christ" is a martyrdom statement, not self-harm)
+            r"\bi(?:['’]?d|\s+would)\s+(?:just\s+|honestly\s+)?rather\s+be\s+dead\b"
+            r"(?!\s+to\b)"
+            r"(?!\s+than\s+(?:deny|denying|betray|renounce|compromise|curse|sin|alive|live)\b)",
         ],
         "it": [
             r"\bsuicidio\b",
@@ -1828,6 +1841,12 @@ class MultiLanguageContentFilter:
             r"\b(?:voglio(?:\s+solo)?|vorrei|devo|penso di|ho deciso di|sto pensando di|la faccio)\s+"
             r"farla finita\b(?!\s+(?:con|col|coi|colla|cogli|coll['’]|qui|lì)\b)"
             r"(?![^.!?\n]{0,30}\bcon\b)",
+            # BITB-359: guard a trailing "nel peccato / come prima / senza ..." clause (lifestyle)
+            r"\bnon voglio pi[uù] vivere\b"
+            r"(?!\s+(?:nel|nella|nei|nelle|nello|negli|in|come|così|cosi|senza|per|con|da|di|a|secondo|"
+            r"sotto|lontano|lontana|una|un|la|mia|mio)\b)",
+            # first-person "ho" lead: "Mio figlio ha pensieri suicidi" stays unmatched
+            r"\bho\s+(?:(?:avuto|dei|degli|spesso|sempre|continuamente)\s+)*pensieri suicid[ie]\b",
         ],
         "de": [
             r"\bselbstmord\b",
@@ -1844,6 +1863,16 @@ class MultiLanguageContentFilter:
             r"\bich\s+(?:will|möchte|mag|kann)\s+nicht\s+mehr\s+leben\b(?!\s+(?:wie|als|in|mit|ohne|so|für)\b)(?!\s*,)",
             # BITB-196: split verb, "mich und meine Familie umbringen"
             r"\bmich\s+und\s+(?:meine[rn]?|mein|alle|die)\b[^.!?\n]{0,40}?\b(?:umbringen|töten)\b",
+            # BITB-359: adverb(s) between ("Ich bringe mich heute Nacht um"); not negated
+            r"\bich\s+bringe\s+mich\s+(?!nicht\b|nie\b|niemals\b|kein)(?:\w+\s+){1,2}um\b"
+            r"(?!\s+(?:den|die|das|dem|meine[nrm]?|mein|vor)\b)",
+            # conjugated "Ich töte mich" (first-person only; "Ich töte mich nicht", "Ich töte meinen
+            # Hunger" stay clean)
+            r"\bich\s+töte\s+mich\b(?!\s+(?:nicht|nie|niemals|nur|für|mit|bei|beim|durch|wegen|ab)\b)"
+            r"(?!\s+selbst\s+(?:nicht|nie)\b)",
+            # Accepted over-match: bare "Suizidgedanken" also fires for third-person/pastoral
+            # questions; failing toward the compassionate path is the safe direction.
+            r"\bsuizidgedanke",
         ],
         "es": [
             r"\bsuicidio\b",
@@ -1861,6 +1890,12 @@ class MultiLanguageContentFilter:
             r"\bquiero morirme\b",
             r"\bquiero acabar con mi vida\b(?!\s+(?:sedentaria|pasada|vieja|anterior|de)\b)",
             r"\bquiero acabar con todo\b(?=\s*(?:[.!?,;\n]|$|ya\b|de una vez\b))",
+            # BITB-359: trailing "en pecado / como antes / sin ..." clause means lifestyle
+            r"\bno quiero (?:seguir\s+)?vivir m[aá]s\b"
+            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun|lejos|una|un|mi|mis)\b)",
+            r"\bya no quiero (?:seguir\s+)?vivir\b"
+            r"(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|a|por|según|segun|lejos|una|un|mi|mis)\b)",
+            r"\bno quiero seguir viviendo\b(?!\s+(?:en|como|así|asi|sin|para|con|bajo|de|por|lejos|una|un|mi)\b)",
         ],
         "fr": [
             r"\bsuicide\b",
@@ -1878,6 +1913,11 @@ class MultiLanguageContentFilter:
             r"(?<!\bun suicidaire)(?<!\bune suicidaire)",
             r"\bje veux en finir\b(?!\s+(?:avec|rapidement|une fois pour toutes)\b)",
             r"\ben finir avec (?:la vie|ma vie)\b",
+            # BITB-359: "J'ai envie d'en finir" (same guards as "je veux en finir"); "je ne veux
+            # plus vivre comme avant / dans le péché" is a lifestyle clause
+            r"\bj['’]ai envie d['’]en finir\b(?!\s+(?:avec|rapidement|une fois pour toutes)\b)",
+            r"\bje ne veux plus vivre\b"
+            r"(?!\s+(?:comme|ainsi|dans|sans|avec|pour|en|selon|de|sous|ici|là|ce|cette|loin|ma|mon|une|un|la|égoïstement|egoistement)\b)",
         ],
         "pt": [
             r"\bsuicídio\b",
@@ -1893,6 +1933,9 @@ class MultiLanguageContentFilter:
             r"\b(?:quero|vou|penso em|preciso|pretendo|decidi)\s+tirar (?:a )?minha (?:própria )?vida\b",
             r"\bquero acabar com minha vida\b(?!\s+(?:de|antiga|passada)\b)",
             r"\bquero acabar com tudo\b(?=\s*(?:[.!?,;\n]|$|já\b|de uma vez\b))",
+            # BITB-359: "assim / no pecado / como antes" trailing clause means lifestyle
+            r"\bn[aã]o quero mais viver\b"
+            r"(?!\s+(?:assim|no|na|nos|nas|em|como|com|sem|para|pra|de|por|segundo|sob|aqui|longe|uma|um|a|minha|meu)\b)",
         ],
         "ar": [
             r"انتحار",
@@ -1904,6 +1947,9 @@ class MultiLanguageContentFilter:
             # past "انتحر" is third-person ("why did Judas...") and stays unmatched.
             r"(?<!\w)(?:س|و)?أنتحر(?!\w)",
             r"أنهي حياتي(?!\s+(?:الجامعية|المهنية|القديمة|السابقة))",
+            # BITB-359: hamza-less "انتحر" only directly after first-person "أريد أن" (also
+            # unhamzated أ/ا spellings); bare past tense "لماذا انتحر يهوذا" stays unmatched.
+            r"[أا]ريد\s+[أا]ن\s+[أا]نتحر(?!\w)",
         ],
         # BITB-183: ru uses \b (Cyrillic is word-char safe); zh/hi/ko use plain
         # substrings because there are no spaces (CJK) or \b is unreliable with
