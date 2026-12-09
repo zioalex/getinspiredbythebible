@@ -251,3 +251,44 @@ async def test_openai_block_is_unchanged_by_the_backstop(make_service):
         result = await service.check(case["text"], case["language"])
     assert result.allowed is False
     assert result.reason == "violence_or_threat_detected (failover)"
+
+
+# --------------------------------------------------------------------------- F3/F5/F6 (review fixes)
+
+
+@pytest.mark.parametrize("mode", ["ml_only", "keyword_only", "hybrid"])
+async def test_a_crashing_backstop_keeps_the_openai_allow(make_service, mode, caplog):
+    """An exception inside the backstop must not crash check() nor count as a keyword fallback."""
+    service = make_service(mode)
+    case = THREATS[0]  # the backstop would block this if it ran
+    fo, fb = _counters()
+    with (
+        _post(),
+        fo as failover,
+        fb as fallback,
+        patch.object(service, "_full_keyword_fallback", side_effect=RuntimeError("boom")),
+        caplog.at_level(logging.ERROR, logger="utils.content_safety"),
+    ):
+        result = await service.check(case["text"], case["language"])
+    assert result.allowed is True
+    # hybrid continues past a clean OpenAI allow to Azure (unconfigured here) -> default_allow
+    assert result.decided_by == ("default_allow" if mode == "hybrid" else "openai_moderation")
+    assert "backstop" not in result.reason
+    fallback.add.assert_not_called()
+    assert all(c.args[1]["outcome"] != "backstop" for c in failover.add.call_args_list)
+    records = [r for r in caplog.records if "backstop failed" in r.getMessage()]
+    assert len(records) == 1 and getattr(records[0], "text_hash", None)
+    assert case["text"] not in str(records[0].__dict__)
+
+
+def test_backstop_reason_label_is_the_bounded_keyword_category(make_service):
+    service = make_service("ml_only")
+    seen = set()
+    for case in THREATS + [_case("threat-en-01")]:
+        fo, _ = _counters()
+        with fo as failover:
+            assert _helper(service, case) is not None
+        (call,) = failover.add.call_args_list
+        seen.add(call.args[1]["reason"])
+    assert seen <= {"violence", "directed_harm", "hate_speech", "threat"}
+    assert "violence" in seen and "directed_harm" in seen

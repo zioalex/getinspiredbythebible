@@ -51,7 +51,8 @@ adds them and an offline `--replay`.
       set CLI and `--tune`). Replay tables for the chosen values stay with the item above.
 - [x] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
       main (done: run 48395585276, the first run with raw scores).
-- [ ] Owner step: approve the values, re-run *Safety Golden Set* live, record the result on
+- [x] Owner approved the values (2026-12-09).
+- [ ] Owner step: re-run *Safety Golden Set* live after deploy, record the result on
       BITB-288.
 
 ## Values chosen (2026-12-09, owner-approved)

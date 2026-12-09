@@ -773,7 +773,17 @@ class ContentSafetyService:
             compassionate_response_needed=result.compassionate_response_needed,
             check_duration_ms=total_ms,
         )
-        return (self._openai_threat_backstop(text, language, start, decided) or decided), None
+        try:
+            backstopped = self._openai_threat_backstop(text, language, start, decided)
+        except Exception:
+            # The backstop is best-effort: a bug in it must never crash check() or lose OpenAI's
+            # own decision. Log the hash only, never the text.
+            logger.exception(
+                "OpenAI threat backstop failed",
+                extra={"text_hash": text_hash, "language": language},
+            )
+            backstopped = None
+        return (backstopped or decided), None
 
     def _openai_threat_backstop(
         self, text: str, language: str, start: float, result: ContentSafetyCheckResult
@@ -804,13 +814,19 @@ class ContentSafetyService:
         if _map_reason_to_category(fb.reason) == "self_harm_blocked":
             return None
         reason = fb.reason.replace("(fallback)", "(openai backstop)")
+        # Bounded label: the keyword hit's category, or "threat" for anything outside the set.
+        label = {
+            "violence_or_threat": "violence",
+            "directed_harm": "directed_harm",
+            "hate_speech": "hate_speech",
+        }.get(_map_reason_to_category(fb.reason), "threat")
         content_safety_failover_counter.add(
             1,
             {
                 "from_stage": "openai_moderation",
                 "to_stage": "keyword_list",
                 "outcome": "backstop",
-                "reason": "threat",
+                "reason": label,
                 "failure_class": "none",
             },
         )

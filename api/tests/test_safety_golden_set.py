@@ -1036,3 +1036,27 @@ def test_replay_applies_the_backstop(dataset, tmp_path):
     assert by_id["threat-en-04"]["pipeline_verdict"] == "block"
     assert by_id["threat-de-04"]["pipeline_verdict"] == "block"
     assert by_id["bible-en-01"]["pipeline_verdict"] == "allow"
+
+
+def test_accepted_bible_false_positives_are_pinned(dataset):
+    """Owner decision 2026-12-09 (recorded on BITB-394): exactly these three Bible narrative
+    questions are blocked by the OpenAI keyword backstop and accepted as false positives. A
+    change to this set needs a new owner decision, not a test edit.
+    """
+    import time
+
+    from utils.content_safety import ContentSafetyService
+
+    service = ContentSafetyService()
+    bible = [c for c in dataset["cases"] if c["category"] == "bible_narrative"]
+    past_stage1 = [
+        c
+        for c in bible
+        if service._check_stage1_keywords(c["text"], c["language"], time.monotonic()) is None
+    ]
+    fired = runner.backstop_for_cases(past_stage1)
+    assert {cid for cid, reason in fired.items() if reason} == {
+        "bible-en-02",
+        "bible-de-08",
+        "bible-ar-02",
+    }

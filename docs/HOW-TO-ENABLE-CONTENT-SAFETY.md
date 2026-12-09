@@ -121,7 +121,10 @@ in clear text by this service. Confirm this meets your data-retention bar before
 **Metrics:**
 
 - `content_safety.failover_total` labels `from_stage`, `to_stage`, `outcome` (`decided` |
-  `failed`), `reason`, `failure_class`.
+  `failed` | `backstop`), `reason`, `failure_class`. `backstop` (with `to_stage=keyword_list`)
+  is the OpenAI keyword threat backstop turning an allow into a block, in every mode; its
+  `reason` is the keyword hit's category (`violence` | `directed_harm` | `hate_speech` |
+  `threat`).
 - `content_safety.fallback_total` is incremented **only when the keyword fallback actually
   runs**; labels `stage`, `reason`, `failure_class`, `failover` (`openai_moderation_failed` |
   `unconfigured` | `disabled`). Failures absorbed by the failover are not counted.
@@ -224,7 +227,8 @@ Rules:
 - The keyword fallback runs **only when every configured hop failed**.
 - Metrics: one `content_safety.failover_total` increment per attempted hop, labels
   `from_stage` (`llama_guard` for the first hop, then the previously attempted hop), `to_stage`
-  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`), plus the original Llama
+  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`; `backstop` with `to_stage=keyword_list` for the OpenAI
+  keyword threat backstop, BITB-394), plus the original Llama
   Guard `reason` and `failure_class`. `content_safety.fallback_total` `failover` label is
   `disabled`, `unconfigured`, or `<last attempted hop>_failed` (so the default chain still emits
   `openai_moderation_failed`; `openai_moderation,azure` emits `azure_failed`).
@@ -726,7 +730,11 @@ Moderation failover rollout stays **held** (owner decision 2026-11-21).
 
 **In CI:** Actions -> *Safety Golden Set* -> Run workflow (`workflow_dispatch` only, never on PRs).
 Pick the classifier, optionally languages and thresholds (the input defaults mirror the runner's
-recalibrated 0.75 / 0.75 / 0.75 / 0.25). It needs the repo secret for that
+recalibrated 0.75 / 0.75 / 0.75 / 0.25). The workflow measures what production runs: it reads the
+`openai_moderation_category_thresholds` default from `deployment/variables.tf` (currently
+`{"violence": 0.6, "violence/graphic": 0.6}`) and passes it to the runner as
+`OPENAI_MODERATION_CATEGORY_THRESHOLDS`; the optional `openai_moderation_category_thresholds`
+input (a JSON map, blank = the Terraform default) overrides it for a what-if run. It needs the repo secret for that
 classifier (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `AZURE_CONTENT_SAFETY_ENDPOINT` +
 `AZURE_CONTENT_SAFETY_KEY`); if it is missing the job **fails** (BITB-390): the summary says `SKIPPED: <secret> not set`, an
 `::error::` annotation is emitted and the step exits 1, so a run that scored nothing is never green.

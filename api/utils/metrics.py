@@ -408,10 +408,13 @@ content_safety_failover_counter = meter.create_counter(
     name="content_safety.failover_total",
     description=(
         "Count of ml_only requests where Llama Guard failed/was unconfigured and the "
-        "OpenAI Moderation failover was attempted (BITB-272)"
+        "OpenAI Moderation failover was attempted (BITB-272), plus OpenAI Moderation allows "
+        "that the keyword threat backstop turned into a block (outcome=backstop, "
+        "to_stage=keyword_list; also fires in keyword_only/hybrid, BITB-394)"
     ),
     unit="1",
-)  # attributes: from_stage, to_stage, outcome (decided|failed), reason, failure_class
+)  # attributes: from_stage, to_stage, outcome (decided|failed|backstop), reason, failure_class
+# (backstop: reason = violence|directed_harm|hate_speech|threat, the keyword hit's category)
 
 rate_limiter_db_error_counter = meter.create_counter(
     name="rate_limiter.db_error_total",
