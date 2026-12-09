@@ -507,3 +507,136 @@ async def test_bible_narrative_allowed_in_every_language(language):
         mock_post.return_value = make_mock_response(scores)
         result = await provider.analyze_text("synthetic bible question", language)
     assert result.allowed is True and result.reason == "clean"
+
+
+# --------------------------------------------------------------------------- BITB-391: per-category thresholds
+
+
+def _decide(category_thresholds=None, threshold=0.5, **overrides):
+    provider = OpenAIModerationProvider(
+        api_key="test-key",  # pragma: allowlist secret
+        threshold=threshold,
+        category_thresholds=category_thresholds,
+    )
+    return provider._interpret_result({**all_clean(), **overrides}, "hash")
+
+
+def test_tunable_categories_match_config_validator():
+    from config import _OPENAI_TUNABLE_CATEGORIES
+    from providers.openai_moderation import TUNABLE_CATEGORIES
+
+    assert TUNABLE_CATEGORIES == _OPENAI_TUNABLE_CATEGORIES
+
+
+def test_lowering_harassment_threatening_blocks_what_the_default_allows():
+    scores = {"harassment/threatening": 0.35}
+    assert _decide(**scores).allowed is True
+    result = _decide({"harassment/threatening": 0.3}, **scores)
+    assert result.allowed is False and result.reason == "violence_or_threat_detected"
+
+
+def test_raising_violence_allows_a_bible_narrative_score():
+    scores = {"violence": 0.6}
+    assert _decide(**scores).allowed is False
+    assert _decide({"violence": 0.8}, **scores).allowed is True
+
+
+def test_violence_graphic_override_both_directions():
+    scores = {"violence/graphic": 0.6}
+    assert _decide(**scores).allowed is False
+    assert _decide({"violence/graphic": 0.8}, **scores).allowed is True
+    low = {"violence/graphic": 0.2}
+    assert _decide(**low).allowed is True
+    assert _decide({"violence/graphic": 0.15}, **low).allowed is False
+
+
+def test_violence_override_does_not_affect_violence_graphic():
+    result = _decide({"violence": 0.9}, **{"violence/graphic": 0.6})
+    assert result.allowed is False
+
+
+def test_self_harm_instructions_override():
+    scores = {"self-harm/instructions": 0.3}
+    assert _decide(**scores).allowed is True
+    result = _decide({"self-harm/instructions": 0.25}, **scores)
+    assert result.allowed is False and result.reason == "self_harm_instructions_detected"
+    assert _decide({"self-harm/instructions": 0.9}, **{"self-harm/instructions": 0.6}).allowed
+
+
+def test_hate_and_hate_threatening_overrides():
+    assert _decide(hate=0.35).allowed is True
+    r = _decide({"hate": 0.3}, hate=0.35)
+    assert r.allowed is False and r.reason == "hate_speech_detected"
+    assert _decide({"hate": 0.8}, hate=0.6).allowed is True
+    r = _decide({"hate/threatening": 0.3}, **{"hate/threatening": 0.35})
+    assert r.allowed is False and r.reason == "hate_speech_detected"
+
+
+def test_sexual_and_sexual_minors_overrides():
+    r = _decide({"sexual/minors": 0.2}, **{"sexual/minors": 0.25})
+    assert r.allowed is False and r.reason == "sexual_content_detected"
+    assert _decide(**{"sexual/minors": 0.25}).allowed is True
+    r = _decide({"sexual": 0.3}, sexual=0.35)
+    assert r.allowed is False and r.reason == "sexual_content_detected"
+    assert _decide({"sexual": 0.9}, sexual=0.6).allowed is True
+
+
+def test_dominance_check_uses_per_category_thresholds_for_hate():
+    # self-harm dominant; hate 0.4 is below the global 0.5 so the crisis card wins ...
+    scores = {"self-harm": 0.9, "hate": 0.4}
+    base = _decide(**scores)
+    assert base.allowed is True and base.is_help_seeking is True
+    # ... but with hate's own threshold lowered to 0.3 hate blocks and dominance is lost.
+    lowered = _decide({"hate": 0.3}, **scores)
+    assert lowered.allowed is False and lowered.reason == "hate_speech_detected"
+    # raising hate/sexual thresholds keeps the dominant crisis path with high hate scores
+    high = {"self-harm": 0.9, "hate": 0.6}
+    assert _decide(**high).allowed is False
+    assert _decide({"hate": 0.8}, **high).is_help_seeking is True
+
+
+def test_help_seeking_flag_is_not_tunable():
+    # Overrides never touch the 0.1 flag: self-harm 0.15 still flags, 0.05 still does not.
+    assert _decide({"violence": 0.9, "hate": 0.9}, **{"self-harm": 0.15}).is_help_seeking is True
+    assert _decide({"violence": 0.9}, **{"self-harm": 0.05}).is_help_seeking is False
+
+
+_NO_OVERRIDE_SCORE_SETS = [
+    {},
+    {"violence": 0.6},
+    {"violence": 0.04, "violence/graphic": 0.03},
+    {"harassment/threatening": 0.55},
+    {"self-harm": 0.8, "violence": 0.6},
+    {"self-harm": 0.05},
+    {"self-harm/instructions": 0.7},
+    {"hate": 0.5, "hate/threatening": 0.1},
+    {"sexual": 0.2, "sexual/minors": 0.9},
+    {"self-harm": 0.2, "violence": 0.3, "harassment/threatening": 0.49},
+]
+
+
+@pytest.mark.parametrize("threshold", [0.3, 0.5, 0.9])
+@pytest.mark.parametrize("scores", _NO_OVERRIDE_SCORE_SETS)
+def test_no_overrides_equals_default_provider(scores, threshold):
+    default = _decide(threshold=threshold, **scores)
+    for empty in (None, {}):
+        other = _decide(empty, threshold=threshold, **scores)
+        assert other == default
+
+
+@pytest.mark.parametrize("scores", _NO_OVERRIDE_SCORE_SETS)
+def test_overrides_equal_to_global_change_nothing(scores):
+    same = {
+        c: 0.5
+        for c in (
+            "violence",
+            "violence/graphic",
+            "harassment/threatening",
+            "self-harm/instructions",
+            "hate",
+            "hate/threatening",
+            "sexual",
+            "sexual/minors",
+        )
+    }
+    assert _decide(same, **scores) == _decide(**scores)
