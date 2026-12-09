@@ -27,7 +27,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: backlog-${{ github.event.pull_request.number || github.ref }}
+  # BITB-358: label/edit events (pr-kind labels every PR seconds after it opens) get a
+  # per-run group so they never cancel - or get cancelled by - the opened/synchronize twin.
+  group: backlog-${{ github.event.pull_request.number || github.ref }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && github.run_id || 'code' }}
   cancel-in-progress: true
 
 jobs:
