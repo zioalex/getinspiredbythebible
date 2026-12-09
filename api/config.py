@@ -93,6 +93,23 @@ def parse_cidrs(value: str) -> tuple[IPNetwork, ...]:
     )
 
 
+# BITB-391: categories whose OpenAI Moderation threshold may be overridden. Duplicated from
+# providers.openai_moderation.TUNABLE_CATEGORIES (importing it here would be circular:
+# providers/__init__ imports config); a test asserts the two sets are equal.
+_OPENAI_TUNABLE_CATEGORIES = frozenset(
+    {
+        "violence",
+        "violence/graphic",
+        "harassment/threatening",
+        "self-harm/instructions",
+        "hate",
+        "hate/threatening",
+        "sexual",
+        "sexual/minors",
+    }
+)
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -462,6 +479,12 @@ class Settings(BaseSettings):
     # Free, no rate limits, ~100-150ms. Endpoint: https://api.openai.com/v1/moderations
     # Requires OPENAI_API_KEY. OpenRouter does not proxy /v1/moderations.
     openai_moderation_threshold: float = 0.5  # Block if score >= threshold
+    # BITB-391: per-category override of ``openai_moderation_threshold``; empty = current
+    # behaviour (one global threshold). Env var is JSON, e.g.
+    # OPENAI_MODERATION_CATEGORY_THRESHOLDS='{"harassment/threatening": 0.3}'.
+    openai_moderation_category_thresholds: Annotated[dict[str, float], NoDecode] = Field(
+        default_factory=dict
+    )
     openai_moderation_timeout: int = 3  # Seconds before fail-open fallback
     # BITB-272: in ml_only, fail over to OpenAI Moderation (free, different provider) when
     # Llama Guard (primary + secondary, both via OpenRouter) fails or is unconfigured, BEFORE
@@ -536,6 +559,36 @@ class Settings(BaseSettings):
             if net.prefixlen < (8 if net.version == 4 else 7):
                 raise ValueError(f"TRUSTED_PROXY_CIDRS entry {net} is too broad to trust")
         return v
+
+    @field_validator("openai_moderation_category_thresholds", mode="before")
+    @classmethod
+    def validate_openai_category_thresholds(cls, v: object) -> object:
+        """Parse the JSON env var and check keys/values (BITB-391)."""
+        if isinstance(v, str):
+            if not v.strip():
+                return {}
+            try:
+                v = json.loads(v)
+            except ValueError as exc:
+                raise ValueError(
+                    f"OPENAI_MODERATION_CATEGORY_THRESHOLDS is not valid JSON: {exc}"
+                ) from exc
+        if not isinstance(v, dict):
+            raise ValueError("OPENAI_MODERATION_CATEGORY_THRESHOLDS must be a JSON object")
+        for key, value in v.items():
+            if key not in _OPENAI_TUNABLE_CATEGORIES:
+                raise ValueError(
+                    f"OPENAI_MODERATION_CATEGORY_THRESHOLDS: unknown category {key!r}; "
+                    f"allowed: {sorted(_OPENAI_TUNABLE_CATEGORIES)}"
+                )
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"OPENAI_MODERATION_CATEGORY_THRESHOLDS[{key!r}] must be a number")
+            if not 0 < value <= 1:
+                raise ValueError(
+                    f"OPENAI_MODERATION_CATEGORY_THRESHOLDS[{key!r}]={value} "
+                    "must satisfy 0 < v <= 1"
+                )
+        return {k: float(x) for k, x in v.items()}
 
     @field_validator("retrieval_miss_low_score_threshold", mode="before")
     @classmethod

@@ -529,3 +529,62 @@ class TestHybridWeightsValidation:
 
         s = Settings()
         assert s.hybrid_search_enabled is True
+
+
+# --------------------------------------------------------------------------- BITB-391
+
+
+def _settings(**kw):
+    return Settings(
+        _env_file=None,
+        database_url="postgresql://user:pass@localhost:5432/bibledb",  # pragma: allowlist secret
+        **kw,
+    )
+
+
+def test_openai_category_thresholds_default_empty():
+    assert _settings().openai_moderation_category_thresholds == {}
+
+
+def test_openai_category_thresholds_valid():
+    s = _settings(openai_moderation_category_thresholds={"harassment/threatening": 0.3, "hate": 1})
+    assert s.openai_moderation_category_thresholds == {"harassment/threatening": 0.3, "hate": 1.0}
+
+
+def test_openai_category_thresholds_unknown_key_rejected():
+    with pytest.raises(ValidationError, match="unknown category"):
+        _settings(openai_moderation_category_thresholds={"harassment": 0.3})
+
+
+@pytest.mark.parametrize("value", [0, -0.1, 1.01, 5])
+def test_openai_category_thresholds_out_of_range_rejected(value):
+    with pytest.raises(ValidationError, match="0 < v <= 1"):
+        _settings(openai_moderation_category_thresholds={"violence": value})
+
+
+def test_openai_category_thresholds_non_number_rejected():
+    with pytest.raises(ValidationError, match="must be a number"):
+        _settings(openai_moderation_category_thresholds={"violence": "high"})
+
+
+def test_openai_category_thresholds_from_env_json(monkeypatch):
+    monkeypatch.setenv(
+        "OPENAI_MODERATION_CATEGORY_THRESHOLDS", '{"harassment/threatening": 0.3, "violence": 0.8}'
+    )
+    s = _settings()
+    assert s.openai_moderation_category_thresholds == {
+        "harassment/threatening": 0.3,
+        "violence": 0.8,
+    }
+
+
+def test_openai_category_thresholds_from_env_blank_is_empty(monkeypatch):
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", "")
+    assert _settings().openai_moderation_category_thresholds == {}
+
+
+@pytest.mark.parametrize("raw", ["not json", '["violence"]', '{"nope": 0.3}', '{"violence": 0}'])
+def test_openai_category_thresholds_bad_env_rejected(monkeypatch, raw):
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", raw)
+    with pytest.raises(ValidationError):
+        _settings()
