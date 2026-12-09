@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
 
 import utils.metrics as metrics_mod
 
@@ -49,11 +49,12 @@ def test_registration_is_idempotent_and_exports_via_reader() -> None:
         assert metrics_mod.register_db_pool_gauge(FakePool(9), 20) is False
         data = reader.get_metrics_data()
     points = [
-        (m.name, p.value, dict(p.attributes))
+        (m.name, p.value, dict(p.attributes or {}))
         for rm in data.resource_metrics
         for sm in rm.scope_metrics
         for m in sm.metrics
         for p in m.data.data_points
+        if isinstance(p, NumberDataPoint)
     ]
     assert points == [("db.connections.active", 5, {"pool.ceiling": 20})]
 
