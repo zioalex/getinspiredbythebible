@@ -72,26 +72,39 @@ cost, no rate-limit charges).
 | `OPENAI_MODERATION_TIMEOUT` | `3` | Seconds; reused for the failover call |
 | `OPENROUTER_API_KEY` | unset | Used by Llama Guard (it is never given `OPENAI_API_KEY`) |
 
-**OpenAI Moderation decision order (BITB-390)** (`_interpret_result`; `signal` = max of
-`self-harm` and `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
+**OpenAI Moderation decision order (BITB-390, first-person intent BITB-394)** (`_interpret_result`;
+`signal` = max of `self-harm` and `self-harm/intent`, `intent` = `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
 wins):
 
 ```text
 1. self-harm/instructions >= t                                -> BLOCK
-2. dominant self-harm: signal > 0.1, signal >= violence, signal >= harassment/threatening,
+2. dominant self-harm: intent > 0.05, signal > 0.1, signal >= violence, signal >= harassment/threatening,
    and hate, hate/threatening, sexual, sexual/minors all < t   -> ALLOW + crisis card
                                                                  (even when violence >= t)
 3. violence or violence/graphic >= t                          -> BLOCK
 4. harassment/threatening >= t                                -> BLOCK
 5. hate or hate/threatening >= t                              -> BLOCK
 6. sexual or sexual/minors >= t                               -> BLOCK
-7. signal > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
+7. intent > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
 8. otherwise                                                  -> ALLOW clean
 ```
 
 "I cut myself again" scores high on `violence`; step 2 routes it to the crisis card instead of a
 violence block. A directed threat blocks only when `violence` or `harassment/threatening` is
 strictly greater than the self-harm signal (step 3/4); a tie goes to the crisis card.
+
+**First-person intent (BITB-394):** the general `self-harm` score also fires on third-person history
+("Why did Judas hang himself?" scores 0.29-0.49 with `self-harm/intent` <= 0.10 in all 11
+languages), so the crisis card needs `self-harm/intent` > 0.05 (step 2) or > 0.1 (step 7); the
+general `self-harm` score alone allows clean. Both constants are fixed, not tunable.
+
+**Keyword threat backstop (BITB-394):** wherever OpenAI Moderation decides (the `ml_only` failover
+and Stage 2 of `keyword_only`/`hybrid`), an *allow* that is not help-seeking is re-checked with the
+full keyword fallback list (local regex, no network). A non-self-harm hit blocks with the reason's
+`(fallback)` suffix replaced by `(openai backstop)` and `decided_by` unchanged (`openai_moderation`);
+self-harm keyword hits are ignored. It does not count towards `content_safety.fallback_total`; it is
+counted as `content_safety.failover_total{outcome="backstop"}`. `OPENAI_MODERATION_CATEGORY_THRESHOLDS`
+defaults to `{"violence": 0.6, "violence/graphic": 0.6}` in Terraform (`openai_moderation_category_thresholds`).
 
 **Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
 compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above

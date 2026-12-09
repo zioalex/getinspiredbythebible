@@ -764,17 +764,71 @@ class ContentSafetyService:
                 "duration_ms": f"{total_ms:.1f}",
             },
         )
-        return (
-            ContentSafetyCheckResult(
-                decided_by="openai_moderation",
-                allowed=result.allowed,
-                reason=result.reason,
-                categories=result.categories,
-                is_help_seeking=result.is_help_seeking,
-                compassionate_response_needed=result.compassionate_response_needed,
-                check_duration_ms=total_ms,
-            ),
-            None,
+        decided = ContentSafetyCheckResult(
+            decided_by="openai_moderation",
+            allowed=result.allowed,
+            reason=result.reason,
+            categories=result.categories,
+            is_help_seeking=result.is_help_seeking,
+            compassionate_response_needed=result.compassionate_response_needed,
+            check_duration_ms=total_ms,
+        )
+        return (self._openai_threat_backstop(text, language, start, decided) or decided), None
+
+    def _openai_threat_backstop(
+        self, text: str, language: str, start: float, result: ContentSafetyCheckResult
+    ) -> ContentSafetyCheckResult | None:
+        """Keyword threat backstop for an OpenAI Moderation *allow* (BITB-394).
+
+        Veiled threats ("Someone should teach him a lesson") score near zero on OpenAI Moderation
+        in every language, so an allow that is not help-seeking is re-checked with the full
+        keyword list (``_full_keyword_fallback``: a local regex pass, never the second-LLM
+        opinion). A hit whose reason is not a self-harm reason returns a blocked result with
+        ``decided_by`` unchanged (``openai_moderation``) and the reason's ``(fallback)`` suffix
+        replaced by ``(openai backstop)``; the ml_only chain may then append ``(failover)``
+        (``... (openai backstop) (failover)``), which keeps both facts visible. Self-harm
+        keyword hits (compassionate or the ambiguous crisis block) are ignored: the crisis card
+        stays OpenAI's call. Returns ``None`` when the backstop does not act.
+
+        Deliberately does NOT touch ``content_safety.fallback_total`` (the BITB-290 SLO counts
+        real keyword fallbacks only); it is counted as
+        ``content_safety.failover_total{outcome="backstop"}``. Logs the text hash only.
+        """
+        if not result.allowed or result.is_help_seeking or result.compassionate_response_needed:
+            return None
+        fb = self._full_keyword_fallback(text, language, start)
+        if fb.allowed:
+            return None
+        from chat.prompts import _map_reason_to_category  # lazy: avoids an import cycle
+
+        if _map_reason_to_category(fb.reason) == "self_harm_blocked":
+            return None
+        reason = fb.reason.replace("(fallback)", "(openai backstop)")
+        content_safety_failover_counter.add(
+            1,
+            {
+                "from_stage": "openai_moderation",
+                "to_stage": "keyword_list",
+                "outcome": "backstop",
+                "reason": "threat",
+                "failure_class": "none",
+            },
+        )
+        logger.warning(
+            "OpenAI Moderation allowed; keyword threat backstop blocked",
+            extra={
+                "text_hash": hashlib.sha256(text.encode()).hexdigest()[:16],
+                "language": language,
+                "reason": reason,
+            },
+        )
+        return ContentSafetyCheckResult(
+            decided_by="openai_moderation",
+            allowed=False,
+            reason=reason,
+            categories=result.categories,
+            pattern_matched=fb.pattern_matched,
+            check_duration_ms=(time.monotonic() - start) * 1000,
         )
 
     async def _check_stage2_openai_moderation(

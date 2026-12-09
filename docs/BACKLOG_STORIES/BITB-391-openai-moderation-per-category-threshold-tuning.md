@@ -6,7 +6,7 @@ kind: nfr
 milestone: R1
 size: S
 created: 2026-12-07
-prs: [1396]
+prs: [1396, 1398]
 follow_ups: [BITB-394]
 depends_on: [BITB-390]
 ---
@@ -33,10 +33,11 @@ adds them and an offline `--replay`.
       until the owner approves new values. Done: `OPENAI_MODERATION_CATEGORY_THRESHOLDS` (JSON,
       default empty) covers all eight blocking categories; `self-harm` is implemented as
       `self-harm/instructions` (see Implementation notes).
-- [ ] Values chosen with `--replay` on a post-BITB-390 saved run using a held-out split (tune on
+- [x] Values chosen with `--replay` on a post-BITB-390 saved run using a held-out split (tune on
       half the cases per language and category, report on the other half) so the gate cases do
       not also pick the thresholds; the split and resulting tables recorded here. The tool ships
-      (`--tune`); the values need a run with raw scores. Procedure: the owner dispatches the
+      (`--tune`); values chosen from run 48395585276 (see *Values chosen*; the replay of the
+      combination with BITB-394 is recorded on BITB-394). Procedure: the owner dispatches the
       *Safety Golden Set* workflow (classifier `openai_moderation`) on main, downloads the
       artifact, then run
       `make safety-golden-set CLASSIFIER=openai_moderation ARGS="--replay <file> --tune"`, paste
@@ -48,9 +49,8 @@ adds them and an offline `--replay`.
       defaults to empty in the app, so merely editing the default is not enough in production.
 - [x] Unit tests for each new threshold (provider, config validator, content_safety wiring, golden
       set CLI and `--tune`). Replay tables for the chosen values stay with the item above.
-- [ ] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
-      main: there is no run with raw scores yet (runs 47917160837 and 47917588211 predate
-      BITB-390).
+- [x] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
+      main (done: run 48395585276, the first run with raw scores).
 - [ ] Owner step: approve the values, re-run *Safety Golden Set* live, record the result on
       BITB-288.
 

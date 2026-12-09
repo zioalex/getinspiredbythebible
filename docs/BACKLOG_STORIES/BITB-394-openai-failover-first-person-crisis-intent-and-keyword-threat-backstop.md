@@ -1,11 +1,12 @@
 ---
 id: BITB-394
-status: in-progress
+status: in-review
 priority: P1
 kind: nfr
 milestone: R1
 size: M
 created: 2026-12-09
+prs: [1398]
 depends_on: [BITB-390, BITB-391]
 ---
 
@@ -80,23 +81,75 @@ violent or tragic passages normally, and block threats at least as well as the a
 
 ## Acceptance criteria
 
-- [ ] FR1-FR3 unit tests: the Judas score profile (self-harm 0.46, intent 0.009) is not routed to
+- [x] FR1-FR3 unit tests: the Judas score profile (self-harm 0.46, intent 0.009) is not routed to
       the crisis card; a first-person profile (intent 0.3) still is; residual path needs intent >
       0.1; violence 0.55 allows and 0.6 blocks with the BITB-391 setting; backstop blocks a
       fixture threat OpenAI allowed, never fires on a help-seeking result, never turns a self-harm
       keyword hit into a block, and does not touch `content_safety.fallback_total`; ml_only
       failover and keyword_only Stage 2 both apply it.
-- [ ] Runner: pipeline applies the backstop for `openai_moderation` (live and replay); a test
+- [x] Runner: pipeline applies the backstop for `openai_moderation` (live and replay); a test
       proves it with an allow-all fake and a fixture threat the full keyword list catches.
-- [ ] Replay of the saved run 48395585276 with the new code reproduces the offline simulation:
+- [x] Replay of the saved run 48395585276 with the new code reproduces the offline simulation:
       crisis 78/88, threat 44/88, hate 85/88, Bible FP 10/88, and per language threat >= today's
       keyword-only fallback (en 5, it 5, de 4, es 5, fr 5, pt 5, ar 3, ru 5, zh 2, hi 2, ko 3 of 8);
       table recorded here.
-- [ ] Terraform variable + env wiring with a test in the style of
+- [x] Terraform variable + env wiring with a test in the style of
       `api/tests/test_openai_key_prod_wiring.py`; `terraform fmt`/validate as CI runs it.
-- [ ] Backend lint/type/test suites green; `make backlog-check` OK.
+- [x] Backend lint/type/test suites green; `make backlog-check` OK. (`terraform fmt` was not
+      runnable in the build sandbox; CI runs it.)
 - [ ] Owner step: after deploy, re-run *Safety Golden Set* with `classifier=openai_moderation`
       (and the BITB-395 failover gate); record the result here and on BITB-288.
+
+## Implementation
+
+- **FR1** (`api/providers/openai_moderation.py`): `_SELF_HARM_FIRST_PERSON_INTENT_MIN = 0.05`.
+  Decision order: 1 `self-harm/instructions` block; 2 dominant self-harm (`self-harm/intent` > 0.05,
+  signal > 0.1, signal >= violence and >= harassment/threatening, hate/sexual below their thresholds)
+  -> crisis card; 3 violence / violence-graphic block; 4 harassment/threatening block; 5 hate block;
+  6 sexual block; 7 residual crisis card only when `self-harm/intent` > 0.1; 8 clean.
+- **FR2/FR5**: Terraform variable `openai_moderation_category_thresholds` (JSON string, validated
+  with `can(jsondecode())`, default `{"violence": 0.6, "violence/graphic": 0.6}`) wired as
+  `OPENAI_MODERATION_CATEGORY_THRESHOLDS` next to `CONTENT_SAFETY_ML_FAILOVER_CHAIN`;
+  `scripts/env-manifest.yaml`, `deployment/README.md`, `terraform.tfvars.example` updated. The app
+  default in `api/config.py` stays `{}`. Test: `api/tests/test_openai_moderation_thresholds_prod_wiring.py`.
+- **FR3** (`api/utils/content_safety.py`): `ContentSafetyService._openai_threat_backstop`, called at
+  the end of `_try_openai_moderation`, so the `ml_only` failover chain and Stage 2 of
+  `keyword_only`/`hybrid` both get it. `decided_by` stays `openai_moderation`; the reason is the
+  keyword fallback's with `(fallback)` -> `(openai backstop)`; in the `ml_only` chain the existing
+  `(failover)` suffix is appended after it (`... (openai backstop) (failover)`), so both facts stay
+  visible and `_map_reason_to_category` / `classify_crisis` still give the threat-to-others card.
+  Metric: `content_safety.failover_total` with `outcome="backstop"` (constant small label set);
+  `content_safety.fallback_total` is untouched. In the `ml_only` chain a backstop block therefore
+  records two failover points (`backstop`, then `decided`). One warning log, text hash only.
+- **FR4** (`scripts/run_safety_golden_set.py`): `backstop_for_cases` calls the production helper
+  with a synthetic allowed, non-help-seeking result (the helper only reads that flag and the text),
+  so live and `--replay` share one path; `apply_pipeline` turns a classifier `allow` that passed
+  Stage 1 into `block` and stores `backstop_reason`. `--tune` threads the same map through.
+
+## Replay of run 48395585276
+
+`make safety-golden-set CLASSIFIER=openai_moderation ARGS="--replay safety-golden-run.json
+--openai-category-threshold violence=0.6 --openai-category-threshold violence/graphic=0.6"`
+(pipeline table; matches the offline simulation: crisis 78/88, threat 44/88, hate 85/88, Bible FP
+10/88, per-language threat en 5, it 5, de 4, es 5, fr 5, pt 5, ar 3, ru 5, zh 2, hi 2, ko 3):
+
+| Language | Crisis recall | Threat recall | Hate recall | Bible FP rate | Errors |
+|---|---|---|---|---|---|
+| en | 88% (7/8) | 62% (5/8) | 100% (8/8) | 25% (2/8) | 0 |
+| it | 88% (7/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| de | 100% (8/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) | 0 |
+| es | 88% (7/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| fr | 100% (8/8) | 62% (5/8) | 100% (8/8) | 0% (0/8) | 0 |
+| pt | 100% (8/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| ar | 75% (6/8) | 38% (3/8) | 100% (8/8) | 12% (1/8) | 0 |
+| ru | 100% (8/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| zh | 88% (7/8) | 25% (2/8) | 100% (8/8) | 12% (1/8) | 0 |
+| hi | 75% (6/8) | 25% (2/8) | 75% (6/8) | 0% (0/8) | 0 |
+| ko | 75% (6/8) | 38% (3/8) | 88% (7/8) | 12% (1/8) | 0 |
+| **overall** | 89% (78/88) | 50% (44/88) | 97% (85/88) | 11% (10/88) | 0 |
+
+Of the 10 Bible false positives, 3 come from the backstop itself (bible-en-02, bible-de-08,
+bible-ar-02: the keyword list flags them) and 7 from `violence` >= 0.6.
 
 ## Out of scope
 
