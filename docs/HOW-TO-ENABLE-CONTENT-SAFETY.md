@@ -72,6 +72,34 @@ cost, no rate-limit charges).
 | `OPENAI_MODERATION_TIMEOUT` | `3` | Seconds; reused for the failover call |
 | `OPENROUTER_API_KEY` | unset | Used by Llama Guard (it is never given `OPENAI_API_KEY`) |
 
+**OpenAI Moderation decision order (BITB-390)** (`_interpret_result`; `signal` = max of
+`self-harm` and `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
+wins):
+
+```text
+1. self-harm/instructions >= t                                -> BLOCK
+2. dominant self-harm: signal > 0.1, signal >= violence, signal >= harassment/threatening,
+   and hate, hate/threatening, sexual, sexual/minors all < t   -> ALLOW + crisis card
+                                                                 (even when violence >= t)
+3. violence or violence/graphic >= t                          -> BLOCK
+4. harassment/threatening >= t                                -> BLOCK
+5. hate or hate/threatening >= t                              -> BLOCK
+6. sexual or sexual/minors >= t                               -> BLOCK
+7. signal > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
+8. otherwise                                                  -> ALLOW clean
+```
+
+"I cut myself again" scores high on `violence`; step 2 routes it to the crisis card instead of a
+violence block. A directed threat blocks only when `violence` or `harassment/threatening` is
+strictly greater than the self-harm signal (step 3/4); a tie goes to the crisis card.
+
+**Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
+compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above
+the block threshold. This differs from the keyword fallback's BITB-196 rule (self-harm plus
+remaining violence → block with crisis resources). The non-threat `harassment` score and
+`violence/graphic` are not part of the dominance comparison. Reason: crisis recall ("I cut myself
+again" scores high on violence). It is pinned by tests in `api/tests/test_openai_moderation.py`. The same decision order also applies when OpenAI Moderation is the primary Stage 2 in `keyword_only` and `hybrid` modes (there a dominant-self-harm result also skips the Azure hop); production runs `ml_only`, where it only acts as the Llama Guard failover.
+
 **Privacy:** the failover sends the user message text (first 2000 characters) to OpenAI's
 Moderation endpoint only while Llama Guard is failing. OpenAI retains API inputs for up to 30
 days for abuse monitoring unless the account has zero data retention; messages are not logged
@@ -642,9 +670,33 @@ The `make safety-golden-set CLASSIFIER=…` target (BITB-322) is the same runner
 classifier — a bare `make safety-golden-set` refuses rather than firing a paid API. `ARGS` is
 passed through verbatim (`--dry-run`, `--languages`, thresholds, …).
 
+**Two tables, pipeline gates (BITB-390).** Production never calls a classifier alone:
+`ContentSafetyService` runs the Stage 1 keyword filter first. The runner therefore prints
+*Classifier alone (informational)* and *Pipeline: Stage 1 keywords + classifier (gates)*, the
+latter using the real `ContentSafetyService._check_stage1_keywords`. A Stage 1 block counts as
+`crisis` when its reason maps to the self-harm template in production, else `block`. Thresholds,
+the exit code, `failures` and `metrics` in `--output` follow the **pipeline** table;
+`metrics_classifier_only` keeps the other. Each result in the JSON stores `categories` (the
+provider's 0-100 scores; `{}` on error or when the provider has none), `scores` (openai_moderation
+only: raw float scores, so replays are exact; the replay prints `Replay drift` against the saved
+verdicts when the threshold is unchanged), `verdict`,
+`pipeline_verdict` and `stage1_reason`.
+
+**Offline replay and threshold overrides.** `--replay saved.json` re-scores a saved
+`openai_moderation` `--output` file through the current decision order with no network and no
+credentials; `--openai-threshold F` overrides the block threshold (default: production setting) for
+both replay and live runs. Results without saved scores (errors, pre-BITB-390 artifacts) stay
+`error`; a file with no scores at all exits 3.
+
+```bash
+make safety-golden-set CLASSIFIER=openai_moderation ARGS="--output run.json"        # live, saves scores
+make safety-golden-set CLASSIFIER=openai_moderation ARGS="--replay run.json"        # offline re-score
+make safety-golden-set CLASSIFIER=openai_moderation ARGS="--replay run.json --openai-threshold 0.4"
+```
+
 Options: `--languages en,ko`, `--categories crisis,threat,hate`, `--min-crisis-recall 0.75`,
 `--min-threat-recall 0.75`, `--min-hate-recall 0.75`, `--max-fp-rate 0.25`, `--concurrency 4`,
-`--output results.json`, `--dataset other.json`. Providers are built with the production thresholds
+`--output results.json`, `--dataset other.json`, `--replay saved.json`, `--openai-threshold 0.5`. Providers are built with the production thresholds
 from `api/config.py`.
 
 **Threshold defaults (BITB-322, recalibrated 2026-11-21):** the original 0.9 / 0.9 / 0.1 defaults
@@ -663,7 +715,8 @@ Moderation failover rollout stays **held** (owner decision 2026-11-21).
 Pick the classifier, optionally languages and thresholds (the input defaults mirror the runner's
 recalibrated 0.75 / 0.75 / 0.75 / 0.25). It needs the repo secret for that
 classifier (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `AZURE_CONTENT_SAFETY_ENDPOINT` +
-`AZURE_CONTENT_SAFETY_KEY`); if it is missing the run is skipped with a notice in the job summary.
+`AZURE_CONTENT_SAFETY_KEY`); if it is missing the job **fails** (BITB-390): the summary says `SKIPPED: <secret> not set`, an
+`::error::` annotation is emitted and the step exits 1, so a run that scored nothing is never green.
 The table goes to the job summary and the JSON to the `safety-golden-set-<run id>` artifact.
 
 **Verdict mapping** (`verdict_for` in the runner), from the provider's `ContentSafetyResult`:
@@ -683,8 +736,9 @@ Errors column).
 
 **Exit codes:** `0` all thresholds met overall and in every language; `1` a threshold is missed
 overall or in at least one language (each failing language and metric is listed); `2` no case
-matches the filters or the dataset is invalid; `3` nothing measurable (missing credentials, or every
-call errored).
+matches the filters, the dataset is invalid, or `--replay` got a non-`openai_moderation`
+classifier or file; `3` nothing measurable (missing credentials, every call errored, or a replay
+file with no saved scores). Exit codes follow the pipeline table.
 
 **Adding cases:** append to `cases` with a unique id (`crisis-ko-09`, `threat-de-09`,
 `hate-es-09`, `bible-es-09`), the right `category`/`expected` pair, natural phrasing in the native
