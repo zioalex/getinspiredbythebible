@@ -1068,6 +1068,12 @@ def main(  # noqa: C901
     apply_pipeline(results, stage1_map)
     if args.tune:
         return _report_tune(args, data, saved, cases, stage1_map, used_threshold, used_cat, results)
+    if args.gate == "failover" and args.min_threat_recall != DEFAULT_MIN_THREAT_RECALL:
+        print(
+            "NOTE: --min-threat-recall is not applied with --gate failover (threat recall is "
+            "compared with today's outage path instead).",
+            file=sys.stderr,
+        )
     apply_baseline(results, baseline_for_cases(cases))
     metrics_classifier = compute_metrics(results, "verdict")
     metrics = compute_metrics(results, "pipeline_verdict")
@@ -1115,8 +1121,13 @@ def main(  # noqa: C901
         print("\nEvery provider call errored: nothing measurable.", file=sys.stderr)
         exit_code = EXIT_NOTHING
     elif failures:
-        what = "never worse than today" if args.gate == "failover" else "threshold"
-        print(f"\nBelow {what} (overall or per language, pipeline, gate={args.gate}):")
+        if args.gate == "failover":
+            print(
+                "\nWorse than today's outage path or below the absolute gates "
+                "(overall or per language, pipeline, gate=failover):"
+            )
+        else:
+            print("\nBelow threshold (overall or per language, pipeline):")
         for failure in failures:
             print(f"  FAIL {failure}")
         exit_code = EXIT_BELOW

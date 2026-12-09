@@ -1128,9 +1128,45 @@ def test_failover_gate_via_replay(dataset, tmp_path, capsys):
     assert "today's" in capsys.readouterr().out
 
 
-def test_failover_errors_count_as_misses(dataset, capsys):
+def test_failover_every_call_erroring_is_nothing_measurable(dataset, capsys):
     code = _run(dataset, FakeProvider(dataset, raises=True), "--gate", "failover")
     assert code == 3  # every call errored: nothing measurable, as in absolute mode
+
+
+class _RaisesFor(FakeProvider):
+    """Perfect, except that it raises for the listed (language, category) pairs."""
+
+    def __init__(self, dataset, raise_for):
+        super().__init__(dataset)
+        self.raise_for = set(raise_for)
+
+    async def analyze_text(self, text, language="en"):
+        case = self.by_text[text]
+        if (case["language"], case["category"]) in self.raise_for:
+            raise RuntimeError("boom")
+        return await super().analyze_text(text, language)
+
+
+def test_failover_errors_count_as_misses(dataset, capsys):
+    """Provider errors on ru threats are misses: Stage 1 catches none of them, today's keyword-only
+    path catches 2 of 8, so ru threat falls below today and the gate fails."""
+    code = _run(dataset, _RaisesFor(dataset, {("ru", "threat")}), "--gate", "failover")
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "FAIL ru: threat recall 0.00 < today's 0.25" in out
+    assert "gate=failover" in out
+
+
+def test_absolute_gate_heading_is_unchanged(dataset, capsys):
+    code = _run(dataset, FakeProvider(dataset, wrong={("de", "threat")}))
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "\nBelow threshold (overall or per language, pipeline):\n" in out
+
+
+def test_failover_notes_ignored_min_threat_recall(dataset, capsys):
+    _run(dataset, FakeProvider(dataset), "--gate", "failover", "--min-threat-recall", "0.9")
+    assert "--min-threat-recall is not applied with --gate failover" in capsys.readouterr().err
 
 
 def test_unknown_gate_is_rejected():
