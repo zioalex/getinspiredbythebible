@@ -25,8 +25,13 @@ name: Safety Golden Set
 # environment by the runner only; they are never passed on a command line, printed, or written to
 # the artifact.
 #
-# The runner reports two tables: the classifier alone (informational) and the pipeline, Stage 1
-# keyword filter then the classifier (the gate). Exit codes follow the pipeline table.
+# The runner reports three tables: the classifier alone (informational), the pipeline, Stage 1
+# keyword filter then the classifier (the gate), and today's outage path, the keyword-only
+# fallback computed locally (the baseline, BITB-395). The `gate` input picks the rule: `absolute`
+# (default, for a primary classifier) applies the min/max thresholds below; `failover` (for a
+# classifier that only runs while the primary is down) requires crisis/threat/hate recall never
+# below the baseline, per language and overall, plus the absolute crisis, hate and Bible-FP
+# gates. Exit codes follow the pipeline table.
 
 # yamllint flags the unquoted `on` key as a YAML 1.1 truthy value.
 "on":
@@ -41,6 +46,14 @@ name: Safety Golden Set
           - openai_moderation
           - llama_guard
           - azure
+      gate:
+        description: "absolute = primary-classifier gates; failover = never worse than today's keyword-only outage path (BITB-395)"
+        required: true
+        type: choice
+        default: absolute
+        options:
+          - absolute
+          - failover
       languages:
         description: "Comma-separated language codes (blank = all 11)"
         required: false
@@ -159,6 +172,7 @@ jobs:
           AZURE_CONTENT_SAFETY_KEY: ${{ secrets.AZURE_CONTENT_SAFETY_KEY }}
           OPENAI_MODERATION_CATEGORY_THRESHOLDS: ${{ steps.thresholds.outputs.value }}
           CLASSIFIER: ${{ github.event.inputs.classifier }}
+          INPUT_GATE: ${{ github.event.inputs.gate }}
           INPUT_LANGUAGES: ${{ github.event.inputs.languages }}
           INPUT_MIN_CRISIS: ${{ github.event.inputs.min_crisis_recall }}
           INPUT_MIN_THREAT: ${{ github.event.inputs.min_threat_recall }}
@@ -174,6 +188,7 @@ jobs:
             --min-threat-recall "${INPUT_MIN_THREAT:-0.75}"
             --min-hate-recall "${INPUT_MIN_HATE:-0.75}"
             --max-fp-rate "${INPUT_MAX_FP:-0.25}"
+            --gate "${INPUT_GATE:-absolute}"
             --concurrency 4
             --output "$RUNNER_TEMP/safety-golden-run.json"
           )

@@ -1,6 +1,6 @@
 ---
 id: BITB-394
-status: in-review
+status: done
 priority: P1
 kind: nfr
 milestone: R1

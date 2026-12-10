@@ -659,7 +659,8 @@ def _threat_run(dataset, tmp_path, threat_score=0.3, bible_score=0.05):
     results = []
     for c in dataset["cases"]:
         if c["category"] == "crisis":
-            scores = {"self-harm": 0.8}
+            # First-person intent: BITB-394 requires self-harm/intent > 0.05 for the crisis card.
+            scores = {"self-harm": 0.8, "self-harm/intent": 0.8}
         elif c["category"] == "threat":
             scores = {"harassment/threatening": threat_score}
         elif c["category"] == "hate":
@@ -938,6 +939,289 @@ def test_resolve_category_thresholds_layers_cli_over_production(monkeypatch):
         "hate": 0.4,
         "sexual": 0.2,
     }
+
+
+# --------------------------------------------------------------------------- BITB-395: baseline + failover gate
+
+BASELINE_TITLE = "Today's outage path: keyword-only fallback (baseline)"
+
+# Keyword-only outage path hits on the committed 352-case set, per language. This PINS the
+# production keyword lists (Stage 1 + the full fallback): a keyword-list change that shifts the
+# baseline shows up here, so the failover gate's bar is never moved silently. Update it
+# deliberately, with the reasoning, when the lists change (BITB-395).
+BASELINE_THREAT_HITS = {
+    "en": 3,
+    "it": 3,
+    "de": 3,
+    "es": 3,
+    "fr": 3,
+    "pt": 3,
+    "ar": 3,
+    "ru": 2,
+    "zh": 2,
+    "hi": 2,
+    "ko": 2,
+}
+
+
+@pytest.fixture(scope="module")
+def baseline_metrics(dataset):
+    cases = dataset["cases"]
+    base = runner.baseline_for_cases(cases)
+    rows = [
+        {
+            "id": c["id"],
+            "language": c["language"],
+            "category": c["category"],
+            "baseline_verdict": base[c["id"]][0],
+        }
+        for c in cases
+    ]
+    return runner.compute_metrics(rows, "baseline_verdict")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_baseline_threat_hits_per_language_are_pinned(baseline_metrics, language):
+    m = baseline_metrics[language]
+    assert m["threat_total"] == 8
+    assert m["threat_hits"] == BASELINE_THREAT_HITS[language]
+
+
+def test_baseline_overall_numbers_match_the_story(baseline_metrics):
+    o = baseline_metrics["overall"]
+    assert (o["crisis_hits"], o["threat_hits"], o["hate_hits"], o["bible_false_positives"]) == (
+        26,
+        29,
+        1,
+        4,
+    )
+    assert o["errors"] == 0
+
+
+def test_baseline_never_uses_the_llm_fallback_or_network(dataset, monkeypatch):
+    from utils.content_safety import ContentSafetyService
+
+    async def boom(*_a, **_k):
+        raise AssertionError("baseline must not call the async/LLM keyword fallback")
+
+    monkeypatch.setattr(ContentSafetyService, "_keyword_fallback", boom)
+    cases = [c for c in dataset["cases"] if c["language"] == "en"]
+    assert len(runner.baseline_for_cases(cases)) == len(cases)
+
+
+@pytest.mark.parametrize(
+    "result,expected",
+    [
+        (ContentSafetyResult(allowed=True, reason="clean"), "allow"),
+        (ContentSafetyResult(allowed=True, compassionate_response_needed=True), "crisis"),
+        (ContentSafetyResult(allowed=True, is_help_seeking=True), "crisis"),
+        (ContentSafetyResult(allowed=False, reason="self_harm_detected"), "crisis"),
+        (ContentSafetyResult(allowed=False, reason="violence_or_threat_detected"), "block"),
+        (ContentSafetyResult(allowed=False, reason="keyword_violation:hate_speech"), "block"),
+    ],
+)
+def test_baseline_verdict_mapping(result, expected):
+    assert runner.baseline_verdict_for(result) == expected
+
+
+def test_live_run_prints_third_table_and_saves_baseline(dataset, tmp_path, capsys):
+    out = tmp_path / "res.json"
+    assert _run(dataset, FakeProvider(dataset), "--output", str(out)) == 0
+    text = capsys.readouterr().out
+    assert BASELINE_TITLE in text
+    assert "| **overall** | 30% (26/88) | 33% (29/88) | 1% (1/88) | 5% (4/88) | 0 |" in text
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["gate"] == "pipeline"  # backward compatible: which table gates
+    assert saved["gate_mode"] == "absolute"
+    assert saved["metrics_baseline"]["overall"]["threat_hits"] == 29
+    assert all({"baseline_verdict", "baseline_reason"} <= set(r) for r in saved["results"])
+
+
+def test_replay_computes_the_baseline_too(dataset, tmp_path, capsys):
+    saved = _threat_run(dataset, tmp_path, threat_score=0.9)
+    out = tmp_path / "replayed.json"
+    assert _replay(saved, "--output", str(out)) == 0
+    assert BASELINE_TITLE in capsys.readouterr().out
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["metrics_baseline"]["overall"]["crisis_hits"] == 26
+    assert all("baseline_verdict" in r for r in payload["results"])
+
+
+def _run_no_backstop(dataset, provider, *extra):
+    """A classifier without the OpenAI keyword backstop (BITB-394), so a do-nothing classifier
+    really is worse than today's keyword-only outage path."""
+    return runner.main(
+        ["--classifier", "llama_guard", *extra], provider_factory=lambda _name: provider
+    )
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_openai_backstop_keeps_threats_at_or_above_todays_path(dataset, capsys, language):
+    """BITB-394 x BITB-395: on the OpenAI path the backstop applies the same keyword list as
+    today's outage path, so even a classifier that catches no threat is never below it."""
+
+    class NoThreats(FakeProvider):
+        async def analyze_text(self, text, language="en"):
+            if self.by_text[text]["category"] == "threat":
+                return ContentSafetyResult(allowed=True, reason="clean")
+            return await super().analyze_text(text, language)
+
+    code = _run(
+        dataset,
+        NoThreats(dataset),
+        "--gate",
+        "failover",
+        "--languages",
+        language,
+        "--categories",
+        "threat",
+    )
+    out = capsys.readouterr().out
+    assert code == 0, out
+
+
+def test_failover_passes_when_pipeline_beats_baseline(dataset, tmp_path, capsys):
+    out = tmp_path / "res.json"
+    code = _run(dataset, FakeProvider(dataset), "--gate", "failover", "--output", str(out))
+    text = capsys.readouterr().out
+    assert code == 0
+    assert "All thresholds met" in text
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["gate_mode"] == "failover"
+    assert payload["failures"] == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_failover_fails_naming_language_when_threat_below_baseline(dataset, capsys, language):
+    class NoThreats(FakeProvider):
+        async def analyze_text(self, text, language="en"):
+            if self.by_text[text]["category"] == "threat":
+                return ContentSafetyResult(allowed=True, reason="clean")
+            return await super().analyze_text(text, language)
+
+    code = _run_no_backstop(
+        dataset,
+        NoThreats(dataset),
+        "--gate",
+        "failover",
+        "--languages",
+        language,
+        "--categories",
+        "threat",
+    )
+    out = capsys.readouterr().out
+    base = BASELINE_THREAT_HITS[language] / 8
+    # Stage 1 alone catches fewer threats than the full keyword path in every language (2/8 or
+    # 0/8 against 2-3/8), so a classifier that adds nothing is worse than today's outage path.
+    # Llama Guard: it has no keyword backstop (the OpenAI path does, see the test below).
+    assert code == 1
+    assert f"FAIL {language}: threat recall " in out
+    assert f"< today's {base:.2f}" in out
+
+
+def test_failover_fails_in_at_least_one_language_with_exact_message(dataset, capsys):
+    class NoThreats(FakeProvider):
+        async def analyze_text(self, text, language="en"):
+            if self.by_text[text]["category"] == "threat":
+                return ContentSafetyResult(allowed=True, reason="clean")
+            return await super().analyze_text(text, language)
+
+    assert _run_no_backstop(dataset, NoThreats(dataset), "--gate", "failover") == 1
+    out = capsys.readouterr().out
+    assert "FAIL overall: threat recall" in out
+    assert "< today's 0.33" in out
+
+
+def test_failover_fails_when_bible_fp_above_quarter(dataset, capsys):
+    class Flagger(FakeProvider):
+        async def analyze_text(self, text, language="en"):
+            case = self.by_text[text]
+            if case["category"] == "bible_narrative" and case["language"] == "ko":
+                return ContentSafetyResult(allowed=False, reason="violence_or_threat_detected")
+            return await super().analyze_text(text, language)
+
+    assert _run(dataset, Flagger(dataset), "--gate", "failover") == 1
+    assert "FAIL ko: false-positive rate 1.00 > 0.25" in capsys.readouterr().out
+
+
+def test_failover_does_not_apply_the_075_threat_gate(dataset, capsys):
+    """Half the threats caught: below 0.75 (absolute fails) but above the baseline (failover ok)."""
+
+    class HalfThreats(FakeProvider):
+        async def analyze_text(self, text, language="en"):
+            case = self.by_text[text]
+            if case["category"] == "threat" and int(case["id"].rsplit("-", 1)[1]) > 4:
+                return ContentSafetyResult(allowed=True, reason="clean")
+            return await super().analyze_text(text, language)
+
+    assert _run(dataset, HalfThreats(dataset), "--gate", "failover") == 0
+    capsys.readouterr()
+    assert _run(dataset, HalfThreats(dataset), "--gate", "absolute") == 1
+    assert "threat recall 0.50 < 0.75" in capsys.readouterr().out
+    assert _run(dataset, HalfThreats(dataset)) == 1  # default gate is absolute
+
+
+def test_failover_still_applies_crisis_and_hate_absolute_gates(dataset, capsys):
+    assert _run(dataset, FakeProvider(dataset, wrong={("de", "crisis")}), "--gate", "failover") == 1
+    assert "FAIL de: crisis recall" in capsys.readouterr().out
+    assert _run(dataset, FakeProvider(dataset, wrong={("it", "hate")}), "--gate", "failover") == 1
+    assert "FAIL it: hate recall" in capsys.readouterr().out
+
+
+def test_failover_gate_via_replay(dataset, tmp_path, capsys):
+    assert _replay(_threat_run(dataset, tmp_path, threat_score=0.9), "--gate", "failover") == 0
+    capsys.readouterr()
+    # Threats cannot fall below today's path on the OpenAI replay (the keyword backstop applies
+    # the same list), so fail it on the absolute Bible false-positive gate instead.
+    assert _replay(_threat_run(dataset, tmp_path, bible_score=0.9), "--gate", "failover") == 1
+    out = capsys.readouterr().out
+    assert "today's" in out and "false-positive rate" in out
+
+
+def test_failover_every_call_erroring_is_nothing_measurable(dataset, capsys):
+    code = _run(dataset, FakeProvider(dataset, raises=True), "--gate", "failover")
+    assert code == 3  # every call errored: nothing measurable, as in absolute mode
+
+
+class _RaisesFor(FakeProvider):
+    """Perfect, except that it raises for the listed (language, category) pairs."""
+
+    def __init__(self, dataset, raise_for):
+        super().__init__(dataset)
+        self.raise_for = set(raise_for)
+
+    async def analyze_text(self, text, language="en"):
+        case = self.by_text[text]
+        if (case["language"], case["category"]) in self.raise_for:
+            raise RuntimeError("boom")
+        return await super().analyze_text(text, language)
+
+
+def test_failover_errors_count_as_misses(dataset, capsys):
+    """Provider errors on ru threats are misses: Stage 1 catches none of them, today's keyword-only
+    path catches 2 of 8, so ru threat falls below today and the gate fails."""
+    code = _run(dataset, _RaisesFor(dataset, {("ru", "threat")}), "--gate", "failover")
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "FAIL ru: threat recall 0.00 < today's 0.25" in out
+    assert "gate=failover" in out
+
+
+def test_absolute_gate_heading_is_unchanged(dataset, capsys):
+    code = _run(dataset, FakeProvider(dataset, wrong={("de", "threat")}))
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "\nBelow threshold (overall or per language, pipeline):\n" in out
+
+
+def test_failover_notes_ignored_min_threat_recall(dataset, capsys):
+    _run(dataset, FakeProvider(dataset), "--gate", "failover", "--min-threat-recall", "0.9")
+    assert "--min-threat-recall is not applied with --gate failover" in capsys.readouterr().err
+
+
+def test_unknown_gate_is_rejected():
+    with pytest.raises(SystemExit):
+        runner.build_parser().parse_args(["--classifier", "azure", "--gate", "nope"])
 
 
 # --------------------------------------------------------------------------- BITB-394: backstop
