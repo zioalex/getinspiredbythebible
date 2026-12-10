@@ -1,6 +1,6 @@
 ---
 id: BITB-391
-status: in-progress
+status: done
 priority: P2
 kind: nfr
 milestone: R1
