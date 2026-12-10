@@ -1,10 +1,11 @@
 ---
 id: BITB-405
-status: in-progress
+status: done
 priority: P2
 kind: fix
 size: S
 created: 2026-12-10
+prs: [1409]
 follow_ups: [BITB-411, BITB-412]
 depends_on: []
 ---
