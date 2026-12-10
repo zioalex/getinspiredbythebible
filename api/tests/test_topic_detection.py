@@ -251,6 +251,9 @@ class TestSufferingTopicAndWholeWordMatching:
             ("Un caffè e un bel pomeriggio", "it"),
             ("Das ist offen", "de"),
             ("Eu gosto de café", "pt"),
+            ("I love suffering through long films", "fr"),
+            ("The fee is due", "en"),
+            ("وجعل الله", "ar"),
         ],
     )
     def test_keyword_inside_another_word_does_not_tag(self, message, language):
@@ -277,3 +280,77 @@ class TestSufferingTopicAndWholeWordMatching:
     def test_corpus_denylist_does_not_apply_to_queries(self):
         # "حب" is denylisted for corpus tagging but must still tag a query.
         assert "love" in detect_topics("أريد أن أفهم الحب", "ar")
+
+
+class TestSufferingKeywordPrecision:
+    """BITB-405 fix round: ambiguous words must not tag `suffering`; genuine ones must."""
+
+    @pytest.mark.parametrize(
+        "message,language",
+        [
+            ("وجعل الله", "ar"),
+            ("وجعل الرب له بيتا", "ar"),
+            ("أحبه بشدة", "ar"),
+            ("voglio provare a pregare", "it"),
+            ("ho provato a leggere la Bibbia", "it"),
+            ("provami che Dio esiste", "it"),
+            ("la prova dell'esistenza di Dio", "it"),
+            ("¿hay pruebas de que Jesús existió?", "es"),
+            ("Ich habe morgen eine Prüfung", "de"),
+            ("Ich kann ihn nicht leiden", "de"),
+            ("Es tut mir leid", "de"),
+            ("I started a free trial", "en"),
+            ("It was trial and error", "en"),
+        ],
+    )
+    def test_ambiguous_word_does_not_tag_suffering(self, message, language):
+        assert "suffering" not in detect_topics(message, language)
+
+    @pytest.mark.parametrize(
+        "message,language",
+        [
+            ("Why am I going through trials of life?", "en"),
+            ("I suffered so much", "en"),
+            ("so many pains and sufferings", "en"),
+            ("Why is there so much pain?", "en"),
+            ("Ho tanti dolori", "it"),
+            ("Dio mi ha messo alla prova", "it"),
+            ("Ho molto sofferto", "it"),
+            ("Warum gibt es so viel Leid auf der Welt?", "de"),
+            ("Ich leide sehr", "de"),
+            ("Gott ist bei mir in meinem Leiden", "de"),
+            ("Ich brauche Trost in den Prüfungen des Lebens", "de"),
+            ("Estoy pasando por pruebas difíciles", "es"),
+            ("Estoy sufriendo mucho", "es"),
+            ("J'ai beaucoup souffert", "fr"),
+            ("Estou sofrendo muito", "pt"),
+            ("ما سبب الوجع في العالم", "ar"),
+            ("كثرت أوجاعي", "ar"),
+        ],
+    )
+    def test_genuine_suffering_wording_tags_suffering(self, message, language):
+        assert "suffering" in detect_topics(message, language)
+
+    def test_long_suffering_tags_patience_and_suffering(self):
+        # Hyphen is a word separator, so "long-suffering" also tags suffering.
+        # Accepted: a harmless extra boost term for a patience question.
+        topics = detect_topics("God is long-suffering", "en")
+        assert "patience" in topics
+        assert "suffering" in topics
+
+
+class TestTopicRecallRestored:
+    """BITB-405 fix round: keywords the old substring matcher caught implicitly."""
+
+    @pytest.mark.parametrize(
+        "message,language,topic",
+        [
+            ("God's faithfulness is great", "en", "trust"),
+            ("Estoy de luto", "es", "grief"),
+            ("Estou de luto", "pt", "grief"),
+            ("Ho molte preoccupazioni", "it", "anxiety"),
+            ("Ich hatte sorgenvolle Nächte", "de", "anxiety"),
+        ],
+    )
+    def test_recall(self, message, language, topic):
+        assert topic in detect_topics(message, language)

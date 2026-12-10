@@ -1,22 +1,21 @@
 """
-Corpus-side topic tagging (BITB-044).
+Topic matching shared by corpus tagging and the query path (BITB-044, BITB-405).
 
-Matches verse text against the per-language topic keyword map
+Matches text against the per-language topic keyword map
 (``TOPIC_KEYWORDS_BY_LANGUAGE`` in ``api/chat/topics.py``) to decide which of
-the boosting topics a verse belongs to. Used by
-``scripts/populate_verse_topics.py`` to seed the ``verse_topics`` junction
-table; not used on the query path.
+the boosting topics it belongs to. Used by ``scripts/populate_verse_topics.py``
+to seed the ``verse_topics`` junction table (with the corpus denylist), and by
+``detect_topics()`` to tag a user's message (without it) in the request
+language.
 
-Why this is a separate module from ``detect_topics()``: that function runs
-once per short user message, so a loose match barely matters — an extra
-boost term at worst. Run the same loose matching against ~31k verses per
-translation and it produces systematic noise (e.g. the French "guidance"
-keyword "but" appearing inside unrelated English words, or generic words
-like "rest" tagging a large fraction of a translation as "peace"). This
-module adds two things ``detect_topics()`` doesn't need: per-language
-matching (so a French keyword never fires on English text) and word-boundary
-matching with a small bounded-inflection allowance instead of bare substring
-containment.
+Why whole-word matching: loose substring matching over ~31k verses produces
+systematic noise (e.g. the French "guidance" keyword "but" appearing inside
+unrelated English words, or generic words like "rest" tagging a large
+fraction of a translation as "peace"), and on a query it let the Spanish
+keyword "fe" fire inside the English word "suffering". The matcher is
+per-language (a French keyword never fires on English text) and uses
+word-boundary matching with a small bounded-inflection allowance instead of
+bare substring containment.
 """
 
 from __future__ import annotations

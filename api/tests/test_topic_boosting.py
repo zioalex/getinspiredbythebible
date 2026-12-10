@@ -175,14 +175,75 @@ class TestChatServiceTopicDetectionLanguage:
         service = TestChatServiceTopicDetection()._make_chat_service()
         assert service._detect_topics("Помоги мне, я в страхе и в боли", "ru") == []
 
-    def test_search_path_and_miss_record_pass_language(self):
-        import inspect
+    @pytest.mark.asyncio
+    async def test_search_path_passes_language_to_detect_topics(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
 
-        import chat.service as svc
+        service = TestChatServiceTopicDetection()._make_chat_service()
+        service.search_service = MagicMock()
+        service.search_service.search_hybrid_boosted = AsyncMock(return_value=MagicMock())
+        service.search_service.search_hybrid = AsyncMock(return_value=MagicMock())
+        service.search_service.search_boosted = AsyncMock(return_value=MagicMock())
+        service.search_service.search = AsyncMock(return_value=MagicMock())
+        service._embed_query = AsyncMock(return_value=[0.0])
+        service._lookup_direct_verses = AsyncMock(return_value=[])
+        service._build_expansion_embeddings = AsyncMock(return_value=None)
+        service._merge_direct_verses = MagicMock()
+        request = SimpleNamespace(message="Aiutami nella mia sofferenza")
+        with (
+            patch("chat.service.settings") as mock_settings,
+            patch("chat.service.detect_topics", return_value=["suffering"]) as mock_detect,
+        ):
+            mock_settings.topic_boosting_enabled = True
+            mock_settings.query_expansion_enabled = False
+            mock_settings.hybrid_search_enabled = False
+            mock_settings.max_context_verses = 10
+            mock_settings.topic_boost_factor = 0.2
+            _, _, boost_topics = await service._do_search_scripture(
+                request, "kjv", [], "it", None, None
+            )
+        mock_detect.assert_called_once_with("Aiutami nella mia sofferenza", "it")
+        assert boost_topics == ["suffering"]
+        service.search_service.search_boosted.assert_awaited_once()
 
-        source = inspect.getsource(svc)
-        assert "self._detect_topics(request.message, detected_language)" in source
-        assert "topics_for_record(request.message, language)" in source
+    def test_miss_record_passes_language_to_topics_for_record(self):
+        from types import SimpleNamespace
+
+        service = TestChatServiceTopicDetection()._make_chat_service()
+        request = SimpleNamespace(
+            message="Aiutami nella mia sofferenza",
+            include_search=True,
+            conversation_history=[],
+        )
+        trace = MagicMock()
+        with (
+            patch("chat.service.settings") as mock_settings,
+            patch("chat.service.classify_miss", return_value=["low_score"]),
+            patch("chat.service.topics_for_record", return_value=[]) as mock_topics,
+            patch("chat.service.schedule_retrieval_miss"),
+            patch("chat.service.embedding_identity", return_value=("p", "m")),
+            patch("chat.service.pool_keys", return_value=set()),
+            patch("chat.service.refs_outside_pool", return_value=False),
+            patch("chat.service.resolve_low_score_threshold", return_value=0.3),
+            patch("chat.service.sanitize_expansion_terms", return_value=[]),
+            patch("chat.service.top_refs_for", return_value=[]),
+            patch("chat.service.best_score", return_value=0.1),
+        ):
+            mock_settings.retrieval_miss_capture_enabled = True
+            service._retrieval_miss_hook(
+                request=request,
+                ctx=None,
+                trace=trace,
+                intent="topical",
+                is_verse_lookup=False,
+                language="it",
+                translation="kjv",
+                cited_refs=[],
+                safety=SimpleNamespace(compassionate=False),
+                crisis=None,
+            )
+        mock_topics.assert_called_once_with("Aiutami nella mia sofferenza", "it")
 
 
 class TestTopicBoostingFeatureFlag:
