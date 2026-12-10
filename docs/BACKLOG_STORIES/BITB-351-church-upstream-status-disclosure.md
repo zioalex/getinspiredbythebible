@@ -1,11 +1,12 @@
 ---
 id: BITB-351
-status: in-review
+status: done
 priority: P3
 kind: nfr
 milestone: R2
 size: XS
 created: 2026-11-19
+prs: [1403]
 ---
 
 # BITB-351: Public Church-Finder 502 Discloses the Upstream HTTP Status Code
