@@ -6,7 +6,7 @@ kind: fix
 milestone: R1
 size: S
 created: 2026-11-15
-prs: []
+prs: [1313, 1402]
 follow_ups: []
 ---
 
@@ -43,7 +43,7 @@ key) and compare `usage`, `finish_reason` and `provider`.
 - [ ] Fix (request parameters, provider pinning or a model swap) with a regression test on the
       response shape the route actually returns.
 - [x] A metric or alert fires when the primary failure rate is above X% for an hour, so a
-      silently dead primary is caught. (PR pending; Owner step: `terraform apply` creates the rule)
+      silently dead primary is caught. (#1402; Owner step: `terraform apply` creates the rule)
 - [ ] Owner step: run `terraform apply` in deployment/ so the alert rule exists.
 - [ ] Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
       near zero and `content_safety` stage time back to its pre-failure level.
