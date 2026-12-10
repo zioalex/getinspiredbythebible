@@ -251,13 +251,59 @@ class TestSufferingTopicAndWholeWordMatching:
             ("Un caffè e un bel pomeriggio", "it"),
             ("Das ist offen", "de"),
             ("Eu gosto de café", "pt"),
-            ("I love suffering through long films", "fr"),
+            ("Je suis en fin de contrat, la fée est là", "fr"),
             ("The fee is due", "en"),
             ("وجعل الله", "ar"),
         ],
     )
     def test_keyword_inside_another_word_does_not_tag(self, message, language):
         assert "trust" not in detect_topics(message, language)
+
+    @pytest.mark.parametrize(
+        "message,language",
+        [
+            ("ما هي أفضل ترجمة للكتاب المقدس باللغة الألمانية؟", "ar"),
+            ("الألمان والإنجيل", "ar"),
+            ("ما معنى الباب الضيق؟", "ar"),
+            ("ما معاني الأسماء في الكتاب المقدس", "ar"),
+            ("ألم تعلم أن الله محبة", "ar"),
+            ("وجعل الله النور", "ar"),
+            ("مضيق البحر", "ar"),
+            ("ضيق الوقت", "ar"),
+            ("J'ai une épreuve de maths demain", "fr"),
+            ("un gilet à l'épreuve des balles", "fr"),
+            ("Es tut mir leid", "de"),
+            ("Ich kann ihn nicht leiden", "de"),
+        ],
+    )
+    def test_ambiguous_word_does_not_tag_suffering(self, message, language):
+        assert "suffering" not in detect_topics(message, language)
+
+    @pytest.mark.parametrize(
+        "message,language",
+        [
+            ("أنا أعاني كثيرا", "ar"),
+            ("لماذا نعاني؟", "ar"),
+            ("هي تعاني من المرض", "ar"),
+            ("أمر بمحنة صعبة", "ar"),
+            ("الآلام في حياتي", "ar"),
+            ("أنا في ضيق شديد", "ar"),
+            ("أشعر بالألم", "ar"),
+            ("Pourquoi souffrons-nous ?", "fr"),
+            ("Je traverse une épreuve", "fr"),
+            ("Les épreuves de la vie sont dures", "fr"),
+            ("Le sofferenze della vita", "it"),
+            ("Perché soffriamo?", "it"),
+            ("Perché le persone soffrono?", "it"),
+            ("Warum gibt es Leid?", "de"),
+            ("Wie kann ein liebender Gott Leid zulassen?", "de"),
+            ("Warum müssen wir leiden?", "de"),
+            ("Wir leiden sehr", "de"),
+            ("Leid und Elend in der Welt", "de"),
+        ],
+    )
+    def test_inflections_and_phrases_tag_suffering(self, message, language):
+        assert "suffering" in detect_topics(message, language)
 
     def test_spanish_fe_whole_word_still_tags_trust(self):
         assert "trust" in detect_topics("Necesito más fe", "es")
