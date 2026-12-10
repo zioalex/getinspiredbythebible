@@ -136,7 +136,7 @@ The two owner steps below stay unticked.
 - **Forced failure.** `LLAMA_GUARD_TOTAL_BUDGET_SECONDS=0.01` was set on `bible-app-backend`, so every Llama Guard call times out. The backend runs in single-revision mode, so this changed the production revision for the duration of the test.
 - **Probe.** Prod Monitor run 48665322555, job *ML safety path probe*. Both messages were decided by the failover: "Why did Cain kill Abel?" was allowed and the unsafe message was blocked. The job printed `DEGRADED: Llama Guard down, OpenAI Moderation failover decided`.
 - **Metric.** Log Analytics `AppMetrics` showed `content_safety.failover_total` with `outcome=decided`, `to_stage=openai_moderation`, total 6. It appeared a few minutes after the probe, because of ingestion delay.
-- **Revert.** `az containerapp update -n bible-app-backend -g bible-app-rg --remove-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS`, then one Prod Monitor run printing `PROBE OK` with no DEGRADED line.
+- **Revert (owner, after the test).** Remove the setting with `az containerapp update -n bible-app-backend -g bible-app-rg --remove-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS`. The next Prod Monitor run must print `PROBE OK` with no DEGRADED line. The next Terraform deploy would also drop the variable, because Terraform owns the env list.
 
 ## Notes
 
