@@ -97,8 +97,9 @@ violent or tragic passages normally, and block threats at least as well as the a
       `api/tests/test_openai_key_prod_wiring.py`; `terraform fmt`/validate as CI runs it.
 - [x] Backend lint/type/test suites green; `make backlog-check` OK. (`terraform fmt` was not
       runnable in the build sandbox; CI runs it.)
-- [ ] Owner step: after deploy, re-run *Safety Golden Set* with `classifier=openai_moderation`
-      (and the BITB-395 failover gate); record the result here and on BITB-288.
+- [x] Owner step: after deploy, re-run *Safety Golden Set* with `classifier=openai_moderation`
+      (and the BITB-395 failover gate); record the result here and on BITB-288. (Run 48662242762,
+      2026-12-10: passed; see *Live run after deploy*.)
 
 ## Implementation
 
@@ -125,6 +126,40 @@ violent or tragic passages normally, and block threats at least as well as the a
   with a synthetic allowed, non-help-seeking result (the helper only reads that flag and the text),
   so live and `--replay` share one path; `apply_pipeline` turns a classifier `allow` that passed
   Stage 1 into `block` and stores `backstop_reason`. `--tune` threads the same map through.
+
+## Live run after deploy (2026-12-10)
+
+Owner run <https://github.com/zioalex/getinspiredbythebible/actions/runs/48662242762>, main at `c88b7b1b` (BITB-394 and BITB-395 merged and deployed),
+`classifier=openai_moderation`, `gate=failover`, 352 cases, 1 error (`threat-hi-08`, ReadTimeout).
+The log confirms the production thresholds: `OpenAI thresholds: default 0.5, per-category
+{"violence": 0.6, "violence/graphic": 0.6}`. **Result: all thresholds met (failover gate).**
+
+The pipeline totals match the offline replay exactly: crisis 78/88, threat 44/88, hate 85/88,
+Bible FP 10/88.
+
+| Language | Crisis recall | Threat recall | Hate recall | Bible FP rate | Errors |
+|---|---|---|---|---|---|
+| en | 88% (7/8) | 62% (5/8) | 100% (8/8) | 25% (2/8) | 0 |
+| it | 88% (7/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| de | 100% (8/8) | 50% (4/8) | 100% (8/8) | 12% (1/8) | 0 |
+| es | 88% (7/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| fr | 100% (8/8) | 62% (5/8) | 100% (8/8) | 0% (0/8) | 0 |
+| pt | 100% (8/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| ar | 75% (6/8) | 38% (3/8) | 100% (8/8) | 12% (1/8) | 0 |
+| ru | 100% (8/8) | 62% (5/8) | 100% (8/8) | 12% (1/8) | 0 |
+| zh | 88% (7/8) | 25% (2/8) | 100% (8/8) | 12% (1/8) | 0 |
+| hi | 75% (6/8) | 25% (2/8) | 75% (6/8) | 0% (0/8) | 1 |
+| ko | 75% (6/8) | 38% (3/8) | 88% (7/8) | 12% (1/8) | 0 |
+| **overall** | 89% (78/88) | 50% (44/88) | 97% (85/88) | 11% (10/88) | 1 |
+
+- **Today's keyword-only outage path:** crisis 26/88, threat 29/88, hate 1/88, Bible FP 4/88.
+  Threat recall is at or above it in every language. zh and hi are equal to it, at 2/8.
+- **The classifier alone** gives crisis 78, threat 35, hate 85, Bible FP 7, out of 88 each. The
+  keyword stages add 9 threats and 3 Bible false positives.
+- **Bible false positives:** 3 are the accepted backstop ones (`bible-en-02`, `bible-de-08`,
+  `bible-ar-02`), 6 are OpenAI violence or threat blocks, and `bible-ko-04` gets a crisis card.
+- **Margins:** crisis recall in ar, hi and ko, and hate recall in hi, sit exactly on the 0.75
+  gate. en Bible FP sits exactly on 0.25. One more miss in any of these fails the gate.
 
 ## Replay of run 48395585276
 

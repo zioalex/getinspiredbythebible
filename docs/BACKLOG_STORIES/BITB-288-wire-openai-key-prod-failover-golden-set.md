@@ -1,6 +1,6 @@
 ---
 id: BITB-288
-status: blocked
+status: done
 priority: P1
 kind: nfr
 milestone: R1
@@ -12,20 +12,20 @@ follow_ups: [BITB-293, BITB-390, BITB-391, BITB-395]
 
 # BITB-288: Wire OPENAI_API_KEY Into Production and Validate the OpenAI Moderation Failover on the 11-Language Golden Set
 
-**Blocked (owner decision, 2026-11-21):** the failover classifier failed the golden-set gate (see *Golden set outcome*), so the rollout owner steps below are on hold until it passes.
+**Done (2026-12-10):** the owner's 2026-12-09 condition is met. Live run 48662242762, after BITB-394 deployed, passed the BITB-395 failover gate (see *Golden set outcome*). The owner then verified the production key and a forced failover (see *Production verification*).
 
 **Prompted by:** BITB-272 slice 1 (ML failover to OpenAI Moderation before the keyword fallback).
 
 ## Problem
 
-BITB-272 slice 1 ships the ML failover, but it is a no-op in production until `OPENAI_API_KEY` is present in the Container App (the startup warning `no OPENAI_API_KEY` fires today). The failover classifier must also pass the multilingual golden set before it is trusted.
+BITB-272 slice 1 ships the ML failover, but it is a no-op in production until `OPENAI_API_KEY` is present in the Container App (the startup warning `Content safety ml_only: no configured ML failover hop ...` fires today). The failover classifier must also pass the multilingual golden set before it is trusted.
 
 ## Acceptance criteria
 
 - [x] Add `OPENAI_API_KEY` (Key Vault / secret reference) to the backend Container App in `deployment/main.tf` and pass it through `.github/workflows/azure-deploy.yml`; `scripts/validate-env.py` stays green
 - [x] Run a live golden set (crisis + threat + Bible narrative, en/it/de/es/fr/pt/ar/ru/zh/hi/ko) against `omni-moderation-latest` and record per-language results in this story
-- [ ] Owner step: add the secret value, confirm OpenAI data-retention is acceptable, then deploy; the startup warning no longer appears
-- [ ] Owner step: a forced Llama Guard failure on a staging revision shows `content_safety.failover_total{outcome=decided}`
+- [x] Owner step: add the secret value, confirm OpenAI data-retention is acceptable, then deploy; the startup warning no longer appears (2026-12-10: the `openai-api-key` Container App secret is present and wired to `OPENAI_API_KEY`. The 30-day retention is already disclosed in the privacy policy in all 11 languages and the owner accepted it. OpenAI decided live in the forced-failover probe, which proves the running app loads the key.)
+- [x] Owner step: a forced Llama Guard failure on a staging revision shows `content_safety.failover_total{outcome=decided}` (2026-12-10: done on the production revision, because the backend runs in single-revision mode; see *Production verification*.)
 
 ## Implementation
 
@@ -113,7 +113,20 @@ and Bible FP gates. BITB-394 changes the OpenAI rules to pass it (offline replay
 threat 50%, hate 97%, Bible FP 11%, threat >= today in every language). The rollout stays held
 until a live run after BITB-394 passes the failover gate.
 
-**Owner decision (2026-11-21): rollout is held.** Do not add the production key or deploy
+### Live run after BITB-394 (2026-12-10): passed
+
+Owner run <https://github.com/zioalex/getinspiredbythebible/actions/runs/48662242762>, `classifier=openai_moderation`, `gate=failover`, production thresholds
+(violence and violence/graphic 0.6), 352 cases, 1 timeout. **All thresholds met.**
+
+| | Crisis | Threat | Hate | Bible FP |
+|---|---|---|---|---|
+| Pipeline (gated) | 78/88 (89%) | 44/88 (50%) | 85/88 (97%) | 10/88 (11%) |
+| Today's keyword-only outage path | 26/88 (30%) | 29/88 (33%) | 1/88 (1%) | 4/88 (5%) |
+
+Threat recall is at or above today's path in every language. The per-language table and the
+margins are on BITB-394. The hold below is released: the condition set on 2026-12-09 is met.
+
+**Owner decision (2026-11-21): rollout is held.** *(Released 2026-12-10, see above.)* Do not add the production key or deploy
 the failover until the classifier passes the golden set. BITB-322 hardens the dataset and
 revisits thresholds; re-evaluate after it lands (and after any classifier-quality work).
 The two owner steps below stay unticked.
@@ -155,9 +168,16 @@ Llama Guard run [48396802106](https://github.com/zioalex/getinspiredbythebible/a
 9 errors of 352 from malformed responses (BITB-321), threat recall below 0.75 overall and in
 it/de/es/pt/ar/ru/hi.
 
+## Production verification (2026-12-10)
+
+- **Forced failure.** `LLAMA_GUARD_TOTAL_BUDGET_SECONDS=0.01` was set on `bible-app-backend`, so every Llama Guard call times out. The backend runs in single-revision mode, so this changed the production revision for the duration of the test.
+- **Probe.** Prod Monitor run 48665322555, job *ML safety path probe*. Both messages were decided by the failover: "Why did Cain kill Abel?" was allowed and the unsafe message was blocked. The job printed `DEGRADED: Llama Guard down, OpenAI Moderation failover decided`.
+- **Metric.** Log Analytics `AppMetrics` showed `content_safety.failover_total` with `outcome=decided`, `to_stage=openai_moderation`, total 6. It appeared a few minutes after the probe, because of ingestion delay.
+- **Revert (owner, after the test).** Remove the setting with `az containerapp update -n bible-app-backend -g bible-app-rg --remove-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS`. The next Prod Monitor run must print `PROBE OK` with no DEGRADED line. The next Terraform deploy would also drop the variable, because Terraform owns the env list.
+
 ## Notes
 
-Owner-only steps (secret value, retention sign-off) stay unticked acceptance criteria here.
+The owner-only steps (secret value, retention sign-off, forced failover) were done on 2026-12-10.
 
 ## Related
 
