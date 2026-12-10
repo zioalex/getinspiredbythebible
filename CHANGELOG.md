@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.64.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.63.0...v1.64.0) (2026-12-10)
+
+
+### Features
+
+* **api:** per-category OpenAI Moderation thresholds and held-out tuning (BITB-391) ([#1396](https://github.com/zioalex/getinspiredbythebible/issues/1396)) ([a6fbe22](https://github.com/zioalex/getinspiredbythebible/commit/a6fbe2299e90e761efd0505fcc2e0c5735074f03))
+
+
+### Bug Fixes
+
+* **android:** anchor app tour bubbles to their icons (BITB-385) ([#1379](https://github.com/zioalex/getinspiredbythebible/issues/1379)) ([eb923bb](https://github.com/zioalex/getinspiredbythebible/commit/eb923bbb60492a1c0a759cecb33fd49228c1393a))
+* **api:** add more first-person crisis phrasings to self-harm fallback (BITB-359) ([#1392](https://github.com/zioalex/getinspiredbythebible/issues/1392)) ([bce020c](https://github.com/zioalex/getinspiredbythebible/commit/bce020c3ee99989f4ab1faba4ff0771071f7d75a))
+* **api:** report DB pool usage and alert before the pool runs out (BITB-143) ([#1397](https://github.com/zioalex/getinspiredbythebible/issues/1397)) ([564295b](https://github.com/zioalex/getinspiredbythebible/commit/564295bf458579794bf51469e2d1c7cae594eadf))
+* **api:** require first-person intent for the OpenAI crisis card, block violence at 0.6 and back up threats with the keyword list (BITB-394, BITB-391) ([#1398](https://github.com/zioalex/getinspiredbythebible/issues/1398)) ([308b291](https://github.com/zioalex/getinspiredbythebible/commit/308b2919ad0aa26e2a7305d049f324dfd912ae5d))
+* **api:** route self-harm to the crisis card on OpenAI Moderation failover and gate the real pipeline in the golden set (BITB-390) ([#1391](https://github.com/zioalex/getinspiredbythebible/issues/1391)) ([6959657](https://github.com/zioalex/getinspiredbythebible/commit/6959657b86ae85cadfc15c112b7243a89a1b9ad9))
+* **api:** stop benign de/zh messages counting as crisis wording (BITB-360) ([#1394](https://github.com/zioalex/getinspiredbythebible/issues/1394)) ([4f39f47](https://github.com/zioalex/getinspiredbythebible/commit/4f39f476ec898d6a6cd17d6bace6ae7175703d30))
+* **legal:** disclose Azure AI Content Safety in the privacy policy (BITB-353) ([#1373](https://github.com/zioalex/getinspiredbythebible/issues/1373)) ([8edc195](https://github.com/zioalex/getinspiredbythebible/commit/8edc195ef285de383b3b460b42e305b616704eea))
+* **web,android:** start a new chat when the UI language changes (BITB-331, BITB-334) ([#1312](https://github.com/zioalex/getinspiredbythebible/issues/1312)) ([229718d](https://github.com/zioalex/getinspiredbythebible/commit/229718d37faf49662570d778c466b9c761baabe6))
+
+
+### Documentation
+
+* **backlog:** close BITB-203 and BITB-204, shipped in 1.63.0 via [#1336](https://github.com/zioalex/getinspiredbythebible/issues/1336) ([#1374](https://github.com/zioalex/getinspiredbythebible/issues/1374)) ([10152fb](https://github.com/zioalex/getinspiredbythebible/commit/10152fb2d73b21b87ce8599bb8698c3e03ae0f17))
+* **backlog:** close BITB-307 with the verified post-deploy recipe ([#1319](https://github.com/zioalex/getinspiredbythebible/issues/1319)) ([a0bb6a9](https://github.com/zioalex/getinspiredbythebible/commit/a0bb6a97d06ce8383687b1ee84103a220b824bf8))
+* **backlog:** close BITB-310, shipped in 1.63.0 via [#1320](https://github.com/zioalex/getinspiredbythebible/issues/1320) ([#1375](https://github.com/zioalex/getinspiredbythebible/issues/1375)) ([18c4800](https://github.com/zioalex/getinspiredbythebible/commit/18c48007d012b0e93e956aa7bb17d556463c48e8))
+* **backlog:** close BITB-388, the 1.63.1 draft run opened no PR ([#1388](https://github.com/zioalex/getinspiredbythebible/issues/1388)) ([8d65914](https://github.com/zioalex/getinspiredbythebible/commit/8d65914f3bbd523208759521e84bab19ec9d182d))
+* **backlog:** close BITB-395 after the failover gate's first live run passed ([#1407](https://github.com/zioalex/getinspiredbythebible/issues/1407)) ([018e5a2](https://github.com/zioalex/getinspiredbythebible/commit/018e5a296dfa0eeede71d35a39ef7c7059fa22e0))
+* **backlog:** file 12 stories from the December user-feedback triage (BITB-399, BITB-400, BITB-408) ([#1404](https://github.com/zioalex/getinspiredbythebible/issues/1404)) ([c88b7b1](https://github.com/zioalex/getinspiredbythebible/commit/c88b7b1b4a50fcd8df779d77e72111cd88ac0f7b))
+* **backlog:** move three P3 hardening stories from R1 to R2 (BITB-380) ([#1389](https://github.com/zioalex/getinspiredbythebible/issues/1389)) ([2636646](https://github.com/zioalex/getinspiredbythebible/commit/26366463b2af6baf7b4766cf441662b5fff4b1ed))
+* **backlog:** owner checklist to ship R1 and land the PR train (BITB-380) ([#1372](https://github.com/zioalex/getinspiredbythebible/issues/1372)) ([7f8a1f4](https://github.com/zioalex/getinspiredbythebible/commit/7f8a1f455234076e9cb953fea01d40e552a2f8cd))
+* **backlog:** record the passing failover golden-set run and close BITB-288 (BITB-288, BITB-394, BITB-391) ([#1406](https://github.com/zioalex/getinspiredbythebible/issues/1406)) ([ce4968b](https://github.com/zioalex/getinspiredbythebible/commit/ce4968b9a69e964c48a2111b6866681938976364))
+* **content-safety:** quote the real failover warning and the forced-failover procedure (BITB-410) ([#1408](https://github.com/zioalex/getinspiredbythebible/issues/1408)) ([07dde0b](https://github.com/zioalex/getinspiredbythebible/commit/07dde0b754fc135fc7468e45dc6b55fe092d75c1))
+
 ## [1.63.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.62.0...v1.63.0) (2026-12-03)
 
 
