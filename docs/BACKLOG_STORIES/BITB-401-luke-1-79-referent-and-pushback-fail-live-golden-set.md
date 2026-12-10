@@ -51,6 +51,6 @@ run JSON cannot show whether 1:78 reached the model; the first step proves that.
 ## Acceptance criteria
 
 - [ ] Test (11 languages) proving the Luke 1:79 prompt contains 1:78 in the user's translation (KJV vs WEB, Luther 1912)
-- [ ] Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target proposed; owner to confirm, and it closes BITB-178's AC12)
+- [ ] Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target confirmed by the owner, 2026-12-10; it also closes BITB-178's AC12)
 - [ ] Model comparison recorded with per-group numbers
 - [ ] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
