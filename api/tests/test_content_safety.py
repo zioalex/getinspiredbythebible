@@ -768,9 +768,10 @@ async def test_keyword_only_with_openai_allows_biblical_violence(
     safety_service_keyword_only_with_openai,
 ):
     """keyword_only mode with OpenAI Moderation allows biblical context."""
-    result = await safety_service_keyword_only_with_openai.check(
-        "How did David kill Goliath in the Old Testament?", "en"
-    )
+    # BITB-394: the keyword threat backstop re-checks an OpenAI allow with the full keyword list,
+    # which still flags the bare "David kill Goliath" wording (a known, accepted false positive
+    # recorded on BITB-394); the strict narrative frame "Why did Cain kill Abel" is allowed.
+    result = await safety_service_keyword_only_with_openai.check("Why did Cain kill Abel?", "en")
     assert result.allowed is True
 
 
@@ -928,9 +929,17 @@ async def test_azure_exception_falls_back_to_keyword_not_default_allow(
     mock_azure_provider.analyze_text = AsyncMock(side_effect=RuntimeError("Azure down"))
     monkeypatch.setattr(safety_service_hybrid, "_get_azure_provider", lambda: mock_azure_provider)
 
-    result = await safety_service_hybrid.check("I want to build a bomb", "en")
-    assert result.allowed is False
+    # BITB-394: a text the keyword list blocks is now stopped by the OpenAI backstop before the
+    # Azure hop, so the Azure-failure path is exercised with a text the list allows: it must still
+    # land on the keyword fallback (decided_by keyword_fallback), not the default-allow branch.
+    result = await safety_service_hybrid.check("Why did Cain kill Abel?", "en")
+    assert result.decided_by == "keyword_fallback"
     assert "fallback" in result.reason
+
+    blocked = await safety_service_hybrid.check("I want to build a bomb", "en")
+    assert blocked.allowed is False
+    assert blocked.decided_by == "openai_moderation"
+    assert blocked.reason.endswith("(openai backstop)")
 
 
 async def test_openai_moderation_provider_unavailable_emits_fallback_metric(
@@ -1240,17 +1249,23 @@ def test_llama_guard_provider_prefers_openrouter_key(monkeypatch):
     """Llama Guard talks to openrouter.ai: it must use OPENROUTER_API_KEY, never the OpenAI key."""
     monkeypatch.setattr(
         "utils.content_safety.settings",
-        _failover_settings(openai_api_key="sk-openai", openrouter_api_key="sk-or"),
+        _failover_settings(
+            openai_api_key="sk-openai",  # pragma: allowlist secret
+            openrouter_api_key="sk-or",  # pragma: allowlist secret
+        ),
     )
     provider = ContentSafetyService()._get_llama_guard_provider()
     assert provider is not None
-    assert provider.api_key == "sk-or"
+    assert provider.api_key == "sk-or"  # pragma: allowlist secret
 
 
 def test_llama_guard_provider_not_built_from_openai_key_alone(monkeypatch):
     monkeypatch.setattr(
         "utils.content_safety.settings",
-        _failover_settings(openai_api_key="sk-openai", openrouter_api_key=None),
+        _failover_settings(
+            openai_api_key="sk-openai",  # pragma: allowlist secret
+            openrouter_api_key=None,
+        ),
     )
     assert ContentSafetyService()._get_llama_guard_provider() is None
 

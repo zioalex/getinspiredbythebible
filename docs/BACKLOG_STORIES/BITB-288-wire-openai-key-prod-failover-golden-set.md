@@ -7,7 +7,7 @@ milestone: R1
 size: S
 rank: 140
 created: 2026-11-10
-follow_ups: [BITB-293, BITB-390, BITB-391]
+follow_ups: [BITB-293, BITB-390, BITB-391, BITB-395]
 ---
 
 # BITB-288: Wire OPENAI_API_KEY Into Production and Validate the OpenAI Moderation Failover on the 11-Language Golden Set
@@ -102,6 +102,16 @@ mapping (self-harm checked after violence, a `violence < 0.1` condition on the c
 general `self-harm` score unused); BITB-390 fixes that, saves raw scores for offline replay and
 gates the real pipeline (keyword Stage 1 + classifier); BITB-391 tunes per-category thresholds.
 The rollout stays held until a re-run after BITB-390 passes.
+
+### After BITB-390 (2026-12-09)
+
+Run 48395585276 (BITB-390 rules, pipeline gate): crisis 89%, threat 49%, hate 98%, Bible FP 35%
+(table on BITB-390). Llama Guard run 48396802106: crisis 92%, threat 65%, hate 95%, Bible FP 0%
+(BITB-354). **Owner decision (2026-12-09):** the failover gets its own gate (BITB-395): recall
+never worse than today's keyword-only outage path per language, plus the absolute crisis, hate
+and Bible FP gates. BITB-394 changes the OpenAI rules to pass it (offline replay: crisis 89%,
+threat 50%, hate 97%, Bible FP 11%, threat >= today in every language). The rollout stays held
+until a live run after BITB-394 passes the failover gate.
 
 **Owner decision (2026-11-21): rollout is held.** Do not add the production key or deploy
 the failover until the classifier passes the golden set. BITB-322 hardens the dataset and

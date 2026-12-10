@@ -628,6 +628,17 @@ variable "azure_content_safety_timeout" {
   }
 }
 
+variable "openai_moderation_category_thresholds" {
+  description = "Per-category OpenAI Moderation block thresholds as JSON (OPENAI_MODERATION_CATEGORY_THRESHOLDS, BITB-391/394). Categories not listed use the global 0.5. Default: violence and violence/graphic block at 0.6."
+  type        = string
+  default     = "{\"violence\": 0.6, \"violence/graphic\": 0.6}"
+
+  validation {
+    condition     = can(jsondecode(var.openai_moderation_category_thresholds))
+    error_message = "openai_moderation_category_thresholds must be valid JSON, e.g. {\"violence\": 0.6}."
+  }
+}
+
 variable "content_safety_ml_failover_chain" {
   description = "Ordered ml_only failover chain (CONTENT_SAFETY_ML_FAILOVER_CHAIN). Empty = auto: \"openai_moderation,azure\" when enable_azure_content_safety, else \"openai_moderation\"."
   type        = string

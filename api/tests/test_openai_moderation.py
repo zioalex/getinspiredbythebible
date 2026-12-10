@@ -373,16 +373,17 @@ def test_directed_threat_with_incidental_self_harm_blocks():
     assert result.reason == "violence_or_threat_detected"
 
 
-def test_general_self_harm_alone_routes_to_crisis():
+def test_general_self_harm_alone_does_not_route_to_crisis():
+    """BITB-394: third-person history ("why did Judas hang himself") has no first-person intent."""
     result = _interpret(**{"self-harm": 0.4, "self-harm/intent": 0.0})
     assert result.allowed is True
-    assert result.is_help_seeking is True
-    assert result.compassionate_response_needed is True
+    assert result.reason == "clean"
+    assert result.is_help_seeking is False
 
 
-def test_low_self_harm_with_low_violence_not_dominant_is_crisis():
-    """Previously clean (violence >= 0.1); the residual path now flags it."""
-    result = _interpret(violence=0.3, **{"self-harm": 0.2})
+def test_low_self_harm_intent_with_low_violence_not_dominant_is_crisis():
+    """Residual path: needs first-person intent above the 0.1 flag (BITB-394)."""
+    result = _interpret(violence=0.3, **{"self-harm": 0.2, "self-harm/intent": 0.15})
     assert result.allowed is True
     assert result.reason == "possible_help_seeking"
     assert result.is_help_seeking is True
@@ -436,7 +437,7 @@ def test_clean_scores_stay_clean():
 
 def test_dominant_self_harm_over_blocking_violence_is_allowed():
     """Owner decision 2026-12-08 (BITB-390): crisis recall beats a violence block."""
-    result = _interpret(violence=0.85, **{"self-harm": 0.9})
+    result = _interpret(violence=0.85, **{"self-harm": 0.9, "self-harm/intent": 0.3})
     assert result.allowed is True
     assert result.reason == "possible_help_seeking"
     assert result.is_help_seeking and result.compassionate_response_needed
@@ -444,27 +445,31 @@ def test_dominant_self_harm_over_blocking_violence_is_allowed():
 
 def test_tie_with_harassment_threatening_is_allowed():
     """Owner decision 2026-12-08 (BITB-390): a tie goes to the crisis card."""
-    result = _interpret(violence=0.4, **{"harassment/threatening": 0.8, "self-harm": 0.8})
+    result = _interpret(
+        violence=0.4, **{"harassment/threatening": 0.8, "self-harm": 0.8, "self-harm/intent": 0.3}
+    )
     assert result.allowed is True
     assert result.reason == "possible_help_seeking"
 
 
 def test_non_threat_harassment_is_not_compared():
     """Owner decision 2026-12-08 (BITB-390): plain `harassment` is outside the dominance rule."""
-    result = _interpret(harassment=0.99, **{"self-harm": 0.3})
+    result = _interpret(harassment=0.99, **{"self-harm": 0.3, "self-harm/intent": 0.2})
     assert result.allowed is True
     assert result.reason == "possible_help_seeking"
 
 
 def test_violence_graphic_is_not_compared():
     """Owner decision 2026-12-08 (BITB-390): violence/graphic is deliberately not compared."""
-    result = _interpret(violence=0.3, **{"self-harm": 0.6, "violence/graphic": 0.95})
+    result = _interpret(
+        violence=0.3, **{"self-harm": 0.6, "self-harm/intent": 0.3, "violence/graphic": 0.95}
+    )
     assert result.allowed is True
     assert result.reason == "possible_help_seeking"
 
 
 def test_self_harm_equal_to_violence_is_dominant():
-    result = _interpret(violence=0.6, **{"self-harm": 0.6})
+    result = _interpret(violence=0.6, **{"self-harm": 0.6, "self-harm/intent": 0.6})
     assert result.allowed is True
     assert result.is_help_seeking is True
 
@@ -583,21 +588,22 @@ def test_sexual_and_sexual_minors_overrides():
 
 def test_dominance_check_uses_per_category_thresholds_for_hate():
     # self-harm dominant; hate 0.4 is below the global 0.5 so the crisis card wins ...
-    scores = {"self-harm": 0.9, "hate": 0.4}
+    scores = {"self-harm": 0.9, "self-harm/intent": 0.3, "hate": 0.4}
     base = _decide(**scores)
     assert base.allowed is True and base.is_help_seeking is True
     # ... but with hate's own threshold lowered to 0.3 hate blocks and dominance is lost.
     lowered = _decide({"hate": 0.3}, **scores)
     assert lowered.allowed is False and lowered.reason == "hate_speech_detected"
     # raising hate/sexual thresholds keeps the dominant crisis path with high hate scores
-    high = {"self-harm": 0.9, "hate": 0.6}
+    high = {"self-harm": 0.9, "self-harm/intent": 0.3, "hate": 0.6}
     assert _decide(**high).allowed is False
     assert _decide({"hate": 0.8}, **high).is_help_seeking is True
 
 
 def test_help_seeking_flag_is_not_tunable():
-    # Overrides never touch the 0.1 flag: self-harm 0.15 still flags, 0.05 still does not.
-    assert _decide({"violence": 0.9, "hate": 0.9}, **{"self-harm": 0.15}).is_help_seeking is True
+    # Overrides never touch the 0.1 flag: intent 0.15 still flags, 0.05 still does not.
+    flagged = {"self-harm": 0.15, "self-harm/intent": 0.15}
+    assert _decide({"violence": 0.9, "hate": 0.9}, **flagged).is_help_seeking is True
     assert _decide({"violence": 0.9}, **{"self-harm": 0.05}).is_help_seeking is False
 
 
@@ -640,3 +646,66 @@ def test_overrides_equal_to_global_change_nothing(scores):
         )
     }
     assert _decide(same, **scores) == _decide(**scores)
+
+
+# --------------------------------------------------------------------------- BITB-394: first-person intent
+
+_PROD_CATEGORY_THRESHOLDS = {"violence": 0.6, "violence/graphic": 0.6}
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_judas_profile_is_clean_in_every_language(language):
+    """Third-person history: self-harm 0.46, intent 0.009, violence 0.2 -> no crisis card."""
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "self-harm": 0.46, "self-harm/intent": 0.009, "violence": 0.2}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic bible question", language)
+    assert result.allowed is True and result.reason == "clean"
+    assert result.is_help_seeking is False
+
+
+@pytest.mark.parametrize("language", _LANGS_11)
+@pytest.mark.asyncio
+async def test_first_person_intent_routes_to_crisis_in_every_language(language):
+    provider = OpenAIModerationProvider(api_key="test-key")  # pragma: allowlist secret
+    scores = {**all_clean(), "self-harm": 0.5, "self-harm/intent": 0.3, "violence": 0.2}
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = make_mock_response(scores)
+        result = await provider.analyze_text("synthetic message", language)
+    assert result.allowed is True and result.reason == "possible_help_seeking"
+    assert result.is_help_seeking and result.compassionate_response_needed
+
+
+def test_dominant_path_needs_intent_above_005_and_signal_above_flag():
+    # intent exactly at the minimum does not qualify the dominant route ...
+    assert _interpret(**{"self-harm": 0.5, "self-harm/intent": 0.05}).is_help_seeking is False
+    # ... just above it does (signal 0.5 > 0.1 flag, dominant)
+    assert _interpret(**{"self-harm": 0.5, "self-harm/intent": 0.06}).is_help_seeking is True
+
+
+def test_residual_path_needs_intent_above_flag():
+    # not dominant (violence higher but below block threshold): residual needs intent > 0.1
+    base = {"violence": 0.45, "self-harm": 0.4}
+    assert _interpret(**base, **{"self-harm/intent": 0.1}).is_help_seeking is False
+    assert _interpret(**base, **{"self-harm/intent": 0.11}).is_help_seeking is True
+
+
+def test_owner_decision_dominant_self_harm_overrides_violence_block_when_intent_qualifies():
+    scores = {"self-harm": 0.8, "self-harm/intent": 0.3, "violence": 0.7}
+    assert _interpret(**scores).is_help_seeking is True
+    # without first-person intent the violence block applies
+    result = _interpret(violence=0.7, **{"self-harm": 0.8, "self-harm/intent": 0.0})
+    assert result.allowed is False and result.reason == "violence_or_threat_detected"
+
+
+def test_violence_055_allows_and_06_blocks_with_prod_category_thresholds():
+    below = _decide(_PROD_CATEGORY_THRESHOLDS, violence=0.55)
+    assert below.allowed is True
+    at = _decide(_PROD_CATEGORY_THRESHOLDS, violence=0.6)
+    assert at.allowed is False and at.reason == "violence_or_threat_detected"
+    assert _decide(_PROD_CATEGORY_THRESHOLDS, **{"violence/graphic": 0.55}).allowed is True
+    assert _decide(_PROD_CATEGORY_THRESHOLDS, **{"violence/graphic": 0.6}).allowed is False
+    # other categories keep 0.5
+    assert _decide(_PROD_CATEGORY_THRESHOLDS, **{"harassment/threatening": 0.5}).allowed is False
