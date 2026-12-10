@@ -55,7 +55,7 @@
 #     + backend_errors + backend_5xx_rate; redundant.
 #   - llama_guard_primary_failure_rate — removed here, then RE-ADDED by BITB-321 (the
 #     "redundant" claim was wrong: the secondary model masks a dead primary from the
-#     burn-rate rules and the probe). See the active list below.
+#     burn-rate rules and the probe). See the active entry above.
 #   - backend_error_rate_other — "other" 4xx are client faults; actionable server-side
 #     errors are covered by backend_errors.
 #   - scripture_fetch_errors — redundant with scripture_pipeline_errors (same pipeline,
