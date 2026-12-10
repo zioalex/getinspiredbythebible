@@ -13,7 +13,6 @@ from utils.metrics import (
     chat_stream_counter,
     church_search_counter,
     contact_form_counter,
-    db_connections_active_gauge,
     db_query_duration_histogram,
     db_search_duration_histogram,
     db_slow_queries_counter,
@@ -170,7 +169,6 @@ class TestDBMetrics:
         """Ensure all DB metrics objects are initialized."""
         assert db_search_duration_histogram is not None
         assert db_query_duration_histogram is not None
-        assert db_connections_active_gauge is not None
         assert db_slow_queries_counter is not None
 
     def test_db_search_duration_recording(self):
@@ -194,13 +192,3 @@ class TestDBMetrics:
         with patch.object(db_slow_queries_counter, "add") as mock_add:
             db_slow_queries_counter.add(1, {"operation": "semantic_search_verses"})
             mock_add.assert_called_once_with(1, {"operation": "semantic_search_verses"})
-
-    def test_db_connections_active_gauge_operations(self):
-        """Test incrementing/decrementing active connections gauge."""
-        with patch.object(db_connections_active_gauge, "add") as mock_add:
-            db_connections_active_gauge.add(1)
-            mock_add.assert_called_once_with(1)
-
-        with patch.object(db_connections_active_gauge, "add") as mock_add:
-            db_connections_active_gauge.add(-1)
-            mock_add.assert_called_once_with(-1)

@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-11-16
+lastUpdated: 2026-12-04
 ---
 
 # Datenschutzrichtlinie
 
 > _Diese Übersetzung wurde von einer KI erstellt und dient ausschließlich der Bequemlichkeit. Bei Auslassungen, Unklarheiten oder Widersprüchen zum englischen Original ist die englische Fassung verbindlich und vorrangig._
 
-Letzte Aktualisierung: 16. November 2026
+Letzte Aktualisierung: 4. Dezember 2026
 
 ## Wer wir sind
 
@@ -27,6 +27,7 @@ Um deine Fragen zu beantworten, sendet unsere API den Text deiner Nachricht an d
 - **OpenRouter** — erhält deinen Nachrichtentext, um die auf der Heiligen Schrift basierende Antwort zu erzeugen (Sprachmodell-Vervollständigung) und um Nachrichten auf Sicherheit zu prüfen (Llama-Guard-Inhaltssicherheitsprüfung).
 - **Azure OpenAI (Microsoft)** — erhält deinen Nachrichtentext, um Text-Embeddings zu berechnen, mit denen die relevantesten Bibelstellen gefunden werden.
 - **OpenAI** — erhält deinen Nachrichtentext nur dann, wenn unsere primäre Sicherheitsprüfung (Llama Guard) vorübergehend nicht verfügbar ist, um ihn auf Sicherheit zu prüfen (OpenAI Moderation).
+- **Azure AI Content Safety (Microsoft)** — erhält deinen Nachrichtentext nur dann, wenn unsere vorherigen Sicherheitsprüfungen nicht verfügbar sind, um ihn auf Sicherheit zu prüfen.
 
 Dein Nachrichtentext wird von diesen Anbietern **ausschließlich** verwendet, um die Antwort auf diese Nachricht zu erzeugen oder auf Sicherheit zu prüfen. Er wird weder von uns noch — gemäß den API-Bedingungen des jeweiligen Anbieters — vom Anbieter zum Training ihrer allgemeinen KI-Modelle verwendet und niemals für Werbung genutzt oder verkauft. Jeder Anbieter darf ihn nach seinen eigenen Datenverarbeitungsbedingungen speichern: OpenAI bewahrt den Nachrichtentext, den es erhält, bis zu 30 Tage zur Missbrauchsüberwachung auf; danach wird er gelöscht, sofern das Gesetz nichts anderes verlangt. Siehe die [Datenschutzrichtlinie von OpenRouter](https://openrouter.ai/privacy), die [Datenschutzerklärung von Microsoft](https://privacy.microsoft.com) und die [Datenschutzzusagen von OpenAI für die API](https://openai.com/enterprise-privacy/) für die jeweiligen Datenverarbeitungspraktiken.
 
@@ -54,14 +55,15 @@ Du kannst diesen Verlauf jederzeit ansehen, umbenennen, löschen oder vollständ
 
 ## Drittanbieterdienste
 
-| Dienst                        | Zweck                                                                                                                 | Datenschutzrichtlinie                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google) | Absturzberichte                                                                                                       | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)   | Anonymisierte Nutzungsanalysen                                                                                        | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                    | KI-Antworterzeugung und Inhaltssicherheitsprüfung                                                                     | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)      | Text-Embeddings für die Bibelstellensuche                                                                             | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                        | Ersatz-Inhaltssicherheitsprüfung (nur wenn die primäre Prüfung nicht verfügbar ist)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| SMTP2GO                       | E-Mail-Benachrichtigungen an den Betreiber zu Feedback und Kontaktnachrichten; sie enthalten keine Nachrichteninhalte | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Dienst                              | Zweck                                                                                                                 | Datenschutzrichtlinie                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Absturzberichte                                                                                                       | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| Firebase Analytics (Google)         | Anonymisierte Nutzungsanalysen                                                                                        | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| OpenRouter                          | KI-Antworterzeugung und Inhaltssicherheitsprüfung                                                                     | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
+| Azure OpenAI (Microsoft)            | Text-Embeddings für die Bibelstellensuche                                                                             | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| OpenAI                              | Ersatz-Inhaltssicherheitsprüfung (nur wenn die primäre Prüfung nicht verfügbar ist)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
+| Azure AI Content Safety (Microsoft) | Ersatz-Inhaltssicherheitsprüfung (nur wenn die vorherigen Prüfungen nicht verfügbar sind)                             | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| SMTP2GO                             | E-Mail-Benachrichtigungen an den Betreiber zu Feedback und Kontaktnachrichten; sie enthalten keine Nachrichteninhalte | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
 
 ## Vorlesen
 

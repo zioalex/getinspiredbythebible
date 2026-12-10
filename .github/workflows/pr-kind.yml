@@ -24,7 +24,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-kind-${{ github.event.pull_request.number }}
+  # BITB-358: edit events get a per-run group so they never cancel - or get cancelled by - the
+  # opened/synchronize run.
+  group: pr-kind-${{ github.event.pull_request.number }}-${{ contains(fromJSON('["edited"]'), github.event.action) && github.run_id || 'code' }}
   cancel-in-progress: true
 
 jobs:

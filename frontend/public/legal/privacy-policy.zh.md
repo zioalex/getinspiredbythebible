@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-11-16
+lastUpdated: 2026-12-04
 ---
 
 # 隐私政策
 
 > _本译文由人工智能生成，仅供参考。如有遗漏、含糊或与英文原文不一致之处，以英文版本为准（英文版本为权威文本）。_
 
-最后更新：2026 年 11 月 16 日
+最后更新：2026 年 12 月 4 日
 
 ## 关于我们
 
@@ -27,6 +27,7 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 - **OpenRouter** — 接收您的消息文本，用于生成基于圣经的回应（大语言模型补全）并对消息进行安全检查（Llama Guard 内容安全检查）。
 - **Azure OpenAI（Microsoft）** — 接收您的消息文本，用于计算文本嵌入（embeddings），以查找最相关的圣经段落。
 - **OpenAI** — 仅在我们的主要安全检查（Llama Guard）暂时不可用时，才会接收您的消息文本，用于对其进行安全检查（OpenAI Moderation）。
+- **Azure AI Content Safety (Microsoft)** — 仅在我们之前的安全检查不可用时，才会接收您的消息文本，用于对其进行安全检查。
 
 这些提供商**仅**将您的消息文本用于生成对该消息的回应或进行安全检查。我们不会——且根据各提供商的 API 条款，提供商也不会——将其用于训练其通用 AI 模型；该文本也绝不会用于广告或被出售。各提供商可能会按照自身的数据处理条款保留该文本：OpenAI 会将其收到的消息文本保留最长 30 天用于滥用监测，之后将予以删除，法律另有要求的除外。有关各提供商的数据处理做法，请参阅 [OpenRouter 隐私政策](https://openrouter.ai/privacy)、[Microsoft 隐私声明](https://privacy.microsoft.com)和 [OpenAI 的 API 数据隐私承诺](https://openai.com/enterprise-privacy/)。
 
@@ -54,14 +55,15 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 
 ## 第三方服务
 
-| 服务                           | 用途                                                             | 隐私政策                                                                |
-| ------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics（Google） | 崩溃报告                                                         | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics（Google）   | 匿名使用分析                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                     | AI 回应生成及内容安全检查                                        | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI（Microsoft）      | 用于圣经段落检索的文本嵌入                                       | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                         | 备用内容安全检查（仅在主要检查不可用时）                         | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| SMTP2GO                        | 向运营者发送有关反馈和联系消息的电子邮件通知；通知不包含消息内容 | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| 服务                                 | 用途                                                             | 隐私政策                                                                |
+| ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Firebase Crashlytics（Google）       | 崩溃报告                                                         | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| Firebase Analytics（Google）         | 匿名使用分析                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| OpenRouter                           | AI 回应生成及内容安全检查                                        | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
+| Azure OpenAI（Microsoft）            | 用于圣经段落检索的文本嵌入                                       | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| OpenAI                               | 备用内容安全检查（仅在主要检查不可用时）                         | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
+| Azure AI Content Safety（Microsoft） | 备用内容安全检查（仅在之前的检查不可用时）                       | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| SMTP2GO                              | 向运营者发送有关反馈和联系消息的电子邮件通知；通知不包含消息内容 | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
 
 ## 朗读
 

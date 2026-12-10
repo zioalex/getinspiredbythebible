@@ -25,7 +25,7 @@ Four new metric instruments added to the existing `bible_app` meter:
 
 - `db_search_duration_histogram` - Semantic search query duration (ms)
 - `db_query_duration_histogram` - General DB query duration (ms)
-- `db_connections_active_gauge` - Active DB connections (UpDownCounter)
+- `db.connections.active` - Checked-out DB pool connections (ObservableGauge, registered in `scripture/database.py`; BITB-143)
 - `db_slow_query_counter` - Count of queries exceeding threshold
 
 ### 2. Metrics Recording (`api/scripture/repository.py`)
@@ -68,23 +68,9 @@ Updated `_record_duration()` helper to record metrics:
 
 ### Connections Gauge Note
 
-The `db_connections_active_gauge` is defined but NOT yet implemented in repository.py.
-To track actual connections, we would need SQLAlchemy pool event hooks:
-
-```python
-from sqlalchemy import event
-from sqlalchemy.pool import Pool
-
-@event.listens_for(Pool, "connect")
-def on_connect(dbapi_conn, conn_record):
-    db_connections_active_gauge.add(1)
-
-@event.listens_for(Pool, "close")
-def on_close(dbapi_conn, conn_record):
-    db_connections_active_gauge.add(-1)
-```
-
-This is out of scope for B4 and tracked as future enhancement.
+`db.connections.active` is now an OpenTelemetry observable gauge registered in `scripture/database.py`
+(`utils.metrics.register_db_pool_gauge`). It samples `pool.checkedout()` at export time with a
+`pool.ceiling` attribute (BITB-143); the `db_pool_saturation` alert fires at >=80% of the ceiling.
 
 ## Azure Monitor Integration
 
@@ -265,7 +251,7 @@ Azure Application Insights (customMetrics table)
 
 ### Future Enhancements
 
-1. **Connection Pool Metrics**: Implement SQLAlchemy event hooks for `db_connections_active_gauge`
+1. **Connection Pool Metrics**: (done, BITB-143) Observable gauge `db.connections.active`
 2. **Per-Query Attributes**: Add query plan hash or table name dimensions
 3. **Cache Hit Rate**: Track pgvector index cache performance
 4. **Batch Operations**: Metrics for bulk insert/update operations
