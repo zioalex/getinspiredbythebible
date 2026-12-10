@@ -142,7 +142,7 @@ def topic_tagger_coverage(cases: list[GoldenCase]) -> dict[str, int]:
     for case in cases:
         if case.language not in _TOPIC_TAGGER_LANGUAGES:
             continue
-        detected = set(detect_topics(case.query))
+        detected = set(detect_topics(case.query, case.language))
         for topic in case.topics:
             if topic in detected:
                 counts[topic] = counts.get(topic, 0) + 1

@@ -75,49 +75,49 @@ class TestTopicDetectionIntegration:
 
     def test_anxiety_query_detects_anxiety_and_peace(self):
         """'I'm anxious about the future' → ['anxiety', 'peace'] or at least anxiety"""
-        topics = detect_topics("I'm anxious about the future")
+        topics = detect_topics("I'm anxious about the future", "en")
         assert "anxiety" in topics
 
     def test_forgiveness_query(self):
         """'I can't forgive them' → forgiveness"""
-        topics = detect_topics("I can't forgive them")
+        topics = detect_topics("I can't forgive them", "en")
         assert "forgiveness" in topics
 
     def test_loneliness_query(self):
         """'I feel alone' → loneliness"""
-        topics = detect_topics("I feel alone and nobody cares")
+        topics = detect_topics("I feel alone and nobody cares", "en")
         assert "loneliness" in topics
 
     def test_grief_query(self):
         """'I lost my mother' → grief"""
-        topics = detect_topics("I lost my mother and I am devastated")
+        topics = detect_topics("I lost my mother and I am devastated", "en")
         assert "grief" in topics
 
     def test_guidance_query(self):
         """'I need guidance' → guidance"""
-        topics = detect_topics("I need guidance on this important decision")
+        topics = detect_topics("I need guidance on this important decision", "en")
         assert "guidance" in topics
 
     def test_hope_query(self):
         """'I feel hopeless' → hope"""
-        topics = detect_topics("I feel hopeless and desperate")
+        topics = detect_topics("I feel hopeless and desperate", "en")
         assert "hope" in topics
 
     def test_multiple_topics_detected(self):
         """Rich message triggers multiple topics."""
-        topics = detect_topics("I'm stressed and angry, I can't forgive and feel hopeless")
+        topics = detect_topics("I'm stressed and angry, I can't forgive and feel hopeless", "en")
         assert len(topics) >= 3
 
     def test_italian_anxiety(self):
-        topics = detect_topics("Sono ansioso per il futuro")
+        topics = detect_topics("Sono ansioso per il futuro", "it")
         assert "anxiety" in topics
 
     def test_german_forgiveness(self):
-        topics = detect_topics("Ich kann nicht vergeben")
+        topics = detect_topics("Ich kann nicht vergeben", "de")
         assert "forgiveness" in topics
 
     def test_spanish_loneliness(self):
-        topics = detect_topics("Me siento muy solo")
+        topics = detect_topics("Me siento muy solo", "es")
         assert "loneliness" in topics
 
 
@@ -140,24 +140,49 @@ class TestChatServiceTopicDetection:
 
     def test_detect_topics_returns_list(self):
         service = self._make_chat_service()
-        result = service._detect_topics("I'm anxious")
+        result = service._detect_topics("I'm anxious", "en")
         assert isinstance(result, list)
 
     def test_detect_topics_anxiety_message(self):
         service = self._make_chat_service()
-        result = service._detect_topics("I'm so anxious about my future")
+        result = service._detect_topics("I'm so anxious about my future", "en")
         assert "anxiety" in result
 
     def test_detect_topics_empty_message(self):
         service = self._make_chat_service()
-        result = service._detect_topics("")
+        result = service._detect_topics("", "en")
         assert isinstance(result, list)
         assert len(result) == 0
 
     def test_detect_topics_no_match(self):
         service = self._make_chat_service()
-        result = service._detect_topics("What is the capital of France?")
+        result = service._detect_topics("What is the capital of France?", "en")
         assert isinstance(result, list)
+
+
+class TestChatServiceTopicDetectionLanguage:
+    """BITB-405: the chat service forwards the request language to detect_topics."""
+
+    def test_detect_topics_forwards_language(self):
+        from unittest.mock import patch
+
+        service = TestChatServiceTopicDetection()._make_chat_service()
+        with patch("chat.service.detect_topics", return_value=[]) as mock_detect:
+            service._detect_topics("Aiutami", "it")
+        mock_detect.assert_called_once_with("Aiutami", "it")
+
+    def test_unsupported_language_yields_no_topics(self):
+        service = TestChatServiceTopicDetection()._make_chat_service()
+        assert service._detect_topics("Помоги мне, я в страхе и в боли", "ru") == []
+
+    def test_search_path_and_miss_record_pass_language(self):
+        import inspect
+
+        import chat.service as svc
+
+        source = inspect.getsource(svc)
+        assert "self._detect_topics(request.message, detected_language)" in source
+        assert "topics_for_record(request.message, language)" in source
 
 
 class TestTopicBoostingFeatureFlag:

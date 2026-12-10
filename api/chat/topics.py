@@ -5,7 +5,9 @@ Maps common keywords/phrases to biblical topic names for fast,
 keyword-based topic detection. No LLM or NLP required.
 """
 
+import re
 import time
+from functools import lru_cache
 
 from utils.logging_config import get_logger
 
@@ -985,6 +987,93 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
             "مباركة",
         ],
     },
+    "suffering": {
+        "en": [
+            "suffer",
+            "suffering",
+            "hardship",
+            "affliction",
+            "afflicted",
+            "pain",
+            "painful",
+            "trial",
+            "trials",
+            "tribulation",
+            "why does god allow",
+            "why does god let",
+            "why would god allow",
+        ],
+        "it": [
+            "sofferenza",
+            "soffrire",
+            "soffro",
+            "soffre",
+            "sofferto",
+            "dolore",
+            "afflizione",
+            "tribolazione",
+            "prova",
+            "perché dio permette",
+            "perché dio lascia",
+        ],
+        "de": [
+            "leiden",
+            "leidend",
+            "schmerz",
+            "schmerzen",
+            "trübsal",
+            "bedrängnis",
+            "prüfung",
+            "warum lässt gott zu",
+            "warum lässt gott",
+        ],
+        "es": [
+            "sufrimiento",
+            "sufrir",
+            "sufro",
+            "sufre",
+            "dolor",
+            "aflicción",
+            "tribulación",
+            "prueba",
+            "por qué dios permite",
+            "por qué dios deja",
+        ],
+        "fr": [
+            "souffrance",
+            "souffrir",
+            "souffre",
+            "douleur",
+            "affliction",
+            "tribulation",
+            "épreuve",
+            "pourquoi dieu permet",
+            "pourquoi dieu laisse",
+        ],
+        "pt": [
+            "sofrimento",
+            "sofrer",
+            "sofro",
+            "sofre",
+            "dor",
+            "dores",
+            "aflição",
+            "tribulação",
+            "provação",
+            "por que deus permite",
+            "por que deus deixa",
+        ],
+        "ar": [
+            "معاناة",
+            "معانات",
+            "يعاني",
+            "ضيق",
+            "شدة",
+            "وجع",
+            "ابتلاء",
+            "لماذا يسمح الله",
+        ],
+    },
 }
 
 # Language codes with keyword coverage, in a stable canonical order.
@@ -1007,7 +1096,7 @@ def canonical_topics() -> frozenset[str]:
     """Return the canonical topic-id vocabulary (BITB-103).
 
     Single source of truth for anything that needs to validate a topic id
-    against "the 13 topics this app knows about" — e.g. the golden-set
+    against "the 14 topics this app knows about" — e.g. the golden-set
     schema (``search_eval.models.GoldenCase.topics``) — without duplicating
     this list by hand.
     """
@@ -1034,38 +1123,58 @@ def _flatten(by_language: dict[str, dict[str, list[str]]]) -> dict[str, list[str
     return flattened
 
 
-# Maps topic names to lists of keywords/phrases across 7 languages (EN, IT,
-# DE, ES, FR, PT, AR), flattened from TOPIC_KEYWORDS_BY_LANGUAGE for callers
-# (e.g. detect_topics below) that only need "does any keyword match".
+# Maps topic names to lists of keywords/phrases across the 7 topic languages
+# (EN, IT, DE, ES, FR, PT, AR), flattened from TOPIC_KEYWORDS_BY_LANGUAGE. NOT
+# used for query-time matching any more (BITB-405: detect_topics matches the
+# request language only); kept as a language-agnostic keyword vocabulary, e.g.
+# for retrieval_misses' expansion-term allowlist.
 TOPIC_KEYWORD_MAP: dict[str, list[str]] = _flatten(TOPIC_KEYWORDS_BY_LANGUAGE)
 
 
-def detect_topics(message: str) -> list[str]:
-    """
-    Detect biblical topics in user message using keyword matching.
+@lru_cache(maxsize=len(SUPPORTED_TOPIC_LANGUAGES))
+def _query_matchers(language: str) -> dict[str, re.Pattern[str]]:
+    """Per-language topic matchers for user queries, built once per language.
 
-    Fast O(n*k) keyword scan — no LLM or NLP required.
-    Typical runtime: <1ms for normal messages.
+    Lazy import: ``chat.topic_tagging`` imports this module at load time.
+    ``denylist={}`` because ``CORPUS_KEYWORD_DENYLIST`` is calibrated for verse
+    text and must not shrink the query vocabulary (BITB-405).
+    """
+    from chat.topic_tagging import build_topic_matchers
+
+    return build_topic_matchers(language, denylist={})
+
+
+def detect_topics(message: str, language: str | None) -> list[str]:
+    """
+    Detect biblical topics in a user message using whole-word keyword matching.
+
+    Only the keywords of ``language`` are checked, with the same whole-word +
+    bounded-suffix matcher used for corpus tagging (Arabic: substring). This
+    stops a keyword of one language firing inside a word of another (Spanish
+    "fe" inside English "suffering", BITB-405). No LLM or NLP required.
 
     Args:
         message: User's message text
+        language: Request language code ("en", "it", "pt-BR", ...). A language
+            without topic keywords (ru, zh, hi, ko, None, unknown) yields [].
 
     Returns:
-        List of detected topic names (may be empty)
+        Sorted list of detected topic names (may be empty)
     """
     start_time = time.monotonic()
-    message_lower = message.lower()
+    code = (language or "").replace("_", "-").split("-")[0].lower()
     detected: list[str] = []
+    if code in SUPPORTED_TOPIC_LANGUAGES:
+        from chat.topic_tagging import match_topics
 
-    for topic, keywords in TOPIC_KEYWORD_MAP.items():
-        if any(keyword in message_lower for keyword in keywords):
-            detected.append(topic)
+        detected = match_topics(message, code, _query_matchers(code))
 
     elapsed_ms = (time.monotonic() - start_time) * 1000
     logger.debug(
         "Topic detection completed",
         extra={
             "message_length": len(message),
+            "language": code,
             "detected_topics": detected,
             "elapsed_ms": round(elapsed_ms, 2),
         },

@@ -3,7 +3,7 @@ Corpus-side topic tagging (BITB-044).
 
 Matches verse text against the per-language topic keyword map
 (``TOPIC_KEYWORDS_BY_LANGUAGE`` in ``api/chat/topics.py``) to decide which of
-the 13 boosting topics a verse belongs to. Used by
+the boosting topics a verse belongs to. Used by
 ``scripts/populate_verse_topics.py`` to seed the ``verse_topics`` junction
 table; not used on the query path.
 

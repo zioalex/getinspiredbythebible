@@ -54,12 +54,12 @@ depends_on: []
 
 ### Acceptance criteria
 
-- [ ] "Help me find meaning in my suffering" (en) and "sofferenza" (it) are no longer tagged `trust`; both are tagged `suffering`
-- [ ] A parametrized test over all 11 languages (en, it, de, es, fr, pt, ar, ru, zh, hi, ko): suffering questions tagged in the 7 keyword languages, `[]` in ru/zh/hi/ko, and no tag from a keyword that only appears inside another word
-- [ ] A keyword of another language no longer tags a message (e.g. French "but" in an English message)
-- [ ] All callers pass the language (tests for the chat service and `topics_for_record`)
-- [ ] Alembic revision adds the `suffering` row idempotently; migration test passes
-- [ ] Coverage guard passes with `suffering` included
+- [x] "Help me find meaning in my suffering" (en) and "sofferenza" (it) are no longer tagged `trust`; both are tagged `suffering`
+- [x] A parametrized test over all 11 languages (en, it, de, es, fr, pt, ar, ru, zh, hi, ko): suffering questions tagged in the 7 keyword languages, `[]` in ru/zh/hi/ko, and no tag from a keyword that only appears inside another word
+- [x] A keyword of another language no longer tags a message (e.g. French "but" in an English message)
+- [x] All callers pass the language (tests for the chat service and `topics_for_record`)
+- [x] Alembic revision adds the `suffering` row idempotently; migration test passes
+- [x] Coverage guard passes with `suffering` included
 - [ ] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log)
 
 ### Out of scope

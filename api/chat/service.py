@@ -656,13 +656,14 @@ Keep it under 120 words."""
         response = await self.embedding.embed(text)
         return response.embedding
 
-    def _detect_topics(self, message: str) -> list[str]:
+    def _detect_topics(self, message: str, language: str | None) -> list[str]:
         """
         Detect biblical topics in user message using keyword-based mapping.
 
-        Fast keyword scan, no LLM call. Returns list of topic names.
+        Fast whole-word keyword scan in the request ``language``, no LLM call.
+        Returns list of topic names (``[]`` for languages without keywords).
         """
-        topics = detect_topics(message)
+        topics = detect_topics(message, language)
         if topics:
             logger.info(
                 "Topics detected for boosting",
@@ -1035,7 +1036,7 @@ Keep it under 120 words."""
                 intent=intent[:32],
                 language=language[:10],
                 translation=translation[:20],
-                topics=topics_for_record(request.message),
+                topics=topics_for_record(request.message, language),
                 expansion_terms=sanitize_expansion_terms(trace.expansion_text, request.message),
                 top_refs=top_refs_for(ctx),
                 top_score=best_score(ctx),
@@ -1602,7 +1603,7 @@ Keep it under 120 words."""
         # Topic detection for boosting (keyword-based, <10ms)
         boost_topics: list[str] = []
         if settings.topic_boosting_enabled:
-            boost_topics = self._detect_topics(request.message)
+            boost_topics = self._detect_topics(request.message, detected_language)
 
         boosted = settings.topic_boosting_enabled and bool(boost_topics)
         if trace is not None:
