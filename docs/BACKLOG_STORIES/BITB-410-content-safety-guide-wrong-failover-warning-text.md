@@ -6,7 +6,7 @@ kind: chore
 milestone: R1
 size: XS
 created: 2026-12-10
-prs: []
+prs: [1408]
 ---
 
 # BITB-410: Content-Safety Guide Quotes a Startup Warning the App Never Logs
