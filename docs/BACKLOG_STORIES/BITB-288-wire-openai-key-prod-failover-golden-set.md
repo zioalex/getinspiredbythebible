@@ -18,7 +18,7 @@ follow_ups: [BITB-293, BITB-390, BITB-391, BITB-395]
 
 ## Problem
 
-BITB-272 slice 1 ships the ML failover, but it is a no-op in production until `OPENAI_API_KEY` is present in the Container App (the startup warning `no OPENAI_API_KEY` fires today). The failover classifier must also pass the multilingual golden set before it is trusted.
+BITB-272 slice 1 ships the ML failover, but it is a no-op in production until `OPENAI_API_KEY` is present in the Container App (the startup warning `Content safety ml_only: no configured ML failover hop ...` fires today). The failover classifier must also pass the multilingual golden set before it is trusted.
 
 ## Acceptance criteria
 
