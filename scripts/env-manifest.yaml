@@ -230,6 +230,14 @@ variables:
       unknown entries fail at startup, empty = default (BITB-292)
     default: "openai_moderation"
 
+  OPENAI_MODERATION_CATEGORY_THRESHOLDS:
+    required_in: none
+    description:
+      JSON map of per-category OpenAI Moderation block thresholds (BITB-391); the app default is empty (one global
+      threshold), production sets violence and violence/graphic to 0.6 via Terraform
+      (openai_moderation_category_thresholds, BITB-394)
+    default: "{}"
+
   AZURE_CONTENT_SAFETY_ENABLED:
     required_in: none
     description: Enable Azure AI Content Safety (hybrid Stage 3, or the azure ml_only failover hop) (BITB-294)

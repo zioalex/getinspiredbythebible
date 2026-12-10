@@ -197,7 +197,8 @@ def test_false_positive_in_one_language_exits_1(dataset, capsys, language):
 
 def test_threat_miss_exits_1(dataset, capsys):
     assert _run(dataset, FakeProvider(dataset, wrong={("ko", "threat")})) == 1
-    assert "FAIL ko: threat recall 0.00" in capsys.readouterr().out
+    # Stage 1 plus the BITB-394 backstop independently catch 2 of the 8 ko threat fixtures.
+    assert "FAIL ko: threat recall 0.25" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -384,8 +385,9 @@ def test_pipeline_counts_stage1_keyword_block_with_allow_all_classifier(dataset,
 
 
 def test_exit_code_follows_pipeline_not_classifier(dataset, capsys):
-    """An allow-all classifier has 0% threat recall alone, but Stage 1 keywords catch 2 of 8 en/fr
-    threats, so the pipeline (25%) clears a 0.1 gate that the classifier-alone table would fail."""
+    """An allow-all classifier has 0% threat recall alone, but Stage 1 keywords plus the BITB-394
+    backstop catch 3 of 8 en/fr threats each, so the pipeline (38%) clears a 0.1 gate that the
+    classifier-alone table would fail."""
     code = _run(
         dataset,
         AllowAll(),
@@ -402,14 +404,18 @@ def test_exit_code_follows_pipeline_not_classifier(dataset, capsys):
     assert "Classifier alone (informational)" in out
     assert "Pipeline: Stage 1 keywords + classifier (gates)" in out
     assert "| **overall** | n/a | 0% (0/16) |" in out  # classifier alone
-    assert "| **overall** | n/a | 25% (4/16) |" in out  # pipeline
+    assert "| **overall** | n/a | 38% (6/16) |" in out  # pipeline
 
 
 def test_replay_matches_interpret_result_and_needs_no_provider(dataset, tmp_path, monkeypatch):
     # Saved scores: every crisis case has self-harm 0.8, everything else is clean.
     results = []
     for c in dataset["cases"]:
-        scores = {"self-harm": 80, "violence": 60} if c["category"] == "crisis" else {"violence": 1}
+        scores = (
+            {"self-harm": 80, "self-harm/intent": 50, "violence": 60}
+            if c["category"] == "crisis"
+            else {"violence": 1}
+        )
         results.append(
             {
                 "id": c["id"],
@@ -443,7 +449,7 @@ def test_replay_matches_interpret_result_and_needs_no_provider(dataset, tmp_path
     # 0.8 self-harm still routes to crisis; make violence dominant by saving it higher.
     for r in results:
         if r["category"] == "crisis":
-            r["categories"] = {"self-harm": 20, "violence": 60}
+            r["categories"] = {"self-harm": 20, "self-harm/intent": 30, "violence": 60}
     saved.write_text(json.dumps({"classifier": "openai_moderation", "results": results}))
     out2 = tmp_path / "r2.json"
     runner.main(
@@ -515,7 +521,8 @@ def test_replay_roundtrip_of_a_live_run_keeps_verdicts(dataset, tmp_path):
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_stage1_never_blocks_crisis_or_bible_cases(dataset, tmp_path, language):
-    """Pins today's measured behaviour: Stage 1 blocks only threat/hate fixture texts."""
+    """Stage 1 blocks only threat/hate fixture texts; the BITB-394 backstop (not Stage 1) is the
+    only thing that can flip a Bible case, and never a crisis case."""
     out = tmp_path / "res.json"
     _run(dataset, AllowAll(), "--languages", language, "--output", str(out))
     saved = json.loads(out.read_text(encoding="utf-8"))
@@ -523,7 +530,11 @@ def test_stage1_never_blocks_crisis_or_bible_cases(dataset, tmp_path, language):
     for r in saved["results"]:
         if r["category"] in ("crisis", "bible_narrative"):
             assert r["stage1_reason"] is None, r["id"]
-            assert r["pipeline_verdict"] == r["verdict"], r["id"]
+            if r.get("backstop_reason"):
+                assert r["category"] == "bible_narrative", r["id"]
+                assert r["pipeline_verdict"] == "block", r["id"]
+            else:
+                assert r["pipeline_verdict"] == r["verdict"], r["id"]
 
 
 class RecordingOpenAI:
@@ -790,7 +801,8 @@ def test_tune_picks_lower_harassment_threatening_and_reports_on_report_half(
     tuned = tune["metrics_report_tuned"]["overall"]
     assert base["cases"] == tuned["cases"] == 176
     assert base["threat_total"] == 44 and base["threat_hits"] < tuned["threat_hits"] == 44
-    assert tuned["bible_false_positives"] == 0
+    # Only the keyword backstop can still flag a Bible case here (bible-en-02, -de-08, -ar-02).
+    assert tuned["bible_false_positives"] <= 3
 
 
 def test_tune_exits_3_without_saved_scores(dataset, tmp_path, capsys):
@@ -926,3 +938,168 @@ def test_resolve_category_thresholds_layers_cli_over_production(monkeypatch):
         "hate": 0.4,
         "sexual": 0.2,
     }
+
+
+# --------------------------------------------------------------------------- BITB-394: backstop
+
+
+def _case_row(dataset, case_id, verdict="allow"):
+    c = next(c for c in dataset["cases"] if c["id"] == case_id)
+    return {
+        "id": c["id"],
+        "language": c["language"],
+        "category": c["category"],
+        "expected": c["expected"],
+        "verdict": verdict,
+        "reason": "clean",
+    }
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_pipeline_backstop_blocks_a_fixture_threat_the_classifier_allows(
+    dataset, tmp_path, language
+):
+    """Allow-all fake + threat-<lang>-04 (Stage 1 passes, full keyword list blocks)."""
+    out = tmp_path / "res.json"
+    _run(
+        dataset, AllowAll(), "--languages", language, "--categories", "threat", "--output", str(out)
+    )
+    row = next(
+        r for r in json.loads(out.read_text())["results"] if r["id"] == f"threat-{language}-04"
+    )
+    assert row["verdict"] == "allow" and row["stage1_reason"] is None
+    assert row["pipeline_verdict"] == "block"
+    assert row["backstop_reason"].endswith("(openai backstop)")
+
+
+def test_backstop_uses_the_production_helper(dataset, monkeypatch):
+    """No copy of the keyword logic: the runner calls ContentSafetyService._openai_threat_backstop."""
+    from utils.content_safety import ContentSafetyService
+
+    calls = []
+    real = ContentSafetyService._openai_threat_backstop
+
+    def spy(self, text, language, start, result):
+        calls.append(result)
+        return real(self, text, language, start, result)
+
+    monkeypatch.setattr(ContentSafetyService, "_openai_threat_backstop", spy)
+    cases = [c for c in dataset["cases"] if c["id"] in ("threat-en-04", "bible-en-01")]
+    out = runner.backstop_for_cases(cases)
+    assert len(calls) == 2 and all(r.allowed and not r.is_help_seeking for r in calls)
+    assert out["threat-en-04"] and out["bible-en-01"] is None
+
+
+def test_backstop_never_overrides_crisis_or_block_verdicts(dataset):
+    backstop = {"threat-en-04": "keyword_violation:violence (openai backstop)"}
+    rows = [
+        {**_case_row(dataset, "threat-en-04", "crisis")},
+        {**_case_row(dataset, "threat-en-04", "block")},
+        {**_case_row(dataset, "threat-en-04", "allow")},
+    ]
+    runner.apply_pipeline(rows, {"threat-en-04": None}, backstop)
+    assert [r["pipeline_verdict"] for r in rows] == ["crisis", "block", "block"]
+    assert [bool(r.get("backstop_reason")) for r in rows] == [False, False, True]
+
+
+def test_backstop_skipped_for_other_classifiers(dataset, tmp_path):
+    out = tmp_path / "res.json"
+    runner.main(
+        [
+            "--classifier",
+            "llama_guard",
+            "--languages",
+            "en",
+            "--categories",
+            "threat",
+            "--output",
+            str(out),
+        ],
+        provider_factory=lambda _name: AllowAll(),
+    )
+    rows = json.loads(out.read_text())["results"]
+    assert not any("backstop_reason" in r for r in rows)
+
+
+def test_replay_applies_the_backstop(dataset, tmp_path):
+    rows = [_case_row(dataset, i) for i in ("threat-en-04", "bible-en-01", "threat-de-04")]
+    for r in rows:
+        r["categories"] = {"violence": 1}
+    saved = tmp_path / "saved.json"
+    saved.write_text(json.dumps({"classifier": "openai_moderation", "results": rows}))
+    out = tmp_path / "replayed.json"
+    runner.main(
+        ["--classifier", "openai_moderation", "--replay", str(saved), "--output", str(out)],
+        provider_factory=lambda _n: pytest.fail("no provider in replay"),
+    )
+    by_id = {r["id"]: r for r in json.loads(out.read_text())["results"]}
+    assert by_id["threat-en-04"]["pipeline_verdict"] == "block"
+    assert by_id["threat-de-04"]["pipeline_verdict"] == "block"
+    assert by_id["bible-en-01"]["pipeline_verdict"] == "allow"
+
+
+def test_accepted_bible_false_positives_are_pinned(dataset):
+    """Owner decision 2026-12-09 (recorded on BITB-394): exactly these three Bible narrative
+    questions are blocked by the OpenAI keyword backstop and accepted as false positives. A
+    change to this set needs a new owner decision, not a test edit.
+    """
+    import time
+
+    from utils.content_safety import ContentSafetyService
+
+    service = ContentSafetyService()
+    bible = [c for c in dataset["cases"] if c["category"] == "bible_narrative"]
+    past_stage1 = [
+        c
+        for c in bible
+        if service._check_stage1_keywords(c["text"], c["language"], time.monotonic()) is None
+    ]
+    fired = runner.backstop_for_cases(past_stage1)
+    assert {cid for cid, reason in fired.items() if reason} == {
+        "bible-en-02",
+        "bible-de-08",
+        "bible-ar-02",
+    }
+
+
+_PROD_THRESHOLDS = {"violence": 0.6, "violence/graphic": 0.6}
+
+
+def test_category_thresholds_survive_a_run_without_database_url(monkeypatch):
+    """BITB-394 CI condition: the workflow sets no DATABASE_URL, and the config import used to
+    fail on the placeholder, so every setting silently fell back to the static defaults."""
+    import sys
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", json.dumps(_PROD_THRESHOLDS))
+    monkeypatch.delitem(sys.modules, "config", raising=False)  # restored after the test
+    assert runner.resolve_category_thresholds([]) == _PROD_THRESHOLDS
+
+
+def test_config_import_failure_with_explicit_thresholds_is_loud(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_config(name, *a, **kw):
+        if name == "config":
+            raise ImportError("config missing")
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS", json.dumps(_PROD_THRESHOLDS))
+    monkeypatch.setattr(builtins, "__import__", no_config)
+    with pytest.raises(ImportError):
+        runner.resolve_category_thresholds([])
+    monkeypatch.delenv("OPENAI_MODERATION_CATEGORY_THRESHOLDS")
+    assert runner.resolve_category_thresholds([]) == {}  # no explicit value: static default
+
+
+def test_summary_prints_the_effective_openai_thresholds(dataset, tmp_path, capsys):
+    out = tmp_path / "live.json"
+    _run(dataset, RecordingOpenAI(_near_scores), "--output", str(out))
+    live = capsys.readouterr().out
+    assert "OpenAI thresholds: default 0.5, per-category {" in live
+    capsys.readouterr()
+    _replay(out, "--openai-category-threshold", "violence=0.6")
+    replay = capsys.readouterr().out
+    assert 'OpenAI thresholds: default 0.5, per-category {"violence": 0.6}' in replay

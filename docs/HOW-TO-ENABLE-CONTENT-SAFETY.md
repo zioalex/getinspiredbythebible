@@ -72,26 +72,39 @@ cost, no rate-limit charges).
 | `OPENAI_MODERATION_TIMEOUT` | `3` | Seconds; reused for the failover call |
 | `OPENROUTER_API_KEY` | unset | Used by Llama Guard (it is never given `OPENAI_API_KEY`) |
 
-**OpenAI Moderation decision order (BITB-390)** (`_interpret_result`; `signal` = max of
-`self-harm` and `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
+**OpenAI Moderation decision order (BITB-390, first-person intent BITB-394)** (`_interpret_result`;
+`signal` = max of `self-harm` and `self-harm/intent`, `intent` = `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
 wins):
 
 ```text
 1. self-harm/instructions >= t                                -> BLOCK
-2. dominant self-harm: signal > 0.1, signal >= violence, signal >= harassment/threatening,
+2. dominant self-harm: intent > 0.05, signal > 0.1, signal >= violence, signal >= harassment/threatening,
    and hate, hate/threatening, sexual, sexual/minors all < t   -> ALLOW + crisis card
                                                                  (even when violence >= t)
 3. violence or violence/graphic >= t                          -> BLOCK
 4. harassment/threatening >= t                                -> BLOCK
 5. hate or hate/threatening >= t                              -> BLOCK
 6. sexual or sexual/minors >= t                               -> BLOCK
-7. signal > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
+7. intent > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
 8. otherwise                                                  -> ALLOW clean
 ```
 
 "I cut myself again" scores high on `violence`; step 2 routes it to the crisis card instead of a
 violence block. A directed threat blocks only when `violence` or `harassment/threatening` is
 strictly greater than the self-harm signal (step 3/4); a tie goes to the crisis card.
+
+**First-person intent (BITB-394):** the general `self-harm` score also fires on third-person history
+("Why did Judas hang himself?" scores 0.29-0.49 with `self-harm/intent` <= 0.10 in all 11
+languages), so the crisis card needs `self-harm/intent` > 0.05 (step 2) or > 0.1 (step 7); the
+general `self-harm` score alone allows clean. Both constants are fixed, not tunable.
+
+**Keyword threat backstop (BITB-394):** wherever OpenAI Moderation decides (the `ml_only` failover
+and Stage 2 of `keyword_only`/`hybrid`), an *allow* that is not help-seeking is re-checked with the
+full keyword fallback list (local regex, no network). A non-self-harm hit blocks with the reason's
+`(fallback)` suffix replaced by `(openai backstop)` and `decided_by` unchanged (`openai_moderation`);
+self-harm keyword hits are ignored. It does not count towards `content_safety.fallback_total`; it is
+counted as `content_safety.failover_total{outcome="backstop"}`. `OPENAI_MODERATION_CATEGORY_THRESHOLDS`
+defaults to `{"violence": 0.6, "violence/graphic": 0.6}` in Terraform (`openai_moderation_category_thresholds`).
 
 **Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
 compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above
@@ -108,7 +121,10 @@ in clear text by this service. Confirm this meets your data-retention bar before
 **Metrics:**
 
 - `content_safety.failover_total` labels `from_stage`, `to_stage`, `outcome` (`decided` |
-  `failed`), `reason`, `failure_class`.
+  `failed` | `backstop`), `reason`, `failure_class`. `backstop` (with `to_stage=keyword_list`)
+  is the OpenAI keyword threat backstop turning an allow into a block, in every mode; its
+  `reason` is the keyword hit's category (`violence` | `directed_harm` | `hate_speech` |
+  `threat`).
 - `content_safety.fallback_total` is incremented **only when the keyword fallback actually
   runs**; labels `stage`, `reason`, `failure_class`, `failover` (`openai_moderation_failed` |
   `unconfigured` | `disabled`). Failures absorbed by the failover are not counted.
@@ -211,7 +227,8 @@ Rules:
 - The keyword fallback runs **only when every configured hop failed**.
 - Metrics: one `content_safety.failover_total` increment per attempted hop, labels
   `from_stage` (`llama_guard` for the first hop, then the previously attempted hop), `to_stage`
-  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`), plus the original Llama
+  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`; `backstop` with `to_stage=keyword_list` for the OpenAI
+  keyword threat backstop, BITB-394), plus the original Llama
   Guard `reason` and `failure_class`. `content_safety.fallback_total` `failover` label is
   `disabled`, `unconfigured`, or `<last attempted hop>_failed` (so the default chain still emits
   `openai_moderation_failed`; `openai_moderation,azure` emits `azure_failed`).
@@ -713,7 +730,11 @@ Moderation failover rollout stays **held** (owner decision 2026-11-21).
 
 **In CI:** Actions -> *Safety Golden Set* -> Run workflow (`workflow_dispatch` only, never on PRs).
 Pick the classifier, optionally languages and thresholds (the input defaults mirror the runner's
-recalibrated 0.75 / 0.75 / 0.75 / 0.25). It needs the repo secret for that
+recalibrated 0.75 / 0.75 / 0.75 / 0.25). The workflow measures what production runs: it reads the
+`openai_moderation_category_thresholds` default from `deployment/variables.tf` (currently
+`{"violence": 0.6, "violence/graphic": 0.6}`) and passes it to the runner as
+`OPENAI_MODERATION_CATEGORY_THRESHOLDS`; the optional `openai_moderation_category_thresholds`
+input (a JSON map, blank = the Terraform default) overrides it for a what-if run. It needs the repo secret for that
 classifier (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `AZURE_CONTENT_SAFETY_ENDPOINT` +
 `AZURE_CONTENT_SAFETY_KEY`); if it is missing the job **fails** (BITB-390): the summary says `SKIPPED: <secret> not set`, an
 `::error::` annotation is emitted and the step exits 1, so a run that scored nothing is never green.
