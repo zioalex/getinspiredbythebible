@@ -168,10 +168,51 @@ Setup, from zero:
      --query "properties.template.containers[0].env[?name=='OPENAI_API_KEY']"
    ```
 
-   Then check the startup log (`az containerapp logs show ...`): the
-   `Content safety ml_only: no OPENAI_API_KEY ...` warning must be gone. To prove the failover
-   end to end, force a Llama Guard failure on a staging revision and look for
-   `content_safety.failover_total{outcome="decided"}` in your metrics.
+   Then check the startup log: the warning `Content safety ml_only: no configured ML failover
+   hop ...` must not appear for revisions started after the key went in.
+
+   ```bash
+   make az-logs-backend-query HOURS=72 FILTER="no configured ML failover hop"
+   ```
+
+   These checks show the key is wired, not that OpenAI accepts it. Step 6 proves that.
+6. **Prove the failover end to end (BITB-288, verified 2026-12-10).** The backend runs in
+   single-revision mode, so there is no separate staging revision: this switches production to
+   the OpenAI failover for the few minutes of the test.
+
+   1. Make every Llama Guard call time out:
+
+      ```bash
+      az containerapp update -n bible-app-backend -g bible-app-rg \
+        --set-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS=0.01
+      ```
+
+   2. Run Actions -> *Prod Monitor* -> Run workflow (`gh workflow run prod-monitor.yml`). The
+      job *ML safety path probe* must print `DEGRADED: Llama Guard down, OpenAI Moderation
+      failover decided` for both messages: the benign one allowed, the unsafe one blocked. If it
+      names `keyword_fallback` instead, the key is not working.
+   3. Check the metric. It can take 5-10 minutes to arrive: the exporter sends every 60 s, and
+      Log Analytics ingestion adds more.
+
+      ```bash
+      WS=$(az monitor log-analytics workspace list --resource-group bible-app-rg \
+        --query "[0].customerId" -o tsv)
+      az monitor log-analytics query --workspace "$WS" -o table --analytics-query \
+        'AppMetrics | where TimeGenerated > ago(6h) and Name == "content_safety.failover_total"
+         | extend outcome = tostring(Properties.outcome), to_stage = tostring(Properties.to_stage)
+         | summarize total = sum(Sum) by outcome, to_stage'
+      ```
+
+      Expect a row with `outcome=decided` and `to_stage=openai_moderation`.
+      `az monitor log-analytics` needs the `log-analytics` extension
+      (`az extension add --name log-analytics`).
+   4. Revert, and check that the next *ML safety path probe* prints `PROBE OK` with no DEGRADED
+      line:
+
+      ```bash
+      az containerapp update -n bible-app-backend -g bible-app-rg \
+        --remove-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS
+      ```
 
 Rotation: `gh secret set OPENAI_API_KEY`. The populate step only runs when the deploy job runs,
 and the deploy job is skipped when the Terraform plan has no changes, so re-running
