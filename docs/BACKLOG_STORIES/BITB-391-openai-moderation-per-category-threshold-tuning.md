@@ -52,8 +52,9 @@ adds them and an offline `--replay`.
 - [x] Owner step: dispatch the *Safety Golden Set* workflow (classifier `openai_moderation`) on
       main (done: run 48395585276, the first run with raw scores).
 - [x] Owner approved the values (2026-12-09).
-- [ ] Owner step: re-run *Safety Golden Set* live after deploy, record the result on
-      BITB-288.
+- [x] Owner step: re-run *Safety Golden Set* live after deploy, record the result on
+      BITB-288. (Run 48662242762, 2026-12-10: measured with violence and violence/graphic at
+      0.6, passed the failover gate; results on BITB-394 and BITB-288.)
 
 ## Values chosen (2026-12-09, owner-approved)
 
