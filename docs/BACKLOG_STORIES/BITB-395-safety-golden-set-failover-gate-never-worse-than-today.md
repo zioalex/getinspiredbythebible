@@ -1,6 +1,6 @@
 ---
 id: BITB-395
-status: in-review
+status: done
 priority: P1
 kind: chore
 milestone: R1
@@ -73,8 +73,9 @@ ar 3, ru 5, zh 2, hi 2, ko 3 of 8 against today's 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 
       absolute` unchanged; replay computes the baseline too.
 - [x] Workflow input wired and covered by the workflow test; docs updated.
 - [x] Backend lint/test suites green; `make backlog-check` OK (CI is the authoritative gate).
-- [ ] Owner step: after BITB-394 deploys, run *Safety Golden Set* with
+- [x] Owner step: after BITB-394 deploys, run *Safety Golden Set* with
       `classifier=openai_moderation` and `gate=failover`; record the result here and on BITB-288.
+      (Run 48662242762, 2026-12-10: all thresholds met; tables on BITB-394.)
 
 ## Implementation
 
