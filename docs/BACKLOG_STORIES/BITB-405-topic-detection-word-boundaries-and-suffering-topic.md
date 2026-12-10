@@ -5,6 +5,7 @@ priority: P2
 kind: fix
 size: S
 created: 2026-12-10
+follow_ups: [BITB-411, BITB-412]
 depends_on: []
 ---
 
@@ -60,7 +61,20 @@ depends_on: []
 - [x] All callers pass the language (tests for the chat service and `topics_for_record`)
 - [x] Alembic revision adds the `suffering` row idempotently; migration test passes
 - [x] Coverage guard passes with `suffering` included
-- [ ] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log)
+- [ ] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log; Arabic should be a small share of verses, see BITB-412)
+
+## Verification
+
+Three build rounds, two independent verifier runs (round 1 FAIL on Arabic and Italian keyword
+collisions, round 2 PASS), then a keyword polish round checked by re-running the verifier's probe:
+false positives 21/63 → 15/63, misses 25/70 → 8/70. Corpus coverage for `suffering` (KJV 1.18%,
+de 0.47%, it 0.59%, fr 0.86%, pt 0.88%); es and ar could not be measured (BITB-412). The DB-backed
+r0011 migration test runs in CI only (no pgvector in the sandbox).
+
+## Follow-ups
+
+- BITB-411: labelled precision/recall set, remaining idioms and missed phrasings, KJV "suffer" = "permit"
+- BITB-412: broken es/ar sources in the coverage script
 
 ### Out of scope
 
