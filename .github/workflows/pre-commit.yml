@@ -9,9 +9,9 @@ run-name: >-
 "on":
   pull_request:
   push:
+    # BITB-358: main only; pull_request already covers PR branches (feature/** doubled every run)
     branches:
       - main
-      - feature/**
 
 jobs:
   pre-commit:

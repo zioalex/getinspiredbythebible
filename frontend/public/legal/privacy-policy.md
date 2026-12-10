@@ -1,10 +1,10 @@
 ---
-lastUpdated: 2026-11-16
+lastUpdated: 2026-12-04
 ---
 
 # Privacy Policy
 
-Last updated: November 16, 2026
+Last updated: December 4, 2026
 
 ## Who We Are
 
@@ -34,6 +34,7 @@ AI providers:
   to find the most relevant Scripture passages.
 - **OpenAI** — receives your message text only when our primary safety check (Llama Guard)
   is temporarily unavailable, to screen it for safety (OpenAI Moderation).
+- **Azure AI Content Safety (Microsoft)** — receives your message text only when our earlier safety checks are unavailable, to screen it for safety.
 
 Your message text is used by these providers **only** to generate or safety-screen the
 response to that message. It is not used by us — or, per each provider's API terms, by the
@@ -75,14 +76,15 @@ with a passphrase only you know, so it stays in your hands even in transit.
 
 ## Third-Party Services
 
-| Service                       | Purpose                                                                                                  | Privacy Policy                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google) | Crash reporting                                                                                          | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)   | Anonymised usage analytics                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                    | AI response generation and content-safety screening                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)      | Text embeddings for Scripture search                                                                     | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                        | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| SMTP2GO                       | Email notifications to the operator about feedback and contact messages; they contain no message content | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Service                             | Purpose                                                                                                  | Privacy Policy                                                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Crash reporting                                                                                          | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| Firebase Analytics (Google)         | Anonymised usage analytics                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)      |
+| OpenRouter                          | AI response generation and content-safety screening                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
+| Azure OpenAI (Microsoft)            | Text embeddings for Scripture search                                                                     | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| OpenAI                              | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
+| Azure AI Content Safety (Microsoft) | Backup content-safety screening (only when earlier checks are unavailable)                               | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
+| SMTP2GO                             | Email notifications to the operator about feedback and contact messages; they contain no message content | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
 
 ## Read Aloud
 

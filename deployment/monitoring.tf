@@ -135,11 +135,12 @@
 #     test is Enabled; that is guarded by prod-deploy-drift.yml `webtests-enabled`.
 #   - rate_limiter_fail_closed — untouched security fail-closed insurance (BITB-061).
 #
-# NOT added here: a db.connections.active pool-saturation alert. That metric
-# (db_connections_active_gauge in utils/metrics.py) is defined but never actually
-# incremented anywhere in the app — wiring it up is a separate change. Pool
-# exhaustion already pages today via the db_pool_timeout category inside
-# backend_errors above.
+#   - azurerm_monitor_scheduled_query_rules_alert_v2.db_pool_saturation (BITB-143)
+#       Sev3 leading indicator: a replica's SQLAlchemy pool had >=80% of its ceiling
+#       (pool_size + max_overflow) checked out in at least 2 five-minute bins of the last
+#       30 minutes. Reads the db.connections.active observable gauge (registered in
+#       scripture/database.py). Hard pool exhaustion still pages via the db_pool_timeout
+#       category inside backend_errors above; this fires before that.
 
 locals {
   alerts_enabled = var.alert_email != "" && var.enable_application_insights
@@ -731,6 +732,57 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "scripture_fetch_laten
       | where op in ("get_verse", "get_chapter")
       | summarize p95 = percentile(value, 95) by bin(timestamp, 15m)
       | where p95 > 1000
+    KQL
+    time_aggregation_method = "Count"
+    threshold               = 0
+    operator                = "GreaterThan"
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.ops_email[0].id]
+  }
+
+  tags = local.tags
+}
+
+# -----------------------------------------------------------------------------
+# DB connection-pool saturation (BITB-143, shared with BITB-056 Phase 2)
+# -----------------------------------------------------------------------------
+# db.connections.active is an OpenTelemetry observable gauge sampling the live
+# SQLAlchemy pool's checked-out count, with the pool ceiling (pool_size +
+# max_overflow) as the pool.ceiling attribute. Sev3 leading indicator: >=80% of the
+# ceiling in at least 2 five-minute bins (per replica) within the 30-minute window,
+# so a single burst does not warn. Hard exhaustion already pages through the
+# db_pool_timeout category in backend_errors. Look-back 30m x 1 period is far under
+# Azure's 48h cap; PT15M cadence per BITB-372.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "db_pool_saturation" {
+  count                = local.alerts_enabled ? 1 : 0
+  name                 = "${local.name_prefix}-db-pool-saturation"
+  resource_group_name  = azurerm_resource_group.main.name
+  location             = azurerm_resource_group.main.location
+  evaluation_frequency = "PT15M"
+  window_duration      = "PT30M"
+  scopes               = [azurerm_application_insights.main[0].id]
+  severity             = 3
+  description          = "A backend replica had >=80% of its DB connection pool checked out in at least 2 five-minute bins over the last 30 minutes (leading indicator, BITB-143; pool exhaustion itself pages via backend_errors db_pool_timeout). What to do: compare db_pool_size/db_max_overflow in api/config.py with load, then check DB CPU/connections (db_cpu, db_connections_failed alerts) and slow queries (db.slow_queries, scripture search latency)."
+
+  criteria {
+    query                   = <<-KQL
+      customMetrics
+      | where timestamp > ago(30m)
+      | where name == "db.connections.active"
+      | extend ceiling = todouble(customDimensions["pool.ceiling"])
+      | where ceiling > 0
+      | extend ratio = value / ceiling
+      | summarize peak = max(ratio) by bin(timestamp, 5m), cloud_RoleInstance
+      | where peak >= 0.8
+      | summarize breaching_bins = count(), max_peak = max(peak) by cloud_RoleInstance
+      | where breaching_bins >= 2
     KQL
     time_aggregation_method = "Count"
     threshold               = 0

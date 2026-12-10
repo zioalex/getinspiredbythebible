@@ -6,7 +6,14 @@ Metrics are recorded via the OpenTelemetry API. When Application Insights
 exported. When no backend is configured, the API gracefully no-ops.
 """
 
+import logging
+from collections.abc import Callable, Iterable
+from typing import Any
+
 from opentelemetry import metrics
+from opentelemetry.metrics import CallbackOptions, Observation
+
+logger = logging.getLogger(__name__)
 
 meter = metrics.get_meter("bible_app")
 
@@ -263,11 +270,45 @@ db_query_duration_histogram = meter.create_histogram(
     unit="ms",
 )
 
-db_connections_active_gauge = meter.create_up_down_counter(
-    name="db.connections.active",
-    description="Number of active database connections",
-    unit="1",
-)
+_db_pool_gauge_registered = False
+
+
+def make_db_pool_callback(
+    pool: Any, ceiling: int
+) -> Callable[[CallbackOptions], Iterable[Observation]]:
+    """Build the observable-gauge callback that samples live pool usage (BITB-143).
+
+    Reads ``pool.checkedout()`` at export time, so it cannot drift the way an
+    event-based +1/-1 counter does on invalidated/detached connections. Never raises.
+    """
+
+    def _callback(options: CallbackOptions) -> Iterable[Observation]:
+        try:
+            return [Observation(int(pool.checkedout()), {"pool.ceiling": ceiling})]
+        except Exception as exc:  # noqa: BLE001 - a metrics callback must never raise
+            logger.debug("db.connections.active callback failed: %s", exc)
+            return []
+
+    return _callback
+
+
+def register_db_pool_gauge(pool: Any, ceiling: int) -> bool:
+    """Register the ``db.connections.active`` observable gauge once per process.
+
+    Returns True when registered, False when it was already registered.
+    """
+    global _db_pool_gauge_registered
+    if _db_pool_gauge_registered:
+        return False
+    meter.create_observable_gauge(
+        name="db.connections.active",
+        callbacks=[make_db_pool_callback(pool, ceiling)],
+        description="Database pool connections currently checked out (attr pool.ceiling = max)",
+        unit="1",
+    )
+    _db_pool_gauge_registered = True
+    return True
+
 
 db_slow_queries_counter = meter.create_counter(
     name="db.slow_queries",
