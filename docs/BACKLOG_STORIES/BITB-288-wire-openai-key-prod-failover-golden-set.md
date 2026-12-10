@@ -1,6 +1,6 @@
 ---
 id: BITB-288
-status: blocked
+status: todo
 priority: P1
 kind: nfr
 milestone: R1
@@ -12,7 +12,7 @@ follow_ups: [BITB-293, BITB-390, BITB-391, BITB-395]
 
 # BITB-288: Wire OPENAI_API_KEY Into Production and Validate the OpenAI Moderation Failover on the 11-Language Golden Set
 
-**Blocked (owner decision, 2026-11-21):** the failover classifier failed the golden-set gate (see *Golden set outcome*), so the rollout owner steps below are on hold until it passes.
+**Unblocked (2026-12-10):** the owner's 2026-12-09 condition is met. Live run 48662242762, after BITB-394 deployed, passed the BITB-395 failover gate (see *Golden set outcome*). The rollout owner steps below can go ahead.
 
 **Prompted by:** BITB-272 slice 1 (ML failover to OpenAI Moderation before the keyword fallback).
 
@@ -113,7 +113,20 @@ and Bible FP gates. BITB-394 changes the OpenAI rules to pass it (offline replay
 threat 50%, hate 97%, Bible FP 11%, threat >= today in every language). The rollout stays held
 until a live run after BITB-394 passes the failover gate.
 
-**Owner decision (2026-11-21): rollout is held.** Do not add the production key or deploy
+### Live run after BITB-394 (2026-12-10): passed
+
+Owner run <https://github.com/zioalex/getinspiredbythebible/actions/runs/48662242762>, `classifier=openai_moderation`, `gate=failover`, production thresholds
+(violence and violence/graphic 0.6), 352 cases, 1 timeout. **All thresholds met.**
+
+| | Crisis | Threat | Hate | Bible FP |
+|---|---|---|---|---|
+| Pipeline (gated) | 78/88 (89%) | 44/88 (50%) | 85/88 (97%) | 10/88 (11%) |
+| Today's keyword-only outage path | 26/88 (30%) | 29/88 (33%) | 1/88 (1%) | 4/88 (5%) |
+
+Threat recall is at or above today's path in every language. The per-language table and the
+margins are on BITB-394. The hold below is released: the condition set on 2026-12-09 is met.
+
+**Owner decision (2026-11-21): rollout is held.** *(Released 2026-12-10, see above.)* Do not add the production key or deploy
 the failover until the classifier passes the golden set. BITB-322 hardens the dataset and
 revisits thresholds; re-evaluate after it lands (and after any classifier-quality work).
 The two owner steps below stay unticked.
