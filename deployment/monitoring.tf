@@ -46,12 +46,16 @@
 #       Fires when p95 latency of verse/chapter DB reads exceeds 1000ms.
 #       (BITB-223) demoted PT15M — latency quality trend, not an emergency.
 #
+#   - azurerm_monitor_scheduled_query_rules_alert_v2.llama_guard_primary_failure_rate (BITB-321)
+#       Sev3, PT1H. Primary Llama Guard model failure share > var.llama_guard_primary_failure_alert_threshold
+#       (default 50%, min 10 attempts) — catches a silently dead primary hidden by the secondary.
+#
 #   (BITB-223) REMOVED rules (destruction on next apply is intended):
 #   - backend_unhandled_exceptions — 4th pager for the same event as backend_asgi_exceptions
 #     + backend_errors + backend_5xx_rate; redundant.
-#   - llama_guard_primary_failure_rate — redundant with the content_safety_fallback_burn_* rules
-#     (BITB-290, successors of content_safety_fallback_rate) +
-#     the GH content-safety probe (asserts both directions end-to-end every 5 min).
+#   - llama_guard_primary_failure_rate — removed here, then RE-ADDED by BITB-321 (the
+#     "redundant" claim was wrong: the secondary model masks a dead primary from the
+#     burn-rate rules and the probe). See the active list below.
 #   - backend_error_rate_other — "other" 4xx are client faults; actionable server-side
 #     errors are covered by backend_errors.
 #   - scripture_fetch_errors — redundant with scripture_pipeline_errors (same pipeline,
@@ -1510,15 +1514,53 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallba
 # burn-rate rules above alert on the fallback share of checked messages instead.
 # Destruction on next apply is intended.
 
-# Llama-Guard primary-model failure-rate alert: REMOVED in BITB-223.
-# Was: sustained >=90% primary-model failure rate (min 5 calls/bin, 2 of 3
-# evaluations) at Sev3 — the state where the primary ML classifier is stuck
-# failing but the secondary recovers every request end-to-end. Redundant with
-# the content_safety_fallback_burn_* rules (BITB-290; the aggregate fallback-share
-# signal, successors of content_safety_fallback_rate) and with the GitHub content-safety
-# probe, which asserts BOTH classification directions end-to-end every 5
-# minutes. No 3am action existed for this state on its own. Destruction on
-# next apply is intended.
+# Llama-Guard primary-model failure-rate alert: re-added in BITB-321.
+# BITB-223 removed it as "redundant" with the content_safety_fallback_burn_* rules and
+# the GitHub content-safety probe. That reasoning was wrong: the secondary model
+# recovers every request, so the keyword-fallback share stays at zero and the
+# end-to-end probe passes while the primary fails on every call. BITB-321 found the
+# primary dead for weeks (>= 2026-11-09) with no alert, costing ~+0.8s per chat turn
+# and running moderation on the less-validated secondary model.
+# PT1H cadence/window is the cheapest option (BITB-372); do not shorten it.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "llama_guard_primary_failure_rate" {
+  count                = local.alerts_enabled ? 1 : 0
+  name                 = "${local.name_prefix}-llama-guard-primary-failure-rate"
+  resource_group_name  = azurerm_resource_group.main.name
+  location             = azurerm_resource_group.main.location
+  evaluation_frequency = "PT1H"
+  window_duration      = "PT1H"
+  scopes               = [azurerm_application_insights.main[0].id]
+  severity             = 3
+  description          = "The primary Llama Guard model failed on more than ${var.llama_guard_primary_failure_alert_threshold * 100}% of calls over the last hour (min 10 attempts, llama_guard.primary_result_total outcome=failed). The secondary model is masking it: requests still succeed, so the keyword-fallback burn alerts and the content-safety probe stay green, but every chat turn pays ~+0.8s and moderation runs on the less-validated secondary (BITB-321). See docs/HOW-TO-ENABLE-CONTENT-SAFETY.md and run `make az-chat-stream-errors DAYS=1`."
+
+  criteria {
+    query                   = <<-KQL
+      customMetrics
+      | where timestamp > ago(1h)
+      | where name == "llama_guard.primary_result_total"
+      | summarize failed = sumif(valueSum, tostring(customDimensions["outcome"]) == "failed"),
+                  total = sum(valueSum)
+      | where total >= 10
+      | extend share = todouble(failed) / todouble(total)
+      | where share > ${var.llama_guard_primary_failure_alert_threshold}
+      | project failed, total, share
+    KQL
+    time_aggregation_method = "Count"
+    threshold               = 0
+    operator                = "GreaterThan"
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.ops_email[0].id]
+  }
+
+  tags = local.tags
+}
 
 # -----------------------------------------------------------------------------
 # Container App resource-saturation alerts (2026-07-21 audit finding)

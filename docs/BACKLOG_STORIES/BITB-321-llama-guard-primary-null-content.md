@@ -42,8 +42,9 @@ key) and compare `usage`, `finish_reason` and `provider`.
 - [ ] Owner step: root cause shown with a captured OpenRouter response (no message text in the repo).
 - [ ] Fix (request parameters, provider pinning or a model swap) with a regression test on the
       response shape the route actually returns.
-- [ ] A metric or alert fires when the primary failure rate is above X% for an hour, so a
-      silently dead primary is caught.
+- [x] A metric or alert fires when the primary failure rate is above X% for an hour, so a
+      silently dead primary is caught. (PR pending; Owner step: `terraform apply` creates the rule)
+- [ ] Owner step: run `terraform apply` in deployment/ so the alert rule exists.
 - [ ] Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
       near zero and `content_safety` stage time back to its pre-failure level.
 
@@ -54,3 +55,13 @@ Shipped diagnostics + tolerant parsing: malformed-response logs now carry `finis
 list-of-parts `content` is joined instead of rejected. Root cause still needs a live capture
 (no OpenRouter key in the automation sandbox) — read the new log fields after deploy.
 The failure-rate alert and the fix itself remain open acceptance criteria.
+
+## Progress (2026-12-10)
+
+Added `llama_guard_primary_failure_rate` (deployment/monitoring.tf): Sev3, PT1H window and
+cadence, fires when the failed share of `llama_guard.primary_result_total` exceeds
+`llama_guard_primary_failure_alert_threshold` (default 0.5) with at least 10 attempts. This
+reverses BITB-223's "redundant" removal: the secondary recovers every request, so neither the
+fallback burn rules nor the probe could see a dead primary. Contract pinned by
+`api/tests/test_monitoring_llama_guard_primary_alert.py`. The root-cause fix still needs the
+owner's live capture, so the story stays in progress.

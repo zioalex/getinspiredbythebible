@@ -121,6 +121,12 @@ in clear text by this service. Confirm this meets your data-retention bar before
   minimum of 3 fallbacks to ignore low-traffic noise. They replace the old any-fallback
   `content_safety_fallback_rate` alert. Change the target with the Terraform variable
   `content_safety_fallback_slo_target` (default `0.005`) and apply.
+- Alert `llama_guard_primary_failure_rate` (Sev3, hourly, BITB-321): fires when more than
+  50 % of primary Llama Guard calls failed in the last hour (min 10 attempts; metric
+  `llama_guard.primary_result_total`, `outcome=failed`). The secondary model hides this state
+  from the burn-rate alerts and the probe. When it fires, run `make az-chat-stream-errors DAYS=1`
+  and read the `finish_reason` / `upstream_provider` fields of the malformed-response logs
+  (never message text). Tune with `llama_guard_primary_failure_alert_threshold` (default `0.5`).
 - The performance workbook has a *Content Safety* section: share tile, fallbacks by
   stage/reason/failure class/failover, share per hour, and failover outcomes.
 - `llama_guard.fallback_total` keeps counting every Llama Guard failure, now with `failure_class`.
