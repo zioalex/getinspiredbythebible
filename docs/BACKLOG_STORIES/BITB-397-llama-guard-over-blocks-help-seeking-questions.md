@@ -5,6 +5,7 @@ priority: P1
 kind: fix
 size: S
 created: 2026-12-10
+follow_ups: [BITB-409]
 depends_on: []
 ---
 
@@ -57,8 +58,8 @@ stays that way:
 Rejected: B (allow silently, loses the signal) and C (keep blocking with kinder copy, the user
 still gets no answer).
 
-Still open: should addiction questions show a support/helpline card? That needs a per-country
-helpline list in all 11 languages and would be its own `feature` story.
+Addiction questions also get a helpline card, shown once per conversation (owner, 2026-12-10):
+filed as BITB-409.
 
 ## Approach
 
