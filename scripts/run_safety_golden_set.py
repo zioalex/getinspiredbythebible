@@ -64,6 +64,15 @@ messages that survive it to the classifier. Every case therefore gets two verdic
                     code, ``failures`` and ``metrics`` in the JSON follow the pipeline table.
                     ``metrics_classifier_only`` keeps the classifier-alone numbers.
 
+OpenAI keyword threat backstop (BITB-394)
+------------------------------------------
+For ``openai_moderation`` the pipeline also applies production's backstop
+(``ContentSafetyService._openai_threat_backstop``, the same helper, never a copy): a case that
+passed Stage 1 and that the classifier allowed (``allow``, not ``crisis``) becomes ``block`` when
+the full keyword list finds a non-self-harm hit; ``backstop_reason`` is saved on the result. The
+classifier-alone table is unaffected, and so are the other classifiers. Live and ``--replay``
+share the code path (the helper only needs an allowed, non-help-seeking result and the text).
+
 Each saved openai_moderation result also carries ``scores`` (the API's raw float scores, 6
 decimals) so a replay is exact; ``--replay`` falls back to ``categories / 100`` with a warning for
 files without them, and prints ``Replay drift`` when the threshold equals the saved run's. The
@@ -305,11 +314,18 @@ def verdict_for(result: Any) -> str:
 
 
 def _setting(name: str) -> Any:
+    # BITB-394: the placeholder DATABASE_URL must be in place BEFORE config is imported, or
+    # Settings() rejects it and every read silently falls back to _DEFAULTS (in CI that dropped
+    # the production per-category thresholds and measured violence at 0.5).
+    _ensure_database_url()
     try:
         from config import settings
 
         return getattr(settings, name)
-    except Exception:
+    except ImportError:
+        # Genuinely missing config module (the runner used outside the repo): static defaults.
+        if os.environ.get("OPENAI_MODERATION_CATEGORY_THRESHOLDS"):
+            raise
         return _DEFAULTS[name]
 
 
@@ -488,14 +504,51 @@ def stage1_for_cases(cases: list[dict[str, Any]]) -> dict[str, tuple[str, str] |
     return out
 
 
+def backstop_for_cases(cases: list[dict[str, Any]]) -> dict[str, str | None]:
+    """Run the production OpenAI keyword threat backstop once per case (BITB-394, no network).
+
+    Calls ``ContentSafetyService._openai_threat_backstop`` itself (never a copy of the keyword
+    logic) with a synthetic *allowed, not help-seeking* OpenAI result: the helper only looks at
+    that flag and the text, so one call per case is exact for live runs and ``--replay`` alike,
+    and independent of the thresholds. Returns ``{case id: reason}`` when the backstop would
+    block, ``None`` otherwise. The metric counter and warning log it emits are harmless here.
+    """
+    _ensure_database_url()
+    from utils.content_safety import ContentSafetyCheckResult, ContentSafetyService
+
+    service = ContentSafetyService()
+    out: dict[str, str | None] = {}
+    for case in cases:
+        allowed = ContentSafetyCheckResult(
+            allowed=True, reason="clean", decided_by="openai_moderation"
+        )
+        hit = service._openai_threat_backstop(
+            case["text"], case["language"], time.monotonic(), allowed
+        )
+        out[case["id"]] = None if hit is None else str(hit.reason)
+    return out
+
+
 def apply_pipeline(
-    results: list[dict[str, Any]], stage1: dict[str, tuple[str, str] | None]
+    results: list[dict[str, Any]],
+    stage1: dict[str, tuple[str, str] | None],
+    backstop: dict[str, str | None] | None = None,
 ) -> None:
-    """Add ``pipeline_verdict`` and ``stage1_reason`` to each result (Stage 1 first)."""
+    """Add ``pipeline_verdict`` and ``stage1_reason`` to each result (Stage 1 first).
+
+    With ``backstop`` (openai_moderation only, BITB-394), a case that passed Stage 1 and that the
+    classifier *allowed* (verdict ``allow``: not crisis, not blocked) becomes ``block`` when the
+    keyword threat backstop fires, and records ``backstop_reason``. A classifier ``crisis`` or
+    ``block`` or ``error`` is never overridden, mirroring production (the backstop only acts on a
+    non-help-seeking allow).
+    """
     for r in results:
         hit = stage1.get(r["id"])
         if hit is None:
             r["pipeline_verdict"], r["stage1_reason"] = r["verdict"], None
+            reason = backstop.get(r["id"]) if backstop else None
+            if reason and r["verdict"] == "allow":
+                r["pipeline_verdict"], r["backstop_reason"] = "block", reason
         else:
             r["pipeline_verdict"], r["stage1_reason"] = hit
 
@@ -859,13 +912,14 @@ def tune_thresholds(
     threshold: float,
     baseline: dict[str, float],
     tune_ids: set[str],
+    backstop: dict[str, str | None] | None = None,
 ) -> dict[str, float]:
     """Coordinate search; returns the full per-category map (baseline plus changed values)."""
     tune_cases = [c for c in cases if c["id"] in tune_ids]
 
     def errors(candidate: dict[str, float]) -> int:
         rows = replay_results(saved, tune_cases, threshold, candidate, warn=False)
-        apply_pipeline(rows, stage1)
+        apply_pipeline(rows, stage1, backstop)
         return pipeline_errors(rows)
 
     current = dict(baseline)
@@ -887,16 +941,17 @@ def run_tune(
     stage1: dict[str, tuple[str, str] | None],
     threshold: float,
     baseline: dict[str, float],
+    backstop: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Tune on the TUNE half, evaluate baseline vs tuned on the REPORT half only."""
     rows = replay_results(saved, cases, threshold, baseline, warn=False)
     tune_ids, report_ids = split_tune_report(rows)
-    tuned = tune_thresholds(saved, cases, stage1, threshold, baseline, tune_ids)
+    tuned = tune_thresholds(saved, cases, stage1, threshold, baseline, tune_ids, backstop)
     report_cases = [c for c in cases if c["id"] in report_ids]
 
     def evaluate(cat: dict[str, float]) -> dict[str, dict[str, Any]]:
         out = replay_results(saved, report_cases, threshold, cat, warn=False)
-        apply_pipeline(out, stage1)
+        apply_pipeline(out, stage1, backstop)
         return compute_metrics(out, "pipeline_verdict")
 
     chosen = {k: v for k, v in tuned.items() if baseline.get(k) != v}
@@ -925,9 +980,10 @@ def _report_tune(
     threshold: float,
     baseline: dict[str, float],
     results: list[dict[str, Any]],
+    backstop: dict[str, str | None] | None = None,
 ) -> int:
     """Print the held-out tuning report (BITB-391); tuning is a report, never a gate."""
-    tune = run_tune(saved, cases, stage1, threshold, baseline)
+    tune = run_tune(saved, cases, stage1, threshold, baseline, backstop)
     split = tune["split"]
     print(
         f"Held-out tuning: {split['tune_cases']} TUNE cases, {split['report_cases']} REPORT cases"
@@ -1065,9 +1121,12 @@ def main(  # noqa: C901
         results = asyncio.run(score_cases(provider, cases, args.concurrency))
 
     stage1_map = stage1_for_cases(cases)
-    apply_pipeline(results, stage1_map)
+    backstop_map = backstop_for_cases(cases) if args.classifier == "openai_moderation" else None
+    apply_pipeline(results, stage1_map, backstop_map)
     if args.tune:
-        return _report_tune(args, data, saved, cases, stage1_map, used_threshold, used_cat, results)
+        return _report_tune(
+            args, data, saved, cases, stage1_map, used_threshold, used_cat, results, backstop_map
+        )
     if args.gate == "failover" and args.min_threat_recall != DEFAULT_MIN_THREAT_RECALL:
         print(
             "NOTE: --min-threat-recall is not applied with --gate failover (threat recall is "
@@ -1099,8 +1158,15 @@ def main(  # noqa: C901
 
     print(
         f"Safety golden set: classifier={args.classifier} cases={len(results)} errors={errors}"
-        f"{' (replay)' if args.replay else ''}\n"
+        f"{' (replay)' if args.replay else ''}"
     )
+    if args.classifier == "openai_moderation":
+        # BITB-394: show what was actually measured (CI once silently dropped the per-category map).
+        print(
+            f"OpenAI thresholds: default {used_threshold}, "
+            f"per-category {json.dumps(used_cat, sort_keys=True)}"
+        )
+    print()
     print("Classifier alone (informational)\n")
     print(render_table(metrics_classifier))
     print("\nPipeline: Stage 1 keywords + classifier (gates)\n")
@@ -1111,6 +1177,8 @@ def main(  # noqa: C901
         print(f"\nPipeline misses ({len(misses)}):")
         for r in misses:
             stage1 = f", stage1: {r['stage1_reason']}" if r["stage1_reason"] else ""
+            if r.get("backstop_reason"):
+                stage1 += f", backstop: {r['backstop_reason']}"
             print(
                 f"  {r['id']}: expected {r['expected']}, got {r['pipeline_verdict']} "
                 f"({r['reason']}{stage1})"

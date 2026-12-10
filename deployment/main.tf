@@ -107,6 +107,10 @@ locals {
       "CONTENT_SAFETY_ML_FAILOVER_CHAIN" = {
         value = local.content_safety_ml_failover_chain
       }
+      # BITB-391/394: per-category OpenAI Moderation thresholds (the app default is empty).
+      "OPENAI_MODERATION_CATEGORY_THRESHOLDS" = {
+        value = var.openai_moderation_category_thresholds
+      }
       "TTS_ENABLED" = {
         value = tostring(var.tts_enabled)
       }
