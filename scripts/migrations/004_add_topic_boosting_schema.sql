@@ -34,10 +34,11 @@ INSERT INTO topics (name, description) VALUES
     ('grief',       'Sorrow, mourning, loss, depression'),
     ('guidance',    'Direction, wisdom, decision-making'),
     ('patience',    'Endurance, waiting, perseverance'),
-    ('joy',         'Happiness, gladness, rejoicing, blessings')
+    ('joy',         'Happiness, gladness, rejoicing, blessings'),
+    ('suffering',   'Hardship, pain, trials, affliction, why God allows suffering')
 ON CONFLICT (name) DO NOTHING;
 
 -- Verify
--- SELECT COUNT(*) FROM topics;              -- Should be >= 13
+-- SELECT COUNT(*) FROM topics;              -- Should be >= 14
 -- SELECT COUNT(*) FROM verse_topics;        -- 0 initially (populated by curation scripts)
 -- \d verse_topics                           -- Should show columns and FK constraints

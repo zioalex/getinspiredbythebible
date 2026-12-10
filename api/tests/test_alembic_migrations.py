@@ -502,6 +502,46 @@ def test_r0010_is_data_only_and_documents_locks():
     assert "ROW EXCLUSIVE" in source and "no-op" in source
 
 
+def test_r0011_adds_suffering_topic_idempotently(throwaway_database_url):
+    """BITB-405: r0011 inserts the `suffering` topic row once and downgrade removes it."""
+    _run_alembic("upgrade", "r0010", database_url=throwaway_database_url)
+    parsed = urlparse(throwaway_database_url)
+
+    def _suffering_rows() -> int:
+        conn = psycopg2.connect(
+            host=parsed.hostname,
+            port=parsed.port or 5432,
+            user=parsed.username,
+            password=parsed.password,
+            dbname=parsed.path.lstrip("/"),
+        )
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM topics WHERE name = 'suffering'")
+                return cur.fetchone()[0]
+        finally:
+            conn.close()
+
+    assert _suffering_rows() == 0
+    _run_alembic("upgrade", "r0011", database_url=throwaway_database_url)
+    assert _suffering_rows() == 1
+    _run_alembic("downgrade", "r0010", database_url=throwaway_database_url)
+    assert _suffering_rows() == 0
+    _run_alembic("upgrade", "r0011", database_url=throwaway_database_url)
+    assert _suffering_rows() == 1
+
+
+def test_r0011_is_idempotent_data_only_and_documents_locks():
+    """BITB-405: r0011 has no DDL, is ON CONFLICT-guarded and documents its lock level."""
+    source = (_VERSIONS_DIR / "r0011_add_suffering_topic.py").read_text()
+    assert "lock_timeout" in source and "statement_timeout" in source
+    for ddl in ("op.create_", "op.drop_", "op.add_", "op.alter_"):
+        assert ddl not in source
+    assert "ON CONFLICT (name) DO NOTHING" in source
+    assert "ROW EXCLUSIVE" in source and "ON DELETE CASCADE" in source
+    assert 'down_revision: str | None = "r0010"' in source
+
+
 def test_translations_created_at_timestamptz_upgrade_and_downgrade(throwaway_database_url):
     """BITB-127: r0007 converts translations.created_at without shifting the instant."""
     _run_alembic("upgrade", "r0006", database_url=throwaway_database_url)

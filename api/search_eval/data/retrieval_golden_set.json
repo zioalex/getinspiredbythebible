@@ -1685,5 +1685,87 @@
     ],
     "topics": [],
     "notes": "Neutral control case (BITB-103). detect_topics() -> []."
+  },
+  {
+    "id": "en-suffering-001",
+    "query": "Help me find meaning in my suffering",
+    "language": "en",
+    "relevant_refs": [
+      "Romans 8:18",
+      "2 Corinthians 4:17",
+      "James 1:2-4"
+    ],
+    "irrelevant_refs": [],
+    "category": "suffering",
+    "tags": [
+      "suffering",
+      "meaning",
+      "hardship"
+    ],
+    "notes": "BITB-405: suffering topic coverage",
+    "topics": [
+      "suffering"
+    ]
+  },
+  {
+    "id": "en-suffering-002",
+    "query": "Why does God allow pain and hardship?",
+    "language": "en",
+    "relevant_refs": [
+      "Romans 8:28",
+      "2 Corinthians 12:9",
+      "1 Peter 5:10"
+    ],
+    "irrelevant_refs": [],
+    "category": "suffering",
+    "tags": [
+      "suffering",
+      "pain",
+      "theodicy"
+    ],
+    "notes": "BITB-405: suffering topic coverage",
+    "topics": [
+      "suffering"
+    ]
+  },
+  {
+    "id": "it-suffering-001",
+    "query": "Aiutami a trovare un senso nella mia sofferenza",
+    "language": "it",
+    "relevant_refs": [
+      "Romans 8:18",
+      "2 Corinthians 4:17",
+      "James 1:2-4"
+    ],
+    "irrelevant_refs": [],
+    "category": "suffering",
+    "tags": [
+      "sofferenza",
+      "senso"
+    ],
+    "notes": "BITB-405: suffering topic coverage",
+    "topics": [
+      "suffering"
+    ]
+  },
+  {
+    "id": "es-suffering-001",
+    "query": "Estoy pasando por una prueba muy dolorosa y sufrimiento",
+    "language": "es",
+    "relevant_refs": [
+      "Romans 8:18",
+      "James 1:2-4",
+      "1 Peter 5:10"
+    ],
+    "irrelevant_refs": [],
+    "category": "suffering",
+    "tags": [
+      "sufrimiento",
+      "prueba"
+    ],
+    "notes": "BITB-405: suffering topic coverage",
+    "topics": [
+      "suffering"
+    ]
   }
 ]
