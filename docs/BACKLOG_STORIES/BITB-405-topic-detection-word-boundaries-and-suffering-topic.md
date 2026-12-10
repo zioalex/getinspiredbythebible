@@ -1,6 +1,6 @@
 ---
 id: BITB-405
-status: todo
+status: in-progress
 priority: P2
 kind: fix
 size: S
@@ -22,16 +22,47 @@ depends_on: []
   boosting, which is off (`topic_boosting_enabled = False`) pending BITB-116, so **this must land
   before BITB-116 measures boosting**, or the measurement includes the bug.
 
-## Approach
+## Spec (owner decisions, 2026-12-10)
 
-1. Match keywords on word boundaries, reusing the boundary-plus-suffix matcher from
-   `api/chat/topic_tagging.py`, with the existing Arabic and CJK exceptions (no spaces between words).
-2. Add a `suffering` topic with keywords in all 11 languages and verse tags.
-3. Parametrized test over en, it, de, es, fr, pt, ar, ru, zh, hi, ko: no false tags from substrings,
-   and suffering questions tagged correctly.
+- **Match scope: the user's language only.** `detect_topics` uses the request language's keywords
+  with the existing whole-word + bounded-suffix matcher from `api/chat/topic_tagging.py`
+  (Arabic keeps its substring exception). Keywords of other languages are no longer checked.
+- **`suffering` topic in the same 7 languages as the other topics** (en, it, de, es, fr, pt, ar).
+  ru, zh, hi and ko stay without topic keywords (BITB-264).
 
-## Acceptance criteria
+### Functional requirements
 
-- [ ] "suffering" / "sofferenza" no longer tagged `trust` (regression test)
-- [ ] `suffering` topic detected in all 11 languages
-- [ ] `verse_topics` re-populated for the new topic (owner step if it needs the production DB)
+1. `detect_topics(message, language)` takes the request language. For a language with no topic
+   keywords (ru, zh, hi, ko, or unknown) it returns `[]`.
+2. Matching reuses `topic_tagging`'s per-language whole-word matcher, built once per language and
+   cached. The corpus-only `CORPUS_KEYWORD_DENYLIST` does **not** apply to queries.
+3. Every caller passes the language: `ChatService._detect_topics` (topic boosting),
+   `topics_for_record` (retrieval-miss rows), and the search eval (`api/search_eval/runner.py`,
+   `loader.py`, which have `case.language`).
+4. New topic `suffering` (hardship, pain, trials, affliction, "why does God allow…"), keywords in the
+   7 languages; inflections are covered by the matcher's suffix allowance.
+5. The `topics` table gets a `suffering` row: an Alembic revision (`api/alembic/versions/`, next
+   after `r0010`, `INSERT … ON CONFLICT (name) DO NOTHING`) plus the seed lists in
+   `scripts/init.sql` and `scripts/migrations/004_add_topic_boosting_schema.sql`, so
+   `scripts/populate_verse_topics.py` (which refuses to run with a missing row) keeps working.
+
+### Non-functional requirements
+
+- Query-side matching stays well under 10 ms (it runs on every chat turn when boosting is on).
+- `suffering` must stay under the 25% corpus-coverage guideline per translation
+  (`api/tests/test_topic_coverage_guard.py`).
+
+### Acceptance criteria
+
+- [ ] "Help me find meaning in my suffering" (en) and "sofferenza" (it) are no longer tagged `trust`; both are tagged `suffering`
+- [ ] A parametrized test over all 11 languages (en, it, de, es, fr, pt, ar, ru, zh, hi, ko): suffering questions tagged in the 7 keyword languages, `[]` in ru/zh/hi/ko, and no tag from a keyword that only appears inside another word
+- [ ] A keyword of another language no longer tags a message (e.g. French "but" in an English message)
+- [ ] All callers pass the language (tests for the chat service and `topics_for_record`)
+- [ ] Alembic revision adds the `suffering` row idempotently; migration test passes
+- [ ] Coverage guard passes with `suffering` included
+- [ ] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log)
+
+### Out of scope
+
+- Topic keywords for ru, zh, hi, ko (BITB-264).
+- Deciding whether to switch topic boosting on (BITB-116, which depends on this story).
