@@ -123,15 +123,21 @@ async def test_redacted_mode_hides_detail():
 # full detail on purpose, because they surface only through the
 # ``require_local_access``-guarded ``GET /health`` (BITB-348 pins that guard).
 #
-# Known gap, tracked as BITB-349: this is a text scan, so it does not catch
-# ``detail=f"...{e}"`` interpolation. ``api/routes/church.py`` has that shape today and
-# discloses an upstream HTTP status code only (BITB-351).
+# f-string interpolation of the caught exception into ``detail=`` is caught too
+# (BITB-351). Remaining gaps stay with BITB-349: an exception renamed through a local
+# variable, helper modules outside ``routes/``, and an AST-based response-vs-log
+# distinction.
 _API = Path(__file__).resolve().parent.parent
 _ROUTES = _API / "routes"
 _EXEMPT_MODULES = {"__init__.py", "health.py"}
 # ``str``/``repr`` of the caught exception under any of the usual binding names.
 _EXC_CALL = r"(?:str|repr)\((?:error|exc|err|e)\)"
 _DETAIL_LEAK = re.compile(rf"detail\s*=\s*{_EXC_CALL}")
+# ``detail=f"...{e}"`` / ``{e.response.status_code}`` / ``{type(exc).__name__}``; the ``\b``
+# keeps ``{event_name}`` from matching.
+_DETAIL_INTERPOLATION_LEAK = re.compile(
+    r"detail\s*=\s*f(?P<q>[\"'])[^\"'\n]*\{\s*(?:type\(\s*)?(?:error|exc|err|e)\b"
+)
 _ERROR_LEAK = re.compile(rf"\"error\"\s*:\s*{_EXC_CALL}|error\s*=\s*{_EXC_CALL}")
 
 
@@ -181,3 +187,32 @@ def test_readiness_probe_asks_for_redaction():
     assert "redact_errors=True" in source
     assert _DETAIL_LEAK.search(source) is None
     assert _ERROR_LEAK.search(source) is None
+
+
+@pytest.mark.parametrize("source", _public_source_files(), ids=lambda p: p.name)
+def test_public_sources_do_not_interpolate_exception_text(source):
+    """BITB-351: no ``detail=f"...{e...}"`` in any public source (church.py not exempt)."""
+    assert _DETAIL_INTERPOLATION_LEAK.search(source.read_text()) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'detail=f"Church finder service returned an error: {e.response.status_code}"',
+        'detail=f"{type(exc).__name__}: {exc}"',
+        'detail=f"boom {e}"',
+    ],
+)
+def test_interpolation_guard_fires_on_leaky_shapes(line):
+    assert _DETAIL_INTERPOLATION_LEAK.search(line) is not None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'detail="Church finder service is temporarily unavailable."',
+        'detail=f"Hello {event_name}"',
+    ],
+)
+def test_interpolation_guard_ignores_safe_shapes(line):
+    assert _DETAIL_INTERPOLATION_LEAK.search(line) is None

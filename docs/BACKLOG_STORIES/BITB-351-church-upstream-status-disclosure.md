@@ -1,6 +1,6 @@
 ---
 id: BITB-351
-status: todo
+status: in-review
 priority: P3
 kind: nfr
 milestone: R2
@@ -50,9 +50,9 @@ It matters for two reasons:
 
 ## Acceptance criteria
 
-- [ ] No public response under `api/routes/` interpolates an exception or upstream status into its detail
-- [ ] The upstream status code is still recoverable from logs
-- [ ] BITB-349's widened guard can be enabled without an exemption for `church.py`
+- [x] No public response under `api/routes/` interpolates an exception or upstream status into its detail
+- [x] The upstream status code is still recoverable from logs
+- [x] BITB-349's widened guard can be enabled without an exemption for `church.py`
 
 ## Related
 
