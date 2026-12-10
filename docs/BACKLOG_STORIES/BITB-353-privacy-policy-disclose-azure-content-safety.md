@@ -1,7 +1,8 @@
 ---
 id: BITB-353
-status: todo
+status: in-review
 priority: P1
+kind: nfr
 size: S
 created: 2026-11-20
 ---
@@ -19,9 +20,9 @@ owner sets `enable_azure_content_safety = true`.
 
 ## Acceptance criteria
 
-- [ ] Prose disclosure plus a third-party table row for Azure AI Content Safety in all 11 locales
-- [ ] `lastUpdated` bumped in each policy
-- [ ] Test in `frontend/src/test/legal-pages.test.tsx` (like the BITB-309 block) asserting all 11 locales mention it
+- [x] Prose disclosure plus a third-party table row for Azure AI Content Safety in all 11 locales
+- [x] `lastUpdated` bumped in each policy
+- [x] Test in `frontend/src/test/legal-pages.test.tsx` (like the BITB-309 block) asserting all 11 locales mention it
 
 ## Related
 

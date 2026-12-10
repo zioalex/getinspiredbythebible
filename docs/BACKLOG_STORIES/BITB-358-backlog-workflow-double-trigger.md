@@ -1,9 +1,11 @@
 ---
 id: BITB-358
-status: todo
+status: done
 priority: P2
+kind: chore
 size: S
 created: 2026-11-21
+prs: [1393]
 ---
 
 # BITB-358: Backlog Workflow Double-Trigger Cancels Its Own Twin and Blocks PR Merges
@@ -27,13 +29,25 @@ push triggers to `main`).
 
 ## Acceptance criteria
 
-- [ ] The `Backlog` workflow starts exactly one run per PR event: diagnose the double
+- [x] The `Backlog` workflow starts exactly one run per PR event: diagnose the double
       trigger (duplicate `on:` keys, a `workflow_run` + `pull_request` overlap, or
       missing event dedupe) and remove it; no self-cancelling twins
-- [ ] Push-triggered workflow double-runs on PR branches are deduped (push trigger
+- [x] Push-triggered workflow double-runs on PR branches are deduped (push trigger
       restricted to `main`, or an equivalent guard) for the affected workflows
 - [ ] A PR with backlog-story changes reports all three guards green and
       `mergeStateStatus` clean without any manual `gh run rerun`
+
+## Resolution
+
+Root cause: no duplicate `on:` keys or `workflow_run` overlap. `backlog.yml` re-runs on
+`labeled`/`unlabeled`/`edited` (the `backlog-stub-edit` exemption label needs that) and shared
+one per-PR `cancel-in-progress` group with the `opened` run; `pr-kind.yml` adds `kind/<kind>`
+seconds after a PR opens, so the two runs started together and one cancelled the other. Fix:
+label/edit events get a per-run concurrency group (`...-<run_id>`), code events keep one shared
+`code` group, so superseded pushes still cancel but label twins never do. Same fix in
+`release-gate.yml`. `pre-commit.yml` push trigger is now `main` only. Guarded by
+`scripts/test_workflow_concurrency.py`. Label events deliberately are not skipped with a job
+`if:`, which could let a red guard pass the merge gate.
 
 ## Related
 

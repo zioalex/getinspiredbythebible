@@ -101,8 +101,10 @@ server's own metrics were alerted**, the `/scripture/search` path had no latency
 - [ ] Add a metric-based alert on `backend.errors` (split by `category`) as the precise **primary**
       Sev2 signal; keep the log-based rule as a backstop (same defence-in-depth as
       `scripture_pipeline_errors`).
-- [ ] Wire the `db.connections.active` gauge to SQLAlchemy pool `checkout`/`checkin` events and add
+- [x] Wire the `db.connections.active` gauge to SQLAlchemy pool `checkout`/`checkin` events and add
       a pool-saturation alert (active ≥ 80% of the pool ceiling) as a leading indicator.
+      Shipped under BITB-143: observable gauge in `api/utils/metrics.py` / `api/scripture/database.py`
+      and the `db_pool_saturation` alert in `deployment/monitoring.tf`.
 
 ## Notes / Reuse
 

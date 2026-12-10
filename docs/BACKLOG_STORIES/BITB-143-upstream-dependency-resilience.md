@@ -109,9 +109,12 @@ never break the service, but it must always be visible.
 
 - [ ] **Fix telemetry export drops.** Raise the OTel → App Insights exporter timeout / tune batch
       settings so `scripture.pipeline.errors` / `chat.responses.verseless` alerts have no blind spots.
-- [ ] **Wire pool-saturation metrics.** Connect the `db.connections.active` gauge to SQLAlchemy
+- [x] **Wire pool-saturation metrics.** Connect the `db.connections.active` gauge to SQLAlchemy
       `checkout`/`checkin` events and alert at ≥80% of the pool ceiling as a leading indicator.
       *(Shared with BITB-056 Phase 2 — implement once, reference there.)*
+      Shipped: `db.connections.active` is now an observable gauge sampling `pool.checkedout()`
+      (`api/utils/metrics.py` `register_db_pool_gauge`, registered in `api/scripture/database.py`) plus
+      the Sev3 `db_pool_saturation` alert in `deployment/monitoring.tf`.
 
 ## Notes / Reuse
 
