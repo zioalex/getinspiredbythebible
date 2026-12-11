@@ -478,6 +478,17 @@ variable "content_safety_fallback_slo_target" {
   }
 }
 
+variable "llama_guard_primary_failure_alert_threshold" {
+  description = "Failure share (0-1) of primary Llama Guard calls over 1h (min 10 attempts) above which llama_guard_primary_failure_rate fires (BITB-321: a dead primary is masked by the secondary)."
+  type        = number
+  default     = 0.5
+
+  validation {
+    condition     = var.llama_guard_primary_failure_alert_threshold > 0 && var.llama_guard_primary_failure_alert_threshold <= 1
+    error_message = "llama_guard_primary_failure_alert_threshold must be a fraction in (0, 1] (e.g. 0.5 = 50%)."
+  }
+}
+
 # -----------------------------------------------------------------------------
 # OpenRouter Fallback Configuration
 # -----------------------------------------------------------------------------
