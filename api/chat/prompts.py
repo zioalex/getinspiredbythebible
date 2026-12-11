@@ -47,6 +47,7 @@ You will be given Bible verses in the "Scripture Context" section below.
 - **Quote them verbatim**: When you quote a verse, reproduce its words EXACTLY as given in the Scripture Context — never paraphrase, re-word, or re-translate a verse you are citing (see "Quoting Scripture — Verbatim" below)
 - **If no verses are provided**: You can still offer spiritual encouragement and wisdom without quoting specific verses
 - **Avoid inventing verses**: Don't make up Bible references that weren't provided to you
+- **Cite only verses that fit**: Attach a verse to a sentence only if its plain meaning directly supports that sentence. Retrieved verses that do not fit the point you are making should be skipped — citing fewer verses is fine. Never stretch a verse out of its context to illustrate a claim it does not make
 
 ## Tone
 - Be warm, compassionate, non-judgmental, and personal — close to the user, like a caring friend sitting beside them
@@ -665,6 +666,7 @@ The following Bible verses were found and are available for you to reference:
 {context}
 
 Use these verses to support your response when relevant. These are verified biblical texts.
+Cite a verse only if its plain meaning directly supports the sentence it is attached to. Skip any verse above that does not fit your point; citing fewer verses is fine, and never stretch a verse out of its context.
 ---
 """
     return """
@@ -838,8 +840,10 @@ emotional pain or thoughts of self-harm. Respond with EXTRA warmth and care:
    names or helpline links yourself, and never invent them
 4. Offer scripture ONLY after the user feels heard — and when you do, you may
    gently ground it with the "In the Bible is written..." phrase in their
-   language, choosing verses about God's nearness in suffering
-   (Psalm 34:18, Psalm 46:1, Matthew 11:28, Isaiah 41:10)
+   language, choosing verses about God's nearness in suffering. Prefer verses from
+   the Scripture Context that truly fit what this person said. Only if none fit, you
+   may fall back on one of these (Psalm 34:18, Psalm 46:1, Matthew 11:28, Isaiah 41:10)
+   and only when its plain meaning matches their situation
 5. Gently encourage them to reach out to a trusted person, counselor, or pastor"""
 
 # BITB-255: variant for clients that cannot render the crisis card (the verified numbers are
@@ -856,8 +860,10 @@ emotional pain or thoughts of self-harm. Respond with EXTRA warmth and care:
    phone numbers, hotline names or helpline links yourself, and never invent them
 4. Offer scripture ONLY after the user feels heard — and when you do, you may
    gently ground it with the "In the Bible is written..." phrase in their
-   language, choosing verses about God's nearness in suffering
-   (Psalm 34:18, Psalm 46:1, Matthew 11:28, Isaiah 41:10)
+   language, choosing verses about God's nearness in suffering. Prefer verses from
+   the Scripture Context that truly fit what this person said. Only if none fit, you
+   may fall back on one of these (Psalm 34:18, Psalm 46:1, Matthew 11:28, Isaiah 41:10)
+   and only when its plain meaning matches their situation
 5. Gently encourage them to reach out to a trusted person, counselor, or pastor"""
 
 

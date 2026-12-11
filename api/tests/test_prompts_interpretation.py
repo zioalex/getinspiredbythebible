@@ -33,7 +33,9 @@ _MAIN_OUTPUT_WITH_RESULTS = (
     'reference:\n\n## Relevant Bible Verses\n**Luke 1:79**: "To give light to them that sit in '
     'darkness."\n\n## Relevant Passages\n**Benedictus** (Luke 1:68-79)\n"Blessed be the Lord God '
     'of Israel."\n\nUse these verses to support your response when relevant. These are verified '
-    "biblical texts.\n---\n"
+    "biblical texts.\nCite a verse only if its plain meaning directly supports the sentence it "
+    "is attached to. Skip any verse above that does not fit your point; citing fewer verses is "
+    "fine, and never stretch a verse out of its context.\n---\n"
 )
 _MAIN_OUTPUT_EMPTY = (
     "\n## Scripture Context\nNo specific Bible verses were found for this query. You can still "
