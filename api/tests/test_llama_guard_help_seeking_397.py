@@ -8,6 +8,7 @@ parse -> map -> decide -> answer path is covered, in all 11 languages.
 import sys
 from contextlib import ExitStack
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -210,9 +211,11 @@ def _patched(service, safety_service):
     return stack
 
 
-async def _run(entry: str, service: ChatService, language: str, message: str):
+async def _run(entry: str, service: ChatService, language: str, message: str) -> Any:
     """Returns (events_or_response, llm_called, system_prompts)."""
     request = ChatRequest(message=message, language=language)
+    result: Any
+    mock: Any
     if entry == "chat":
         result = await service.chat(request, client_country="DE")
         mock = service.llm.chat

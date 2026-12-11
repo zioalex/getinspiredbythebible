@@ -183,7 +183,7 @@ class LlamaGuardProvider:
             )
         is_safe = first_line == "safe"
 
-        violated_categories = []
+        violated_categories: list[str] = []
         if not is_safe and len(lines) > 1:
             # Parse comma-separated category codes
             # Categories may be split across several lines (reasoning models); read them all so
