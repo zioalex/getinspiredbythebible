@@ -356,6 +356,14 @@ llama_guard_primary_result_counter = meter.create_counter(
     unit="1",
 )  # attributes: outcome (success|failed)
 
+# BITB-397: advisory-only input verdicts (S5/S6/S7/S8/S13) that are allowed instead of blocked,
+# so the analytics signal survives the decision to stop refusing help-seekers.
+llama_guard_advisory_allowed_counter = meter.create_counter(
+    name="llama_guard.advisory_allowed_total",
+    description="Count of Llama Guard advisory-category input verdicts allowed, by S-code",
+    unit="1",
+)  # attributes: category (S5|S6|S7|S8|S13)
+
 # Per-model-call latency, so the primary-vs-secondary latency split (and the
 # tail/p99 behavior of each) is queryable in Application Insights over time —
 # not just from an ad-hoc benchmark. A 2026-07 manual 100-sample benchmark

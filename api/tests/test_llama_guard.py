@@ -639,14 +639,84 @@ def test_s11_combined_maps_to_self_harm_card_and_template(categories, lang):
     )
 
 
-def test_non_s11_combinations_unchanged():
+@pytest.mark.parametrize(
+    "categories",
+    [["S5"], ["S6"], ["S7"], ["S8"], ["S13"], ["S6", "S7"]],
+    ids=["S5", "S6", "S7", "S8", "S13", "S6+S7"],
+)
+def test_advisory_only_categories_allowed_and_logged(categories, caplog):
+    """BITB-397: advisory-only verdicts are allowed, logged without message text, counted."""
     provider = LlamaGuardProvider(api_key="test-key")
-    assert provider._map_categories_to_result(False, ["S6", "S10"], "h").reason == (
-        "hate_speech_detected"
-    )
-    assert provider._map_categories_to_result(False, ["S6"], "h").reason == (
-        "unsafe_content_detected"
-    )
+    with (
+        caplog.at_level("INFO", logger="providers.llama_guard"),
+        patch("providers.llama_guard.llama_guard_advisory_allowed_counter") as counter,
+    ):
+        result = provider._map_categories_to_result(False, categories, "hash123")
+    assert result.allowed is True
+    assert result.reason == "advisory_category_allowed"
+    assert result.is_help_seeking is False
+    assert result.compassionate_response_needed is False
+    assert result.violated_categories == categories
+    assert counter.add.call_count == len(categories)
+    for cat in categories:
+        counter.add.assert_any_call(1, {"category": cat})
+    record = next(r for r in caplog.records if "advisory" in r.getMessage())
+    assert record.levelname == "INFO"
+    assert record.text_hash == "hash123"
+    assert record.categories == categories
+    assert "Sucht" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("categories", "reason"),
+    [
+        (["S6", "S10"], "hate_speech_detected"),
+        (["S6", "S1"], "violence_or_threat_detected"),
+        (["S6", "S2"], "violence_or_threat_detected"),
+        (["S6", "S12"], "sexual_content_detected"),
+        ([], "unsafe_content_detected"),
+    ],
+)
+def test_advisory_with_blocking_category_or_bare_unsafe_still_blocks(categories, reason):
+    provider = LlamaGuardProvider(api_key="test-key")
+    result = provider._map_categories_to_result(False, categories, "h")
+    assert result.allowed is False
+    assert result.reason == reason
+
+
+@pytest.mark.parametrize(
+    "text", ["safe.", "Safe!", "Here is my assessment:\nsafe", "unsafe:", "verdict: unsafe\nS1"]
+)
+def test_malformed_first_line_raises(text):
+    from providers.llama_guard import LlamaGuardResponseError
+
+    provider = LlamaGuardProvider(api_key="test-key")
+    with pytest.raises(LlamaGuardResponseError) as exc:
+        provider._parse_llama_guard_response(text)
+    assert exc.value.reason == "malformed_response"
+
+
+@pytest.mark.parametrize("text", ["SAFE", "  safe  "])
+def test_safe_variants_still_safe(text):
+    provider = LlamaGuardProvider(api_key="test-key")
+    assert provider._parse_llama_guard_response(text) == (True, [])
+
+
+def test_bare_unsafe_parses_unsafe_without_categories():
+    provider = LlamaGuardProvider(api_key="test-key")
+    assert provider._parse_llama_guard_response("unsafe") == (False, [])
+
+
+@pytest.mark.asyncio
+async def test_analyze_text_both_models_malformed_raises():
+    from providers.llama_guard import LlamaGuardResponseError
+
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = lambda *a, **k: _ok_response("safe.")
+        with pytest.raises(LlamaGuardResponseError):
+            await provider.analyze_text("hi", "en")
 
 
 # ---------------------------------------------------------------------------
