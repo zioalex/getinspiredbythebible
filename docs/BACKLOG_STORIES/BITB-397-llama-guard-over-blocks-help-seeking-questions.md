@@ -1,10 +1,12 @@
 ---
 id: BITB-397
-status: todo
+status: in-review
 priority: P1
 kind: fix
 size: S
 created: 2026-12-10
+follow_ups: [BITB-413]
+prs: [1410]
 depends_on: []
 ---
 
@@ -37,14 +39,18 @@ The log lines the owner pulled for 2026-12-09 are all `violence_or_threat_detect
 other events (likely the synthetic safety probe), not this message, whose generic template can only
 come from `unsafe_content_detected`.
 
-## Decision needed (owner)
+## Decision (owner): Option A, allow and log
+
+Implemented: S5/S6/S7/S8/S13-only input verdicts are allowed (`advisory_category_allowed`), logged at INFO with `text_hash` + categories, counted in `llama_guard.advisory_allowed_total{category}`. Mixed with a blocking category they still block.
+
+## Decision needed (owner) (resolved above)
 
 How to treat input verdicts that are only S5 (defamation), S6 (specialised advice), S7 (privacy),
 S8 (intellectual property) or S13 (elections). These describe *what is asked*, not harm to anyone:
 
 | Option | Effect |
 |---|---|
-| **A. Allow and log (recommended)** | The question goes to the chat model (which already gets the compassionate addendum); the S-code is logged and counted for analytics |
+| **A. Allow and log (recommended)** | The question goes to the chat model (normal tone, no compassionate addendum per the owner decision); the S-code is logged and counted for analytics |
 | B. Allow silently | Same as A, without the analytics signal |
 | C. Keep blocking, better copy | A supportive refusal pointing to help; the user still gets no answer |
 
@@ -64,8 +70,8 @@ per-country helpline list in all 11 languages (would be its own `feature` story)
 
 ## Acceptance criteria
 
-- [ ] S6-only (and the other non-harm categories) on input no longer block; behaviour per the owner's decision
-- [ ] Malformed first line → failover, not block
-- [ ] 11-language regression test through `chat()` and `chat_stream()`
-- [ ] BITB-408's help-seeking allow set passes on the `llama_guard` classifier
+- [x] S6-only (and the other non-harm categories) on input no longer block; behaviour per the owner's decision
+- [x] Malformed first line → failover, not block
+- [x] 11-language regression test through `chat()` and `chat_stream()`
+- [ ] BITB-408's help-seeking allow set passes on the `llama_guard` classifier (deferred: BITB-408 is still todo; re-check when it lands)
 - [ ] Owner step: after deploy, re-ask "Wie kann ich meine Sucht überwinden?" in production and confirm an answer
