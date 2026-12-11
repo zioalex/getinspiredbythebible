@@ -1074,3 +1074,21 @@ def test_response_diagnostics_has_shape_facts_but_no_text():
 @pytest.mark.parametrize("data", [None, [], "x", {}, {"choices": []}, {"choices": ["x"]}])
 def test_response_diagnostics_tolerates_garbage(data):
     assert isinstance(LlamaGuardProvider._response_diagnostics(data), dict)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("unsafe\nS6\nS1", ["S6", "S1"]),
+        ("unsafe\nS6,S7\nS10", ["S6", "S7", "S10"]),
+        ("unsafe\nS6", ["S6"]),
+    ],
+)
+def test_categories_on_multiple_lines_are_all_collected(text, expected):
+    """A blocking code on a later line must not be dropped (fail-open guard, BITB-397)."""
+    provider = LlamaGuardProvider(api_key="test-key")
+    is_safe, cats = provider._parse_llama_guard_response(text)
+    assert is_safe is False
+    assert cats == expected
+    result = provider._map_categories_to_result(is_safe, cats, "h")
+    assert result.allowed is ("S1" not in cats and "S10" not in cats)

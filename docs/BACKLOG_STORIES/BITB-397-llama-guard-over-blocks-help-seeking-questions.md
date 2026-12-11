@@ -5,6 +5,7 @@ priority: P1
 kind: fix
 size: S
 created: 2026-12-10
+follow_ups: [BITB-413]
 depends_on: []
 ---
 
@@ -48,7 +49,7 @@ S8 (intellectual property) or S13 (elections). These describe *what is asked*, n
 
 | Option | Effect |
 |---|---|
-| **A. Allow and log (recommended)** | The question goes to the chat model (which already gets the compassionate addendum); the S-code is logged and counted for analytics |
+| **A. Allow and log (recommended)** | The question goes to the chat model (normal tone, no compassionate addendum per the owner decision); the S-code is logged and counted for analytics |
 | B. Allow silently | Same as A, without the analytics signal |
 | C. Keep blocking, better copy | A supportive refusal pointing to help; the user still gets no answer |
 

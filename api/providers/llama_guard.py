@@ -186,8 +186,10 @@ class LlamaGuardProvider:
         violated_categories = []
         if not is_safe and len(lines) > 1:
             # Parse comma-separated category codes
-            categories_str = lines[1].strip()
-            violated_categories = [cat.strip() for cat in categories_str.split(",") if cat.strip()]
+            # Categories may be split across several lines (reasoning models); read them all so
+            # a trailing blocking code can never be dropped when advisory codes are allowed.
+            for line in lines[1:]:
+                violated_categories.extend(cat.strip() for cat in line.split(",") if cat.strip())
 
         return is_safe, violated_categories
 
