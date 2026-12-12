@@ -6,6 +6,7 @@ kind: fix
 size: M
 created: 2026-12-10
 depends_on: []
+prs: [1412]
 follow_ups: [BITB-414, BITB-415]
 ---
 
