@@ -766,6 +766,8 @@ class ChatViewModel @Inject constructor(
             var finalResolvedVerses: List<Verse> = emptyList()
             var didError = false
             var metadataMessageId = ""
+            var metadataModel: String? = null // BITB-398
+            val requestStartedAtMs = System.currentTimeMillis() // BITB-398
             // BITB-320: a stream that ends without `completion` is recovered via chat/finalize.
             // `receivedCompletion` also covers a terminal `done` chunk (legacy servers).
             var receivedCompletion = false
@@ -960,6 +962,10 @@ class ChatViewModel @Inject constructor(
                             crisisResources = crisisResources,
                             followUps = finalFollowUps,
                             isInterrupted = interrupted,
+                            model = metadataModel,
+                            responseTimeMs = (System.currentTimeMillis() - requestStartedAtMs)
+                                .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                            sessionId = sessionId,
                         )
                         // Use NonCancellable so that DB writes and the isLoading reset always
                         // complete even when the coroutine was cancelled by the Stop button.
@@ -1047,6 +1053,7 @@ class ChatViewModel @Inject constructor(
                     // Handle metadata events (sent before content chunks).
                     if (chunk.type == "metadata") {
                         metadataMessageId = chunk.messageId
+                        metadataModel = chunk.model.ifBlank { null }
                         // Verses are delivered in the metadata event via scripture_context.
                         if (chunk.verses.isNotEmpty()) finalVerses = chunk.verses
                         // Update the in-progress assistant message with the backend message_id.
@@ -1410,6 +1417,10 @@ class ChatViewModel @Inject constructor(
                     assistantResponse = assistantMsg.content,
                     comment = comment,
                     reason = if (feedbackRating == FeedbackRating.NEGATIVE) reason else null,
+                    versesCited = assistantMsg.versesCited.takeIf { it.isNotEmpty() },
+                    modelUsed = assistantMsg.model,
+                    responseTimeMs = assistantMsg.responseTimeMs,
+                    sessionId = assistantMsg.sessionId,
                 )
                 _uiState.update { state ->
                     state.copy(

@@ -117,6 +117,9 @@ interface ChatMessage {
   // BITB-320: the reply was cut off (stream ended early and the server could
   // not confirm it complete). Live-only; shows a note + Continue button.
   interrupted?: boolean;
+  // BITB-398: ms from sending the request to the end of the stream; sent with
+  // feedback so a bad answer can be traced. Live-only (not persisted).
+  responseTimeMs?: number;
 }
 
 export default function ChatIsland({
@@ -556,6 +559,7 @@ export default function ChatIsland({
     setBackendReady(true); // Streaming doesn't have cold start issues with min_replicas=1
 
     const controller = new AbortController();
+    const requestStartedAt = Date.now(); // BITB-398
     abortControllerRef.current = controller;
 
     // Hoisted out of the try so the catch block can replace the placeholder
@@ -869,6 +873,9 @@ export default function ChatIsland({
       // BITB-340: unmounted mid-stream — nothing left to update.
       if (!isMountedRef.current) return;
 
+      // BITB-398: record how long the answer took, for feedback metadata.
+      updateAssistant({ responseTimeMs: Date.now() - requestStartedAt });
+
       // Resilience guard: the stream completed without error but no content
       // arrived (empty LLM output, or chunks lost upstream). Don't leave the
       // user staring at a blank assistant bubble — replace it with a clear,
@@ -1153,6 +1160,8 @@ export default function ChatIsland({
         assistant_response: message.content,
         verses_cited: message.versesCited,
         model_used: message.model,
+        response_time_ms: message.responseTimeMs,
+        session_id: sessionId,
         reason,
       };
 
