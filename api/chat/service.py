@@ -606,11 +606,15 @@ Keep it under 120 words."""
         detected_language: str,
         model_override: str | None = None,
         trace: RetrievalTrace | None = None,
-    ) -> list[list[float]] | None:
+    ) -> tuple[list[list[float]] | None, str | None]:
         """Expand the query and embed the expansion for multi-embedding search.
 
-        Returns the extra embeddings to feed into semantic search, or ``None`` when
-        expansion produced nothing new. Timed as the ``query_expansion`` stage.
+        Returns ``(extra_embeddings, expanded_text)``: the extra embeddings to feed
+        into semantic search and the expansion text whose content words also join the
+        hybrid keyword query (BITB-403). ``(None, None)`` when expansion produced
+        nothing new; ``(None, expanded_text)`` when only the embedding step failed
+        (the keyword query can still use the text). Timed as the ``query_expansion``
+        stage.
 
         Fails open to ``None`` (search proceeds on the original-query embedding
         alone) when the embedding provider's circuit breaker is open — same
@@ -619,7 +623,7 @@ Keep it under 120 words."""
         """
         expanded_query = await self._expand_query(message, detected_language, model_override)
         if expanded_query == message:
-            return None
+            return None, None
         if trace is not None:
             # Transient, in-memory only: sanitized to keywords by the miss hook, never stored.
             trace.expansion_text = expanded_query
@@ -629,13 +633,13 @@ Keep it under 120 words."""
             logger.warning(
                 "Embedding circuit breaker open, skipping query expansion embedding: %s", e
             )
-            return None
+            return None, expanded_query
         extra_embeddings = [expansion_embed_response.embedding]
         logger.info(
             "Query expansion embeddings generated",
             extra={"num_extra_embeddings": len(extra_embeddings)},
         )
-        return extra_embeddings
+        return extra_embeddings, expanded_query
 
     @timed_stage("embedding")
     async def _embed_query(self, text: str) -> list[float]:
@@ -1589,8 +1593,9 @@ Keep it under 120 words."""
         # path. The precomputed embedding is passed into the search call below so the
         # search service does not embed the same query a second time.
         extra_embeddings: list[list[float]] | None = None
+        expansion_text: str | None = None
         if settings.query_expansion_enabled:
-            query_embedding, extra_embeddings = await asyncio.gather(
+            query_embedding, (extra_embeddings, expansion_text) = await asyncio.gather(
                 self._embed_query(request.message),
                 self._build_expansion_embeddings(
                     request.message, detected_language, model_override, trace
@@ -1632,6 +1637,8 @@ Keep it under 120 words."""
                     topic_boost_factor=settings.topic_boost_factor,
                     extra_embeddings=extra_embeddings,
                     query_embedding=query_embedding,
+                    language=detected_language,
+                    keyword_terms=expansion_text,
                 )
             else:
                 scripture_context = await self.search_service.search_hybrid(
@@ -1644,6 +1651,8 @@ Keep it under 120 words."""
                     keyword_weight=settings.hybrid_search_keyword_weight,
                     extra_embeddings=extra_embeddings,
                     query_embedding=query_embedding,
+                    language=detected_language,
+                    keyword_terms=expansion_text,
                 )
         else:
             if settings.topic_boosting_enabled and boost_topics:

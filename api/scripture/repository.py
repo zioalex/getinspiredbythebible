@@ -22,6 +22,7 @@ from utils.metrics import (
 )
 from utils.telemetry import tracer
 
+from .keyword_query import KeywordQuery
 from .models import Book, Passage, Topic, Verse
 
 logger = get_logger("scripture.repository")
@@ -30,6 +31,62 @@ logger = get_logger("scripture.repository")
 def _vector_literal(embedding: list[float]) -> str:
     """Format an embedding as a pgvector literal string (e.g. ``[0.1,0.2,...]``)."""
     return f"[{','.join(str(x) for x in embedding)}]"
+
+
+class _KeywordSql:
+    """SQL fragments for the keyword half of a hybrid builder (BITB-403)."""
+
+    def __init__(self, cte: str, join: str, score: str) -> None:
+        self.cte = cte  # "kwq AS (...),\n" or "" -- spliced after the candidate CTEs
+        self.join = join  # extra joins following ``FROM dedup d``
+        self.score = score  # expression producing ``keyword_score_raw``
+
+
+# Builds one OR tsquery from the lexemes the ``simple`` parser itself produces, so
+# they match the stored ``verse_tsv`` vectors. Each lexeme is single-quoted with
+# backslash and quote doubled (tsquery quoting rules), so no user text can act as
+# tsquery syntax; the whole message reaches SQL only as the :kw_text bind parameter.
+# No lexemes -> string_agg is NULL -> to_tsquery(NULL) is NULL -> ts_rank is NULL.
+_KWQ_CTE = r"""kwq AS (
+                SELECT to_tsquery('simple', string_agg(
+                    '''' || replace(replace(l, '\', '\\'), '''', '''''') || ''''
+                    || CASE WHEN char_length(l) >= :kw_prefix_min THEN ':*' ELSE '' END,
+                    ' | ')) AS q
+                FROM unnest(tsvector_to_array(to_tsvector('simple', :kw_text))) AS l
+            ),
+            """
+
+
+def _keyword_sql(
+    keyword_query: KeywordQuery | None,
+    params: dict,
+    *,
+    text_expr: str,
+    tsv_expr: str,
+    text_join: str,
+) -> _KeywordSql:
+    """Return the keyword-ranking SQL pieces and bind their parameters.
+
+    ``keyword_query is None`` keeps the legacy ``plainto_tsquery`` over the raw
+    ``:query_text`` (ANDs every word; used when the BITB-403 flag is off or only
+    stop-words remained). Otherwise the content terms are bound as parameters, never
+    interpolated: ``tsquery`` mode ORs them (see ``_KWQ_CTE``); ``substring`` mode
+    counts how many terms occur in the candidate text (Chinese, Arabic).
+    """
+    if keyword_query is None:
+        return _KeywordSql("", "", f"ts_rank({tsv_expr}, plainto_tsquery('simple', :query_text))")
+    params.pop("query_text", None)
+    if keyword_query.mode == "substring":
+        params["kw_terms"] = list(keyword_query.terms)
+        return _KeywordSql(
+            "",
+            text_join,
+            "CAST((SELECT COUNT(*) FROM unnest(CAST(:kw_terms AS text[])) AS kt(term) "
+            f"WHERE strpos(lower({text_expr}), kt.term) > 0) AS double precision)",
+        )
+    params["kw_text"] = keyword_query.text
+    params["kw_prefix_min"] = keyword_query.prefix_min_len
+    return _KeywordSql(_KWQ_CTE, "CROSS JOIN kwq", f"COALESCE(ts_rank({tsv_expr}, kwq.q), 0)")
 
 
 def _candidate_pool_cte(
@@ -355,6 +412,7 @@ class ScriptureRepository:
         translation: str | None = None,
         extra_embeddings: list[list[float]] | None = None,
         candidate_pool: int | None = None,
+        keyword_query: KeywordQuery | None = None,
     ) -> list[tuple["Verse", float]]:
         """
         Hybrid search combining semantic similarity and keyword matching.
@@ -411,17 +469,22 @@ class ScriptureRepository:
         # Index-friendly + multi-embedding: each embedding pulls an HNSW candidate pool,
         # then threshold + keyword + hybrid-rank run only on the small deduped pool.
         # Parameterized query: only :named binds + internal translation_filter constant.
+        kw = _keyword_sql(
+            keyword_query,
+            params,
+            text_expr="v.text",
+            tsv_expr="COALESCE(vt.text_tsv, CAST('' AS tsvector))",
+            text_join="JOIN verses v ON v.id = d.id",
+        )
         sql = f"""
             WITH {candidate_cte},
-            ranked AS (
+            {kw.cte}ranked AS (
                 SELECT
                     d.id,
                     (1 - d.dist) AS semantic_score,
-                    ts_rank(
-                        COALESCE(vt.text_tsv, CAST('' AS tsvector)),
-                        plainto_tsquery('simple', :query_text)
-                    ) AS keyword_score_raw
+                    {kw.score} AS keyword_score_raw
                 FROM dedup d
+                {kw.join}
                 LEFT JOIN verse_tsv vt ON vt.verse_id = d.id
                 WHERE (1 - d.dist) >= :threshold
             ),
@@ -597,6 +660,7 @@ class ScriptureRepository:
         translation: str | None = None,
         extra_embeddings: list[list[float]] | None = None,
         candidate_pool: int | None = None,
+        keyword_query: KeywordQuery | None = None,
     ) -> list[tuple["Verse", float]]:
         """
         Hybrid search with topic-based score boosting.
@@ -641,17 +705,22 @@ class ScriptureRepository:
         )
 
         # Parameterized query: only :named binds + internal translation_filter constant (no user SQL).
+        kw = _keyword_sql(
+            keyword_query,
+            params,
+            text_expr="v.text",
+            tsv_expr="COALESCE(vt.text_tsv, CAST('' AS tsvector))",
+            text_join="JOIN verses v ON v.id = d.id",
+        )
         sql = f"""
             WITH {candidate_cte},
-            ranked AS (
+            {kw.cte}ranked AS (
                 SELECT
                     d.id,
                     (1 - d.dist) AS semantic_score,
-                    ts_rank(
-                        COALESCE(vt.text_tsv, CAST('' AS tsvector)),
-                        plainto_tsquery('simple', :query_text)
-                    ) AS keyword_score_raw
+                    {kw.score} AS keyword_score_raw
                 FROM dedup d
+                {kw.join}
                 LEFT JOIN verse_tsv vt ON vt.verse_id = d.id
                 WHERE (1 - d.dist) >= :threshold
             ),
@@ -808,6 +877,7 @@ class ScriptureRepository:
         similarity_threshold: float = 0.35,
         limit: int = 3,
         candidate_pool: int | None = None,
+        keyword_query: KeywordQuery | None = None,
     ) -> list[tuple["Passage", float]]:
         """
         Hybrid search on passages combining semantic similarity and keyword matching.
@@ -843,18 +913,23 @@ class ScriptureRepository:
         )
 
         # Index-friendly: HNSW candidate pool, then threshold + keyword + hybrid-rank.
+        kw = _keyword_sql(
+            keyword_query,
+            params,
+            text_expr="p.text",
+            tsv_expr="to_tsvector('simple', p.text)",
+            text_join="",
+        )
         sql = f"""
             WITH {candidate_cte},
-            ranked AS (
+            {kw.cte}ranked AS (
                 SELECT
                     d.id,
                     (1 - d.dist) AS semantic_score,
-                    ts_rank(
-                        to_tsvector('simple', p.text),
-                        plainto_tsquery('simple', :query_text)
-                    ) AS keyword_score_raw
+                    {kw.score} AS keyword_score_raw
                 FROM dedup d
                 JOIN passages p ON p.id = d.id
+                {kw.join}
                 WHERE (1 - d.dist) >= :threshold
             ),
             normalized AS (
