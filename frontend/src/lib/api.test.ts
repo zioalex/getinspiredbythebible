@@ -1468,3 +1468,35 @@ describe("finalizeMessage (BITB-320)", () => {
     ).rejects.toThrow("Finalize error: 429");
   });
 });
+
+describe("submitFeedback metadata (BITB-398)", () => {
+  it("posts response_time_ms and session_id in the request body", async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 1,
+        message_id: "m",
+        rating: "negative",
+        created_at: "2026-12-12T00:00:00Z",
+      }),
+    });
+
+    await submitFeedback({
+      message_id: "m",
+      rating: "negative",
+      user_message: "q",
+      assistant_response: "a",
+      verses_cited: ["John 3:16"],
+      model_used: "test-model",
+      response_time_ms: 1234,
+      session_id: "sess-1",
+    });
+
+    const [, init] = (global.fetch as any).mock.calls.at(-1);
+    const body = JSON.parse(init.body);
+    expect(body.response_time_ms).toBe(1234);
+    expect(body.session_id).toBe("sess-1");
+    expect(body.model_used).toBe("test-model");
+    expect(body.verses_cited).toEqual(["John 3:16"]);
+  });
+});

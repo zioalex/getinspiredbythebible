@@ -1,10 +1,11 @@
 ---
 id: BITB-398
-status: todo
+status: in-review
 priority: P1
 kind: nfr
 size: M
 created: 2026-12-10
+follow_ups: [BITB-416]
 depends_on: []
 ---
 
@@ -37,11 +38,17 @@ back to the model, the retrieved verses or the safety decision that produced the
 
 ## Acceptance criteria
 
-- [ ] Android feedback carries `verses_cited`, `model_used`, `response_time_ms`, `session_id` (JVM test)
-- [ ] Web feedback carries `response_time_ms`, `session_id` (Vitest)
-- [ ] Per-turn trace joined to feedback by `message_id`, within BITB-329 retention (pytest)
-- [ ] Admin feedback view shows the joined fields
+- [x] Android feedback carries `verses_cited`, `model_used`, `response_time_ms`, `session_id` (JVM test)
+- [x] Web feedback carries `response_time_ms`, `session_id` (Vitest)
+- [ ] Per-turn trace joined to feedback by `message_id`, within BITB-329 retention (pytest) (moved to BITB-416)
+- [ ] Admin feedback view shows the joined fields (moved to BITB-416)
 
 ## Open questions
 
 - Is a server-side per-turn trace acceptable under the BITB-329 retention limits, and for how long?
+
+## Follow-ups
+
+- The server-side per-turn trace (approach step 3) and the admin feedback view (step 4) are split
+  to **BITB-416**, because they depend on an owner retention decision. This story ships the
+  client-side metadata only (Android + web).
