@@ -260,3 +260,43 @@ async def test_unmatched_terms_degrade_to_zero_keyword_score(session):
 
     for name, rows in results.items():
         assert len(rows) == 2, name
+
+
+async def test_substring_mode_keeps_partial_matches_fractional(session):
+    """Regression: the substring count must normalise as a fraction, not integer-divide.
+
+    Verses matching 2 of 2, 1 of 2 and 0 of 2 terms must score 1.0, 0.5-ish (> 0) and 0;
+    with a bigint count the 1-of-2 verse collapsed to 0 whenever another verse matched 2.
+    """
+    from scripture.keyword_query import KeywordQuery
+
+    book = Book(name=_BOOK_NAME, abbreviation="ZK", testament="new", position=998)
+    chapter = Chapter(number=5, book=book)
+    session.add_all(
+        [
+            Translation(code=_TRANSLATION, name="KW", language="English", language_code="en"),
+            book,
+            chapter,
+        ]
+    )
+    bodies = ["苦难 盼望 忍耐", "苦难 平安", "起初 神 创造"]
+    for number, body in enumerate(bodies, start=1):
+        session.add(
+            Verse(
+                book=book,
+                chapter=chapter,
+                chapter_number=5,
+                verse_number=number,
+                text=body,
+                translation=_TRANSLATION,
+                embedding=_vec(),
+            )
+        )
+    await session.flush()
+    kq = KeywordQuery(mode="substring", terms=["苦难", "盼望"])
+
+    rows = await ScriptureRepository(session).search_verses_hybrid(
+        query_text="x", query_embedding=_vec(), translation=_TRANSLATION, keyword_query=kq
+    )
+    scores = {v.text: s for v, s in rows}
+    assert scores[bodies[0]] > scores[bodies[1]] > scores[bodies[2]]

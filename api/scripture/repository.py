@@ -81,8 +81,8 @@ def _keyword_sql(
         return _KeywordSql(
             "",
             text_join,
-            "(SELECT COUNT(*) FROM unnest(CAST(:kw_terms AS text[])) AS kt(term) "
-            f"WHERE strpos(lower({text_expr}), kt.term) > 0)",
+            "CAST((SELECT COUNT(*) FROM unnest(CAST(:kw_terms AS text[])) AS kt(term) "
+            f"WHERE strpos(lower({text_expr}), kt.term) > 0) AS double precision)",
         )
     params["kw_text"] = keyword_query.text
     params["kw_prefix_min"] = keyword_query.prefix_min_len
