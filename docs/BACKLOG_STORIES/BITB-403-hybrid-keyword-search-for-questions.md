@@ -6,7 +6,7 @@ kind: fix
 size: M
 created: 2026-12-10
 depends_on: []
-follow_ups: [BITB-413, BITB-414]
+follow_ups: [BITB-414, BITB-415]
 ---
 
 # BITB-403: Make the Keyword Half of Hybrid Search Work for Questions
@@ -40,7 +40,7 @@ tokenisation. Tests must be parametrized over en, it, de, es, fr, pt, ar, ru, zh
 - [x] Keyword score is non-zero for topic questions in all 11 languages (integration test, real Postgres; `api/tests/test_hybrid_keyword_integration.py`, verified against Postgres 16 + pgvector, 17 passed)
 - [ ] Search eval (`hybrid` config) improves or holds on the full golden set; numbers recorded
 - [x] `plainto_tsquery` path kept behind `HYBRID_KEYWORD_OR_QUERY_ENABLED=false` (flag-off test reproduces the old tie)
-- [ ] Owner step: run the search eval against a real database (`python scripts/run_search_eval.py --run --config hybrid`) with the flag on and off and record the numbers here (needs a seeded DB; not runnable in the agent sandbox, see BITB-413)
+- [ ] Owner step: run the search eval against a real database (`python scripts/run_search_eval.py --run --config hybrid`) with the flag on and off and record the numbers here (needs a seeded DB; not runnable in the agent sandbox, see BITB-414)
 
 ## Implementation notes
 
@@ -70,6 +70,6 @@ tokenisation. Tests must be parametrized over en, it, de, es, fr, pt, ar, ru, zh
 
 ## Follow-ups
 
-- BITB-413: pass `language` / `keyword_terms` from the search-eval runner so the harness measures
+- BITB-414: pass `language` / `keyword_terms` from the search-eval runner so the harness measures
   the real keyword path (after PR 1409 merges).
-- BITB-414: known keyword-query limits (German compounds, Arabic diacritics, Chinese segmentation).
+- BITB-415: known keyword-query limits (German compounds, Arabic diacritics, Chinese segmentation).

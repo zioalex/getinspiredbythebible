@@ -1,5 +1,5 @@
 ---
-id: BITB-414
+id: BITB-415
 status: todo
 priority: P3
 kind: nfr
@@ -8,7 +8,7 @@ created: 2026-12-12
 depends_on: [BITB-403]
 ---
 
-# BITB-414: Keyword Query Limits for German, Arabic and Chinese
+# BITB-415: Keyword Query Limits for German, Arabic and Chinese
 
 **Prompted by:** BITB-403 documented limits of the content-word keyword query
 (`api/scripture/keyword_query.py`).
