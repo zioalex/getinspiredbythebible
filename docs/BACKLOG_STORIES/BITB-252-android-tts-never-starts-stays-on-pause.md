@@ -1,6 +1,6 @@
 ---
 id: BITB-252
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R2
