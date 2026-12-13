@@ -1,13 +1,13 @@
 ---
 id: BITB-321
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R1
 size: S
 created: 2026-11-15
-prs: [1313, 1402]
-follow_ups: []
+prs: [1313, 1402, 1415]
+follow_ups: [BITB-419]
 ---
 
 # BITB-321: Llama Guard Primary Model Returns Null Content on Every Call
@@ -39,14 +39,19 @@ key) and compare `usage`, `finish_reason` and `provider`.
 
 ## Acceptance criteria
 
-- [ ] Owner step: root cause shown with a captured OpenRouter response (no message text in the repo).
-- [ ] Fix (request parameters, provider pinning or a model swap) with a regression test on the
+- [ ] (moved to BITB-419) Owner step: root cause shown with a captured OpenRouter response (no message text in the repo).
+- [ ] (moved to BITB-419) Fix (request parameters, provider pinning or a model swap) with a regression test on the
       response shape the route actually returns.
 - [x] A metric or alert fires when the primary failure rate is above X% for an hour, so a
       silently dead primary is caught. (#1402; Owner step: `terraform apply` creates the rule)
-- [ ] Owner step: run `terraform apply` in deployment/ so the alert rule exists.
-- [ ] Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
+- [ ] (moved to BITB-419) Owner step: run `terraform apply` in deployment/ so the alert rule exists.
+- [ ] (moved to BITB-419) Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
       near zero and `content_safety` stage time back to its pre-failure level.
+
+**Closed 2026-12-13 (owner decision):** the diagnostics (#1313) and the primary-failure alert
+(#1402) shipped. The root cause, the fix and the owner steps above moved to BITB-419 (R2): the
+secondary model recovers every request and the OpenAI Moderation failover passed its golden-set
+gate (BITB-288), so the dead primary costs latency, not safety, in R1.
 
 ## Progress (2026-11-17)
 
