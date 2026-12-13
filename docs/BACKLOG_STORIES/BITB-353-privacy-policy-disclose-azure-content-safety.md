@@ -1,9 +1,10 @@
 ---
 id: BITB-353
-status: in-review
+status: done
 priority: P1
 kind: nfr
 size: S
+prs: [1373]
 created: 2026-11-20
 ---
 
