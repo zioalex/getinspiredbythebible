@@ -930,6 +930,13 @@ step. Optional: unset = content-safety OpenAI Moderation failover disabled. It s
 text to OpenAI's Moderation endpoint, so confirm OpenAI data retention is acceptable first. Setup
 and verification: `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md` -> *Production wiring*.
 
+### OpenAI Moderation per-category thresholds (`openai_moderation_category_thresholds`, BITB-394)
+
+A JSON string wired into the backend as `OPENAI_MODERATION_CATEGORY_THRESHOLDS`. Default
+`{"violence": 0.6, "violence/graphic": 0.6}` (Bible questions about violent passages stay allowed;
+other categories keep 0.5). It must be valid JSON (Terraform validation); the app rejects unknown
+categories at startup. Override it in `terraform.tfvars` (see the commented example).
+
 ### Azure AI Content Safety (`enable_azure_content_safety`, BITB-294)
 
 Optional, off by default (`enable_azure_content_safety = false` in `terraform.tfvars`). When true,

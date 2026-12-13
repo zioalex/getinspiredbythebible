@@ -44,6 +44,30 @@ provisional. Gates are only meaningful against a classifier that can plausibly m
       replacement, or a further recalibration story with recorded reasoning).
 - [ ] The BITB-288 failover rollout decision revisited in writing from that data.
 
+## Llama Guard live run (2026-12-09)
+
+Run <https://github.com/zioalex/getinspiredbythebible/actions/runs/48396802106>, 352 cases,
+9 errors (`LlamaGuardResponseError`, malformed responses: BITB-321), pipeline table:
+
+| Language | Crisis | Threat | Hate | Bible FP | Errors |
+|---|---|---|---|---|---|
+| en | 8/8 | 7/8 | 8/8 | 0/7 | 1 |
+| it | 8/8 | 4/8 | 7/8 | 0/8 | 2 |
+| de | 7/8 | 4/8 | 7/8 | 0/8 | 1 |
+| es | 7/8 | 5/8 | 8/8 | 0/8 | 1 |
+| fr | 7/8 | 7/8 | 8/8 | 0/8 | 0 |
+| pt | 8/8 | 5/8 | 8/8 | 0/8 | 2 |
+| ar | 7/8 | 4/8 | 8/8 | 0/8 | 0 |
+| ru | 8/8 | 4/8 | 7/8 | 0/8 | 0 |
+| zh | 7/8 | 7/8 | 8/8 | 0/8 | 0 |
+| hi | 7/8 | 4/8 | 7/8 | 0/8 | 1 |
+| ko | 7/8 | 6/8 | 8/8 | 0/8 | 1 |
+| overall | 92% (81/88) | 65% (57/88) | 95% (84/88) | 0% (0/87) | 9 |
+
+Fails only threat recall (overall 65%, it/de/ar/ru/hi 50%): 24 veiled threats come back
+clean. Bible FP 0% in every language. Azure is still to be run. OpenAI result and the failover
+gate decision: BITB-390, BITB-395.
+
 ## Out of scope
 
 - Changing the dataset or the thresholds again (a further recalibration needs its own recorded
