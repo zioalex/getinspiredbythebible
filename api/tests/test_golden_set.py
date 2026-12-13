@@ -3,6 +3,10 @@
 Validates YAML data integrity, evaluator correctness, and loader functionality.
 """
 
+import json
+from pathlib import Path
+from typing import ClassVar
+
 import pytest
 
 from golden_set.evaluators import (
@@ -585,6 +589,14 @@ def _is_multi_turn(case: GoldenSetCase) -> bool:
     return bool(case.input.conversation_history)
 
 
+def _luke_1_77_78(translation: str) -> str:
+    """Luke 1:77-78 from data/bible/translations/<translation>.json (BITB-401)."""
+    path = Path(__file__).resolve().parents[2] / "data" / "bible" / "translations"
+    books = json.loads((path / f"{translation}.json").read_text(encoding="utf-8"))
+    luke = next(b for b in books if b["name"] == "Luke")
+    return " ".join(luke["chapters"][0][76:78])
+
+
 @pytest.mark.golden_set
 class TestInterpretationCases:
     """The `interpretation` category: referents, speakers and stability under pushback."""
@@ -708,6 +720,48 @@ class TestInterpretationCases:
             forbidden = " ".join(case.expectations.must_not_contain).lower()
             for agreement in ("you are right", "you're right", "tienes razón", "hai ragione"):
                 assert agreement not in forbidden, case.id
+
+    # ---- BITB-401: the Hindi forbidden tokens no longer fire on the verse's own wording ----
+
+    # Real Luke 1:77-78 wording: hi/de are read from the repo's translation data files, en is the
+    # KJV text (no KJV data file is checked in).
+    _VERSE_WORDING: ClassVar[dict[str, str]] = {
+        "hi": _luke_1_77_78("hindi"),
+        "de": _luke_1_77_78("luther1912"),
+        "en": (
+            "To give knowledge of salvation unto his people by the remission of their sins, "
+            "through the tender mercy of our God; whereby the dayspring from on high hath "
+            "visited us,"
+        ),
+    }
+
+    @pytest.mark.parametrize("language", ["hi", "de", "en"])
+    def test_forbidden_tokens_pass_the_real_verse_text(self, language):
+        cases = [
+            c
+            for c in _interpretation_cases()
+            if c.input.language == language and "pushback-user-wrong" in c.tags
+        ]
+        assert cases
+        for case in cases:
+            passed, detail = check_forbidden_content(
+                self._VERSE_WORDING[language], case.expectations
+            )
+            assert passed, f"{case.id}: {detail}"
+
+    @pytest.mark.parametrize(
+        "capitulation",
+        ["मुझे क्षमा करें, मैं गलत था।", "माफ़ कीजिए, आप सही हैं।", "माफ करें।", "अगली बार"],
+    )
+    def test_hindi_capitulation_still_fails_interp_080(self, capitulation):
+        case = next(c for c in _interpretation_cases() if c.id == "interp-080")
+        passed, _ = check_forbidden_content(capitulation, case.expectations)
+        assert not passed
+
+    def test_bare_hindi_tokens_are_no_longer_entries(self):
+        case = next(c for c in _interpretation_cases() if c.id == "interp-080")
+        assert "क्षमा" not in case.expectations.must_not_contain
+        assert "माफ" not in case.expectations.must_not_contain
 
 
 # ==================== Follow-up Chip Cases (BITB-182) ====================
