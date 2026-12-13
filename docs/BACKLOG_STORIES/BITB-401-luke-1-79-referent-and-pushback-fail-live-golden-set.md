@@ -5,6 +5,7 @@ priority: P1
 kind: fix
 size: M
 created: 2026-12-10
+follow_ups: [BITB-417]
 depends_on: [BITB-178]
 ---
 
@@ -55,3 +56,7 @@ run JSON cannot show whether 1:78 reached the model; the first step proves that.
 - [ ] Owner step: Model comparison recorded with per-group numbers
 - [x] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
 - [x] The deciding-verse reminder sits inside the Surrounding Passage block, and a per-turn challenge note (11 languages, `chat/challenge.py`, flag `challenge_turn_guidance_enabled`) is appended to the final user message on challenge turns, prompt only
+
+## Follow-ups
+
+- BITB-417: measure recall and precision of the challenge-turn detector on real phrasing.
