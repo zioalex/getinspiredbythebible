@@ -7,7 +7,7 @@ milestone: R1
 size: S
 rank: 195
 created: 2026-11-16
-prs: [1325]
+prs: [1325, 1417]
 follow_ups: [BITB-354, BITB-355, BITB-356]
 depends_on: [BITB-293]
 ---
