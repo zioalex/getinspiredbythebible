@@ -5,6 +5,7 @@ priority: P1
 kind: fix
 size: S
 created: 2026-12-10
+prs: [1405]
 follow_ups: [BITB-409]
 depends_on: []
 ---
