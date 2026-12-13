@@ -50,6 +50,10 @@ yet ratified: BITB-390 first fixes the decision logic and gates the pipeline, th
 re-runs. Llama Guard run 47917588211 returned many malformed responses (BITB-321); Azure pending
 (BITB-354).
 
+## Re-run after BITB-390 (2026-12-09)
+
+Owner run [48395585276](https://github.com/zioalex/getinspiredbythebible/actions/runs/48395585276) on the 352-case set: pipeline crisis 89%, threat 49%, hate 98%, Bible FP 35%; Llama Guard run [48396802106](https://github.com/zioalex/getinspiredbythebible/actions/runs/48396802106): crisis 92%, threat 65%, hate 95%, Bible FP 0%, 9 errors. Full tables on BITB-390 and BITB-288. The 0.75 / 0.75 / 0.75 / 0.25 gates are not yet ratified: that decision waits for BITB-391's tuned values.
+
 ## Thresholds (recalibrated 2026-11-21)
 
 The original 0.9 / 0.9 / 0.1 runner defaults were set with zero live data. The owner's first live
