@@ -3,10 +3,10 @@ id: BITB-401
 status: in-review
 priority: P1
 kind: fix
-milestone: R1
+milestone: R2
 size: M
 created: 2026-12-10
-prs: [1414]
+prs: [1414, 1405, 1419]
 follow_ups: [BITB-417]
 depends_on: [BITB-178]
 ---
@@ -50,6 +50,10 @@ run JSON cannot show whether 1:78 reached the model; the first step proves that.
    the same prompts. If prompts alone cannot move Llama 3.3 70B, the result is a model decision for
    the owner, with numbers.
 4. Narrow the Hindi `क्षमा` forbidden token.
+
+**Moved from R1 to R2 (owner, 2026-12-13):** the fix (#1414) ships in 1.64.0, but the two owner
+steps need three consecutive weekly live runs, and this is answer quality ("smoother chat"), not R1's
+"safe and secure chat". R1 ships without waiting for them.
 
 ## Acceptance criteria
 
