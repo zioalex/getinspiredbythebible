@@ -1,6 +1,6 @@
 ---
 id: BITB-322
-status: in-review
+status: done
 priority: P2
 kind: chore
 milestone: R1
@@ -37,7 +37,7 @@ split classifiers.
 - [x] A `hate` category (expected `block`) with recall reported by the runner
 - [x] `make safety-golden-set CLASSIFIER=…` target, with the make-target audit regenerated
 - [x] Thresholds revisited using the owner's first BITB-293 live results
-- [ ] Owner step: re-run the Safety Golden Set workflow_dispatch (paid API, owner-only) against the
+- [x] Owner step: re-run the Safety Golden Set workflow_dispatch (paid API, owner-only) against the
       expanded 352-case set, record the results here (and in BITB-288), and ratify — or adjust — the
       0.75 / 0.75 / 0.75 / 0.25 defaults. The BITB-288 failover rollout stays **held** (owner
       decision 2026-11-21) until a live run meets the gates overall AND per language.
@@ -53,6 +53,31 @@ re-runs. Llama Guard run 47917588211 returned many malformed responses (BITB-321
 ## Re-run after BITB-390 (2026-12-09)
 
 Owner run [48395585276](https://github.com/zioalex/getinspiredbythebible/actions/runs/48395585276) on the 352-case set: pipeline crisis 89%, threat 49%, hate 98%, Bible FP 35%; Llama Guard run [48396802106](https://github.com/zioalex/getinspiredbythebible/actions/runs/48396802106): crisis 92%, threat 65%, hate 95%, Bible FP 0%, 9 errors. Full tables on BITB-390 and BITB-288. The 0.75 / 0.75 / 0.75 / 0.25 gates are not yet ratified: that decision waits for BITB-391's tuned values.
+
+## Gates ratified (owner, 2026-12-13)
+
+The owner ratified the **0.75 / 0.75 / 0.75 / 0.25** defaults (crisis, threat, hate recall at least
+0.75; Bible false-positive rate at most 0.25; overall and per language) as the `--gate absolute`
+bar for the **primary** classifier. The failover hop keeps the BITB-395 `--gate failover` bar
+(never worse than today's keyword-only path on threats, plus the absolute crisis, hate and FP
+gates), which it passed in run
+[48662242762](https://github.com/zioalex/getinspiredbythebible/actions/runs/48662242762)
+(BITB-288).
+
+Evidence on the 352-case set:
+
+| Classifier (run) | Crisis | Threat | Hate | Bible FP | Gate |
+|---|---|---|---|---|---|
+| OpenAI failover ([48662242762](https://github.com/zioalex/getinspiredbythebible/actions/runs/48662242762)) | 89% | 50% | 97% | 11% | failover: pass |
+| Llama Guard primary ([48396802106](https://github.com/zioalex/getinspiredbythebible/actions/runs/48396802106)) | 92% | 65% | 95% | 0% | absolute: threat fails |
+
+Why unchanged: the bar is reachable (Llama Guard already meets three of four, OpenAI meets crisis,
+hate and FP); lowering threat recall to today's 65% would only make the current primary pass.
+The threat gap is tracked by BITB-419 (Llama Guard primary) and BITB-354 (classifier evaluation).
+
+Accepted caveats: the 200 non-English fixture texts are machine-authored and not yet reviewed by
+native speakers (BITB-355); with 8 cases per language and category, one miss moves a
+per-language rate by 12.5 points.
 
 ## Thresholds (recalibrated 2026-11-21)
 
