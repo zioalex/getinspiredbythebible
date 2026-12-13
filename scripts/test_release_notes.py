@@ -140,10 +140,13 @@ def test_cli(stories, tmp_path: Path, capsys, monkeypatch) -> None:
     assert json.loads(capsys.readouterr().out)["key"] == "R3"
 
 
-def test_real_backlog_r1_is_open() -> None:
+def test_real_backlog_r1_gate_matches_its_open_stories() -> None:
+    """The gate on the real backlog agrees with R1's open stories, whichever they are today."""
     stories = backlog.load_all(_SCRIPTS_DIR.parent)
+    pending = release_notes.open_stories(release_notes.in_milestone(stories, "R1"))
     ok, report = release_notes.gate(stories, "R1")
-    assert not ok and "BITB-321" in report
+    assert ok == (not pending)
+    assert all(s.id in report for s in pending)
     assert release_notes.render_notes(stories, "R1").startswith("## R1\n")
 
 
