@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: M
 created: 2026-12-13
+prs: [1416]
 ---
 
 # BITB-420: Every PR Declares Completes or Part Of for Its Stories, and Its Release Train
