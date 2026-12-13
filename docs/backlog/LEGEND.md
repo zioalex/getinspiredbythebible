@@ -66,6 +66,12 @@ description states the outcome for users and how we know it is met. A story's `m
 says which release it belongs to; `chore` stories may carry one when they are evidence the
 outcome is met (e.g. a golden set). Query with `make backlog ARGS="list --milestone R1"`.
 
+Every `feature`, `nfr` and `fix` story a PR names must have a milestone: PR Kind fails a product
+PR with no release train (BITB-420). Each PR description declares `Release train: R<n>` (or
+`none` for chore/spike work outside a release), and `Completes:` / `Part of:` for each story it
+names. An acceptance criterion handed to another story stays unticked and says
+`moved to BITB-NNN`; only those may be left open on a `done` story.
+
 ## Title and migration notes
 
 The story title is the file's one `# BITB-NNN: Title` heading (there is no `title` key).
