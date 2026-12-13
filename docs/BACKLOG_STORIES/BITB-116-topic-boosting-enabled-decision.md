@@ -5,6 +5,7 @@ priority: P2
 kind: spike
 size: S
 created: 2026-09-01
+depends_on: [BITB-405]
 ---
 
 # BITB-116: Decide `topic_boosting_enabled` From the BITB-104 A/B Numbers
@@ -17,6 +18,11 @@ created: 2026-09-01
 **As** the maintainer, **I want** a recorded decision on `topic_boosting_enabled` backed by real
 A/B and factor-sweep numbers, **so that** topic boosting ships (or stays off) on evidence instead
 of the assumption that a feature we built must be helping.
+
+**Owner, 2026-12-09:** topic boosting is not meant to stay off; verify that it improves answers,
+then decide. Measure only after BITB-405 lands: `detect_topics` matches keywords inside words
+(Spanish "fe" fires in "suffering"), which a boosted run would otherwise measure as part of the
+boost.
 
 ## Why This Exists
 
