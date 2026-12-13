@@ -7,7 +7,7 @@ milestone: R1
 size: M
 rank: 200
 created: 2026-11-11
-prs: [1323]
+prs: [1323, 1415]
 follow_ups: [BITB-353, BITB-418]
 ---
 
@@ -28,13 +28,13 @@ production the Azure hop is always skipped as unconfigured. Same gap shape as BI
 
 - [x] Terraform `azurerm_cognitive_account` (kind `ContentSafety`, F0 or S0 — decide on cost) in the app's region
 - [x] Endpoint + key wired as backend container env (key as a secret), plus `CONTENT_SAFETY_ML_FAILOVER_CHAIN` variable (default `openai_moderation`; prod `openai_moderation,azure`)
-- [ ] Startup log shows no "azure ... incomplete" warning in prod
-- [ ] Golden-set check (BITB-293 harness) of Azure verdicts across the 11 languages, esp. self-harm-only → help-seeking (BITB-292 D1 fix)
-- [ ] Owner step: choose the SKU (F0 free, only one F0 per subscription, vs S0 paid)
-- [ ] Owner step: set `enable_azure_content_safety = true` in `deployment/terraform.tfvars` after BITB-353 (privacy policy disclosure) lands
-- [ ] Owner step: confirm Azure Content Safety is available in northeurope, else set `azure_content_safety_location`
-- [ ] Owner step: run `scripts/run_safety_golden_set.py --classifier azure` against the provisioned resource
-- [ ] Owner step: `terraform apply` + verify one forced double-outage request takes the Azure hop (`failover_total{to_stage="azure"}`)
+- [ ] (moved to BITB-418) Startup log shows no "azure ... incomplete" warning in prod
+- [ ] (moved to BITB-418) Golden-set check (BITB-293 harness) of Azure verdicts across the 11 languages, esp. self-harm-only → help-seeking (BITB-292 D1 fix)
+- [ ] (moved to BITB-418) Owner step: choose the SKU (F0 free, only one F0 per subscription, vs S0 paid)
+- [ ] (moved to BITB-418) Owner step: set `enable_azure_content_safety = true` in `deployment/terraform.tfvars` after BITB-353 (privacy policy disclosure) lands
+- [ ] (moved to BITB-418) Owner step: confirm Azure Content Safety is available in northeurope, else set `azure_content_safety_location`
+- [ ] (moved to BITB-418) Owner step: run `scripts/run_safety_golden_set.py --classifier azure` against the provisioned resource
+- [ ] (moved to BITB-418) Owner step: `terraform apply` + verify one forced double-outage request takes the Azure hop (`failover_total{to_stage="azure"}`)
 
 **Closed 2026-12-13 (owner decision):** #1323 built and wired Azure Content Safety, switched off.
 Switching it on moved to BITB-418 (R2): the OpenAI Moderation failover passed its golden-set gate

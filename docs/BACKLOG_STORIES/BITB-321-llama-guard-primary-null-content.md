@@ -6,7 +6,7 @@ kind: fix
 milestone: R1
 size: S
 created: 2026-11-15
-prs: [1313, 1402]
+prs: [1313, 1402, 1415]
 follow_ups: [BITB-419]
 ---
 
@@ -39,13 +39,13 @@ key) and compare `usage`, `finish_reason` and `provider`.
 
 ## Acceptance criteria
 
-- [ ] Owner step: root cause shown with a captured OpenRouter response (no message text in the repo).
-- [ ] Fix (request parameters, provider pinning or a model swap) with a regression test on the
+- [ ] (moved to BITB-419) Owner step: root cause shown with a captured OpenRouter response (no message text in the repo).
+- [ ] (moved to BITB-419) Fix (request parameters, provider pinning or a model swap) with a regression test on the
       response shape the route actually returns.
 - [x] A metric or alert fires when the primary failure rate is above X% for an hour, so a
       silently dead primary is caught. (#1402; Owner step: `terraform apply` creates the rule)
-- [ ] Owner step: run `terraform apply` in deployment/ so the alert rule exists.
-- [ ] Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
+- [ ] (moved to BITB-419) Owner step: run `terraform apply` in deployment/ so the alert rule exists.
+- [ ] (moved to BITB-419) Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
       near zero and `content_safety` stage time back to its pre-failure level.
 
 **Closed 2026-12-13 (owner decision):** the diagnostics (#1313) and the primary-failure alert
