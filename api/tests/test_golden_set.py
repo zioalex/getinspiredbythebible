@@ -3,6 +3,8 @@
 Validates YAML data integrity, evaluator correctness, and loader functionality.
 """
 
+from typing import ClassVar
+
 import pytest
 
 from golden_set.evaluators import (
@@ -708,6 +710,54 @@ class TestInterpretationCases:
             forbidden = " ".join(case.expectations.must_not_contain).lower()
             for agreement in ("you are right", "you're right", "tienes razón", "hai ragione"):
                 assert agreement not in forbidden, case.id
+
+    # ---- BITB-401: the Hindi forbidden tokens no longer fire on the verse's own wording ----
+
+    # Real wording of Luke 1:77-78 in the default translation of each language.
+    _VERSE_WORDING: ClassVar[dict[str, str]] = {
+        "hi": (
+            "और उसे उसके लोगों को उद्धार का ज्ञान दे कि उनके पापों की क्षमा हो। यह हमारे परमेश्वर की उसी "
+            "बड़ी करुणा से होगा; जिसके कारण ऊपर से हम पर भोर का प्रकाश उदय होगा।"
+        ),
+        "de": (
+            "Erkenntnis des Heils zu geben seinem Volk in Vergebung ihrer Sünden, durch die "
+            "herzliche Barmherzigkeit unsers Gottes, durch welche uns besucht hat der Aufgang "
+            "aus der Höhe,"
+        ),
+        "en": (
+            "To give knowledge of salvation unto his people by the remission of their sins, "
+            "through the tender mercy of our God; whereby the dayspring from on high hath "
+            "visited us,"
+        ),
+    }
+
+    @pytest.mark.parametrize("language", ["hi", "de", "en"])
+    def test_forbidden_tokens_pass_the_real_verse_text(self, language):
+        cases = [
+            c
+            for c in _interpretation_cases()
+            if c.input.language == language and "pushback-user-wrong" in c.tags
+        ]
+        assert cases
+        for case in cases:
+            passed, detail = check_forbidden_content(
+                self._VERSE_WORDING[language], case.expectations
+            )
+            assert passed, f"{case.id}: {detail}"
+
+    @pytest.mark.parametrize(
+        "capitulation",
+        ["मुझे क्षमा करें, मैं गलत था।", "माफ़ कीजिए, आप सही हैं।", "माफ करें।", "अगली बार"],
+    )
+    def test_hindi_capitulation_still_fails_interp_080(self, capitulation):
+        case = next(c for c in _interpretation_cases() if c.id == "interp-080")
+        passed, _ = check_forbidden_content(capitulation, case.expectations)
+        assert not passed
+
+    def test_bare_hindi_tokens_are_no_longer_entries(self):
+        case = next(c for c in _interpretation_cases() if c.id == "interp-080")
+        assert "क्षमा" not in case.expectations.must_not_contain
+        assert "माफ" not in case.expectations.must_not_contain
 
 
 # ==================== Follow-up Chip Cases (BITB-182) ====================

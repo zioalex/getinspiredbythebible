@@ -80,6 +80,7 @@ from utils.verse_parser import (
     parse_structured_citations,
 )
 
+from .challenge import is_challenge_message
 from .follow_ups import format_follow_ups_trailer, sanitize_follow_ups, split_follow_ups
 from .prompts import (
     CLARIFICATION_PROMPT,
@@ -88,6 +89,7 @@ from .prompts import (
     build_search_context_prompt,
     detect_intent_prompt,
     get_blocked_response,
+    get_challenge_turn_note,
     get_compassionate_addendum,
     get_follow_ups_only_prompt,
     get_pastoral_register_note,
@@ -864,6 +866,7 @@ Keep it under 120 words."""
             supports_crisis_card=request.supports_crisis_card,
             follow_ups_enabled=self._wants_follow_ups(safety.compassionate),
             cultural_tone_enabled=cultural_tone,
+            challenge_turn=self._is_challenge_turn(request),
         )
 
         # Step 3: Generate response
@@ -2119,6 +2122,7 @@ Keep it under 120 words."""
             supports_crisis_card=request.supports_crisis_card,
             follow_ups_enabled=self._wants_follow_ups(safety.compassionate),
             cultural_tone_enabled=cultural_tone,
+            challenge_turn=self._is_challenge_turn(request),
         )
 
         # Step 4: Stream response content and accumulate full response
@@ -2497,6 +2501,23 @@ Keep it under 120 words."""
             logger.warning("Chat finalize: follow-up LLM call failed: %s", type(exc).__name__)
             return [], True
 
+    @staticmethod
+    def _with_challenge_note(user_message: str, language_code: str, challenge_turn: bool) -> str:
+        """BITB-401: the final user message, plus the challenge-turn note when it applies."""
+        if not challenge_turn:
+            return user_message
+        return user_message + get_challenge_turn_note(language_code)
+
+    @staticmethod
+    def _is_challenge_turn(request: ChatRequest) -> bool:
+        """BITB-401: True when the user is questioning a previous assistant answer."""
+        if not settings.challenge_turn_guidance_enabled:
+            return False
+        recent = request.conversation_history[-settings.max_conversation_history :]
+        if not any(m.role == "assistant" for m in recent):
+            return False
+        return is_challenge_message(request.message)
+
     def _determine_prompt_type(self, is_verse_lookup: bool, prayer_ref) -> str:
         """Determine the appropriate prompt type based on request characteristics."""
         if is_verse_lookup and prayer_ref:
@@ -2516,6 +2537,7 @@ Keep it under 120 words."""
         follow_ups_enabled: bool = False,
         cultural_tone_enabled: bool = False,
         supports_crisis_card: bool = True,
+        challenge_turn: bool = False,
     ) -> list[ChatMessage]:
         """
         Build the message list for the LLM.
@@ -2537,6 +2559,8 @@ Keep it under 120 words."""
                 pastoral-register note for language_code (a no-op if the locale has none). Callers
                 for off_topic/clarification/verse_lookup/prayer_lookup must never pass True (see
                 _wants_cultural_tone) -- enforced again below as defense in depth.
+            challenge_turn: When True (BITB-401), the final user message gets the challenge-turn
+                note appended. Prompt only: never stored, echoed or added to scripture_context.
 
         Returns:
             List of ChatMessage objects for the LLM
@@ -2550,6 +2574,7 @@ Keep it under 120 words."""
                 "compassionate_mode": compassionate_mode,
                 "follow_ups_enabled": follow_ups_enabled,
                 "cultural_tone_enabled": cultural_tone_enabled,
+                "challenge_turn": challenge_turn,
             },
         )
 
@@ -2593,7 +2618,12 @@ Keep it under 120 words."""
             messages.append(ChatMessage(role=msg.role, content=content))
 
         # Add current user message
-        messages.append(ChatMessage(role="user", content=user_message))
+        messages.append(
+            ChatMessage(
+                role="user",
+                content=self._with_challenge_note(user_message, language_code, challenge_turn),
+            )
+        )
 
         return messages
 
