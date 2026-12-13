@@ -147,7 +147,10 @@ def render_notes(
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def gate(stories: list[backlog.Story], milestone: str) -> tuple[bool, str]:
+def gate(
+    stories: list[backlog.Story], milestone: str, root: Path | None = None
+) -> tuple[bool, str]:
+    """With ``root``, each open story also says how many owner steps it waits on (BITB-420)."""
     picked = in_milestone(stories, milestone)
     if not picked:
         return True, f"OK: no stories carry milestone {milestone.upper()}.\n"
@@ -155,7 +158,12 @@ def gate(stories: list[backlog.Story], milestone: str) -> tuple[bool, str]:
     if not pending:
         return True, f"OK: {milestone.upper()} is complete ({len(picked)} stories).\n"
     lines = [f"{milestone.upper()} is not complete: {len(pending)} of {len(picked)} stories open."]
-    lines += [f"- {s.id} {s.status} ({s.kind}): {s.title}" for s in pending]
+    for s in pending:
+        line = f"- {s.id} {s.status} ({s.kind}): {s.title}"
+        owner = backlog.owner_steps_left(root, s) if root is not None else 0
+        if owner:
+            line += f" — waiting on {owner} owner step{'s' if owner > 1 else ''}"
+        lines.append(line)
     return False, "\n".join(lines) + "\n"
 
 
@@ -555,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     if args.command == "gate":
-        ok, report = gate(stories, args.milestone)
+        ok, report = gate(stories, args.milestone, args.root)
         sys.stdout.write(report)
         return 0 if ok else 1
     print(current_milestone(stories))

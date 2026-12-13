@@ -13,8 +13,14 @@ Keep the PR small and focused on a single concern.
      kind/<kind> and put in the stories' milestone. One kind and one milestone per PR. -->
 
 - **Kind:** <!-- feature | nfr | fix | chore | spike — from the story's front matter -->
-- **Milestone:** <!-- R1, R2, ... or none -->
+- **Release train:** <!-- R1, R2, ... = the stories' `milestone`; `none` only for chore/spike work -->
+- **Completes:** <!-- BITB-NNN this PR finishes: `status: done` here, every criterion ticked -->
+- **Part of:** <!-- BITB-NNN this PR advances but does not finish (owner steps or more PRs left) -->
 - **Outcome:** <!-- one sentence, in the user's words: what changes for them (chore: for us) -->
+
+<!-- PR Kind (BITB-420) checks these lines: every story in the title is under Completes or Part of
+     (delete the unused line), and each of those stories lists this PR's number in `prs:` - push
+     that one-line front-matter edit right after opening the PR. -->
 
 ## What
 

@@ -1,10 +1,13 @@
 ---
 id: BITB-401
-status: todo
+status: in-review
 priority: P1
 kind: fix
+milestone: R1
 size: M
 created: 2026-12-10
+prs: [1414]
+follow_ups: [BITB-417]
 depends_on: [BITB-178]
 ---
 
@@ -50,7 +53,12 @@ run JSON cannot show whether 1:78 reached the model; the first step proves that.
 
 ## Acceptance criteria
 
-- [ ] Test (11 languages) proving the Luke 1:79 prompt contains 1:78 in the user's translation (KJV vs WEB, Luther 1912)
-- [ ] Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target confirmed by the owner, 2026-12-10; it also closes BITB-178's AC12)
-- [ ] Model comparison recorded with per-group numbers
-- [ ] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
+- [x] Test (11 languages) proving the Luke 1:79 prompt contains 1:78 in the user's translation (KJV vs WEB, Luther 1912)
+- [ ] Owner step: Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target proposed; owner to confirm, and it closes BITB-178's AC12)
+- [ ] Owner step: Model comparison recorded with per-group numbers
+- [x] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
+- [x] The deciding-verse reminder sits inside the Surrounding Passage block, and a per-turn challenge note (11 languages, `chat/challenge.py`, flag `challenge_turn_guidance_enabled`) is appended to the final user message on challenge turns, prompt only
+
+## Follow-ups
+
+- BITB-417: measure recall and precision of the challenge-turn detector on real phrasing.

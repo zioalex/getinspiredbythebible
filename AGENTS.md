@@ -611,6 +611,14 @@ safe-to-delete verdict, including the PR check this squash-merge repo needs; see
 - **The PR that completes a story sets `status: done` in that same PR** (BITB-175). A story left
   `in-review` after its PR merged looks open to the Release Gate and holds back its milestone's
   release. A partial fix keeps the story open and says so in the PR description.
+- **Every PR declares what it does to its stories and which release it ships in** (BITB-420,
+  enforced by PR Kind): `Completes: BITB-NNN` (status `done` in this PR, every acceptance
+  criterion ticked) or `Part of: BITB-NNN` (the story stays open: owner steps or more PRs left),
+  for every story in the title, plus `Release train: R<n>` (the stories' `milestone`) or `none`
+  for chore/spike work outside a release. Product stories (feature, nfr, fix) always have a
+  milestone. After opening the PR, push a one-line commit adding its number to each declared
+  story's `prs:`. To close a story whose remaining items are someone else's, move them to a
+  follow-up story and mark each one `moved to BITB-NNN`; never close it with silent unticked items.
 - **A product release ships user notes:** before its Release PR merges, `release-notes/<version>/`
   holds the plain-language What's New in all 11 languages (`release-notes/README.md`,
   `docs/RELEASE_PROCESS.md` "Writing the user What's New").
