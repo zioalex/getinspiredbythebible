@@ -1,13 +1,14 @@
 ---
 id: BITB-294
-status: in-review
+status: done
 priority: P1
 kind: nfr
 milestone: R1
 size: M
 rank: 200
 created: 2026-11-11
-follow_ups: [BITB-353]
+prs: [1323]
+follow_ups: [BITB-353, BITB-418]
 ---
 
 # BITB-294: Provision Azure Content Safety in Production and Enable the `openai_moderation,azure` Chain
@@ -34,6 +35,11 @@ production the Azure hop is always skipped as unconfigured. Same gap shape as BI
 - [ ] Owner step: confirm Azure Content Safety is available in northeurope, else set `azure_content_safety_location`
 - [ ] Owner step: run `scripts/run_safety_golden_set.py --classifier azure` against the provisioned resource
 - [ ] Owner step: `terraform apply` + verify one forced double-outage request takes the Azure hop (`failover_total{to_stage="azure"}`)
+
+**Closed 2026-12-13 (owner decision):** #1323 built and wired Azure Content Safety, switched off.
+Switching it on moved to BITB-418 (R2): the OpenAI Moderation failover passed its golden-set gate
+(run 48662242762, BITB-288), so R1 does not need a third classifier. The unticked items above are
+BITB-418's acceptance criteria.
 
 ## Implementation (shipped switched off)
 

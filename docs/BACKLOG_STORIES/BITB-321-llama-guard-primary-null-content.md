@@ -1,13 +1,13 @@
 ---
 id: BITB-321
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R1
 size: S
 created: 2026-11-15
 prs: [1313, 1402]
-follow_ups: []
+follow_ups: [BITB-419]
 ---
 
 # BITB-321: Llama Guard Primary Model Returns Null Content on Every Call
@@ -47,6 +47,11 @@ key) and compare `usage`, `finish_reason` and `provider`.
 - [ ] Owner step: run `terraform apply` in deployment/ so the alert rule exists.
 - [ ] Owner step: after deploy, `make az-chat-stream-errors DAYS=1` shows `llama_guard_malformed`
       near zero and `content_safety` stage time back to its pre-failure level.
+
+**Closed 2026-12-13 (owner decision):** the diagnostics (#1313) and the primary-failure alert
+(#1402) shipped. The root cause, the fix and the owner steps above moved to BITB-419 (R2): the
+secondary model recovers every request and the OpenAI Moderation failover passed its golden-set
+gate (BITB-288), so the dead primary costs latency, not safety, in R1.
 
 ## Progress (2026-11-17)
 
