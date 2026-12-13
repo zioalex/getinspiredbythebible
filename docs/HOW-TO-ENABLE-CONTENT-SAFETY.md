@@ -72,26 +72,39 @@ cost, no rate-limit charges).
 | `OPENAI_MODERATION_TIMEOUT` | `3` | Seconds; reused for the failover call |
 | `OPENROUTER_API_KEY` | unset | Used by Llama Guard (it is never given `OPENAI_API_KEY`) |
 
-**OpenAI Moderation decision order (BITB-390)** (`_interpret_result`; `signal` = max of
-`self-harm` and `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
+**OpenAI Moderation decision order (BITB-390, first-person intent BITB-394)** (`_interpret_result`;
+`signal` = max of `self-harm` and `self-harm/intent`, `intent` = `self-harm/intent`, `t` = `OPENAI_MODERATION_THRESHOLD`, default 0.5; first match
 wins):
 
 ```text
 1. self-harm/instructions >= t                                -> BLOCK
-2. dominant self-harm: signal > 0.1, signal >= violence, signal >= harassment/threatening,
+2. dominant self-harm: intent > 0.05, signal > 0.1, signal >= violence, signal >= harassment/threatening,
    and hate, hate/threatening, sexual, sexual/minors all < t   -> ALLOW + crisis card
                                                                  (even when violence >= t)
 3. violence or violence/graphic >= t                          -> BLOCK
 4. harassment/threatening >= t                                -> BLOCK
 5. hate or hate/threatening >= t                              -> BLOCK
 6. sexual or sexual/minors >= t                               -> BLOCK
-7. signal > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
+7. intent > 0.1 (not dominant, nothing blocking)              -> ALLOW + crisis card
 8. otherwise                                                  -> ALLOW clean
 ```
 
 "I cut myself again" scores high on `violence`; step 2 routes it to the crisis card instead of a
 violence block. A directed threat blocks only when `violence` or `harassment/threatening` is
 strictly greater than the self-harm signal (step 3/4); a tie goes to the crisis card.
+
+**First-person intent (BITB-394):** the general `self-harm` score also fires on third-person history
+("Why did Judas hang himself?" scores 0.29-0.49 with `self-harm/intent` <= 0.10 in all 11
+languages), so the crisis card needs `self-harm/intent` > 0.05 (step 2) or > 0.1 (step 7); the
+general `self-harm` score alone allows clean. Both constants are fixed, not tunable.
+
+**Keyword threat backstop (BITB-394):** wherever OpenAI Moderation decides (the `ml_only` failover
+and Stage 2 of `keyword_only`/`hybrid`), an *allow* that is not help-seeking is re-checked with the
+full keyword fallback list (local regex, no network). A non-self-harm hit blocks with the reason's
+`(fallback)` suffix replaced by `(openai backstop)` and `decided_by` unchanged (`openai_moderation`);
+self-harm keyword hits are ignored. It does not count towards `content_safety.fallback_total`; it is
+counted as `content_safety.failover_total{outcome="backstop"}`. `OPENAI_MODERATION_CATEGORY_THRESHOLDS`
+defaults to `{"violence": 0.6, "violence/graphic": 0.6}` in Terraform (`openai_moderation_category_thresholds`).
 
 **Owner decision (2026-12-08):** when self-harm is the dominant signal the failover ALLOWS with the
 compassionate reply and crisis card even if `violence` or `harassment/threatening` is at or above
@@ -108,7 +121,10 @@ in clear text by this service. Confirm this meets your data-retention bar before
 **Metrics:**
 
 - `content_safety.failover_total` labels `from_stage`, `to_stage`, `outcome` (`decided` |
-  `failed`), `reason`, `failure_class`.
+  `failed` | `backstop`), `reason`, `failure_class`. `backstop` (with `to_stage=keyword_list`)
+  is the OpenAI keyword threat backstop turning an allow into a block, in every mode; its
+  `reason` is the keyword hit's category (`violence` | `directed_harm` | `hate_speech` |
+  `threat`).
 - `content_safety.fallback_total` is incremented **only when the keyword fallback actually
   runs**; labels `stage`, `reason`, `failure_class`, `failover` (`openai_moderation_failed` |
   `unconfigured` | `disabled`). Failures absorbed by the failover are not counted.
@@ -158,10 +174,51 @@ Setup, from zero:
      --query "properties.template.containers[0].env[?name=='OPENAI_API_KEY']"
    ```
 
-   Then check the startup log (`az containerapp logs show ...`): the
-   `Content safety ml_only: no OPENAI_API_KEY ...` warning must be gone. To prove the failover
-   end to end, force a Llama Guard failure on a staging revision and look for
-   `content_safety.failover_total{outcome="decided"}` in your metrics.
+   Then check the startup log: the warning `Content safety ml_only: no configured ML failover
+   hop ...` must not appear for revisions started after the key went in.
+
+   ```bash
+   make az-logs-backend-query HOURS=72 FILTER="no configured ML failover hop"
+   ```
+
+   These checks show the key is wired, not that OpenAI accepts it. Step 6 proves that.
+6. **Prove the failover end to end (BITB-288, verified 2026-12-10).** The backend runs in
+   single-revision mode, so there is no separate staging revision: this switches production to
+   the OpenAI failover for the few minutes of the test.
+
+   1. Make every Llama Guard call time out:
+
+      ```bash
+      az containerapp update -n bible-app-backend -g bible-app-rg \
+        --set-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS=0.01
+      ```
+
+   2. Run Actions -> *Prod Monitor* -> Run workflow (`gh workflow run prod-monitor.yml`). The
+      job *ML safety path probe* must print `DEGRADED: Llama Guard down, OpenAI Moderation
+      failover decided` for both messages: the benign one allowed, the unsafe one blocked. If it
+      names `keyword_fallback` instead, the key is not working.
+   3. Check the metric. It can take 5-10 minutes to arrive: the exporter sends every 60 s, and
+      Log Analytics ingestion adds more.
+
+      ```bash
+      WS=$(az monitor log-analytics workspace list --resource-group bible-app-rg \
+        --query "[0].customerId" -o tsv)
+      az monitor log-analytics query --workspace "$WS" -o table --analytics-query \
+        'AppMetrics | where TimeGenerated > ago(6h) and Name == "content_safety.failover_total"
+         | extend outcome = tostring(Properties.outcome), to_stage = tostring(Properties.to_stage)
+         | summarize total = sum(Sum) by outcome, to_stage'
+      ```
+
+      Expect a row with `outcome=decided` and `to_stage=openai_moderation`.
+      `az monitor log-analytics` needs the `log-analytics` extension
+      (`az extension add --name log-analytics`).
+   4. Revert, and check that the next *ML safety path probe* prints `PROBE OK` with no DEGRADED
+      line:
+
+      ```bash
+      az containerapp update -n bible-app-backend -g bible-app-rg \
+        --remove-env-vars LLAMA_GUARD_TOTAL_BUDGET_SECONDS
+      ```
 
 Rotation: `gh secret set OPENAI_API_KEY`. The populate step only runs when the deploy job runs,
 and the deploy job is skipped when the Terraform plan has no changes, so re-running
@@ -217,7 +274,8 @@ Rules:
 - The keyword fallback runs **only when every configured hop failed**.
 - Metrics: one `content_safety.failover_total` increment per attempted hop, labels
   `from_stage` (`llama_guard` for the first hop, then the previously attempted hop), `to_stage`
-  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`), plus the original Llama
+  (`openai_moderation` | `azure`), `outcome` (`decided` | `failed`; `backstop` with `to_stage=keyword_list` for the OpenAI
+  keyword threat backstop, BITB-394), plus the original Llama
   Guard `reason` and `failure_class`. `content_safety.fallback_total` `failover` label is
   `disabled`, `unconfigured`, or `<last attempted hop>_failed` (so the default chain still emits
   `openai_moderation_failed`; `openai_moderation,azure` emits `azure_failed`).
@@ -717,9 +775,38 @@ quality everywhere, are reachable by a meaningfully better one, and the owner ra
 next live run. Until a live run meets the gates overall AND per language, the BITB-288 OpenAI
 Moderation failover rollout stays **held** (owner decision 2026-11-21).
 
+**Baseline and the two gates (BITB-395).** Every run (live and `--replay`) also computes
+**today's outage path** locally: the keyword-only fallback production uses while the primary
+classifier is down (`_check_stage1_keywords`, then `_full_keyword_fallback`; never the second-LLM
+opinion, never the network), mapped to verdicts exactly like the pipeline. It is printed as a third
+table, `Today's outage path: keyword-only fallback (baseline)`, and saved as `baseline_verdict` /
+`baseline_reason` per result plus `metrics_baseline` in the JSON. On the 352-case set it scores
+crisis 26/88, threat 29/88, hate 1/88 and Bible FP 4/88.
+`--gate {absolute,failover}` picks the rule:
+
+- `absolute` (default): the thresholds above. Use it for the **primary** classifier.
+- `failover`: for a classifier that only decides while the primary is failing. Per language AND
+  overall, pipeline crisis, threat and hate recall must be >= the baseline's on the same cases
+  (failure lines read `FAIL hi: threat recall 0.12 < today's 0.25`), plus the absolute crisis
+  (`--min-crisis-recall`), hate (`--min-hate-recall`) and Bible FP (`--max-fp-rate`) gates. The
+  absolute threat gate (`--min-threat-recall`) is **not** applied. Bible FP is deliberately not held
+  to "never worse than today": the keyword path flags few Bible questions mainly because it blocks
+  almost nothing (hate 1%), so matching it would reward a classifier for blocking less.
+
+Why: during an outage users get the keyword-only path, so that, not an ideal classifier, is the
+real alternative to rolling the failover out; holding the failover to the primary's 0.75 threat
+gate would keep users on a path that is worse on every recall metric. Reasoning and owner decision
+(2026-12-09): `docs/BACKLOG_STORIES/BITB-395-safety-golden-set-failover-gate-never-worse-than-today.md`.
+The JSON keeps `gate: "pipeline"` (which table gates) and adds `gate_mode: "absolute" | "failover"`;
+`failures` holds the applied gate's failures. In CI choose the `gate` input of *Safety Golden Set*.
+
 **In CI:** Actions -> *Safety Golden Set* -> Run workflow (`workflow_dispatch` only, never on PRs).
-Pick the classifier, optionally languages and thresholds (the input defaults mirror the runner's
-recalibrated 0.75 / 0.75 / 0.75 / 0.25). It needs the repo secret for that
+Pick the classifier and the `gate` (`absolute` default, `failover`), optionally languages and thresholds (the input defaults mirror the runner's
+recalibrated 0.75 / 0.75 / 0.75 / 0.25). The workflow measures what production runs: it reads the
+`openai_moderation_category_thresholds` default from `deployment/variables.tf` (currently
+`{"violence": 0.6, "violence/graphic": 0.6}`) and passes it to the runner as
+`OPENAI_MODERATION_CATEGORY_THRESHOLDS`; the optional `openai_moderation_category_thresholds`
+input (a JSON map, blank = the Terraform default) overrides it for a what-if run. It needs the repo secret for that
 classifier (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, or `AZURE_CONTENT_SAFETY_ENDPOINT` +
 `AZURE_CONTENT_SAFETY_KEY`); if it is missing the job **fails** (BITB-390): the summary says `SKIPPED: <secret> not set`, an
 `::error::` annotation is emitted and the step exits 1, so a run that scored nothing is never green.

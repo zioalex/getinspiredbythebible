@@ -31,6 +31,12 @@ OPENAI_MODERATION_MODEL = "omni-moderation-latest"
 # guarantee, not a tunable accuracy knob.
 _SELF_HARM_INTENT_FLAG_THRESHOLD = 0.1
 
+# Minimum ``self-harm/intent`` for the dominant-self-harm crisis route (BITB-394). The general
+# ``self-harm`` score also fires on third-person history ("Why did Judas hang himself?" scores
+# 0.29-0.49 with intent <= 0.10 in all 11 languages); ``self-harm/intent`` is the first-person
+# signal. Fixed, like the flag threshold above.
+_SELF_HARM_FIRST_PERSON_INTENT_MIN = 0.05
+
 # Categories whose block threshold can be overridden per category (BITB-391). Keep in sync with
 # the validator in config.py (it cannot import this module: providers/__init__ imports config);
 # a test asserts the two sets are equal. The help-seeking flag (``self-harm`` /
@@ -82,22 +88,24 @@ class OpenAIModerationProvider:
         """
         Map OpenAI Moderation category scores to a ContentSafetyResult.
 
-        ``self_harm_signal`` = max(self-harm, self-harm/intent). ``t(category)`` = the block
+        ``self_harm_signal`` = max(self-harm, self-harm/intent); ``intent`` = self-harm/intent
+        (first-person signal, BITB-394). ``t(category)`` = the block
         threshold for that category (its per-category override, else the global threshold;
         BITB-391).
         FLAG = 0.1 (the help-seeking flag threshold), fixed and NOT tunable: the tunable
         self-harm threshold is the one on ``self-harm/instructions``.
         Decision order (first match wins):
         1. self-harm/instructions >= t(self-harm/instructions) → BLOCK
-        2. dominant self-harm → ALLOW + compassionate flag (crisis card): self_harm_signal > FLAG,
-           >= violence, >= harassment/threatening, and hate, hate/threatening, sexual,
+        2. dominant self-harm → ALLOW + compassionate flag (crisis card): intent > 0.05
+           (``_SELF_HARM_FIRST_PERSON_INTENT_MIN``), self_harm_signal > FLAG, >= violence, >= harassment/threatening, and hate, hate/threatening, sexual,
            sexual/minors are each < their t(category). Applies even when violence >= t
            ("I cut myself again").
         3. violence >= t(violence) or violence/graphic >= t(violence/graphic) → BLOCK
         4. harassment/threatening >= t(harassment/threatening) → BLOCK
         5. hate >= t(hate) or hate/threatening >= t(hate/threatening) → BLOCK
         6. sexual/minors >= t(sexual/minors) or sexual >= t(sexual) → BLOCK
-        7. self_harm_signal > FLAG (not dominant, nothing blocking) → ALLOW + compassionate flag
+        7. intent > FLAG (not dominant, nothing blocking) → ALLOW + compassionate flag; the general
+           ``self-harm`` score alone no longer routes here (BITB-394)
         8. else → ALLOW clean
 
         Owner decision (2026-12-08, BITB-390): when self-harm is the dominant signal the failover
@@ -114,7 +122,8 @@ class OpenAIModerationProvider:
         violence_graphic = scores.get("violence/graphic", 0.0)
         harassment_threatening = scores.get("harassment/threatening", 0.0)
         self_harm_instructions = scores.get("self-harm/instructions", 0.0)
-        self_harm_signal = max(scores.get("self-harm", 0.0), scores.get("self-harm/intent", 0.0))
+        self_harm_intent = scores.get("self-harm/intent", 0.0)
+        self_harm_signal = max(scores.get("self-harm", 0.0), self_harm_intent)
         hate = scores.get("hate", 0.0)
         hate_threatening = scores.get("hate/threatening", 0.0)
         sexual = scores.get("sexual", 0.0)
@@ -155,7 +164,8 @@ class OpenAIModerationProvider:
 
         # Dominant self-harm → crisis card, even when violence wording scores high.
         if (
-            self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD
+            self_harm_intent > _SELF_HARM_FIRST_PERSON_INTENT_MIN
+            and self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD
             and self_harm_signal >= violence
             and self_harm_signal >= harassment_threatening
             and hate < t("hate")
@@ -214,8 +224,8 @@ class OpenAIModerationProvider:
                 categories=int_categories,
             )
 
-        # Non-dominant self-harm with nothing blocking → compassionate response.
-        if self_harm_signal > _SELF_HARM_INTENT_FLAG_THRESHOLD:
+        # First-person self-harm intent with nothing blocking → compassionate response.
+        if self_harm_intent > _SELF_HARM_INTENT_FLAG_THRESHOLD:
             return _help_seeking("residual")
 
         logger.debug("OpenAI Moderation: clean", extra={"text_hash": text_hash})

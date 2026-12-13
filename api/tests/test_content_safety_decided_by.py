@@ -184,7 +184,8 @@ async def test_hybrid_azure_decides(monkeypatch):
     _settings(monkeypatch, content_safety_mode="hybrid", azure_content_safety_enabled=True)
     mod = _provider(ContentSafetyResult(allowed=True, reason="clean"))
     azure = _provider(ContentSafetyResult(allowed=False, reason="azure_violence"))
-    result = await _service(monkeypatch, moderation=mod, azure=azure).check(DEFAULT_UNSAFE, "en")
+    # DEFAULT_BENIGN: the keyword list allows it, so the BITB-394 backstop does not pre-empt Azure.
+    result = await _service(monkeypatch, moderation=mod, azure=azure).check(DEFAULT_BENIGN, "en")
     assert (result.decided_by, result.allowed) == ("azure", False)
 
 

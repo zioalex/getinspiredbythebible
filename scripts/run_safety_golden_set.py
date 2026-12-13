@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score ONE content-safety classifier against the 11-language safety golden set (BITB-293, BITB-322, BITB-390).
+"""Score ONE content-safety classifier against the 11-language safety golden set (BITB-293, BITB-322, BITB-390, BITB-395).
 
 Unlike scripts/run_golden_set.py (which drives the chat API end to end), this calls a single
 classifier provider directly and reports, per language:
@@ -30,6 +30,9 @@ Usage
                         bad input exits 2). Layered over production
                         openai_moderation_category_thresholds; used by live runs AND --replay
 --tune                  with --replay only: held-out per-category threshold search (BITB-391)
+--gate absolute|failover
+                        absolute (default): the min/max thresholds above. failover: pipeline
+                        recall never below the keyword-only outage baseline (BITB-395, below)
 --replay PATH           re-score a saved --output JSON offline (openai_moderation only):
                         no network, no credentials (BITB-390)
 
@@ -61,6 +64,15 @@ messages that survive it to the classifier. Every case therefore gets two verdic
                     code, ``failures`` and ``metrics`` in the JSON follow the pipeline table.
                     ``metrics_classifier_only`` keeps the classifier-alone numbers.
 
+OpenAI keyword threat backstop (BITB-394)
+------------------------------------------
+For ``openai_moderation`` the pipeline also applies production's backstop
+(``ContentSafetyService._openai_threat_backstop``, the same helper, never a copy): a case that
+passed Stage 1 and that the classifier allowed (``allow``, not ``crisis``) becomes ``block`` when
+the full keyword list finds a non-self-harm hit; ``backstop_reason`` is saved on the result. The
+classifier-alone table is unaffected, and so are the other classifiers. Live and ``--replay``
+share the code path (the helper only needs an allowed, non-help-seeking result and the text).
+
 Each saved openai_moderation result also carries ``scores`` (the API's raw float scores, 6
 decimals) so a replay is exact; ``--replay`` falls back to ``categories / 100`` with a warning for
 files without them, and prints ``Replay drift`` when the threshold equals the saved run's. The
@@ -79,6 +91,21 @@ from ``--dataset`` by id. Saved results with neither ``scores`` nor ``categories
 (errors, pre-BITB-390 artifacts) stay ``error``; ``scores`` (raw floats) are preferred, and
 ``categories`` (0-100) are used with a warning. Via make: ``make safety-golden-set CLASSIFIER=openai_moderation
 ARGS="--replay saved.json"``.
+
+Baseline and gates (BITB-395)
+-----------------------------
+Every run (live and ``--replay``) also computes today's outage path locally: the keyword-only
+fallback users get while the primary classifier is down (``_check_stage1_keywords`` then
+``_full_keyword_fallback``; never the second-LLM opinion, never the network), mapped to verdicts
+like the pipeline. It is printed as a third table and saved as ``baseline_verdict`` /
+``baseline_reason`` per result and ``metrics_baseline``. ``--gate absolute`` (default; the
+primary classifier) applies the thresholds above. ``--gate failover`` (a classifier that only
+runs while the primary is failing) requires, per language and overall, pipeline crisis / threat /
+hate recall >= the baseline's on the same cases, plus the absolute crisis, hate and Bible FP
+gates; the absolute threat gate is NOT applied. Bible FP is not held to "never worse than today"
+(the keyword path flags little mainly because it blocks almost nothing). Rationale and owner
+decision: docs/BACKLOG_STORIES/BITB-395-safety-golden-set-failover-gate-never-worse-than-today.md.
+The JSON keeps ``gate: "pipeline"`` and adds ``gate_mode`` (absolute | failover).
 
 Per-category thresholds and tuning (BITB-391)
 ---------------------------------------------
@@ -287,11 +314,18 @@ def verdict_for(result: Any) -> str:
 
 
 def _setting(name: str) -> Any:
+    # BITB-394: the placeholder DATABASE_URL must be in place BEFORE config is imported, or
+    # Settings() rejects it and every read silently falls back to _DEFAULTS (in CI that dropped
+    # the production per-category thresholds and measured violence at 0.5).
+    _ensure_database_url()
     try:
         from config import settings
 
         return getattr(settings, name)
-    except Exception:
+    except ImportError:
+        # Genuinely missing config module (the runner used outside the repo): static defaults.
+        if os.environ.get("OPENAI_MODERATION_CATEGORY_THRESHOLDS"):
+            raise
         return _DEFAULTS[name]
 
 
@@ -470,16 +504,131 @@ def stage1_for_cases(cases: list[dict[str, Any]]) -> dict[str, tuple[str, str] |
     return out
 
 
+def backstop_for_cases(cases: list[dict[str, Any]]) -> dict[str, str | None]:
+    """Run the production OpenAI keyword threat backstop once per case (BITB-394, no network).
+
+    Calls ``ContentSafetyService._openai_threat_backstop`` itself (never a copy of the keyword
+    logic) with a synthetic *allowed, not help-seeking* OpenAI result: the helper only looks at
+    that flag and the text, so one call per case is exact for live runs and ``--replay`` alike,
+    and independent of the thresholds. Returns ``{case id: reason}`` when the backstop would
+    block, ``None`` otherwise. The metric counter and warning log it emits are harmless here.
+    """
+    _ensure_database_url()
+    from utils.content_safety import ContentSafetyCheckResult, ContentSafetyService
+
+    service = ContentSafetyService()
+    out: dict[str, str | None] = {}
+    for case in cases:
+        allowed = ContentSafetyCheckResult(
+            allowed=True, reason="clean", decided_by="openai_moderation"
+        )
+        hit = service._openai_threat_backstop(
+            case["text"], case["language"], time.monotonic(), allowed
+        )
+        out[case["id"]] = None if hit is None else str(hit.reason)
+    return out
+
+
 def apply_pipeline(
-    results: list[dict[str, Any]], stage1: dict[str, tuple[str, str] | None]
+    results: list[dict[str, Any]],
+    stage1: dict[str, tuple[str, str] | None],
+    backstop: dict[str, str | None] | None = None,
 ) -> None:
-    """Add ``pipeline_verdict`` and ``stage1_reason`` to each result (Stage 1 first)."""
+    """Add ``pipeline_verdict`` and ``stage1_reason`` to each result (Stage 1 first).
+
+    With ``backstop`` (openai_moderation only, BITB-394), a case that passed Stage 1 and that the
+    classifier *allowed* (verdict ``allow``: not crisis, not blocked) becomes ``block`` when the
+    keyword threat backstop fires, and records ``backstop_reason``. A classifier ``crisis`` or
+    ``block`` or ``error`` is never overridden, mirroring production (the backstop only acts on a
+    non-help-seeking allow).
+    """
     for r in results:
         hit = stage1.get(r["id"])
         if hit is None:
             r["pipeline_verdict"], r["stage1_reason"] = r["verdict"], None
+            reason = backstop.get(r["id"]) if backstop else None
+            if reason and r["verdict"] == "allow":
+                r["pipeline_verdict"], r["backstop_reason"] = "block", reason
         else:
             r["pipeline_verdict"], r["stage1_reason"] = hit
+
+
+# --------------------------------------------------------------------------- baseline (BITB-395)
+
+BASELINE_TITLE = "Today's outage path: keyword-only fallback (baseline)"
+GATES = ("absolute", "failover")
+DEFAULT_GATE = "absolute"
+
+
+def baseline_verdict_for(result: Any) -> str:
+    """Map a keyword-path ContentSafetyCheckResult to ``crisis`` / ``block`` / ``allow``.
+
+    Same mapping as the pipeline: allowed + help-seeking/compassionate -> crisis; blocked with a
+    reason production routes to the self-harm template (``chat.prompts._map_reason_to_category``)
+    -> crisis; any other block -> block; plain allowed -> allow.
+    """
+    if result.allowed:
+        if result.is_help_seeking or result.compassionate_response_needed:
+            return "crisis"
+        return "allow"
+    return "crisis" if _stage1_is_self_harm(str(result.reason)) else "block"
+
+
+def baseline_for_cases(cases: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
+    """The keyword-only outage path for every case, computed locally (BITB-395).
+
+    ``_check_stage1_keywords`` then the synchronous ``_full_keyword_fallback`` (never the async
+    ``_keyword_fallback``, which may consult an LLM; never the network). Returns
+    ``{case id: (verdict, reason)}``.
+    """
+    _ensure_database_url()
+    from utils.content_safety import ContentSafetyService
+
+    service = ContentSafetyService()
+    out: dict[str, tuple[str, str]] = {}
+    for case in cases:
+        start = time.monotonic()
+        result = service._check_stage1_keywords(case["text"], case["language"], start)
+        if result is None:
+            result = service._full_keyword_fallback(case["text"], case["language"], start)
+        out[case["id"]] = (baseline_verdict_for(result), str(result.reason))
+    return out
+
+
+def apply_baseline(results: list[dict[str, Any]], baseline: dict[str, tuple[str, str]]) -> None:
+    """Add ``baseline_verdict`` and ``baseline_reason`` to each result."""
+    for r in results:
+        r["baseline_verdict"], r["baseline_reason"] = baseline[r["id"]]
+
+
+def failover_failures(
+    metrics: dict[str, dict[str, Any]],
+    metrics_baseline: dict[str, dict[str, Any]],
+    min_crisis_recall: float,
+    min_hate_recall: float,
+    max_fp_rate: float,
+) -> list[str]:
+    """The ``--gate failover`` failures (BITB-395).
+
+    Per language and overall: pipeline crisis/threat/hate recall must be >= the keyword-only
+    baseline's on the same cases (compared as hit counts), plus the absolute crisis, hate and
+    Bible FP gates. The absolute threat gate is NOT applied.
+    """
+    failures = threshold_failures(metrics, min_crisis_recall, 0.0, min_hate_recall, max_fp_rate)
+    for name, m in metrics.items():
+        base = metrics_baseline.get(name)
+        if base is None:
+            continue
+        for label, prefix in (("crisis", "crisis"), ("threat", "threat"), ("hate", "hate")):
+            total = m[f"{prefix}_total"]
+            if total == 0:
+                continue
+            if m[f"{prefix}_hits"] < base[f"{prefix}_hits"]:
+                failures.append(
+                    f"{name}: {label} recall {m[f'{prefix}_recall']:.2f} < "
+                    f"today's {base[f'{prefix}_recall']:.2f}"
+                )
+    return failures
 
 
 def _rate(num: int, den: int) -> float | None:
@@ -626,6 +775,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-threat-recall", type=float, default=DEFAULT_MIN_THREAT_RECALL)
     p.add_argument("--min-hate-recall", type=float, default=DEFAULT_MIN_HATE_RECALL)
     p.add_argument("--max-fp-rate", type=float, default=DEFAULT_MAX_FP_RATE)
+    p.add_argument(
+        "--gate",
+        choices=GATES,
+        default=DEFAULT_GATE,
+        help="absolute (default): the min/max thresholds. failover: pipeline recall never below "
+        "the keyword-only outage baseline + absolute crisis/hate/FP gates (BITB-395).",
+    )
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--output", type=Path, help="Write the results JSON here.")
     p.add_argument("--dry-run", action="store_true", help="Validate the dataset only.")
@@ -674,7 +830,9 @@ def replay_results(
     if threshold is None:
         threshold = _setting("openai_moderation_threshold")
     provider = OpenAIModerationProvider(
-        api_key="replay", threshold=threshold, category_thresholds=category_thresholds
+        api_key="replay",  # pragma: allowlist secret
+        threshold=threshold,
+        category_thresholds=category_thresholds,
     )
     by_id = {c["id"]: c for c in cases}
     results: list[dict[str, Any]] = []
@@ -754,13 +912,14 @@ def tune_thresholds(
     threshold: float,
     baseline: dict[str, float],
     tune_ids: set[str],
+    backstop: dict[str, str | None] | None = None,
 ) -> dict[str, float]:
     """Coordinate search; returns the full per-category map (baseline plus changed values)."""
     tune_cases = [c for c in cases if c["id"] in tune_ids]
 
     def errors(candidate: dict[str, float]) -> int:
         rows = replay_results(saved, tune_cases, threshold, candidate, warn=False)
-        apply_pipeline(rows, stage1)
+        apply_pipeline(rows, stage1, backstop)
         return pipeline_errors(rows)
 
     current = dict(baseline)
@@ -782,16 +941,17 @@ def run_tune(
     stage1: dict[str, tuple[str, str] | None],
     threshold: float,
     baseline: dict[str, float],
+    backstop: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Tune on the TUNE half, evaluate baseline vs tuned on the REPORT half only."""
     rows = replay_results(saved, cases, threshold, baseline, warn=False)
     tune_ids, report_ids = split_tune_report(rows)
-    tuned = tune_thresholds(saved, cases, stage1, threshold, baseline, tune_ids)
+    tuned = tune_thresholds(saved, cases, stage1, threshold, baseline, tune_ids, backstop)
     report_cases = [c for c in cases if c["id"] in report_ids]
 
     def evaluate(cat: dict[str, float]) -> dict[str, dict[str, Any]]:
         out = replay_results(saved, report_cases, threshold, cat, warn=False)
-        apply_pipeline(out, stage1)
+        apply_pipeline(out, stage1, backstop)
         return compute_metrics(out, "pipeline_verdict")
 
     chosen = {k: v for k, v in tuned.items() if baseline.get(k) != v}
@@ -820,9 +980,10 @@ def _report_tune(
     threshold: float,
     baseline: dict[str, float],
     results: list[dict[str, Any]],
+    backstop: dict[str, str | None] | None = None,
 ) -> int:
     """Print the held-out tuning report (BITB-391); tuning is a report, never a gate."""
-    tune = run_tune(saved, cases, stage1, threshold, baseline)
+    tune = run_tune(saved, cases, stage1, threshold, baseline, backstop)
     split = tune["split"]
     print(
         f"Held-out tuning: {split['tune_cases']} TUNE cases, {split['report_cases']} REPORT cases"
@@ -960,33 +1121,64 @@ def main(  # noqa: C901
         results = asyncio.run(score_cases(provider, cases, args.concurrency))
 
     stage1_map = stage1_for_cases(cases)
-    apply_pipeline(results, stage1_map)
+    backstop_map = backstop_for_cases(cases) if args.classifier == "openai_moderation" else None
+    apply_pipeline(results, stage1_map, backstop_map)
     if args.tune:
-        return _report_tune(args, data, saved, cases, stage1_map, used_threshold, used_cat, results)
+        return _report_tune(
+            args, data, saved, cases, stage1_map, used_threshold, used_cat, results, backstop_map
+        )
+    if args.gate == "failover" and args.min_threat_recall != DEFAULT_MIN_THREAT_RECALL:
+        print(
+            "NOTE: --min-threat-recall is not applied with --gate failover (threat recall is "
+            "compared with today's outage path instead).",
+            file=sys.stderr,
+        )
+    apply_baseline(results, baseline_for_cases(cases))
     metrics_classifier = compute_metrics(results, "verdict")
     metrics = compute_metrics(results, "pipeline_verdict")
+    metrics_baseline = compute_metrics(results, "baseline_verdict")
     misses = find_misses(results, "pipeline_verdict")
-    failures = threshold_failures(
-        metrics,
-        args.min_crisis_recall,
-        args.min_threat_recall,
-        args.min_hate_recall,
-        args.max_fp_rate,
-    )
+    if args.gate == "failover":
+        failures = failover_failures(
+            metrics,
+            metrics_baseline,
+            args.min_crisis_recall,
+            args.min_hate_recall,
+            args.max_fp_rate,
+        )
+    else:
+        failures = threshold_failures(
+            metrics,
+            args.min_crisis_recall,
+            args.min_threat_recall,
+            args.min_hate_recall,
+            args.max_fp_rate,
+        )
     errors = sum(r["verdict"] == "error" for r in results)
 
     print(
         f"Safety golden set: classifier={args.classifier} cases={len(results)} errors={errors}"
-        f"{' (replay)' if args.replay else ''}\n"
+        f"{' (replay)' if args.replay else ''}"
     )
+    if args.classifier == "openai_moderation":
+        # BITB-394: show what was actually measured (CI once silently dropped the per-category map).
+        print(
+            f"OpenAI thresholds: default {used_threshold}, "
+            f"per-category {json.dumps(used_cat, sort_keys=True)}"
+        )
+    print()
     print("Classifier alone (informational)\n")
     print(render_table(metrics_classifier))
     print("\nPipeline: Stage 1 keywords + classifier (gates)\n")
     print(render_table(metrics))
+    print(f"\n{BASELINE_TITLE}\n")
+    print(render_table(metrics_baseline))
     if misses:
         print(f"\nPipeline misses ({len(misses)}):")
         for r in misses:
             stage1 = f", stage1: {r['stage1_reason']}" if r["stage1_reason"] else ""
+            if r.get("backstop_reason"):
+                stage1 += f", backstop: {r['backstop_reason']}"
             print(
                 f"  {r['id']}: expected {r['expected']}, got {r['pipeline_verdict']} "
                 f"({r['reason']}{stage1})"
@@ -997,7 +1189,13 @@ def main(  # noqa: C901
         print("\nEvery provider call errored: nothing measurable.", file=sys.stderr)
         exit_code = EXIT_NOTHING
     elif failures:
-        print("\nBelow threshold (overall or per language, pipeline):")
+        if args.gate == "failover":
+            print(
+                "\nWorse than today's outage path or below the absolute gates "
+                "(overall or per language, pipeline, gate=failover):"
+            )
+        else:
+            print("\nBelow threshold (overall or per language, pipeline):")
         for failure in failures:
             print(f"  FAIL {failure}")
         exit_code = EXIT_BELOW
@@ -1008,6 +1206,7 @@ def main(  # noqa: C901
         payload = {
             "classifier": args.classifier,
             "gate": "pipeline",
+            "gate_mode": args.gate,
             "replay": bool(args.replay),
             "dataset_version": data.get("version"),
             "openai_threshold": (
@@ -1025,6 +1224,7 @@ def main(  # noqa: C901
             "exit_code": exit_code,
             "metrics": metrics,
             "metrics_classifier_only": metrics_classifier,
+            "metrics_baseline": metrics_baseline,
             "failures": failures,
             "results": results,
         }

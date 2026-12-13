@@ -161,6 +161,8 @@ enable_azure_content_safety = false
 # azure_content_safety_location = ""   # empty = var.location
 # azure_content_safety_timeout  = 3
 # content_safety_ml_failover_chain = "" # empty = auto (openai_moderation[,azure])
+# OpenAI Moderation per-category block thresholds, JSON (BITB-391/394). Default shown.
+# openai_moderation_category_thresholds = "{\"violence\": 0.6, \"violence/graphic\": 0.6}"
 
 # Content filtering (blocks profanity, spam, URLs)
 content_filter_enabled = true
