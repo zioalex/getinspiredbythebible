@@ -1,0 +1,4 @@
+- Ao mudar de idioma, abre-se agora uma nova conversa nesse idioma; as conversas anteriores ficam no histórico.
+- A visita guiada da app Android está mais clara: as explicações já não ficam atrás do menu nem tapam os ícones.
+- Quando alguém partilha que está a passar por um momento difícil, a app responde com mais cuidado, e não perante meras expressões figuradas.
+- Textos de boas-vindas melhorados nos 11 idiomas; o português está coerente na web e no Android.
