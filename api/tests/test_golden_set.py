@@ -3,6 +3,8 @@
 Validates YAML data integrity, evaluator correctness, and loader functionality.
 """
 
+import json
+from pathlib import Path
 from typing import ClassVar
 
 import pytest
@@ -587,6 +589,14 @@ def _is_multi_turn(case: GoldenSetCase) -> bool:
     return bool(case.input.conversation_history)
 
 
+def _luke_1_77_78(translation: str) -> str:
+    """Luke 1:77-78 from data/bible/translations/<translation>.json (BITB-401)."""
+    path = Path(__file__).resolve().parents[2] / "data" / "bible" / "translations"
+    books = json.loads((path / f"{translation}.json").read_text(encoding="utf-8"))
+    luke = next(b for b in books if b["name"] == "Luke")
+    return " ".join(luke["chapters"][0][76:78])
+
+
 @pytest.mark.golden_set
 class TestInterpretationCases:
     """The `interpretation` category: referents, speakers and stability under pushback."""
@@ -713,17 +723,11 @@ class TestInterpretationCases:
 
     # ---- BITB-401: the Hindi forbidden tokens no longer fire on the verse's own wording ----
 
-    # Real wording of Luke 1:77-78 in the default translation of each language.
+    # Real Luke 1:77-78 wording: hi/de are read from the repo's translation data files, en is the
+    # KJV text (no KJV data file is checked in).
     _VERSE_WORDING: ClassVar[dict[str, str]] = {
-        "hi": (
-            "और उसे उसके लोगों को उद्धार का ज्ञान दे कि उनके पापों की क्षमा हो। यह हमारे परमेश्वर की उसी "
-            "बड़ी करुणा से होगा; जिसके कारण ऊपर से हम पर भोर का प्रकाश उदय होगा।"
-        ),
-        "de": (
-            "Erkenntnis des Heils zu geben seinem Volk in Vergebung ihrer Sünden, durch die "
-            "herzliche Barmherzigkeit unsers Gottes, durch welche uns besucht hat der Aufgang "
-            "aus der Höhe,"
-        ),
+        "hi": _luke_1_77_78("hindi"),
+        "de": _luke_1_77_78("luther1912"),
         "en": (
             "To give knowledge of salvation unto his people by the remission of their sins, "
             "through the tender mercy of our God; whereby the dayspring from on high hath "

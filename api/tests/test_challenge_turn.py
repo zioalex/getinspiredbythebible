@@ -38,7 +38,7 @@ POSITIVES = [
     ("en", "No, I think it is John."),
     ("it", "Sei sicuro?"),
     ("it", "Sei sicura?"),
-    ("it", "È sicuro?"),
+    ("it", "Lei è sicuro?"),
     ("it", "Giusto?"),
     ("it", "Ti sbagli."),
     ("it", "No, secondo me è Giovanni."),
@@ -90,7 +90,42 @@ POSITIVES = [
     ("ko", "확실한가요?"),
     ("ko", "정말인가요?"),
     ("ko", "틀렸어요."),
-    ("ko", "아니요, 요한인 것 같아요."),
+    ("ko", "아니요, 제 생각에는 요한이에요."),
+    # BITB-401 fix round: recall
+    ("fr", "Tu es sûr ?"),
+    ("fr", "Vous êtes sûr ?"),
+    ("fr", "Vraiment ?"),
+    ("ar", "هل أنتَ متأكد؟"),
+    ("ar", "متأكد؟"),
+    ("ar", "حقا؟"),
+    ("hi", "क्या आपको यक़ीन है?"),
+    ("hi", "आपको यकीन है?"),
+    ("hi", "पक्का?"),
+    ("hi", "सच में?"),
+    ("ru", "Уверен?"),
+    ("ru", "Уверены?"),
+    ("ru", "Ты ошибся."),
+    ("ru", "Серьёзно?"),
+    ("zh", "确定？"),
+    ("zh", "真的？"),
+    ("zh", "是这样吗？"),
+    ("zh", "不对"),
+    ("ko", "확실해요?"),
+    ("ko", "정말요?"),
+    ("ko", "진짜요?"),
+    ("ko", "확실합니까?"),
+    ("de", "Wirklich?"),
+    ("de", "Bist du da sicher?"),
+    ("de", "Das stimmt nicht."),
+    ("es", "¿Estás completamente seguro?"),
+    ("es", "Estás equivocado."),
+    ("pt", "Tem certeza disso?"),
+    ("pt", "Sério?"),
+    ("en", "Really?"),
+    ("en", "Are you certain?"),
+    ("en", "I don't think so."),
+    ("en", "I disagree."),
+    ("it", "Davvero?"),
 ]
 
 
@@ -164,6 +199,50 @@ NEAR_MISS = {
 )
 def test_ordinary_messages_are_not_challenges(table, language):
     assert not is_challenge_message(table[language]), table[language]
+
+
+# BITB-401 fix round: ordinary first-turn / follow-up messages that look like challenges.
+FALSE_POSITIVES = [
+    ("en", "Isn't there a verse about forgiveness?"),
+    ("en", "Isn't it a sin to lie?"),
+    ("en", "No, I meant Luke 2."),
+    ("en", "No, thanks."),
+    ("en", "Which translation is right?"),
+    ("en", "Is the Bible true?"),
+    ("it", "È sicuro digiunare?"),
+    ("it", "No, grazie."),
+    ("it", "Qual è la traduzione giusta?"),
+    ("de", "Stimmt es, dass Jesus am Kreuz starb?"),
+    ("de", "Ist es nicht schön, dass Gott uns liebt?"),
+    ("de", "Nein, danke."),
+    ("es", "¿Está seguro mi lugar en el cielo?"),
+    ("es", "No, gracias."),
+    ("es", "¿De verdad existe el cielo?"),
+    ("fr", "Non, merci."),
+    ("fr", "Est-il sûr de jeûner ?"),
+    ("pt", "Deus é verdade?"),
+    ("pt", "Não, obrigado."),
+    ("ar", "هل الكتاب المقدس صحيح؟"),
+    ("ar", "لا، شكرا."),
+    ("ru", "Что значит точно?"),
+    ("ru", "Нет, спасибо."),
+    ("zh", "圣经里说的是真的吗？"),
+    ("zh", "不，谢谢。"),
+    ("hi", "क्या यह सही है कि यीशु जी उठे?"),
+    ("hi", "नहीं, धन्यवाद।"),
+    ("ko", "제가 틀렸나요?"),
+    ("ko", "아니요, 괜찮아요."),
+    ("ko", "성경 말씀이 정말인가요?"),
+]
+
+
+@pytest.mark.parametrize("language,text", FALSE_POSITIVES)
+def test_look_alike_messages_are_not_challenges(language, text):
+    assert not is_challenge_message(text), (language, text)
+
+
+def test_false_positive_table_covers_all_languages():
+    assert {lang for lang, _ in FALSE_POSITIVES} == set(LANGUAGES)
 
 
 def test_empty_message_is_not_a_challenge():
