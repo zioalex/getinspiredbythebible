@@ -1,0 +1,4 @@
+- Changer de langue ouvre désormais une nouvelle discussion dans cette langue ; les précédentes restent dans l'historique.
+- La visite guidée de l'appli Android est plus claire : les explications ne se cachent plus derrière le menu ni ne couvrent les icônes.
+- Quand quelqu'un dit traverser une épreuve, l'appli répond avec plus d'attention, et pas pour une simple façon de parler.
+- Textes d'accueil soignés dans les 11 langues ; le portugais est cohérent sur le web et Android.
