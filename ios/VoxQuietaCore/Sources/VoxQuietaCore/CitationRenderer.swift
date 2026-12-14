@@ -68,7 +68,9 @@ public enum CitationRenderer {
 
         var found: [(range: Range<String.Index>, span: CitationSpan)] = []
         for item in order {
-            let taken = found.map { $0.range }
+            // Only spans with a different text shadow this one: same-text spans (occurrence 0,
+            // 1, ...) are counted among themselves, exactly like the server does.
+            let taken = found.filter { $0.span.text != item.span.text }.map { $0.range }
             guard let range = locate(
                 item.span.text,
                 occurrence: item.span.occurrence,
@@ -127,9 +129,8 @@ public enum CitationRenderer {
             ) else {
                 return nil
             }
-            var overlaps = false
-            for taken in excluding where match.lowerBound < taken.upperBound && match.upperBound > taken.lowerBound {
-                overlaps = true
+            let overlaps = excluding.contains { taken in
+                return match.lowerBound < taken.upperBound && match.upperBound > taken.lowerBound
             }
             if !overlaps {
                 if seen == occurrence { return match }

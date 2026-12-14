@@ -109,7 +109,10 @@ final class CitationRendererTests: XCTestCase {
             assertNoLoss(message, segments)
 
             let citations = segments.filter { $0.isCitation }
-            guard citations.count == 1 else { return XCTFail("expected 1 citations, got \(citations.count)") }
+            guard citations.count == 1 else {
+                XCTFail("[\(item.language)] expected 1 citations, got \(citations.count)")
+                continue
+            }
             if case .citation(let reference, let text, let range) = citations[0] {
                 XCTAssertEqual(reference.book, item.book, "[\(item.language)]")
                 XCTAssertEqual(reference.chapter, item.chapter, "[\(item.language)]")
@@ -285,9 +288,9 @@ final class CitationRendererTests: XCTestCase {
             ("Psalm 23:1-6 and Psalm 23:1.",
              [("Psalm 23:1-6", "Psalms"), ("Psalm 23:1", "Psalms")],
              ["Psalm 23:1-6", " and ", "Psalm 23:1", "."], [true, false, true, false]),
-            ("约翰福音3：16很好，约翰福音3：1也好。",
+            ("约翰福音3：16和约翰福音3：1也好。",
              [("约翰福音3：16", "John"), ("约翰福音3：1", "John")],
-             ["约翰福音3：16", "很好，", "约翰福音3：1", "也好。"], [true, false, true, false]),
+             ["约翰福音3：16", "和", "约翰福音3：1", "也好。"], [true, false, true, false]),
         ]
         for scenario in scenarios {
             let spans = scenario.spans.map { CitationSpan(text: $0.0, occurrence: 0, book: $0.1, chapter: 1, verse: 1) }
@@ -297,6 +300,30 @@ final class CitationRendererTests: XCTestCase {
                 XCTAssertEqual(segments.map { $0.isCitation }, scenario.kinds, scenario.message)
                 assertNoLoss(scenario.message, segments)
             }
+        }
+    }
+
+    func testServerShapedOccurrenceSequencesResolveInAnyOrder() {
+        let first = CitationSpan(text: "John 3:16", occurrence: 0, book: "John", chapter: 3, verse: 16)
+        let second = CitationSpan(text: "John 3:16", occurrence: 1, book: "John", chapter: 3, verse: 16)
+
+        let repeated = "John 3:16 first and again John 3:16 last"
+        for ordering in [[first, second], [second, first]] {
+            let segments = CitationRenderer.segments(for: repeated, citations: ordering)
+            XCTAssertEqual(segments.map { $0.displayText }, ["John 3:16", " first and again ", "John 3:16", " last"])
+            XCTAssertEqual(segments.map { $0.isCitation }, [true, false, true, false])
+        }
+
+        let mixed = "John 3:16 and John 3:16 and 1 John 3:16"
+        let long = CitationSpan(text: "1 John 3:16", occurrence: 0, book: "1 John", chapter: 3, verse: 16)
+        for ordering in [[first, second, long], [long, second, first], [second, long, first]] {
+            let segments = CitationRenderer.segments(for: mixed, citations: ordering)
+            XCTAssertEqual(
+                segments.map { $0.displayText },
+                ["John 3:16", " and ", "John 3:16", " and ", "1 John 3:16"]
+            )
+            XCTAssertEqual(segments.map { $0.isCitation }, [true, false, true, false, true])
+            assertNoLoss(mixed, segments)
         }
     }
 

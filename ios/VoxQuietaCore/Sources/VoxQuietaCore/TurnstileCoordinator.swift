@@ -87,6 +87,7 @@ public struct TurnstileCoordinator: Sendable {
         }
 
         if needsToken && statusCode(response) == 403 {
+            // A second reset right after the consume above: kept for Android parity (requestReset).
             await provider.reset()
             guard let fresh = await provider.requestToken(timeoutSeconds: retryWaitSeconds) else {
                 // Fail open: let the server's 403 surface.
