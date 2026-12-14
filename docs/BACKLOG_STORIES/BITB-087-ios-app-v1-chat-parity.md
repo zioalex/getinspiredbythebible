@@ -1,10 +1,11 @@
 ---
 id: BITB-087
-status: blocked
-priority: P3
+status: in-progress
+priority: P1
 kind: feature
 size: XL
 rank: 250
+milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
 ---
@@ -20,6 +21,52 @@ depends_on: [BITB-085, BITB-086, BITB-109]
 **As an** iPhone user, **I want** a Vox Quieta app that opens, lets me ask a question, streams a
 Scripture-grounded answer with tappable verse references, remembers my conversations, and speaks my
 language, **so that** I get the same companion Android users already have.
+
+## Spec (confirmed with the owner 2026-12-14)
+
+**Release goal.** The next release train (R2) ships an iPhone app **as a TestFlight build**
+(Tier 1 below). The public App Store listing (BITB-088) follows R2, because App Review latency and
+possible rejection are outside our control and must not slip the release.
+
+**Approach.** Native SwiftUI, iOS 17.0 minimum, iPhone-only; consume server `citations` spans (no
+verse regex); SwiftData; NoOp analytics; no donate entry point; KMP deferred. This confirms
+BITB-085's working assumption (option C).
+
+**Non-functional requirements.** All 11 locales including `ar` RTL; light/dark; Dynamic Type at the
+largest accessibility size; VoiceOver on messages and verse links; no new permission prompts; the
+Android app, backend and web are untouched.
+
+**Out of scope.** App Store submission (BITB-088), Tier 2 features, iPad layouts, push/widgets.
+
+### Owner actions required before a TestFlight build can exist
+
+None of these can be done by an agent; the Apple account and a physical iPhone are owner-only.
+Work proceeds in parallel (the Swift core below needs none of them), but the TestFlight build is
+blocked until they are done.
+
+- [ ] Owner step: enrol in the Apple Developer Program (US$99/yr; individual route is fastest;
+      organization needs a D-U-N-S number) and record the listing developer name in
+      `docs/ios/delivery-approach.md`.
+- [ ] Owner step: create the App Store Connect record and reserve the bundle id
+      (`org.voxquieta.app` is the candidate; it cannot change after first submission).
+- [ ] Owner step: decide the build machine (own Mac, or GitHub-hosted macOS runners, billed at a
+      multiplier) and record the cost.
+- [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
+      (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
+      obtained, stop: every POST would 403.
+- [ ] Owner step: confirm the signing strategy (default: fastlane `match`).
+
+### Build slices (delivered in order)
+
+1. **Core package scaffold** (`ios/VoxQuietaCore`, Swift Package, Foundation only, no UIKit):
+   domain models, SSE parser, Turnstile state machine behind a token-provider protocol, citation
+   span renderer, plus XCTest tests, the no-regex CI grep guard and `ios-ci.yml`. Runs without an
+   Xcode project, an Apple account or a device.
+2. **App shell**: Xcode project, SwiftUI chat, SwiftData history, settings, pickers.
+3. **Localization**: `scripts/generate_ios_strings.py` + CI missing-key check.
+4. **TestFlight**: signing + upload lane (shared with BITB-088's fastlane work).
+
+Slice 1 is the first PR; later slices are separate PRs against this story.
 
 ## Definition of Done for "v1"
 
