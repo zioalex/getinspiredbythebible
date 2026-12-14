@@ -73,7 +73,13 @@ public struct TurnstileCoordinator: Sendable {
 
         let response: Response
         if let token = token {
-            response = try await send(withToken(request, token))
+            do {
+                response = try await send(withToken(request, token))
+            } catch {
+                // The token may have reached the server: never reuse it.
+                await provider.reset()
+                throw error
+            }
             // Single-use: consume on every attached-token request regardless of status.
             await provider.reset()
         } else {
@@ -86,7 +92,13 @@ public struct TurnstileCoordinator: Sendable {
                 // Fail open: let the server's 403 surface.
                 return try await send(request)
             }
-            let retried = try await send(withToken(request, fresh))
+            let retried: Response
+            do {
+                retried = try await send(withToken(request, fresh))
+            } catch {
+                await provider.reset()
+                throw error
+            }
             await provider.reset()
             return retried
         }

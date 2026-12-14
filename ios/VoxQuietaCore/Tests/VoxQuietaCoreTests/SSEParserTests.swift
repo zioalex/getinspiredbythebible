@@ -7,12 +7,12 @@ final class SSEParserTests: XCTestCase {
     private let metadataLine = #"data: {"type":"metadata","message_id":"msg-123","provider":"claude","model":"test-model","detected_translation":"web","language_suggestion":"it","scripture_context":{"verses":[{"book":"John","chapter":3,"verse":16,"text":"For God so loved the world.","translation":"web","relevance_score":0.91,"localized_book":"Giovanni"},{"nope":true}]},"future_field":{"anything":[1,2,3]}}"#
     private let contentOne = #"data: {"type":"content","content":"God loved the world ","done":false}"#
     private let contentTwo = #"data: {"content":"(John 3:16).","done":false}"#
-    private let completionLine = #"data: {"type":"completion","verses_cited":["John 3:16"],"resolved_verses":[{"book":"John","chapter":3,"verse":16,"text":"For God so loved the world.","translation":"web"}],"corrected_message":"God loved the world (John 3:16).","corrections":[{"reference":"John 3:16","reason":"text_mismatch"}],"follow_ups":["What does love mean?"],"citations":[{"text":"John 3:16","start":21,"end":30,"occurrence":0,"book":"john","chapter":3,"verse":16,"verse_end":null}]}"#
+    private let completionLine = #"data: {"type":"completion","verses_cited":["John 3:16"],"resolved_verses":[{"book":"John","chapter":3,"verse":16,"text":"For God so loved the world.","translation":"web"}],"corrected_message":"God loved the world (John 3:16).","corrections":[{"reference":"John 3:16","reason":"text_mismatch"}],"follow_ups":["What does love mean?"],"citations":[{"text":"John 3:16","start":21,"end":30,"occurrence":0,"book":"John","chapter":3,"verse":16,"verse_end":null}]}"#
 
     func testFullStreamMetadataContentCompletionDone() {
         let lines = [metadataLine, "", contentOne, "", contentTwo, "", completionLine, "", "data: [DONE]", #"data: {"content":"after done"}"#]
         let events = SSEParser.parse(lines: lines)
-        XCTAssertEqual(events.count, 4)
+        guard events.count == 4 else { return XCTFail("expected 4 events, got \(events.count)") }
 
         guard case .metadata(let meta) = events[0] else { return XCTFail("expected metadata") }
         XCTAssertEqual(meta.messageId, "msg-123")
@@ -56,14 +56,14 @@ final class SSEParserTests: XCTestCase {
             contentOne,
         ]
         let events = SSEParser.parse(lines: lines)
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
         guard case .content(let chunk) = events[0] else { return XCTFail("expected content") }
         XCTAssertEqual(chunk.text, "God loved the world ")
     }
 
     func testDataPrefixWithoutSpaceAndTrailingWhitespace() {
         let events = SSEParser.parse(lines: [#"data:{"content":"hi","done":false}  "#])
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
     }
 
     func testUnknownTypeIsIgnored() {
@@ -71,7 +71,7 @@ final class SSEParserTests: XCTestCase {
             #"data: {"type":"future_thing","x":1}"#,
             contentOne,
         ])
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
         guard case .content = events[0] else { return XCTFail("expected content") }
     }
 
@@ -80,7 +80,7 @@ final class SSEParserTests: XCTestCase {
             #"data: {"content":"last","done":true}"#,
             contentOne,
         ])
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
         guard case .content(let chunk) = events[0] else { return XCTFail("expected content") }
         XCTAssertTrue(chunk.done)
     }
@@ -88,7 +88,7 @@ final class SSEParserTests: XCTestCase {
     func testCrisisResourcesEvent() {
         let line = #"data: {"type":"crisis_resources","resources":{"kind":"self_harm","country":"US","country_source":"locale","emergency":{"number":"911"},"lines":[{"name":"Line A","phone":"988","sms":"741741","hours":"24/7","url":"line-url","verified":true},{"phone":"no name"}],"international_url":"intl-url","available_countries":["US","GB"],"unknown":1}}"#
         let events = SSEParser.parse(lines: [line, contentOne])
-        XCTAssertEqual(events.count, 2)
+        guard events.count == 2 else { return XCTFail("expected 2 events, got \(events.count)") }
         guard case .crisisResources(let crisis) = events[0] else { return XCTFail("expected crisis_resources") }
         XCTAssertEqual(crisis.kind, "self_harm")
         XCTAssertEqual(crisis.country, "US")
@@ -103,7 +103,7 @@ final class SSEParserTests: XCTestCase {
 
     func testCrisisResourcesWithOnlyDefaultsStillRenders() {
         let events = SSEParser.parse(lines: [#"data: {"type":"crisis_resources","resources":{}}"#])
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
         guard case .crisisResources(let crisis) = events[0] else { return XCTFail("expected crisis_resources") }
         XCTAssertEqual(crisis.kind, "self_harm")
         XCTAssertEqual(crisis.countrySource, "none")
@@ -117,14 +117,14 @@ final class SSEParserTests: XCTestCase {
             #"data: {"type":"crisis_resources"}"#,
             contentOne,
         ])
-        XCTAssertEqual(events.count, 1)
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
         guard case .content = events[0] else { return XCTFail("expected content") }
     }
 
     func testErrorEvent() {
         let line = #"data: {"type":"error","error":"upstream failed","error_code":"llm_error","partial":true,"message_id":"msg-9"}"#
         let events = SSEParser.parse(lines: [contentOne, line])
-        XCTAssertEqual(events.count, 2)
+        guard events.count == 2 else { return XCTFail("expected 2 events, got \(events.count)") }
         guard case .error(let err) = events[1] else { return XCTFail("expected error") }
         XCTAssertEqual(err.message, "upstream failed")
         XCTAssertEqual(err.code, "llm_error")
@@ -137,7 +137,7 @@ final class SSEParserTests: XCTestCase {
             #"data: {"type":"error","partial":"true"}"#,
             #"data: {"type":"error"}"#,
         ])
-        XCTAssertEqual(events.count, 2)
+        guard events.count == 2 else { return XCTFail("expected 2 events, got \(events.count)") }
         guard case .error(let first) = events[0], case .error(let second) = events[1] else {
             return XCTFail("expected two errors")
         }
@@ -153,7 +153,7 @@ final class SSEParserTests: XCTestCase {
         let nulled = SSEParser.parse(lines: [#"data: {"type":"completion","citations":null}"#])
         let notArray = SSEParser.parse(lines: [#"data: {"type":"completion","citations":"oops"}"#])
         let lossy = SSEParser.parse(lines: [
-            #"data: {"type":"completion","citations":[{"text":"John 3:16","occurrence":0,"book":"john","chapter":3,"verse":16},{"foo":1},42,{"text":"Psalm 23:1","occurrence":"bad","chapter":23,"verse":1,"verse_end":3}]}"#,
+            #"data: {"type":"completion","citations":[{"text":"John 3:16","occurrence":0,"book":"John","chapter":3,"verse":16},{"foo":1},42,{"text":"Psalm 23:1","occurrence":"bad","chapter":23,"verse":1,"verse_end":3}]}"#,
         ])
 
         guard case .completion(let a) = absent[0],
@@ -200,5 +200,52 @@ final class SSEParserTests: XCTestCase {
             count += 1
         }
         XCTAssertEqual(count, 1)
+    }
+
+    func testNonStringTypeIsSkippedAsUnknown() {
+        let events = SSEParser.parse(lines: [
+            #"data: {"type":42,"content":"x"}"#,
+            #"data: {"type":["content"],"content":"x"}"#,
+            #"data: {"type":null,"content":"kept"}"#,
+        ])
+        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
+        guard case .content(let chunk) = events[0] else { return XCTFail("expected content") }
+        XCTAssertEqual(chunk.text, "kept", "a null type is a legacy content chunk, a non-string type is unknown")
+    }
+
+    func testAsyncSequenceNeedNotBeSendable() async throws {
+        let source = NonSendableLines(lines: [metadataLine, contentOne, "data: [DONE]", contentTwo])
+        var collected: [StreamEvent] = []
+        for try await event in SSEParser.events(from: source) {
+            collected.append(event)
+        }
+        guard collected.count == 2 else { return XCTFail("expected 2 events, got \(collected.count)") }
+    }
+}
+
+/// A class-based (non-Sendable) AsyncSequence, like a URLSession lines sequence may be.
+final class NonSendableLines: AsyncSequence {
+    typealias Element = String
+
+    fileprivate var lines: [String]
+
+    init(lines: [String]) {
+        self.lines = lines
+    }
+
+    struct Iterator: AsyncIteratorProtocol {
+        let source: NonSendableLines
+        var position = 0
+
+        mutating func next() async -> String? {
+            if position >= source.lines.count { return nil }
+            let line = source.lines[position]
+            position += 1
+            return line
+        }
+    }
+
+    func makeAsyncIterator() -> Iterator {
+        return Iterator(source: self)
     }
 }

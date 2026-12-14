@@ -34,48 +34,48 @@ private let languages = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "
 
 private let cases: [CitationCase] = [
     // English: plain, parenthesized, bracketed, range, numbered book.
-    CitationCase(language: "en", prefix: "As ", cite: "John 3:16", suffix: " says, God so loved the world.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "en", prefix: "See (", cite: "John 3:16", suffix: ") for more.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "en", prefix: "[", cite: "Psalm 23:1", suffix: "] is a comfort.", book: "psalms", chapter: 23, verse: 1, verseEnd: nil),
-    CitationCase(language: "en", prefix: "Read ", cite: "Romans 8:28-30", suffix: " today.", book: "romans", chapter: 8, verse: 28, verseEnd: 30),
-    CitationCase(language: "en", prefix: "In ", cite: "1 Corinthians 13:4", suffix: " love is patient.", book: "1corinthians", chapter: 13, verse: 4, verseEnd: nil),
+    CitationCase(language: "en", prefix: "As ", cite: "John 3:16", suffix: " says, God so loved the world.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "en", prefix: "See (", cite: "John 3:16", suffix: ") for more.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "en", prefix: "[", cite: "Psalm 23:1", suffix: "] is a comfort.", book: "Psalms", chapter: 23, verse: 1, verseEnd: nil),
+    CitationCase(language: "en", prefix: "Read ", cite: "Romans 8:28-30", suffix: " today.", book: "Romans", chapter: 8, verse: 28, verseEnd: 30),
+    CitationCase(language: "en", prefix: "In ", cite: "1 Corinthians 13:4", suffix: " love is patient.", book: "1 Corinthians", chapter: 13, verse: 4, verseEnd: nil),
     // Italian.
-    CitationCase(language: "it", prefix: "Come dice ", cite: "Giovanni 3:16", suffix: ", Dio ha tanto amato il mondo.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "it", prefix: "[", cite: "Salmo 23:1", suffix: "]", book: "psalms", chapter: 23, verse: 1, verseEnd: nil),
+    CitationCase(language: "it", prefix: "Come dice ", cite: "Giovanni 3:16", suffix: ", Dio ha tanto amato il mondo.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "it", prefix: "[", cite: "Salmo 23:1", suffix: "]", book: "Psalms", chapter: 23, verse: 1, verseEnd: nil),
     // German: comma separators, numbered books with a dot.
-    CitationCase(language: "de", prefix: "Das steht in ", cite: "Römer 13,1-2", suffix: " geschrieben.", book: "romans", chapter: 13, verse: 1, verseEnd: 2),
-    CitationCase(language: "de", prefix: "Siehe ", cite: "Johannes 3,16", suffix: ".", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "de", prefix: "Siehe ", cite: "1. Mose 1:1", suffix: " und mehr.", book: "genesis", chapter: 1, verse: 1, verseEnd: nil),
+    CitationCase(language: "de", prefix: "Das steht in ", cite: "Römer 13,1-2", suffix: " geschrieben.", book: "Romans", chapter: 13, verse: 1, verseEnd: 2),
+    CitationCase(language: "de", prefix: "Siehe ", cite: "Johannes 3,16", suffix: ".", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "de", prefix: "Siehe ", cite: "1. Mose 1:1", suffix: " und mehr.", book: "Genesis", chapter: 1, verse: 1, verseEnd: nil),
     // Spanish.
-    CitationCase(language: "es", prefix: "Recuerda la palabra de ", cite: "Isaías 41:10", suffix: " hoy.", book: "isaiah", chapter: 41, verse: 10, verseEnd: nil),
-    CitationCase(language: "es", prefix: "(", cite: "Juan 3:16", suffix: ")", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "es", prefix: "Recuerda la palabra de ", cite: "Isaías 41:10", suffix: " hoy.", book: "Isaiah", chapter: 41, verse: 10, verseEnd: nil),
+    CitationCase(language: "es", prefix: "(", cite: "Juan 3:16", suffix: ")", book: "John", chapter: 3, verse: 16, verseEnd: nil),
     // French: comma separator.
-    CitationCase(language: "fr", prefix: "Voir ", cite: "Jean 3,16", suffix: " maintenant.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "fr", prefix: "Voir ", cite: "Jean 3,16", suffix: " maintenant.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
     // Portuguese.
-    CitationCase(language: "pt", prefix: "Leia ", cite: "João 3:16", suffix: " com calma.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "pt", prefix: "Leia ", cite: "João 3:16", suffix: " com calma.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
     // Arabic (RTL, Arabic-Indic digits).
-    CitationCase(language: "ar", prefix: "قال الإنجيل في ", cite: "يوحنا ٣:١٦", suffix: " إن الله أحب العالم.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "ar", prefix: "(", cite: "المزامير 23:1", suffix: ")", book: "psalms", chapter: 23, verse: 1, verseEnd: nil),
+    CitationCase(language: "ar", prefix: "قال الإنجيل في ", cite: "يوحنا ٣:١٦", suffix: " إن الله أحب العالم.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "ar", prefix: "(", cite: "المزامير 23:1", suffix: ")", book: "Psalms", chapter: 23, verse: 1, verseEnd: nil),
     // Russian: numbered book, guillemets before the reference.
-    CitationCase(language: "ru", prefix: "Читайте ", cite: "1 Коринфянам 13:4", suffix: " сегодня.", book: "1corinthians", chapter: 13, verse: 4, verseEnd: nil),
-    CitationCase(language: "ru", prefix: "«Любовь»", cite: "Иоанна 3:16", suffix: ".", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "ru", prefix: "Читайте ", cite: "1 Коринфянам 13:4", suffix: " сегодня.", book: "1 Corinthians", chapter: 13, verse: 4, verseEnd: nil),
+    CitationCase(language: "ru", prefix: "«Любовь»", cite: "Иоанна 3:16", suffix: ".", book: "John", chapter: 3, verse: 16, verseEnd: nil),
     // Chinese: no space after the book, fullwidth punctuation and digits, ranges.
-    CitationCase(language: "zh", prefix: "请阅读", cite: "约翰福音10:28", suffix: "来获得鼓励", book: "john", chapter: 10, verse: 28, verseEnd: nil),
-    CitationCase(language: "zh", prefix: "（", cite: "诗篇23：1", suffix: "）", book: "psalms", chapter: 23, verse: 1, verseEnd: nil),
-    CitationCase(language: "zh", prefix: "「", cite: "约翰福音3：16", suffix: "」", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "zh", prefix: "", cite: "马太福音5：3～12", suffix: "。", book: "matthew", chapter: 5, verse: 3, verseEnd: 12),
-    CitationCase(language: "zh", prefix: "见", cite: "约翰福音３：１６", suffix: "。", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "zh", prefix: "请阅读", cite: "约翰福音10:28", suffix: "来获得鼓励", book: "John", chapter: 10, verse: 28, verseEnd: nil),
+    CitationCase(language: "zh", prefix: "（", cite: "诗篇23：1", suffix: "）", book: "Psalms", chapter: 23, verse: 1, verseEnd: nil),
+    CitationCase(language: "zh", prefix: "「", cite: "约翰福音3：16", suffix: "」", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "zh", prefix: "", cite: "马太福音5：3～12", suffix: "。", book: "Matthew", chapter: 5, verse: 3, verseEnd: 12),
+    CitationCase(language: "zh", prefix: "见", cite: "约翰福音３：１６", suffix: "。", book: "John", chapter: 3, verse: 16, verseEnd: nil),
     // Hindi (Devanagari digits and Latin digits).
-    CitationCase(language: "hi", prefix: "आज पढ़ें ", cite: "यूहन्ना ५:२४", suffix: " में।", book: "john", chapter: 5, verse: 24, verseEnd: nil),
-    CitationCase(language: "hi", prefix: "देखें ", cite: "रोमियों 12:1-2", suffix: " में।", book: "romans", chapter: 12, verse: 1, verseEnd: 2),
+    CitationCase(language: "hi", prefix: "आज पढ़ें ", cite: "यूहन्ना ५:२४", suffix: " में।", book: "John", chapter: 5, verse: 24, verseEnd: nil),
+    CitationCase(language: "hi", prefix: "देखें ", cite: "रोमियों 12:1-2", suffix: " में।", book: "Romans", chapter: 12, verse: 1, verseEnd: 2),
     // Korean: no space or a space, fullwidth colon.
-    CitationCase(language: "ko", prefix: "읽어보세요 ", cite: "요한복음 3:16", suffix: " 말씀입니다.", book: "john", chapter: 3, verse: 16, verseEnd: nil),
-    CitationCase(language: "ko", prefix: "", cite: "요한복음 3：16", suffix: "", book: "john", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "ko", prefix: "읽어보세요 ", cite: "요한복음 3:16", suffix: " 말씀입니다.", book: "John", chapter: 3, verse: 16, verseEnd: nil),
+    CitationCase(language: "ko", prefix: "", cite: "요한복음 3：16", suffix: "", book: "John", chapter: 3, verse: 16, verseEnd: nil),
 ]
 
 final class CitationRendererTests: XCTestCase {
     private func john316(occurrence: Int = 0) -> CitationSpan {
-        return CitationSpan(text: "John 3:16", occurrence: occurrence, book: "john", chapter: 3, verse: 16)
+        return CitationSpan(text: "John 3:16", occurrence: occurrence, book: "John", chapter: 3, verse: 16)
     }
 
     private func assertNoLoss(_ message: String, _ segments: [MessageSegment], file: StaticString = #filePath, line: UInt = #line) {
@@ -109,7 +109,7 @@ final class CitationRendererTests: XCTestCase {
             assertNoLoss(message, segments)
 
             let citations = segments.filter { $0.isCitation }
-            XCTAssertEqual(citations.count, 1, "[\(item.language)]")
+            guard citations.count == 1 else { return XCTFail("expected 1 citations, got \(citations.count)") }
             if case .citation(let reference, let text, let range) = citations[0] {
                 XCTAssertEqual(reference.book, item.book, "[\(item.language)]")
                 XCTAssertEqual(reference.chapter, item.chapter, "[\(item.language)]")
@@ -137,7 +137,7 @@ final class CitationRendererTests: XCTestCase {
 
     func testServerOffsetsAreIgnoredSoBogusOffsetsDoNotMatter() {
         let message = "Read John 3:16 now."
-        let span = CitationSpan(text: "John 3:16", start: 999, end: 5, occurrence: 0, book: "john", chapter: 3, verse: 16)
+        let span = CitationSpan(text: "John 3:16", start: 999, end: 5, occurrence: 0, book: "John", chapter: 3, verse: 16)
         let segments = CitationRenderer.segments(for: message, citations: [span])
         XCTAssertEqual(segments.map { $0.displayText }, ["Read ", "John 3:16", " now."])
     }
@@ -160,7 +160,7 @@ final class CitationRendererTests: XCTestCase {
                 start: utf16Start,
                 end: utf16Start + 9,
                 occurrence: 0,
-                book: "john",
+                book: "John",
                 chapter: 3,
                 verse: 16
             )
@@ -189,7 +189,7 @@ final class CitationRendererTests: XCTestCase {
 
     func testSpansGivenOutOfOrderAreSorted() {
         let message = "John 3:16 then Psalm 23:1."
-        let psalm = CitationSpan(text: "Psalm 23:1", occurrence: 0, book: "psalms", chapter: 23, verse: 1)
+        let psalm = CitationSpan(text: "Psalm 23:1", occurrence: 0, book: "Psalms", chapter: 23, verse: 1)
         let segments = CitationRenderer.segments(for: message, citations: [psalm, john316()])
         XCTAssertEqual(segments.map { $0.displayText }, ["John 3:16", " then ", "Psalm 23:1", "."])
         XCTAssertEqual(segments.map { $0.isCitation }, [true, false, true, false])
@@ -197,7 +197,7 @@ final class CitationRendererTests: XCTestCase {
 
     func testRepeatedCjkTextUsesOccurrence() {
         let message = "约翰福音3：16很重要。再读约翰福音3：16。"
-        let span = CitationSpan(text: "约翰福音3：16", occurrence: 1, book: "john", chapter: 3, verse: 16)
+        let span = CitationSpan(text: "约翰福音3：16", occurrence: 1, book: "John", chapter: 3, verse: 16)
         let segments = CitationRenderer.segments(for: message, citations: [span])
         XCTAssertEqual(segments.map { $0.displayText }, ["约翰福音3：16很重要。再读", "约翰福音3：16", "。"])
         XCTAssertEqual(segments.map { $0.isCitation }, [false, true, false])
@@ -223,14 +223,14 @@ final class CitationRendererTests: XCTestCase {
 
     func testTextNotFoundOrEmptyDegradesToPlainText() {
         let message = "Read John 3:16 now."
-        let missing = CitationSpan(text: "Mark 1:1", occurrence: 0, book: "mark", chapter: 1, verse: 1)
+        let missing = CitationSpan(text: "Mark 1:1", occurrence: 0, book: "Mark", chapter: 1, verse: 1)
         let empty = CitationSpan(text: "", occurrence: 0, book: "x", chapter: 1, verse: 1)
         XCTAssertEqual(CitationRenderer.segments(for: message, citations: [missing, empty]), [.text(message)])
     }
 
     func testCorruptSpansDoNotDisturbValidOnes() {
         let message = "Read John 3:16 now."
-        let missing = CitationSpan(text: "Mark 1:1", occurrence: 0, book: "mark", chapter: 1, verse: 1)
+        let missing = CitationSpan(text: "Mark 1:1", occurrence: 0, book: "Mark", chapter: 1, verse: 1)
         let segments = CitationRenderer.segments(for: message, citations: [missing, john316(), john316(occurrence: 5)])
         XCTAssertEqual(segments.map { $0.displayText }, ["Read ", "John 3:16", " now."])
         XCTAssertEqual(segments.filter { $0.isCitation }.count, 1)
@@ -238,8 +238,8 @@ final class CitationRendererTests: XCTestCase {
 
     func testOverlappingSpansKeepTheLongerOneAndNeverDuplicateText() {
         let message = "Read John 3:16-17 now."
-        let short = CitationSpan(text: "John 3:16", occurrence: 0, book: "john", chapter: 3, verse: 16)
-        let long = CitationSpan(text: "John 3:16-17", occurrence: 0, book: "john", chapter: 3, verse: 16, verseEnd: 17)
+        let short = CitationSpan(text: "John 3:16", occurrence: 0, book: "John", chapter: 3, verse: 16)
+        let long = CitationSpan(text: "John 3:16-17", occurrence: 0, book: "John", chapter: 3, verse: 16, verseEnd: 17)
         for ordering in [[short, long], [long, short]] {
             let segments = CitationRenderer.segments(for: message, citations: ordering)
             XCTAssertEqual(segments.map { $0.displayText }, ["Read ", "John 3:16-17", " now."])
@@ -266,8 +266,38 @@ final class CitationRendererTests: XCTestCase {
     func testSpanCoveringWholeMessage() {
         let message = "John 3:16"
         let segments = CitationRenderer.segments(for: message, citations: [john316()])
-        XCTAssertEqual(segments.count, 1)
+        guard segments.count == 1 else { return XCTFail("expected 1 segments, got \(segments.count)") }
         XCTAssertTrue(segments[0].isCitation)
+    }
+
+    // MARK: Spans nested inside longer citations
+
+    func testShorterReferenceInsideLongerOneDoesNotConsumeOccurrence() {
+        // The server counts occurrence among the (non-overlapping) spans it returns, so a
+        // literal match inside a longer citation must not count toward a shorter span.
+        let scenarios: [(message: String, spans: [(String, String)], expected: [String], kinds: [Bool])] = [
+            ("Read John 3:16 and then John 3:1.",
+             [("John 3:16", "John"), ("John 3:1", "John")],
+             ["Read ", "John 3:16", " and then ", "John 3:1", "."], [false, true, false, true, false]),
+            ("See 1 John 3:16 and John 3:16.",
+             [("1 John 3:16", "1 John"), ("John 3:16", "John")],
+             ["See ", "1 John 3:16", " and ", "John 3:16", "."], [false, true, false, true, false]),
+            ("Psalm 23:1-6 and Psalm 23:1.",
+             [("Psalm 23:1-6", "Psalms"), ("Psalm 23:1", "Psalms")],
+             ["Psalm 23:1-6", " and ", "Psalm 23:1", "."], [true, false, true, false]),
+            ("约翰福音3：16很好，约翰福音3：1也好。",
+             [("约翰福音3：16", "John"), ("约翰福音3：1", "John")],
+             ["约翰福音3：16", "很好，", "约翰福音3：1", "也好。"], [true, false, true, false]),
+        ]
+        for scenario in scenarios {
+            let spans = scenario.spans.map { CitationSpan(text: $0.0, occurrence: 0, book: $0.1, chapter: 1, verse: 1) }
+            for ordering in [spans, Array(spans.reversed())] {
+                let segments = CitationRenderer.segments(for: scenario.message, citations: ordering)
+                XCTAssertEqual(segments.map { $0.displayText }, scenario.expected, scenario.message)
+                XCTAssertEqual(segments.map { $0.isCitation }, scenario.kinds, scenario.message)
+                assertNoLoss(scenario.message, segments)
+            }
+        }
     }
 
     // MARK: Wire decoding of spans

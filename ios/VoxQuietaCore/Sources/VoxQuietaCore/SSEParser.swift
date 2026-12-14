@@ -46,42 +46,17 @@ public enum SSEParser {
         return events
     }
 
-    /// Streaming variant: feed it `URLSession.bytes(for:).lines`. The stream finishes at
+    /// Streaming variant: feed it `URLSession.bytes(for:).lines`. The sequence ends at
     /// `[DONE]`, at a `done` content chunk, or when the line sequence ends. It rethrows errors
     /// of the underlying sequence (network failures) but never throws on a bad payload.
-    public static func events<S: AsyncSequence & Sendable>(
-        from lines: S
-    ) -> AsyncThrowingStream<StreamEvent, Error> where S.Element == String {
-        return AsyncThrowingStream(StreamEvent.self) { continuation in
-            let task = Task {
-                do {
-                    for try await line in lines {
-                        switch SSEParser.parse(line: line) {
-                        case .skip:
-                            continue
-                        case .done:
-                            continuation.finish()
-                            return
-                        case .event(let event):
-                            continuation.yield(event)
-                            if event.endsStream {
-                                continuation.finish()
-                                return
-                            }
-                        }
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in
-                task.cancel()
-            }
-        }
+    /// No Sendable requirement: lines are pulled directly by the consumer's iterator.
+    public static func events<S: AsyncSequence>(from lines: S) -> SSEEventSequence<S> where S.Element == String {
+        return SSEEventSequence(lines)
     }
 
     private static func map(_ raw: RawChunk) -> SSELineResult {
+        // A present, non-null, non-string `type` is unknown: skip it (Android parity).
+        if raw.typeIsInvalid { return .skip }
         switch raw.type ?? "" {
         case "metadata":
             return .event(.metadata(StreamMetadata(
@@ -124,9 +99,50 @@ public enum SSEParser {
     }
 }
 
+/// Lazily maps a sequence of SSE lines to stream events.
+public struct SSEEventSequence<Base: AsyncSequence>: AsyncSequence where Base.Element == String {
+    public typealias Element = StreamEvent
+
+    private let base: Base
+
+    public init(_ base: Base) {
+        self.base = base
+    }
+
+    public struct AsyncIterator: AsyncIteratorProtocol {
+        var inner: Base.AsyncIterator
+        var finished = false
+
+        public mutating func next() async throws -> StreamEvent? {
+            if finished { return nil }
+            while let line = try await inner.next() {
+                switch SSEParser.parse(line: line) {
+                case .skip:
+                    continue
+                case .done:
+                    finished = true
+                    return nil
+                case .event(let event):
+                    if event.endsStream {
+                        finished = true
+                    }
+                    return event
+                }
+            }
+            finished = true
+            return nil
+        }
+    }
+
+    public func makeAsyncIterator() -> AsyncIterator {
+        return AsyncIterator(inner: base.makeAsyncIterator())
+    }
+}
+
 /// Lenient superset of every SSE payload shape. Every field is optional on the wire.
 struct RawChunk: Decodable {
     var type: String?
+    var typeIsInvalid: Bool
     var content: String?
     var done: Bool?
     var verses: [Verse]
@@ -175,6 +191,9 @@ struct RawChunk: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         type = c.lenient(String.self, .type)
+        let typePresent = c.contains(.type)
+        let typeIsNull = (try? c.decodeNil(forKey: .type)) ?? false
+        typeIsInvalid = typePresent && !typeIsNull && type == nil
         content = c.lenient(String.self, .content)
         done = c.lenient(Bool.self, .done)
         verses = c.lossyArray(Verse.self, .verses) ?? []

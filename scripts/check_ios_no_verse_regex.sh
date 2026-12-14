@@ -16,7 +16,9 @@ set -euo pipefail
 PATTERNS=(
   'NSRegularExpression'
   '\.regularExpression'
-  '\bRegex\b'
+  '(^|[^[:alnum:]_])Regex([(<]|Builder)'
+  'NSDataDetector'
+  '(^|[^[:alnum:]_])MATCHES([^[:alnum:]_]|$)'
   '#+/[^/]+/#+'
   '/[^/]*(\\d|\[0-9\])[^/]*(:|：|\[:)[^/]*(\\d|\[0-9\])[^/]*/'
 )
@@ -60,6 +62,9 @@ self_test() {
     'let r = /(\d+):(\d+)/'
     'let r = /[0-9]+:[0-9]+/'
     'let r = #/a+/#'
+    'import RegexBuilder'
+    'let d = try NSDataDetector(types: 0)'
+    'let p = NSPredicate(format: "SELF MATCHES %@", x)'
   )
   for line in "${seeds[@]}"; do
     index=$((index + 1))
@@ -79,6 +84,8 @@ self_test() {
     echo 'let half = total / 2 / 3'
     echo 'let r = message.range(of: span.text, options: .literal)'
     echo 'let ratio = "3:16"'
+    echo 'let path = "/x/3:16/"'
+    echo 'let note = "RegexLikeName is fine"'
   } >"$dir/Good.swift"
   if ! scan_dir "$TMP_DIR/clean" >/dev/null; then
     echo "self-test FAIL: clean sources were flagged" >&2

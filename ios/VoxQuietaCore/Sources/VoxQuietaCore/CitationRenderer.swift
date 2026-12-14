@@ -51,17 +51,34 @@ public enum CitationRenderer {
             return [.text(message)]
         }
 
-        var found: [(range: Range<String.Index>, span: CitationSpan)] = []
-        for span in citations {
+        // The server counts `occurrence` among the spans it returns, and those never overlap.
+        // So resolve longest text first (ties: earlier in the input) and let a match that
+        // overlaps an already-resolved range count for nothing.
+        var order: [(index: Int, span: CitationSpan)] = []
+        for (index, span) in citations.enumerated() {
             if span.text.isEmpty || span.occurrence < 0 { continue }
-            guard let range = locate(span.text, occurrence: span.occurrence, in: message) else { continue }
-            found.append((range: range, span: span))
+            order.append((index: index, span: span))
+        }
+        order.sort { first, second in
+            let firstLength = first.span.text.unicodeScalars.count
+            let secondLength = second.span.text.unicodeScalars.count
+            if firstLength != secondLength { return firstLength > secondLength }
+            return first.index < second.index
+        }
+
+        var found: [(range: Range<String.Index>, span: CitationSpan)] = []
+        for item in order {
+            let taken = found.map { $0.range }
+            guard let range = locate(
+                item.span.text,
+                occurrence: item.span.occurrence,
+                in: message,
+                excluding: taken
+            ) else { continue }
+            found.append((range: range, span: item.span))
         }
         found.sort { first, second in
-            if first.range.lowerBound != second.range.lowerBound {
-                return first.range.lowerBound < second.range.lowerBound
-            }
-            return first.range.upperBound > second.range.upperBound
+            return first.range.lowerBound < second.range.lowerBound
         }
 
         var result: [MessageSegment] = []
@@ -91,9 +108,15 @@ public enum CitationRenderer {
         return result
     }
 
-    /// Finds the `occurrence`-th literal match of `needle` in `message` (zero-based).
+    /// Finds the `occurrence`-th (zero-based) literal match of `needle` in `message`,
+    /// ignoring matches that overlap any range in `excluding` (they are not counted).
     /// The search advances one character at a time, like the web client's `indexOf` loop.
-    static func locate(_ needle: String, occurrence: Int, in message: String) -> Range<String.Index>? {
+    static func locate(
+        _ needle: String,
+        occurrence: Int,
+        in message: String,
+        excluding: [Range<String.Index>] = []
+    ) -> Range<String.Index>? {
         var searchStart = message.startIndex
         var seen = 0
         while searchStart < message.endIndex {
@@ -104,8 +127,14 @@ public enum CitationRenderer {
             ) else {
                 return nil
             }
-            if seen == occurrence { return match }
-            seen += 1
+            var overlaps = false
+            for taken in excluding where match.lowerBound < taken.upperBound && match.upperBound > taken.lowerBound {
+                overlaps = true
+            }
+            if !overlaps {
+                if seen == occurrence { return match }
+                seen += 1
+            }
             searchStart = message.index(after: match.lowerBound)
         }
         return nil

@@ -62,6 +62,8 @@ jobs:
       - name: Test
         run: swift test
 
-      - name: No verse regex (macOS)
+      - name: No verse regex (macOS, self-test then scan)
         working-directory: .
-        run: bash scripts/check_ios_no_verse_regex.sh
+        run: |
+          bash scripts/check_ios_no_verse_regex.sh --self-test
+          bash scripts/check_ios_no_verse_regex.sh

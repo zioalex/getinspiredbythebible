@@ -80,7 +80,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let timeouts = await provider.timeouts
         let resets = await provider.resetCount
         XCTAssertEqual(status, 200)
-        XCTAssertEqual(requests.count, 1)
+        guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
         XCTAssertEqual(token(of: requests[0]), "t1")
         XCTAssertEqual(timeouts, [5])
         XCTAssertEqual(resets, 1, "the single-use token must be consumed")
@@ -94,7 +94,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         let timeouts = await provider.timeouts
         let resets = await provider.resetCount
-        XCTAssertEqual(requests.count, 1)
+        guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
         XCTAssertNil(token(of: requests[0]))
         XCTAssertEqual(timeouts, [], "a GET must not wait for or consume a token")
         XCTAssertEqual(resets, 0)
@@ -107,7 +107,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
 
         let requests = await transport.requests
         XCTAssertEqual(status, 403)
-        XCTAssertEqual(requests.count, 1)
+        guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
     }
 
     func testTokenConsumedEvenWhenServerFails() async throws {
@@ -118,7 +118,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         let resets = await provider.resetCount
         XCTAssertEqual(status, 500)
-        XCTAssertEqual(requests.count, 1, "only a 403 is retried")
+        guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
         XCTAssertEqual(resets, 1)
     }
 
@@ -131,7 +131,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let timeouts = await provider.timeouts
         let resets = await provider.resetCount
         XCTAssertEqual(status, 200)
-        XCTAssertEqual(requests.count, 2)
+        guard requests.count == 2 else { return XCTFail("expected 2 requests, got \(requests.count)") }
         XCTAssertEqual(token(of: requests[0]), "t1")
         XCTAssertEqual(token(of: requests[1]), "t2")
         XCTAssertEqual(timeouts, [5, 8])
@@ -145,7 +145,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
 
         let requests = await transport.requests
         XCTAssertEqual(status, 403)
-        XCTAssertEqual(requests.count, 2, "retry exactly once")
+        guard requests.count == 2 else { return XCTFail("expected 2 requests, got \(requests.count)") }
     }
 
     func testTimeoutFailsOpenAndSendsWithoutToken() async throws {
@@ -156,7 +156,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         let resets = await provider.resetCount
         XCTAssertEqual(status, 200)
-        XCTAssertEqual(requests.count, 1)
+        guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
         XCTAssertNil(token(of: requests[0]))
         XCTAssertEqual(resets, 0, "no token was attached, so nothing is consumed")
     }
@@ -169,7 +169,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         let timeouts = await provider.timeouts
         XCTAssertEqual(status, 403)
-        XCTAssertEqual(requests.count, 2)
+        guard requests.count == 2 else { return XCTFail("expected 2 requests, got \(requests.count)") }
         XCTAssertNil(token(of: requests[0]))
         XCTAssertNil(token(of: requests[1]))
         XCTAssertEqual(timeouts, [5, 8])
@@ -183,7 +183,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         let timeouts = await provider.timeouts
         XCTAssertEqual(status, 200)
-        XCTAssertEqual(requests.count, 2)
+        guard requests.count == 2 else { return XCTFail("expected 2 requests, got \(requests.count)") }
         XCTAssertNil(token(of: requests[0]))
         XCTAssertEqual(token(of: requests[1]), "fresh")
         XCTAssertEqual(timeouts, [8], "the first attempt fails open at once; the retry waits")
@@ -199,7 +199,7 @@ final class TurnstileCoordinatorTests: XCTestCase {
             let timeouts = await provider.timeouts
             let resets = await provider.resetCount
             XCTAssertEqual(status, 403, path)
-            XCTAssertEqual(requests.count, 1, path)
+            guard requests.count == 1 else { return XCTFail("expected 1 requests, got \(requests.count)") }
             XCTAssertNil(token(of: requests[0]), path)
             XCTAssertEqual(timeouts, [], path)
             XCTAssertEqual(resets, 0, path)
@@ -227,4 +227,48 @@ final class TurnstileCoordinatorTests: XCTestCase {
         let requests = await transport.requests
         XCTAssertEqual(token(of: requests[0]), "t1")
     }
+
+    func testTokenIsResetWhenSendThrowsAfterAttachingIt() async throws {
+        let provider = FakeTokenProvider(tokens: ["t1"])
+        let coordinator = TurnstileCoordinator(provider: provider)
+        do {
+            _ = try await coordinator.perform(
+                makeRequest("POST"),
+                send: { (_: URLRequest) async throws -> Int in throw FakeFailure.boom },
+                statusCode: { $0 }
+            )
+            XCTFail("expected the failure to propagate")
+        } catch {
+            XCTAssertTrue(error is FakeFailure)
+        }
+        let resets = await provider.resetCount
+        XCTAssertEqual(resets, 1, "a token that may have reached the server must not be reused")
+    }
+
+    func testTokenIsResetWhenRetryThrows() async throws {
+        let provider = FakeTokenProvider(tokens: ["t1", "t2"])
+        let transport = FakeTransport(statuses: [403])
+        let coordinator = TurnstileCoordinator(provider: provider)
+        do {
+            _ = try await coordinator.perform(
+                makeRequest("POST"),
+                send: { (request: URLRequest) async throws -> Int in
+                    let status = await transport.send(request)
+                    let attempts = await transport.requests.count
+                    if attempts >= 2 { throw FakeFailure.boom }
+                    return status
+                },
+                statusCode: { $0 }
+            )
+            XCTFail("expected the failure to propagate")
+        } catch {
+            XCTAssertTrue(error is FakeFailure)
+        }
+        let resets = await provider.resetCount
+        XCTAssertEqual(resets, 3, "consume, reset on 403, consume the retry token even though it threw")
+    }
+}
+
+enum FakeFailure: Error {
+    case boom
 }

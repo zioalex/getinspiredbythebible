@@ -461,6 +461,15 @@ Independent workflow — **not a required check** while the tier stabilises.
 Artifacts uploaded on every run: HTML report + JUnit XML (14-day retention).
 See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 
+### iOS CI (`ios-ci.yml`)
+
+| Job | What it does |
+| ----- | ------------- |
+| `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
+| `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
+
+Path-filtered to `ios/**`. App-target and XCUITest jobs arrive with later BITB-087 slices.
+
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
 When `main` moves, updates opted-in open PRs (auto-merge enabled or `autoupdate` label)

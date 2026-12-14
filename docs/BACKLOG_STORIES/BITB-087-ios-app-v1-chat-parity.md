@@ -83,9 +83,26 @@ gate and any compile error it finds is a slice 1 fix):
   `ios/README.md`, `make ios-test`, AGENTS.md updates.
 
 Not done in slice 1 (stay open): slices 2 to 4, every owner step above, the acceptance criteria
-below, XCUITest tier. Known gap: the server counts `occurrence` skipping protected regions
-(code spans and blocks) and the Swift renderer cannot, so a repeated reference inside a code span
-earlier in the message could shift the match; revisit when the app renders markdown.
+below, XCUITest tier.
+
+Deliberate deviations and known gaps (recorded after independent verification):
+
+- **Inline citation cases.** The citation tests inline 27 cases instead of loading the shared
+  `tests/fixtures/` corpus. The verifier confirmed all 27 against the real server
+  `extract_citation_spans`. Follow-up for slice 2: load the shared fixture as a SwiftPM test
+  resource so the cases cannot drift.
+- **Turnstile is POST-only on iOS.** Android also attaches an already cached token to GET
+  requests (and consumes it); iOS does not, as this story's Spec says.
+- **Occurrence rule.** The server counts `occurrence` among the spans it returns, which never
+  overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
+  not count a literal match that overlaps an already-resolved span, so "John 3:1" after
+  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gap: the server also
+  skips protected regions (code spans and blocks) when counting and the Swift renderer cannot
+  (no regex); revisit when the app renders markdown.
+- **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
+  until it is reset), so one of them can 403 and retry.
+- **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
+  the response type and cannot close it; the app-target `send` closure must cancel or drain it.
 
 ## Definition of Done for "v1"
 
