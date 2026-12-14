@@ -8,6 +8,7 @@ rank: 250
 milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
+follow_ups: [BITB-422]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -95,10 +96,12 @@ Deliberate deviations and known gaps (recorded after independent verification):
   requests (and consumes it); iOS does not, as this story's Spec says.
 - **Occurrence rule.** The server counts `occurrence` among the spans it returns, which never
   overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
-  not count a literal match that overlaps an already-resolved span, so "John 3:1" after
-  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gap: the server also
-  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) when counting and the Swift renderer cannot
-  (no regex); revisit when the app renders markdown.
+  not count a literal match that overlaps an already-resolved span with a different text (same-text
+  spans are counted among themselves, so repeated references keep every link), so "John 3:1" after
+  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gaps (BITB-422): the server also
+  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) and
+  references rejected by its boundary rule (e.g. bold `**John 3:16**`) when counting `occurrence`,
+  so the link can land on an earlier, rejected copy of the same text.
 - **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
   until it is reset), so one of them can 403 and retry.
 - **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
