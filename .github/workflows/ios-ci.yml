@@ -1,0 +1,67 @@
+name: iOS CI
+
+# BITB-087 slice 1: the Foundation-only Swift core package. App-target jobs (Xcode build,
+# XCUITest) arrive with later slices; BITB-088 adds publishing.
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "scripts/check_ios_no_verse_regex.sh"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "scripts/check_ios_no_verse_regex.sh"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cheap guard: the iOS client must never parse verse references itself (BITB-059, BITB-087).
+  no-verse-regex:
+    name: No verse regex in iOS sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Guard self-test (must catch seeded violations)
+        run: bash scripts/check_ios_no_verse_regex.sh --self-test
+
+      - name: Scan iOS sources
+        run: bash scripts/check_ios_no_verse_regex.sh
+
+  core-tests:
+    name: VoxQuietaCore build and test (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios/VoxQuietaCore
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: No verse regex (macOS)
+        working-directory: .
+        run: bash scripts/check_ios_no_verse_regex.sh

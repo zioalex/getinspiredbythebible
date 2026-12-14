@@ -4,7 +4,7 @@
 .PHONY: backlog backlog-changelog backlog-check az-lint clean-worktrees release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
 	test-backend test-frontend test check-all pre-commit alembic-roundtrip db-upgrade \
 	android-test android-test-compose android-build android-build-prod android-lint android-clean \
-	android-security-check \
+	android-security-check ios-test \
 	test-functional test-functional-local test-e2e test-e2e-local \
 	follow-up-eval follow-up-checklist golden-test golden-live safety-golden-set \
 	gen-opencode-config verify-opencode-config sync-opencode-configmap sync-opencode-workspace test-opencode-plugin \
@@ -331,6 +331,16 @@ android-security-check: ## Run OWASP dependency vulnerability scan (uses CLI, no
 		--failOnCVSS 7 \
 		--suppression android/dependency-check-suppressions.xml
 	@echo "$(GREEN)✓ OWASP scan complete. Report: android/app/build/reports/dependency-check-report.html$(NC)"
+
+# ==================== iOS ====================
+
+ios-test: ## Run the iOS no-verse-regex guard and VoxQuietaCore Swift tests (requires a Swift toolchain)
+	@echo "$(BLUE)Running iOS no-verse-regex guard...$(NC)"
+	@bash scripts/check_ios_no_verse_regex.sh --self-test
+	@bash scripts/check_ios_no_verse_regex.sh
+	@echo "$(BLUE)Running VoxQuietaCore Swift tests...$(NC)"
+	@cd ios/VoxQuietaCore && swift test
+	@echo "$(GREEN)✓ iOS core tests complete$(NC)"
 
 test-functional: install-deps ## Run functional tests against the backend API (requires BACKEND_API_URL)
 	@echo "$(BLUE)Running functional tests against backend API...$(NC)"

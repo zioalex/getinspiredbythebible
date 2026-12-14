@@ -68,6 +68,25 @@ blocked until they are done.
 
 Slice 1 is the first PR; later slices are separate PRs against this story.
 
+### Slice 1 status
+
+Landed in the slice 1 PR (all code written without a Swift toolchain in the authoring sandbox;
+**nothing was compiled or run locally**, so the macOS CI run in `ios-ci.yml` is the authoritative
+gate and any compile error it finds is a slice 1 fix):
+
+- `ios/VoxQuietaCore` Swift package (Foundation only): Codable models (verse, correction, crisis
+  resources, citation span, chat request), SSE parser (AsyncSequence adapter plus a synchronous
+  helper), `TurnstileCoordinator` and `TurnstileTokenStore`, `CitationRenderer`.
+- XCTest suite: SSE fixtures, Turnstile state machine, citation rendering across all 11 languages
+  and the corrupt-span cases.
+- `scripts/check_ios_no_verse_regex.sh` (with `--self-test`), `.github/workflows/ios-ci.yml`,
+  `ios/README.md`, `make ios-test`, AGENTS.md updates.
+
+Not done in slice 1 (stay open): slices 2 to 4, every owner step above, the acceptance criteria
+below, XCUITest tier. Known gap: the server counts `occurrence` skipping protected regions
+(code spans and blocks) and the Swift renderer cannot, so a repeated reference inside a code span
+earlier in the message could shift the match; revisit when the app renders markdown.
+
 ## Definition of Done for "v1"
 
 **v1 ends at a TestFlight build that a real person can use for a week without hitting a wall.**
