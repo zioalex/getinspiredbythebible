@@ -7,7 +7,7 @@ milestone: R2
 size: S
 rank: 770
 created: 2026-10-28
-prs: [1339]
+prs: [1339, 1422]
 ---
 
 # BITB-252: Android Read Aloud Stays on Pause When the TTS Engine Never Starts
