@@ -6,6 +6,7 @@ kind: chore
 size: XS
 created: 2026-12-10
 depends_on: []
+prs: [1431]
 follow_ups: [BITB-423]
 ---
 
