@@ -45,7 +45,7 @@ final class LocalizationCatalogTests: XCTestCase {
             contentsOf: appRoot.appendingPathComponent("VoxQuieta/Presentation/Support/Strings.swift"),
             encoding: .utf8
         )
-        let marker = "String(localized: \""
+        let marker = "localized: \""
         let keys = source.components(separatedBy: marker).dropFirst().compactMap { piece in
             return piece.components(separatedBy: "\"").first
         }
