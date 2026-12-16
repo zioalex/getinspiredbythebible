@@ -276,21 +276,52 @@ describe("isAllowedApiBase", () => {
   const ok = (c: string, host = "example.org", proto = "https:") =>
     Core.isAllowedApiBase(c, host, proto);
 
-  it("allows the same domain and subdomains over https", () => {
-    expect(ok("https://example.org").ok).toBe(true);
+  it("allows exactly the derived API host and the page's own host", () => {
     expect(ok("https://api.example.org").ok).toBe(true);
-    expect(ok("https://a.b.example.org").ok).toBe(true);
+    expect(ok("https://example.org").ok).toBe(true);
     expect(ok("https://API.Example.ORG").ok).toBe(true);
     expect(ok("https://api.example.org.").ok).toBe(true);
-    expect(ok("https://api.example.org:8443").ok).toBe(true);
     expect(ok("https://api.example.org/anything").origin).toBe(
       "https://api.example.org",
     );
   });
 
-  it("strips a leading www from the page host", () => {
+  it("rejects any other subdomain, including nested ones", () => {
+    for (const c of [
+      "https://a.example.org",
+      "https://a.b.example.org",
+      "https://api.api.example.org",
+      "https://staging.example.org",
+    ]) {
+      expect(ok(c).ok, c).toBe(false);
+    }
+  });
+
+  it("requires the page port", () => {
+    expect(ok("https://api.example.org:8443").ok).toBe(false);
+    expect(
+      Core.isAllowedApiBase(
+        "https://api.example.org:8443",
+        "example.org",
+        "https:",
+        "8443",
+      ).ok,
+    ).toBe(true);
+    expect(
+      Core.isAllowedApiBase(
+        "https://api.example.org",
+        "example.org",
+        "https:",
+        "8443",
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("strips a leading www for the API host, but the page's own host stays www", () => {
     expect(ok("https://api.example.org", "www.example.org").ok).toBe(true);
-    expect(ok("https://example.org", "www.example.org").ok).toBe(true);
+    expect(ok("https://www.example.org", "www.example.org").ok).toBe(true);
+    expect(ok("https://example.org", "www.example.org").ok).toBe(false);
+    expect(ok("https://api.www.example.org", "www.example.org").ok).toBe(false);
   });
 
   it("rejects lookalikes and foreign hosts", () => {
@@ -338,7 +369,7 @@ describe("isAllowedApiBase", () => {
   });
 
   it("gives a reason when rejecting", () => {
-    expect(ok("https://evil.com").reason).toMatch(/subdomain/);
+    expect(ok("https://evil.com").reason).toMatch(/derived API host/);
   });
 });
 
@@ -388,5 +419,111 @@ describe("evaluateSingleUse", () => {
     const r = Core.evaluateSingleUse(false, 403);
     expect(r.outcome).toBe("INCONCLUSIVE");
     expect(r.detail).toMatch(/\(a\) did not pass/);
+  });
+});
+
+describe("probe-core hardening", () => {
+  it("sends every fetch with redirect error", async () => {
+    const h = makeHarness({
+      statuses: [403, 422],
+      tokens: ["stale-token-0001"],
+      tokenAfterMs: 500,
+    });
+    await Core.createInterceptor(h.deps).send("POST", "x://a", "{}");
+    expect(h.calls).toHaveLength(2);
+    for (const c of h.calls)
+      expect((c.init as RequestInit).redirect).toBe("error");
+    const g = makeHarness({ statuses: [200], tokens: [] });
+    await Core.createInterceptor(g.deps).send("GET", "x://a");
+    expect((g.calls[0].init as RequestInit).redirect).toBe("error");
+  });
+
+  it("a fetch that throws after attaching a managed token consumes and resets, then rethrows", async () => {
+    const h = makeHarness({ statuses: [], tokens: ["tok-DDDDDDDDDDDD"] });
+    h.deps.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const api = Core.createInterceptor(h.deps);
+    await expect(api.send("POST", "x://a", "{}")).rejects.toThrow(
+      "Failed to fetch",
+    );
+    expect(h.events).toEqual(["consume", "reset"]);
+    // The spent token is gone: the next run waits for a fresh one and never re-sends it.
+    expect(h.deps.getToken()).toBeNull();
+    h.deps.fetch.mockResolvedValueOnce({ status: 403, text: async () => "" });
+    h.deps.fetch.mockResolvedValueOnce({ status: 403, text: async () => "" });
+    await api.send("POST", "x://a", "{}");
+    for (const c of h.calls) expect(hdr(c)).not.toBe("tok-DDDDDDDDDDDD");
+  });
+
+  it("a throw on the retry fetch also consumes and resets the fresh token", async () => {
+    const h = makeHarness({
+      statuses: [403],
+      tokens: ["stale-token-0001"],
+      tokenAfterMs: 500,
+    });
+    h.deps.fetch.mockImplementationOnce(async () => ({
+      status: 403,
+      text: async () => "",
+    }));
+    h.deps.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(
+      Core.createInterceptor(h.deps).send("POST", "x://a", "{}"),
+    ).rejects.toThrow();
+    expect(h.events).toEqual(["consume", "reset", "consume", "reset"]);
+  });
+
+  it("a forced token does not touch the manager before the 403, which resets once", async () => {
+    const h = makeHarness({
+      statuses: [403, 422],
+      tokens: ["real-token-00001"],
+      tokenAfterMs: 500,
+    });
+    const r = await Core.createInterceptor(h.deps).send("POST", "x://a", "{}", {
+      forceToken: "STALE-TOKEN-FORCED-403-PROBE",
+    });
+    expect(hdr(h.calls[0])).toBe("STALE-TOKEN-FORCED-403-PROBE");
+    // 403 path: consume+reset once; retry: consume+reset. No burst.
+    expect(h.events).toEqual(["consume", "reset", "consume", "reset"]);
+    expect(r.retries).toBe(1);
+    expect(r.status).toBe(422);
+  });
+
+  it("a forced token that throws leaves the manager untouched", async () => {
+    const h = makeHarness({ statuses: [], tokens: ["real-token-00001"] });
+    h.deps.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(
+      Core.createInterceptor(h.deps).send("POST", "x://a", "{}", {
+        forceToken: "STALE-X-0000000",
+      }),
+    ).rejects.toThrow();
+    expect(h.events).toEqual([]);
+  });
+});
+
+describe("evaluateTimeout", () => {
+  const base = {
+    status: 403,
+    sentWithoutToken: true,
+    retries: 1,
+    firstWaitNote: null,
+  };
+  it("passes for a ~13s fail-open", () => {
+    expect(Core.evaluateTimeout(base, 13.1).outcome).toBe("PASS");
+  });
+  it("fails when too fast or with a token", () => {
+    expect(Core.evaluateTimeout(base, 3).outcome).toBe("FAIL");
+    expect(
+      Core.evaluateTimeout({ ...base, sentWithoutToken: false }, 13).outcome,
+    ).toBe("FAIL");
+    expect(Core.evaluateTimeout({ ...base, status: 200 }, 13).outcome).toBe(
+      "FAIL",
+    );
+  });
+  it("is INCONCLUSIVE with the note when the first wait was skipped", () => {
+    const r = Core.evaluateTimeout(
+      { ...base, firstWaitNote: "widget in error, first wait skipped" },
+      8,
+    );
+    expect(r.outcome).toBe("INCONCLUSIVE");
+    expect(r.detail).toContain("widget in error, first wait skipped");
   });
 });

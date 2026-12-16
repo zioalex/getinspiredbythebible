@@ -91,12 +91,12 @@
 
   /**
    * Is it safe to send a real, human-solved token to this API base?
-   * Allowed: https on the page's own domain (www stripped) or a subdomain of
-   * it; http only to localhost/127.0.0.1 and only when the page itself is on
+   * Allowed: https on exactly the derived API host (API label + page host
+   * minus www) or the page's own host, same port as the page; http only to localhost/127.0.0.1 and only when the page itself is on
    * localhost. Never userinfo, never IP literals (except that localhost case).
    * Returns { ok, reason, origin }.
    */
-  function isAllowedApiBase(candidate, pageHostname, pageProtocol) {
+  function isAllowedApiBase(candidate, pageHostname, pageProtocol, pagePort) {
     var deny = function (reason) {
       return { ok: false, reason: reason, origin: null };
     };
@@ -130,15 +130,18 @@
         "this page runs on localhost or an IP, only localhost is allowed",
       );
     if (!base) return deny("page host has no usable domain");
-    if (host === base || host.slice(-(base.length + 1)) === "." + base) {
+    var port = String(pagePort || "");
+    if (u.port !== port) return deny("port differs from the page port");
+    // Only the derived API host or the page's own host, nothing else.
+    if (host === API_LABEL + "." + base || host === page) {
       return { ok: true, reason: "", origin: u.origin };
     }
-    return deny("host is not the page domain or a subdomain of it");
+    return deny("host is not the derived API host or this page's own host");
   }
 
   /** Base + path, re-validated; the final origin must equal the base origin. */
-  function buildEndpoint(base, path, pageHostname, pageProtocol) {
-    var chk = isAllowedApiBase(base, pageHostname, pageProtocol);
+  function buildEndpoint(base, path, pageHostname, pageProtocol, pagePort) {
+    var chk = isAllowedApiBase(base, pageHostname, pageProtocol, pagePort);
     if (!chk.ok) return { ok: false, reason: chk.reason, url: null };
     path = String(path || "");
     if (path.charAt(0) !== "/")
@@ -167,6 +170,34 @@
       outcome: "FAIL",
       detail: "re-sent token returned " + resendStatus + " (expected 403)",
     };
+  }
+
+  /** Test (d) verdict, a pure function of the send() result and seconds. */
+  function evaluateTimeout(r, secs) {
+    var detail =
+      "status " +
+      r.status +
+      ", sent without token " +
+      r.sentWithoutToken +
+      ", retries " +
+      r.retries +
+      ", elapsed " +
+      secs.toFixed(1) +
+      "s (expect 403, no token, 1 retry, about 13s, no hang)";
+    if (r.firstWaitNote) {
+      return {
+        outcome: "INCONCLUSIVE",
+        detail:
+          detail + ", " + r.firstWaitNote + " so the 5s wait was not exercised",
+      };
+    }
+    var pass =
+      r.sentWithoutToken &&
+      r.status === 403 &&
+      r.retries === 1 &&
+      secs >= 12.5 &&
+      secs < 25;
+    return { outcome: pass ? "PASS" : "FAIL", detail: detail };
   }
 
   /**
@@ -228,12 +259,25 @@
       return t;
     }
 
-    async function doFetch(method, url, token, body) {
+    // managed: the token came from the widget (not a forced test token), so
+    // if the fetch throws the spent token must not stay cached.
+    async function doFetch(method, url, token, body, managed) {
       var headers = { "Content-Type": "application/json" };
       if (token) headers["X-Turnstile-Token"] = token;
-      var init = { method: method, headers: headers };
+      // redirect "error": a cross-origin redirect must never carry the token.
+      var init = { method: method, headers: headers, redirect: "error" };
       if (method === "POST") init.body = body === undefined ? "{}" : body;
-      var res = await deps.fetch(url, init);
+      var res;
+      try {
+        res = await deps.fetch(url, init);
+      } catch (e) {
+        if (token && managed) {
+          deps.consumeToken();
+          deps.resetWidget();
+          log("fetch failed after attaching a token: consumed and reset");
+        }
+        throw e;
+      }
       var text = "";
       try {
         text = await res.text();
@@ -272,7 +316,10 @@
         token = o.forceToken || deps.getToken() || (await awaitTokenOrNull());
         result.firstWaitNote = token ? null : lastWaitNote;
       }
-      var first = await doFetch(method, url, token, body);
+      // A forced token (tests b, c) never touches the token manager on the
+      // first send; the 403 path does the single reset, like Android.
+      var touchManager = !o.forceToken && o.consume !== false;
+      var first = await doFetch(method, url, token, body, touchManager);
       if (token) {
         result.attachedTokens.push(truncateToken(token));
         result.lastAttachedToken = token;
@@ -283,7 +330,7 @@
             first.status,
         );
         // Single-use: consume on EVERY attached request, whatever the status.
-        if (o.consume !== false) {
+        if (touchManager) {
           deps.consumeToken();
           deps.resetWidget();
           log("single-use: token consumed, widget reset");
@@ -295,7 +342,7 @@
 
       // The consume above already reset the widget for this request; do not
       // burst a second reset (can make Cloudflare fire its error callback).
-      var alreadyReset = !!token && o.consume !== false;
+      var alreadyReset = !!token && touchManager;
       var final = first;
       if (first.status === 403 && needsToken && o.retry !== false) {
         log("403: requestReset then wait for a fresh token, exactly one retry");
@@ -308,7 +355,7 @@
         var fresh = await awaitFreshTokenOrNull();
         result.retries = 1;
         if (fresh) {
-          final = await doFetch(method, url, fresh, body);
+          final = await doFetch(method, url, fresh, body, true);
           result.attachedTokens.push(truncateToken(fresh));
           result.lastAttachedToken = fresh;
           log(
@@ -318,7 +365,7 @@
           deps.resetWidget();
         } else {
           // Last resort (Android: chain.proceed(original)): no token, no hang.
-          final = await doFetch(method, url, null, body);
+          final = await doFetch(method, url, null, body, false);
           result.sentWithoutToken = true;
           log("last resort: retried WITHOUT token -> status " + final.status);
         }
@@ -344,6 +391,7 @@
     isAllowedApiBase: isAllowedApiBase,
     buildEndpoint: buildEndpoint,
     evaluateSingleUse: evaluateSingleUse,
+    evaluateTimeout: evaluateTimeout,
     truncateToken: truncateToken,
     detectEnvironment: detectEnvironment,
     createInterceptor: createInterceptor,

@@ -26,6 +26,8 @@
     busy: false,
     results: {},
     ctrl: null,
+    runId: 0,
+    overrideNote: "",
   };
   var logLines = [];
 
@@ -101,13 +103,14 @@
       $("api").value.trim(),
       location.hostname,
       location.protocol,
+      location.port,
     );
     if (!chk.ok) {
       $("api-error").textContent =
         "API base rejected: " + chk.reason + ". No token will be sent.";
       return null;
     }
-    $("api-error").textContent = "";
+    $("api-error").textContent = state.overrideNote;
     return chk.origin;
   }
   function endpoint() {
@@ -116,13 +119,14 @@
       $("path").value,
       location.hostname,
       location.protocol,
+      location.port,
     );
     if (!b.ok) {
       $("api-error").textContent =
         "Endpoint rejected: " + b.reason + ". No token will be sent.";
       return null;
     }
-    $("api-error").textContent = "";
+    $("api-error").textContent = state.overrideNote;
     return b.url;
   }
 
@@ -134,7 +138,7 @@
     }
     log("config: fetching site key");
     try {
-      var res = await fetch(base + "/config");
+      var res = await safeFetch(base + "/config", {}, null);
       var data = await res.json();
       var key = data && data.security && data.security.turnstile_site_key;
       if (key) {
@@ -258,6 +262,38 @@
   if (scriptEl) scriptEl.addEventListener("error", scriptFailed);
   setTimeout(scriptFailed, 10000);
 
+  // Every fetch: redirects are refused (a cross-origin redirect would keep the
+  // token header), 15s timeout, and readable failure messages.
+  function safeFetch(u, i, parentSignal) {
+    var one = new AbortController();
+    var t = setTimeout(function () {
+      one.abort(
+        new Error("request timed out after " + FETCH_TIMEOUT_MS / 1000 + "s"),
+      );
+    }, FETCH_TIMEOUT_MS);
+    var onAbort = function () {
+      one.abort(parentSignal.reason || new Error("run aborted"));
+    };
+    if (parentSignal) parentSignal.addEventListener("abort", onAbort);
+    var init = {};
+    for (var k in i) init[k] = i[k];
+    init.redirect = "error";
+    init.signal = one.signal;
+    return fetch(u, init)
+      .catch(function (err) {
+        if (one.signal.aborted && one.signal.reason instanceof Error) {
+          throw one.signal.reason;
+        }
+        throw new Error(
+          "request failed: network error, CORS block or redirect refused (the browser does not say which; redirects are never followed because they would carry the token)",
+        );
+      })
+      .finally(function () {
+        clearTimeout(t);
+        if (parentSignal) parentSignal.removeEventListener("abort", onAbort);
+      });
+  }
+
   // ---- Interceptor wiring (real clock, real fetch), one per run so a
   // timed-out run is aborted and can never overlap the next one.
   function makeInterceptor(ctrl) {
@@ -267,21 +303,7 @@
     return Core.createInterceptor({
       fetch: function (u, i) {
         guard();
-        var one = new AbortController();
-        var t = setTimeout(function () {
-          one.abort();
-        }, FETCH_TIMEOUT_MS);
-        var onAbort = function () {
-          one.abort();
-        };
-        ctrl.signal.addEventListener("abort", onAbort);
-        var init = {};
-        for (var k in i) init[k] = i[k];
-        init.signal = one.signal;
-        return fetch(u, init).finally(function () {
-          clearTimeout(t);
-          ctrl.signal.removeEventListener("abort", onAbort);
-        });
+        return safeFetch(u, i, ctrl.signal);
       },
       sleep: function (ms) {
         guard();
@@ -337,7 +359,7 @@
     });
   }
 
-  function makeTests(api) {
+  function makeTests(api, runId) {
     function post(opts) {
       var url = endpoint();
       if (!url) return null;
@@ -418,37 +440,18 @@
           r = await post();
         } finally {
           state.suppress = false;
-          resetWidget();
+          // An aborted run must not reset the widget under a newer run.
+          if (runId === state.runId) resetWidget();
         }
         if (!r) return rejected("d");
         var secs = (Date.now() - t0) / 1000;
-        var pass =
-          r.sentWithoutToken &&
-          r.status === 403 &&
-          r.retries === 1 &&
-          secs >= 12.5 &&
-          secs < 25;
-        var note = r.firstWaitNote ? ", " + r.firstWaitNote : "";
-        return record(
-          "d",
-          verdict(pass),
-          "status " +
-            r.status +
-            ", sent without token " +
-            r.sentWithoutToken +
-            ", retries " +
-            r.retries +
-            ", elapsed " +
-            secs.toFixed(1) +
-            "s (expect 403, no token, 1 retry, about 13s, no hang)" +
-            note,
-          {
-            status: r.status,
-            retries: r.retries,
-            elapsedSeconds: Number(secs.toFixed(1)),
-            firstWaitNote: r.firstWaitNote,
-          },
-        );
+        var v = Core.evaluateTimeout(r, secs);
+        return record("d", v.outcome, v.detail, {
+          status: r.status,
+          retries: r.retries,
+          elapsedSeconds: Number(secs.toFixed(1)),
+          firstWaitNote: r.firstWaitNote,
+        });
       },
     };
   }
@@ -462,7 +465,8 @@
     setButtons(true);
     var ctrl = new AbortController();
     state.ctrl = ctrl;
-    var tests = makeTests(makeInterceptor(ctrl));
+    var runId = ++state.runId;
+    var tests = makeTests(makeInterceptor(ctrl), runId);
     try {
       for (var i = 0; i < names.length; i++) {
         var name = names[i];
@@ -482,7 +486,7 @@
           ]);
         } catch (err) {
           // Abort the stale run so nothing keeps going or overlaps the next.
-          ctrl.abort();
+          ctrl.abort(new Error("run aborted"));
           state.suppress = false;
           record(name, "FAIL", "error: " + (err && err.message), {
             status: null,
@@ -557,14 +561,23 @@
       override,
       location.hostname,
       location.protocol,
+      location.port,
     );
     if (chk.ok) {
       $("api").value = chk.origin;
       log("api override accepted");
     } else {
       log("override rejected: " + chk.reason);
+      state.overrideNote =
+        "?api= override rejected: " +
+        chk.reason +
+        ". Using the derived address.";
+      $("api-error").textContent = state.overrideNote;
     }
   }
+  $("api").addEventListener("input", function () {
+    state.overrideNote = "";
+  });
   renderEnv();
   renderResults();
   $("t-a").addEventListener("click", function () {

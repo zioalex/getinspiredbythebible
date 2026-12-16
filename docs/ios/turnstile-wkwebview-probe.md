@@ -71,9 +71,14 @@ How to run it:
    `www.`, and the `www.` origin may not be allowed by the API's CORS rules, which would show up as
    failed requests rather than a Turnstile result.
 7. The API address is derived from the page host. A `?api=` override (or a typed value) is accepted
-   only for https on the page's own domain or a subdomain of it (http localhost only when the page
+   only for https on exactly the derived API host (`api.` plus the page host without `www.`) or the page's
+   own host, on the page's port (http localhost only when the page
    itself is on localhost); anything else is rejected and no token is sent, so a crafted link cannot
    capture a solved token.
+
+Every request is sent with `redirect: error`, so a redirect (for example a 307 to another origin) is
+refused instead of followed with the token; the test then fails with a "network error, CORS block or
+redirect refused" message (the browser does not say which).
 
 Differences from Android, on purpose: the probe attaches a token only to POST (Android attaches a
 cached token to any non-ungated request, GETs included) and stops the first wait early when the
