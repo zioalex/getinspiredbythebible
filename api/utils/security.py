@@ -407,6 +407,8 @@ async def check_content_filter(request: Request) -> None:
                 stage="keyword",
                 categories=[violation_type.value],
                 session_id=session_id,
+                decided_by="input_filter",
+                reason=violation_type.value if violation_type else None,
             )
         except Exception:
             pass  # capture must never affect the user response
