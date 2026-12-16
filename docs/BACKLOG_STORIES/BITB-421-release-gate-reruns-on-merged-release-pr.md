@@ -1,6 +1,6 @@
 ---
 id: BITB-421
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: XS
