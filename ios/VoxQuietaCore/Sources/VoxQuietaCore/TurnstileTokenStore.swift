@@ -20,7 +20,7 @@ public actor TurnstileTokenStore: TurnstileTokenProvider {
     private let resetHandler: @Sendable () async -> Void
 
     public init(
-        sleep: @escaping @Sendable (TimeInterval) async -> Void = defaultTurnstileSleep,
+        sleep: @escaping @Sendable (TimeInterval) async -> Void = { await defaultTurnstileSleep($0) },
         onReset: @escaping @Sendable () async -> Void = {}
     ) {
         self.sleeper = sleep
