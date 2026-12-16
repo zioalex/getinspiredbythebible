@@ -6,9 +6,9 @@
 
 ## Required execution
 
-This PR does not include a runnable HTML/Xcode probe, so these steps are an execution requirement,
-not proof or a reproducible artifact. The owner must create a minimal Xcode app and widget page before
-claiming a result.
+The browser probe page below runs without Xcode, but it only exercises Safari or an in-app browser.
+The steps in this section remain an execution requirement: the BITB-085 gate is closed only by a
+result from the widget inside a native-app `WKWebView` on a physical iPhone.
 
 1. Create a minimal iOS 17+ Xcode app containing a `WKWebView`, local HTML that renders Cloudflare's
    widget, a `WKScriptMessageHandler` token bridge, and a `URLSession` POST path.
