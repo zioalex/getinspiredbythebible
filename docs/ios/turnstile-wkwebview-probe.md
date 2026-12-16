@@ -36,6 +36,43 @@ probe below remains **REQUIRED and UNRUN**. A runnable probe package now exists 
 `tools/ios-probe/` (see its README) so the probe is pure execution on the maintainer's
 first Mac session; reading this observation does not replace running it.
 
+## Browser probe page (no Xcode needed)
+
+BITB-424 adds a static page that runs the same four checks (a to d) in any browser or in-app
+WebView, for an owner without a Mac. It lives in `frontend/public/ios-probe/` and is served from the
+production frontend origin (Turnstile site keys are origin-bound), at the path
+`/ios-probe/turnstile-probe.html` on the production site. It is `noindex`, disallowed in
+`robots.txt` and absent from the sitemap, and it stores no tokens.
+
+**What a pass proves:** Turnstile renders and issues tokens in that browser, the API accepts a token
+sent as `X-Turnstile-Token` (a 422 means the token passed and only the deliberately empty body was
+rejected: no model call, nothing stored), a token is single-use (re-sent token gives 403), a forced
+403 resets the widget and retries exactly once, and a suppressed token fails open after the 5s and
+8s waits without hanging.
+
+**What it does not prove:** the BITB-085 gate. That gate needs the widget inside a `WKWebView` in a
+native app on a physical device. This page is an early check and de-risking evidence only; it does
+not tick the result log below.
+
+How to run it:
+
+1. On the iPhone, open the page in Safari. Wait for the Environment panel to show "Turnstile script
+   loaded" and the widget state to reach "token ready".
+2. Tap "Run all" (about 40s) or the buttons (a) to (d) in order. (b) needs (a) first.
+3. Read the Results table: each line is PASS or FAIL with the observed status codes
+   ((a) 422, (b) 403, (c) 403 then one retry then 422, (d) 403 with no token after about 13s).
+4. Tap "Copy result JSON" (and "Copy log") and paste into the notes below.
+5. Repeat inside an in-app browser: paste the page address into a note, message or chat app and
+   open it from there (many in-app browsers are `WKWebView`s). The Environment panel's "likely
+   embedded WebView" verdict is a heuristic from the user agent, not proof; compare it between runs.
+6. The API address is derived from the page host; override it with `?api=` if needed.
+
+Record under "Result log" as a separate line marked "browser probe page (not the gate)": date,
+device, iOS version, which browser, the JSON.
+
+Removal: delete `frontend/public/ios-probe/`, the robots rule and its tests once BITB-085 closes,
+unless it is deliberately kept as a diagnostic.
+
 ## Official vendor documentation (2026-10-30)
 
 Researched today against Cloudflare's "Mobile implementation" page —
