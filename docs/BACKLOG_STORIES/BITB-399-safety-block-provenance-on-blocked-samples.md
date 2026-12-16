@@ -1,11 +1,12 @@
 ---
 id: BITB-399
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: XS
 created: 2026-12-10
 depends_on: []
+follow_ups: [BITB-423]
 ---
 
 # BITB-399: Record Which Safety Layer Blocked a Message (and Why) on Blocked Samples
