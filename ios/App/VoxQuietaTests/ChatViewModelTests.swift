@@ -433,4 +433,66 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(harness.model.messages.count, 2)
         XCTAssertEqual(harness.preferences.interactionCount, 1)
     }
+
+    func testScalarCountNotGraphemeCountDecidesWhetherFinalizeIsSkipped() async throws {
+        // Each unit is one grapheme cluster made of two scalars (consonant + vowel sign).
+        let unit = "\u{0915}\u{093F}"
+        let over = String(repeating: unit, count: ChatViewModel.maxFinalizeAssistantChars / 2 + 1)
+        XCTAssertLessThanOrEqual(over.count, ChatViewModel.maxFinalizeAssistantChars)
+        let skipped = try makeHarness(scripts: [.lines([TestSupport.contentLine(over)])])
+        await skipped.model.perform("Hello")
+        XCTAssertTrue(skipped.api.finalizeRequests.isEmpty, "over 8000 code points skips finalize")
+
+        let exact = String(repeating: unit, count: ChatViewModel.maxFinalizeAssistantChars / 2)
+        let sent = try makeHarness(scripts: [.lines([TestSupport.contentLine(exact)])])
+        await sent.model.perform("Hello")
+        XCTAssertEqual(sent.api.finalizeRequests.count, 1)
+    }
+
+    func testSendQueuedBeforeNewChatDoesNotRunIntoTheNewThread() async throws {
+        let harness = try makeHarness(scripts: [.lines(TestSupport.johnLines), .lines(TestSupport.johnLines)])
+        harness.model.inputText = "Queued"
+        harness.model.send()
+        harness.model.startNewChat()
+        await harness.model.currentTask?.value
+        XCTAssertTrue(harness.api.requests.isEmpty)
+        XCTAssertTrue(harness.model.messages.isEmpty)
+        XCTAssertFalse(harness.model.isStreaming)
+
+        harness.model.inputText = "Next"
+        harness.model.send()
+        await harness.model.currentTask?.value
+        XCTAssertEqual(harness.api.requests.count, 1, "the guard flag was released")
+    }
+
+    func testSendQueuedBeforeOpeningAConversationDoesNotRunIntoIt() async throws {
+        let store = try TestSupport.makeStore()
+        try store.createConversation(id: "other", title: "Other", at: Date())
+        try store.save(ChatMessage(id: "o1", role: .user, content: "Earlier"), conversationId: "other")
+        let harness = try makeHarness(scripts: [.lines(TestSupport.johnLines)], store: store)
+        harness.model.inputText = "Queued"
+        harness.model.send()
+        harness.model.loadConversation(id: "other")
+        await harness.model.currentTask?.value
+        XCTAssertTrue(harness.api.requests.isEmpty)
+        XCTAssertEqual(harness.model.messages.map { $0.id }, ["o1"])
+    }
+
+    func testAbandonedPartialTextIsSavedWithoutItsTrailer() async throws {
+        let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
+        let harness = try makeHarness(scripts: [.stream(stream)])
+        harness.model.inputText = "First"
+        harness.model.send()
+        await waitUntil { harness.api.requests.count == 1 }
+        continuation.yield(events([TestSupport.contentLine("Partial <!-- FOLLOWUPS: a|")])[0])
+        await waitUntil { harness.model.messages.last?.content.hasPrefix("Partial") == true }
+        let conversation = try XCTUnwrap(harness.model.currentConversationId)
+
+        harness.model.startNewChat()
+        continuation.finish()
+        await harness.model.currentTask?.value
+
+        let saved = try harness.store.messages(conversationId: conversation)
+        XCTAssertEqual(saved.last?.content, "Partial")
+    }
 }

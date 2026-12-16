@@ -39,6 +39,7 @@ enum TestSupport {
 }
 
 /// Scripted chat API: each call to `streamChat` consumes the next script.
+@MainActor
 final class FakeChatAPI: ChatAPI {
     enum Script {
         case lines([String])

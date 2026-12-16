@@ -65,8 +65,11 @@ final class ChatViewModel {
         guard canSend, !sendPending else { return }
         let text = inputText
         sendPending = true
+        let queuedGeneration = generation
         currentTask = Task {
             self.sendPending = false
+            // A new chat or another conversation was opened before this task started.
+            guard queuedGeneration == self.generation else { return }
             await self.perform(text)
         }
     }
@@ -227,7 +230,8 @@ final class ChatViewModel {
                 reason = "error_event"
             }
             var recovered: FinalizeResult?
-            if accumulated.count <= ChatViewModel.maxFinalizeAssistantChars {
+            // The backend counts code points, not grapheme clusters (Hindi combining marks).
+            if accumulated.unicodeScalars.count <= ChatViewModel.maxFinalizeAssistantChars {
                 recovered = await recoverCompletion(FinalizeRequest(
                     message: text,
                     assistantText: accumulated,
@@ -352,12 +356,14 @@ final class ChatViewModel {
         createdAt: Date,
         conversationId: String
     ) {
-        guard !content.isEmpty else { return }
+        // Never store a half-received machine trailer.
+        let cleaned = AnswerTrailer.strip(content)
+        guard !cleaned.isEmpty else { return }
         persist(
             ChatMessage(
                 id: assistantId,
                 role: .assistant,
-                content: content,
+                content: cleaned,
                 citations: citations,
                 followUps: followUps,
                 isInterrupted: true,
