@@ -1,11 +1,12 @@
 ---
 id: BITB-424
-status: in-progress
+status: in-review
 priority: P2
 kind: chore
 size: S
 created: 2026-12-16
 depends_on: [BITB-085]
+prs: [1433]
 ---
 
 # BITB-424: Browser Probe Page for Turnstile Behaviour on iPhone
