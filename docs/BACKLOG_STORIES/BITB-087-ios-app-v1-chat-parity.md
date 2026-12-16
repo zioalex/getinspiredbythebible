@@ -58,6 +58,25 @@ blocked until they are done.
       obtained, stop: every POST would 403.
 - [ ] Owner step: confirm the signing strategy (default: fastlane `match`).
 
+### Slice 2 spec (confirmed with the owner 2026-12-16): app shell, chat + history
+
+- **Project:** XcodeGen. A committed `ios/project.yml` generates `VoxQuieta.xcodeproj` (never
+  committed) in CI and on a Mac. App target `VoxQuieta` (iPhone only, iOS 17.0) depends on the
+  local `VoxQuietaCore` package. Bundle id `org.voxquieta.app` (candidate; owner step records it).
+- **In scope:** streaming chat UI over `VoxQuietaCore` (SSE + Turnstile coordinator + citation
+  renderer); tappable verse citations opening a verse sheet; SwiftData conversation history,
+  readable offline; settings (translation, theme light/dark/system, Privacy/Terms/About links);
+  the session message limit with the friendly "take a break" message and a new-session action;
+  `WKWebView` Turnstile host feeding `TurnstileTokenStore`; no-network handling.
+- **Out of scope for slice 2:** localization beyond English keys (slice 3), chapter reader,
+  language picker, feedback, TestFlight signing/upload (slice 4), analytics (NoOp only).
+- **Config:** the API base URL and Turnstile site key come from an xcconfig file
+  (`ios/Config/Release.xcconfig`, values injected by CI or the owner, never committed as literals
+  in Swift sources).
+- **Owner step:** fill the API base URL and Turnstile site key in the xcconfig for real builds.
+- **CI:** `ios-ci.yml` gains an `xcodegen generate` + `xcodebuild build test` job for the
+  simulator, unit tests only; the no-verse-regex guard also scans the app target.
+
 ### Build slices (delivered in order)
 
 1. **Core package scaffold** (`ios/VoxQuietaCore`, Swift Package, Foundation only, no UIKit):
