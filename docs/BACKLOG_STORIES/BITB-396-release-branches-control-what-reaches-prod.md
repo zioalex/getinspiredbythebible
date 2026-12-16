@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: XL
 created: 2026-12-09
+prs: [1400]
 ---
 
 # BITB-396: Release Branches — the Owner Decides Exactly What Reaches Production, and When
