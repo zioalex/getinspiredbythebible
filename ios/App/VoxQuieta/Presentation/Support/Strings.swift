@@ -23,11 +23,10 @@ enum L10n {
     static var newSession: String { String(localized: "chat.break.newSession", defaultValue: "New session") }
 
     static func sessionLimit(_ limit: Int) -> String {
-        let format = String(
+        return String(
             localized: "chat.sessionLimit",
-            defaultValue: "You've had %lld messages in this session! Why not take a break and enjoy God's creation outside? \u{1F333}"
+            defaultValue: "You've had \(limit) messages in this session! Why not take a break and enjoy God's creation outside? \u{1F333}"
         )
-        return String(format: format, Int64(limit))
     }
 
     // Offline
@@ -71,7 +70,6 @@ enum L10n {
     static var configErrorTitle: String { String(localized: "config.error.title", defaultValue: "App not configured") }
     static var configErrorBody: String { String(localized: "config.error.body", defaultValue: "This build is missing required settings, so it cannot reach the server. Set them in ios/Config and rebuild.") }
     static func configErrorMissing(_ names: String) -> String {
-        let format = String(localized: "config.error.missing", defaultValue: "Missing: %@")
-        return String(format: format, names)
+        return String(localized: "config.error.missing", defaultValue: "Missing: \(names)")
     }
 }

@@ -8,7 +8,40 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.preferredTranslation, "")
         XCTAssertEqual(preferences.interactionCount, 0)
         XCTAssertEqual(preferences.sessionMaxRequests, 10)
-        XCTAssertEqual(preferences.languageCode, "en")
+        XCTAssertEqual(preferences.languageCode, LanguageSupport.deviceLanguageCode())
+    }
+
+    // MARK: Language
+
+    func testPreferredLanguagesMapToTheElevenSupportedCodes() {
+        let tags = [
+            "en-US": "en", "it-IT": "it", "de-DE": "de", "es-419": "es", "fr-CA": "fr", "pt-BR": "pt",
+            "ar-SA": "ar", "ru-RU": "ru", "zh-Hans-CN": "zh", "zh-Hant-TW": "zh", "hi-IN": "hi", "ko-KR": "ko",
+            "pt_PT": "pt", "DE": "de",
+        ]
+        for (tag, expected) in tags {
+            XCTAssertEqual(LanguageSupport.code(forPreferredLanguages: [tag]), expected, tag)
+        }
+        XCTAssertEqual(Set(tags.values), Set(LanguageSupport.supportedCodes))
+    }
+
+    func testUnsupportedLanguagesFallBackInPreferenceOrder() {
+        XCTAssertEqual(LanguageSupport.code(forPreferredLanguages: ["sv-SE", "de-AT", "fr"]), "de")
+        XCTAssertEqual(LanguageSupport.code(forPreferredLanguages: ["sv-SE", "nl"]), "en")
+        XCTAssertEqual(LanguageSupport.code(forPreferredLanguages: []), "en")
+    }
+
+    func testExplicitLanguageOverridesTheDeviceAndPersists() {
+        let defaults = TestSupport.makeDefaults()
+        let preferences = AppPreferences(defaults: defaults, languageCode: "en")
+        preferences.setPreferredTranslation("kjv")
+        preferences.setLanguageCode("ko-KR")
+        XCTAssertEqual(preferences.languageCode, "ko")
+        XCTAssertEqual(preferences.preferredTranslation, "", "translation is stored per language")
+
+        XCTAssertEqual(AppPreferences(defaults: defaults).languageCode, "ko")
+        preferences.setLanguageCode("xx")
+        XCTAssertEqual(preferences.languageCode, "ko", "unsupported codes are ignored")
     }
 
     func testThemeAndTranslationPersistAcrossInstances() {

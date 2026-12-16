@@ -9,7 +9,7 @@ milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
 prs: [1430, 1432]
-follow_ups: [BITB-422]
+follow_ups: [BITB-422, BITB-425]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -172,7 +172,23 @@ Decisions and open items:
   sits in the sources; confirm the widget loads on a physical iPhone (BITB-085 probe) before TestFlight.
 - Strings are `String(localized:defaultValue:)` in `Strings.swift` with a matching English-only
   `Localizable.xcstrings` (generated once from that file); slice 3's generator takes over.
+- Verifier fixes: finalize sends platform `"web"` (the backend only accepts web/android) through
+  one constant, follow-up BITB-425 makes the server accept `"ios"`. Chat recovery now follows
+  Android BITB-320 (finalize after an `error` event, after a network error or timeout once text
+  arrived, after EOF; skipped above 8,000 characters; the answer trailer is stripped with plain
+  substring search when finalize fails). A generation counter stops a cancelled stream from touching
+  a newer thread or session. The UI language follows `Locale.preferredLanguages` mapped to the 11
+  supported codes (overridable through `AppPreferences.setLanguageCode` for slice 3). An unanswered
+  user turn is dropped from the history sent to the server; assistant follow-ups are echoed back
+  like Android (BITB-254). `scripts/ios_pick_simulator.sh` picks the simulator for CI and
+  `make ios-app-test`. The test target no longer lists the `VoxQuietaCore` package itself: it
+  reaches it through the host app (if CI cannot resolve `import VoxQuietaCore` in tests, add the
+  package dependency back). Docs say Xcode 16+.
 - Slice 1 follow-up still open: load the shared `tests/fixtures/` corpus as a test resource.
+
+#### Follow-ups
+
+- BITB-425: the backend finalize request must accept `"ios"`; the app then switches one constant.
 
 ## Definition of Done for "v1"
 

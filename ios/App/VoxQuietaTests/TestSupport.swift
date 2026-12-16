@@ -34,6 +34,7 @@ enum TestSupport {
         return #"data: {"type":"content","content":""# + text + #"","done":false}"#
     }
     static let johnCompletion = #"data: {"type":"completion","verses_cited":["John 3:16"],"corrected_message":"God loved the world (John 3:16).","follow_ups":["What is love?"],"citations":[{"text":"John 3:16","start":22,"end":31,"occurrence":0,"book":"John","chapter":3,"verse":16,"verse_end":null}]}"#
+    static let doneLine = #"data: {"type":"content","content":"Peace.","done":true}"#
     static let johnLines = [metadataLine, contentLine("God loved the world "), contentLine("(John 3:16)."), johnCompletion]
 }
 
@@ -42,10 +43,16 @@ final class FakeChatAPI: ChatAPI {
     enum Script {
         case lines([String])
         case failure(Error)
+        /// Events, then the stream ends with an error (network drop after content).
+        case linesThenFailure([String], Error)
+        /// A stream the test drives by hand.
+        case stream(AsyncThrowingStream<StreamEvent, Error>)
     }
 
     var scripts: [Script] = []
     var finalizeResult = FinalizeResult()
+    /// The next N finalize calls throw a network error.
+    var finalizeFailures = 0
     private(set) var requests: [ChatRequest] = []
     private(set) var finalizeRequests: [FinalizeRequest] = []
 
@@ -67,11 +74,25 @@ final class FakeChatAPI: ChatAPI {
                 }
                 continuation.finish()
             }
+        case .linesThenFailure(let lines, let error):
+            let events = SSEParser.parse(lines: lines)
+            return AsyncThrowingStream<StreamEvent, Error> { continuation in
+                for event in events {
+                    continuation.yield(event)
+                }
+                continuation.finish(throwing: error)
+            }
+        case .stream(let stream):
+            return stream
         }
     }
 
     func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
         finalizeRequests.append(request)
+        if finalizeFailures > 0 {
+            finalizeFailures -= 1
+            throw URLError(.notConnectedToInternet)
+        }
         return finalizeResult
     }
 }

@@ -43,8 +43,25 @@ struct MessageBubble: View {
         }
         .padding(12)
         .background(background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(isUser ? L10n.youSaid : L10n.assistantSaid)
+        .accessibilityElement(children: hasCitationLinks ? .contain : .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var hasCitationLinks: Bool {
+        return !isUser && !message.citations.isEmpty
+    }
+
+    private var roleLabel: String {
+        return isUser ? L10n.youSaid : L10n.assistantSaid
+    }
+
+    /// A message with verse links keeps its text as a child (so the links stay reachable) and
+    /// only names the speaker; any other message is one element that reads speaker and text.
+    private var accessibilityText: String {
+        if hasCitationLinks || message.isStreaming && message.content.isEmpty {
+            return roleLabel
+        }
+        return roleLabel + ": " + message.content
     }
 
     @ViewBuilder

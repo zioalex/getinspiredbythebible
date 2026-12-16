@@ -31,7 +31,7 @@ enum MessageText {
             var piece = AttributedString(segment.displayText)
             if case .citation(let reference, let text, _) = segment {
                 piece.link = URL(string: "\(linkScheme):\(index)")
-                piece.underlineStyle = .single
+                piece.swiftUI.underlineStyle = Text.LineStyle.single
                 targets[index] = VerseTarget(
                     book: reference.book,
                     chapter: reference.chapter,

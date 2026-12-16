@@ -42,6 +42,11 @@ struct SettingsView: View {
                 Section(L10n.translationSection) {
                     Picker(L10n.translationSection, selection: translationBinding) {
                         Text(L10n.translationDefault).tag("")
+                        if !preferences.preferredTranslation.isEmpty
+                            && !model.translations.contains(where: { $0.code == preferences.preferredTranslation }) {
+                            // The saved choice is not in the (filtered or not yet loaded) list.
+                            Text(preferences.preferredTranslation).tag(preferences.preferredTranslation)
+                        }
                         ForEach(model.translations) { translation in
                             Text(translation.name).tag(translation.code)
                         }

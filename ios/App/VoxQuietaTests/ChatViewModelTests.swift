@@ -20,7 +20,7 @@ final class ChatViewModelTests: XCTestCase {
         let api = FakeChatAPI(scripts: scripts)
         let resolvedStore = try store ?? TestSupport.makeStore()
         let resolvedPreferences = preferences ?? TestSupport.makePreferences(max: max)
-        let model = ChatViewModel(api: api, store: resolvedStore, preferences: resolvedPreferences)
+        let model = ChatViewModel(api: api, store: resolvedStore, preferences: resolvedPreferences, finalizeRetryDelay: 0)
         return Harness(model: model, api: api, store: resolvedStore, preferences: resolvedPreferences)
     }
 
@@ -98,14 +98,15 @@ final class ChatViewModelTests: XCTestCase {
     func testStreamWithoutCompletionIsFinalizedByTheServer() async throws {
         let api = FakeChatAPI(scripts: [.lines([TestSupport.metadataLine, TestSupport.contentLine("Peace be with you")])])
         api.finalizeResult = FinalizeResult(correctedMessage: "Peace be with you.", followUps: ["More?"])
-        let model = ChatViewModel(api: api, store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences())
+        let model = ChatViewModel(api: api, store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences(), finalizeRetryDelay: 0)
         await model.perform("Greet me")
 
         XCTAssertEqual(api.finalizeRequests.count, 1)
         XCTAssertEqual(api.finalizeRequests[0].reason, "eof")
         XCTAssertEqual(api.finalizeRequests[0].assistantText, "Peace be with you")
         XCTAssertEqual(api.finalizeRequests[0].messageId, "msg-1")
-        XCTAssertEqual(api.finalizeRequests[0].platform, "ios")
+        XCTAssertEqual(api.finalizeRequests[0].platform, "web", "the backend only accepts web/android until BITB-425")
+        XCTAssertEqual(FinalizeRequest.serverPlatform, "web")
         XCTAssertEqual(model.messages[1].content, "Peace be with you.")
         XCTAssertEqual(model.messages[1].followUps, ["More?"])
     }
@@ -122,17 +123,6 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(harness.model.messages[0].role, .user)
         XCTAssertFalse(harness.model.isStreaming)
         XCTAssertEqual(harness.preferences.interactionCount, 0)
-    }
-
-    func testErrorEventAfterPartialTextKeepsTheTextAsInterrupted() async throws {
-        let errorLine = #"data: {"type":"error","error":"cut off","error_code":"x","partial":true}"#
-        let harness = try makeHarness(scripts: [.lines([TestSupport.contentLine("Half an answer"), errorLine])])
-        await harness.model.perform("Hello")
-
-        XCTAssertEqual(harness.model.messages.count, 2)
-        XCTAssertEqual(harness.model.messages[1].content, "Half an answer")
-        XCTAssertTrue(harness.model.messages[1].isInterrupted)
-        XCTAssertEqual(harness.model.errorMessage, "cut off")
     }
 
     func testForbiddenResponseShowsVerificationMessage() async throws {
@@ -257,5 +247,190 @@ final class ChatViewModelTests: XCTestCase {
         ]
         let history = ChatViewModel.history(from: messages)
         XCTAssertEqual(history.map { $0.content }, ["Hi", "Hello"])
+    }
+
+    // MARK: Recovery (Android BITB-320 parity)
+
+    private func errorLine(partial: Bool) -> String {
+        return #"data: {"type":"error","error":"cut off","error_code":"x","partial":"# + (partial ? "true" : "false") + "}"
+    }
+
+    func testErrorEventAfterTextIsRecoveredByFinalizeWithoutAnErrorMessage() async throws {
+        let harness = try makeHarness(scripts: [.lines([TestSupport.contentLine("Half an answer"), errorLine(partial: false)])])
+        harness.api.finalizeResult = FinalizeResult(correctedMessage: "Half an answer.", followUps: ["Next?"])
+        await harness.model.perform("Hello")
+
+        XCTAssertEqual(harness.api.finalizeRequests.map { $0.reason }, ["error_event"])
+        XCTAssertNil(harness.model.errorMessage)
+        XCTAssertEqual(harness.model.messages[1].content, "Half an answer.")
+        XCTAssertEqual(harness.model.messages[1].followUps, ["Next?"])
+        XCTAssertFalse(harness.model.messages[1].isInterrupted)
+    }
+
+    func testPartialErrorEventMarksTheReplyInterruptedEvenWhenFinalizeSucceeds() async throws {
+        let harness = try makeHarness(scripts: [.lines([TestSupport.contentLine("Half"), errorLine(partial: true)])])
+        await harness.model.perform("Hello")
+        XCTAssertTrue(harness.model.messages[1].isInterrupted)
+        XCTAssertNil(harness.model.errorMessage)
+    }
+
+    func testTruncatedFinalizeResultMarksTheReplyInterrupted() async throws {
+        let harness = try makeHarness(scripts: [.lines([TestSupport.metadataLine, TestSupport.contentLine("No ending")])])
+        harness.api.finalizeResult = FinalizeResult(truncated: true)
+        await harness.model.perform("Hello")
+        XCTAssertTrue(harness.model.messages[1].isInterrupted)
+    }
+
+    func testNetworkErrorAfterTextKeepsTheTextAndFinalizesWithReason() async throws {
+        let harness = try makeHarness(scripts: [.linesThenFailure([TestSupport.contentLine("Some text")], URLError(.timedOut))])
+        await harness.model.perform("Hello")
+        XCTAssertEqual(harness.api.finalizeRequests.map { $0.reason }, ["timeout"])
+        XCTAssertEqual(harness.model.messages[1].content, "Some text")
+        XCTAssertNil(harness.model.errorMessage)
+
+        let dropped = try makeHarness(scripts: [.linesThenFailure([TestSupport.contentLine("More text")], URLError(.networkConnectionLost))])
+        await dropped.model.perform("Hello")
+        XCTAssertEqual(dropped.api.finalizeRequests.map { $0.reason }, ["network_error"])
+    }
+
+    func testOverlongTextSkipsFinalizeAndStripsTheTrailer() async throws {
+        let long = String(repeating: "a", count: ChatViewModel.maxFinalizeAssistantChars + 1) + " <!-- FOLLOWUPS: a|b -->"
+        let harness = try makeHarness(scripts: [.lines([TestSupport.contentLine(long)])])
+        await harness.model.perform("Hello")
+        XCTAssertTrue(harness.api.finalizeRequests.isEmpty)
+        let reply = harness.model.messages[1]
+        XCTAssertFalse(reply.content.contains("FOLLOWUPS"))
+        XCTAssertTrue(reply.isInterrupted)
+    }
+
+    func testFailedFinalizeRetriesOnceThenStripsTheTrailer() async throws {
+        let harness = try makeHarness(scripts: [.lines([TestSupport.contentLine("Answer text <!-- FOLLOWUPS: a|b -->")])])
+        harness.api.finalizeFailures = 2
+        await harness.model.perform("Hello")
+
+        XCTAssertEqual(harness.api.finalizeRequests.count, ChatViewModel.finalizeAttempts)
+        XCTAssertEqual(harness.model.messages[1].content, "Answer text")
+        XCTAssertTrue(harness.model.messages[1].isInterrupted)
+        XCTAssertNil(harness.model.errorMessage)
+    }
+
+    func testDoneChunkCountsAsCompletionAndSkipsFinalize() async throws {
+        let harness = try makeHarness(scripts: [.lines([TestSupport.doneLine])])
+        await harness.model.perform("Hello")
+        XCTAssertTrue(harness.api.finalizeRequests.isEmpty)
+        XCTAssertEqual(harness.model.messages[1].content, "Peace.")
+        XCTAssertFalse(harness.model.messages[1].isInterrupted)
+        XCTAssertEqual(harness.preferences.interactionCount, 1)
+    }
+
+    func testPlainFailureAfterTextIsNotRecoveredAndShowsTheError() async throws {
+        let harness = try makeHarness(scripts: [.linesThenFailure([TestSupport.contentLine("Text")], APIError.http(status: 500, body: ""))])
+        await harness.model.perform("Hello")
+        XCTAssertTrue(harness.api.finalizeRequests.isEmpty)
+        XCTAssertEqual(harness.model.errorMessage, L10n.errorServer)
+        XCTAssertTrue(harness.model.messages[1].isInterrupted)
+    }
+
+    // MARK: History
+
+    func testAFailedTurnIsNotSentBackAsHistory() async throws {
+        let harness = try makeHarness(scripts: [
+            .failure(APIError.http(status: 403, body: "")),
+            .lines(TestSupport.johnLines),
+            .lines(TestSupport.johnLines),
+        ])
+        await harness.model.perform("Lost")
+        await harness.model.perform("Second")
+        XCTAssertTrue(harness.api.requests[1].conversationHistory.isEmpty, "no dangling user turn")
+
+        await harness.model.perform("Third")
+        let history = harness.api.requests[2].conversationHistory
+        XCTAssertEqual(history.map { $0.role }, ["user", "assistant"])
+        XCTAssertEqual(history.map { $0.content }, ["Second", "God loved the world (John 3:16)."])
+    }
+
+    func testAssistantFollowUpsAreEchoedBackInHistory() async throws {
+        let harness = try makeHarness(scripts: [.lines(TestSupport.johnLines), .lines(TestSupport.johnLines)])
+        await harness.model.perform("First")
+        await harness.model.perform("Second")
+        let history = harness.api.requests[1].conversationHistory
+        XCTAssertNil(history[0].followUps)
+        XCTAssertEqual(history[1].followUps, ["What is love?"])
+    }
+
+    // MARK: Races
+
+    private func waitUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
+        for _ in 0..<300 {
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTFail("timed out waiting for the condition", file: file, line: line)
+    }
+
+    private func events(_ lines: [String]) -> [StreamEvent] {
+        return SSEParser.parse(lines: lines)
+    }
+
+    func testNewChatMidStreamIsNotTouchedByTheCancelledStream() async throws {
+        let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
+        let harness = try makeHarness(scripts: [.stream(stream)], max: 5)
+        harness.model.inputText = "First"
+        harness.model.send()
+        await waitUntil { harness.api.requests.count == 1 }
+        for event in events([TestSupport.contentLine("Partial")]) {
+            continuation.yield(event)
+        }
+        await waitUntil { harness.model.messages.last?.content == "Partial" }
+        let oldConversation = try XCTUnwrap(harness.model.currentConversationId)
+
+        harness.model.startNewChat()
+        let newSession = harness.preferences.currentSessionId()
+        continuation.finish()
+        await harness.model.currentTask?.value
+
+        XCTAssertTrue(harness.model.messages.isEmpty)
+        XCTAssertNil(harness.model.currentConversationId)
+        XCTAssertFalse(harness.model.isStreaming)
+        XCTAssertNil(harness.model.errorMessage)
+        XCTAssertEqual(harness.preferences.interactionCount, 0, "the new session's counter is untouched")
+        XCTAssertEqual(harness.preferences.currentSessionId(), newSession)
+        let saved = try harness.store.messages(conversationId: oldConversation)
+        XCTAssertEqual(saved.last?.content, "Partial", "the partial text stays in its own conversation")
+        XCTAssertTrue(harness.api.finalizeRequests.isEmpty)
+    }
+
+    func testLoadingAnotherConversationMidStreamKeepsItsMessages() async throws {
+        let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
+        let store = try TestSupport.makeStore()
+        try store.createConversation(id: "other", title: "Other", at: Date())
+        try store.save(ChatMessage(id: "o1", role: .user, content: "Earlier question"), conversationId: "other")
+        let harness = try makeHarness(scripts: [.stream(stream)], store: store)
+        harness.model.inputText = "First"
+        harness.model.send()
+        await waitUntil { harness.api.requests.count == 1 }
+
+        harness.model.loadConversation(id: "other")
+        continuation.yield(events([TestSupport.contentLine("Late text")])[0])
+        continuation.finish()
+        await harness.model.currentTask?.value
+
+        XCTAssertEqual(harness.model.messages.map { $0.id }, ["o1"])
+        XCTAssertEqual(harness.model.currentConversationId, "other")
+        XCTAssertFalse(harness.model.isStreaming)
+        XCTAssertEqual(harness.preferences.interactionCount, 0)
+        XCTAssertEqual(try store.messages(conversationId: "other").map { $0.id }, ["o1"])
+    }
+
+    func testDoubleTapStartsOnlyOneRequest() async throws {
+        let harness = try makeHarness(scripts: [.lines(TestSupport.johnLines), .lines(TestSupport.johnLines)])
+        harness.model.inputText = "Hi"
+        harness.model.send()
+        harness.model.send()
+        await harness.model.currentTask?.value
+
+        XCTAssertEqual(harness.api.requests.count, 1)
+        XCTAssertEqual(harness.model.messages.count, 2)
+        XCTAssertEqual(harness.preferences.interactionCount, 1)
     }
 }

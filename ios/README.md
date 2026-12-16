@@ -66,7 +66,7 @@ chapter:verse regex literal. Do not add a fourth parser (BITB-059). The scan cov
 ## Setup
 
 The core package needs only a Swift 5.9+ toolchain (it is Foundation-only, so it also builds on
-Linux). The app target needs a Mac with Xcode 15+ and XcodeGen:
+Linux). The app target needs a Mac with Xcode 16+ and XcodeGen:
 
 ```bash
 brew install xcodegen
@@ -89,7 +89,8 @@ swift test
 make ios-test
 
 # App target: guard, xcodegen generate, then xcodebuild test on a simulator (macOS only).
-# Set IOS_SIMULATOR to another installed device name if "iPhone 16" is not available.
+# scripts/ios_pick_simulator.sh chooses the simulator: the newest available iPhone on an iOS
+# runtime between 17.0 and the selected Xcode's SDK. Set IOS_SIMULATOR_UDID to force one.
 make ios-app-test
 
 # Guard only (works without Swift)

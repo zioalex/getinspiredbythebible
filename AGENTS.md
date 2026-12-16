@@ -366,7 +366,7 @@ make test-scripts          # Every scripts/test_*.py (catch-all, BITB-274; exclu
 make android-test          # Android JVM unit tests
 make android-test-compose  # Android Compose UI tests (Robolectric — separate tier)
 make ios-test              # iOS no-verse-regex guard + VoxQuietaCore Swift tests (needs a Swift toolchain)
-make ios-app-test          # xcodegen generate + xcodebuild test on a simulator (macOS, Xcode 15+)
+make ios-app-test          # xcodegen generate + xcodebuild test on a simulator (macOS, Xcode 16+)
 ```
 
 ### iOS Tests

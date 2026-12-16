@@ -11,12 +11,14 @@ on:
     paths:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
       - ".github/workflows/ios-ci.yml"
   push:
     branches: [main]
     paths:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
@@ -98,20 +100,8 @@ jobs:
       - name: Pick an iPhone simulator
         run: |
           xcrun simctl list devices available
-          UDID=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          for runtime in sorted(devices, reverse=True):
-              if "iOS" not in runtime:
-                  continue
-              for device in devices[runtime]:
-                  if device["name"].startswith("iPhone"):
-                      print(device["udid"])
-                      sys.exit(0)
-          sys.exit(1)
-          ')
+          UDID="$(bash scripts/ios_pick_simulator.sh)"
           echo "Selected simulator: $UDID"
-          xcrun simctl list devices available | grep "$UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
 
       # The xcconfig placeholders are empty on purpose: the unit tests must pass without a real

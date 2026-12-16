@@ -95,6 +95,7 @@ private final class TurnstileMessageProxy: NSObject, WKScriptMessageHandler {
 
 /// Puts the controller's web view in the view hierarchy (a detached WKWebView may not run
 /// scripts reliably). Size it to 1x1 and hide it from accessibility at the call site.
+@MainActor
 struct TurnstileHostView: UIViewRepresentable {
     let controller: TurnstileWebController
 

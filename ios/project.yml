@@ -62,7 +62,6 @@ targets:
       - path: App/VoxQuietaTests
     dependencies:
       - target: VoxQuieta
-      - package: VoxQuietaCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.voxquieta.app.tests

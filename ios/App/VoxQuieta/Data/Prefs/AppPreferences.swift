@@ -33,6 +33,8 @@ final class AppPreferences: ChatPreferences {
     enum Keys {
         static let theme = "theme_mode"
         static let sessionId = "session_id"
+        /// Explicit UI-language choice (slice 3's picker); absent means "follow the device".
+        static let language = "language_override"
         static let interactionCount = "interaction_count"
         static func translation(_ languageCode: String) -> String {
             return "preferred_translation_\(languageCode)"
@@ -40,7 +42,7 @@ final class AppPreferences: ChatPreferences {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
-    let languageCode: String
+    private(set) var languageCode: String
     let sessionMaxRequests: Int
     private(set) var theme: ThemeMode
     private(set) var preferredTranslation: String
@@ -48,15 +50,27 @@ final class AppPreferences: ChatPreferences {
 
     init(
         defaults: UserDefaults = .standard,
-        languageCode: String = "en",
+        languageCode: String? = nil,
         sessionMaxRequests: Int = AppPreferences.defaultSessionMaxRequests
     ) {
         self.defaults = defaults
-        self.languageCode = languageCode
+        // An explicit argument wins, then a stored picker choice, then the device language.
+        let stored = defaults.string(forKey: Keys.language).flatMap { LanguageSupport.supportedCode(forTag: $0) }
+        let resolved = languageCode ?? stored ?? LanguageSupport.deviceLanguageCode()
+        self.languageCode = resolved
         self.sessionMaxRequests = sessionMaxRequests
         self.theme = ThemeMode(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
-        self.preferredTranslation = defaults.string(forKey: Keys.translation(languageCode)) ?? ""
+        self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
         self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
+    }
+
+    /// Switches the UI language (for the slice 3 picker). Unsupported codes are ignored; the
+    /// translation preference follows the language (it is stored per language).
+    func setLanguageCode(_ code: String) {
+        guard let supported = LanguageSupport.supportedCode(forTag: code) else { return }
+        languageCode = supported
+        defaults.set(supported, forKey: Keys.language)
+        preferredTranslation = defaults.string(forKey: Keys.translation(supported)) ?? ""
     }
 
     func setTheme(_ mode: ThemeMode) {

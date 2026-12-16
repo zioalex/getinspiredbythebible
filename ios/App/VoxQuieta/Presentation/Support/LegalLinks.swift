@@ -10,12 +10,8 @@ enum LegalPage: String {
 /// Locale-aware Privacy / Terms / About addresses on the public web app. Mirrors Android
 /// `utils/LegalUrls.kt`; the base comes from the FRONTEND_URL build setting.
 enum LegalLinks {
-    static let supportedWebLocales: Set<String> = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
-
     static func webLocale(for languageCode: String) -> String {
-        let lowered = languageCode.lowercased()
-        let base = lowered.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? lowered
-        return supportedWebLocales.contains(base) ? base : "en"
+        return LanguageSupport.supportedCode(forTag: languageCode) ?? LanguageSupport.fallbackCode
     }
 
     static func url(for page: LegalPage, languageCode: String, base: URL?) -> URL? {

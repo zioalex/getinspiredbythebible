@@ -342,15 +342,16 @@ ios-test: ## Run the iOS no-verse-regex guard and VoxQuietaCore Swift tests (req
 	@cd ios/VoxQuietaCore && swift test
 	@echo "$(GREEN)✓ iOS core tests complete$(NC)"
 
-ios-app-test: ## Generate the Xcode project (XcodeGen) and run the iOS app unit tests on a simulator (macOS, Xcode 15+, brew install xcodegen)
+ios-app-test: ## Generate the Xcode project (XcodeGen) and run the iOS app unit tests on a simulator (macOS, Xcode 16+, brew install xcodegen)
 	@echo "$(BLUE)Running iOS no-verse-regex guard...$(NC)"
 	@bash scripts/check_ios_no_verse_regex.sh --self-test
 	@bash scripts/check_ios_no_verse_regex.sh
 	@echo "$(BLUE)Generating ios/VoxQuieta.xcodeproj...$(NC)"
 	@cd ios && xcodegen generate
-	@echo "$(BLUE)Running VoxQuieta app unit tests (simulator: $${IOS_SIMULATOR:-iPhone 16})...$(NC)"
-	@cd ios && xcodebuild test -project VoxQuieta.xcodeproj -scheme VoxQuieta \
-		-destination "platform=iOS Simulator,name=$${IOS_SIMULATOR:-iPhone 16}" \
+	@echo "$(BLUE)Running VoxQuieta app unit tests...$(NC)"
+	@udid="$$(bash scripts/ios_pick_simulator.sh)" && \
+		cd ios && xcodebuild test -project VoxQuieta.xcodeproj -scheme VoxQuieta \
+		-destination "platform=iOS Simulator,id=$$udid" \
 		-derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO
 	@echo "$(GREEN)✓ iOS app tests complete$(NC)"
 
