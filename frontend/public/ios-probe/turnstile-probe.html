@@ -79,7 +79,7 @@
         width: 42%;
       }
       .pass {
-        color: #0a7a2f;
+        color: #0a6b29;
         font-weight: 700;
       }
       .fail {
@@ -97,6 +97,14 @@
         padding: 8px;
         max-height: 18rem;
         overflow: auto;
+      }
+      @media (prefers-color-scheme: dark) {
+        .pass {
+          color: #7ee2a0;
+        }
+        .fail {
+          color: #ffb4ab;
+        }
       }
       #cf-turnstile {
         min-height: 70px;
@@ -157,6 +165,7 @@
         autocapitalize="off"
         spellcheck="false"
       />
+      <p id="api-error" role="alert" class="fail"></p>
       <button id="reload-key" type="button">
         Fetch key and re-render widget
       </button>
@@ -164,6 +173,7 @@
       <h2>Widget</h2>
       <div id="cf-turnstile" aria-live="polite"></div>
       <p id="widget-state" role="status">Widget: not started</p>
+      <button id="rerender" type="button">Re-render widget</button>
 
       <h2>Tests</h2>
       <div>
@@ -191,10 +201,10 @@
     <script src="probe-core.js"></script>
     <script src="turnstile-probe.js"></script>
     <script
+      id="turnstile-api"
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit"
       async
       defer
-      onerror="window.onTurnstileScriptError && window.onTurnstileScriptError()"
     ></script>
   </body>
 </html>

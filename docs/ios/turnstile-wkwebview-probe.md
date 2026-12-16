@@ -58,14 +58,29 @@ How to run it:
 
 1. On the iPhone, open the page in Safari. Wait for the Environment panel to show "Turnstile script
    loaded" and the widget state to reach "token ready".
-2. Tap "Run all" (about 40s) or the buttons (a) to (d) in order. (b) needs (a) first.
+2. Tap "Run all" (about 20 to 40s plus network: (d) alone takes about 13 to 15s, and (b), (c) may wait
+   for the widget to issue a fresh token) or the buttons (a) to (d) in order. (b) needs (a) to have
+   passed; otherwise it reports INCONCLUSIVE instead of a misleading pass.
 3. Read the Results table: each line is PASS or FAIL with the observed status codes
    ((a) 422, (b) 403, (c) 403 then one retry then 422, (d) 403 with no token after about 13s).
 4. Tap "Copy result JSON" (and "Copy log") and paste into the notes below.
 5. Repeat inside an in-app browser: paste the page address into a note, message or chat app and
    open it from there (many in-app browsers are `WKWebView`s). The Environment panel's "likely
    embedded WebView" verdict is a heuristic from the user agent, not proof; compare it between runs.
-6. The API address is derived from the page host; override it with `?api=` if needed.
+6. Open the page on the canonical host, not the `www.` one: the API address is derived by dropping
+   `www.`, and the `www.` origin may not be allowed by the API's CORS rules, which would show up as
+   failed requests rather than a Turnstile result.
+7. The API address is derived from the page host. A `?api=` override (or a typed value) is accepted
+   only for https on the page's own domain or a subdomain of it (http localhost only when the page
+   itself is on localhost); anything else is rejected and no token is sent, so a crafted link cannot
+   capture a solved token.
+
+Differences from Android, on purpose: the probe attaches a token only to POST (Android attaches a
+cached token to any non-ungated request, GETs included) and stops the first wait early when the
+widget reports an error (Android checks the error flag once, before waiting). On a 403 where the
+request had already consumed (and reset) its token, the probe does not reset the widget a second
+time, to avoid a burst of resets that can make Cloudflare fire its error callback; the single reset
+is equivalent for the retry.
 
 Record under "Result log" as a separate line marked "browser probe page (not the gate)": date,
 device, iOS version, which browser, the JSON.

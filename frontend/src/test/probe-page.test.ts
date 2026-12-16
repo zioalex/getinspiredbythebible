@@ -41,6 +41,12 @@ describe("turnstile probe page (BITB-424)", () => {
     for (const h of hosts) expect(h.startsWith(src)).toBe(true);
   });
 
+  it("uses no inline event handlers", () => {
+    expect(html).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(html).toContain('id="turnstile-api"');
+    expect(html).toContain('id="rerender"');
+  });
+
   it("contains no key-looking string or analytics", () => {
     const all = [html, glue, core].join("\n");
     expect(all).not.toMatch(/0x4[A-Za-z0-9_-]{10,}/);

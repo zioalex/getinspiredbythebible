@@ -3,7 +3,11 @@
  * consume on every attached request, 403 -> reset -> wait -> exactly one
  * retry, bounded waits, fail-open. Everything with side effects is injected
  * so the state machine can be tested with fakes and a fake clock.
- * Never logs a full token. */
+ * Never logs a full token.
+ * Differences from Android, deliberately: this probe attaches a token only on
+ * POST (Android attaches a cached token to any non-ungated request, GETs
+ * included) and stops the first wait early if the widget reports an error
+ * (Android checks the error flag once, before waiting). */
 (function (root, factory) {
   var api = factory();
   if (typeof module !== "undefined" && module.exports) {
@@ -51,11 +55,9 @@
     var isIOS = /iPhone|iPad|iPod/.test(ua) || isIPadOS;
     var hasSafariToken = /\bSafari\//.test(ua);
     var hasVersionToken = /\bVersion\//.test(ua);
-    var thirdPartyBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA\//.test(
-      ua,
-    );
+    var thirdPartyBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua);
     var inAppApp =
-      /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|LinkedInApp|Snapchat|; wv\)/.test(
+      /GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|LinkedInApp|Snapchat|; wv\)/.test(
         ua,
       );
     // A WKWebView in a native app omits the "Safari/" token; many in-app
@@ -71,6 +73,99 @@
       thirdPartyBrowser: thirdPartyBrowser,
       inAppApp: inAppApp,
       likelyEmbeddedWebView: likelyEmbeddedWebView,
+    };
+  }
+
+  function stripWww(h) {
+    return String(h || "")
+      .toLowerCase()
+      .replace(/\.$/, "")
+      .replace(/^www\./, "");
+  }
+  function isLocalHost(h) {
+    return h === "localhost" || h === "127.0.0.1";
+  }
+  function isIpLiteral(h) {
+    return /^\d+(\.\d+){3}$/.test(h) || h.indexOf(":") >= 0 || /^\[/.test(h);
+  }
+
+  /**
+   * Is it safe to send a real, human-solved token to this API base?
+   * Allowed: https on the page's own domain (www stripped) or a subdomain of
+   * it; http only to localhost/127.0.0.1 and only when the page itself is on
+   * localhost. Never userinfo, never IP literals (except that localhost case).
+   * Returns { ok, reason, origin }.
+   */
+  function isAllowedApiBase(candidate, pageHostname, pageProtocol) {
+    var deny = function (reason) {
+      return { ok: false, reason: reason, origin: null };
+    };
+    var u;
+    try {
+      u = new URL(String(candidate));
+    } catch (e) {
+      return deny("not a valid URL");
+    }
+    if (u.username || u.password) return deny("userinfo in URL is not allowed");
+    var host = String(u.hostname).toLowerCase().replace(/\.$/, "");
+    var page = String(pageHostname || "")
+      .toLowerCase()
+      .replace(/\.$/, "");
+    if (!host) return deny("empty host");
+    var pageIsLocal = isLocalHost(page) && pageProtocol !== "https:";
+    if (isLocalHost(host)) {
+      if (!pageIsLocal)
+        return deny(
+          "localhost is only allowed when this page runs on localhost",
+        );
+      if (u.protocol !== "http:" && u.protocol !== "https:")
+        return deny("scheme must be http or https");
+      return { ok: true, reason: "", origin: u.origin };
+    }
+    if (u.protocol !== "https:") return deny("scheme must be https");
+    if (isIpLiteral(host)) return deny("IP literals are not allowed");
+    var base = stripWww(page);
+    if (isLocalHost(base) || isIpLiteral(base))
+      return deny(
+        "this page runs on localhost or an IP, only localhost is allowed",
+      );
+    if (!base) return deny("page host has no usable domain");
+    if (host === base || host.slice(-(base.length + 1)) === "." + base) {
+      return { ok: true, reason: "", origin: u.origin };
+    }
+    return deny("host is not the page domain or a subdomain of it");
+  }
+
+  /** Base + path, re-validated; the final origin must equal the base origin. */
+  function buildEndpoint(base, path, pageHostname, pageProtocol) {
+    var chk = isAllowedApiBase(base, pageHostname, pageProtocol);
+    if (!chk.ok) return { ok: false, reason: chk.reason, url: null };
+    path = String(path || "");
+    if (path.charAt(0) !== "/")
+      return { ok: false, reason: "path must start with /", url: null };
+    var full;
+    try {
+      full = new URL(chk.origin + path);
+    } catch (e) {
+      return { ok: false, reason: "invalid path", url: null };
+    }
+    if (full.origin !== chk.origin)
+      return { ok: false, reason: "path changes the origin", url: null };
+    return { ok: true, reason: "", url: full.href, origin: chk.origin };
+  }
+
+  /** Test (b) verdict: only meaningful if (a) passed. */
+  function evaluateSingleUse(aPassed, resendStatus) {
+    if (!aPassed)
+      return {
+        outcome: "INCONCLUSIVE",
+        detail: "(a) did not pass, so a 403 here proves nothing",
+      };
+    if (resendStatus === 403)
+      return { outcome: "PASS", detail: "re-sent token rejected (403)" };
+    return {
+      outcome: "FAIL",
+      detail: "re-sent token returned " + resendStatus + " (expected 403)",
     };
   }
 
@@ -92,6 +187,8 @@
         var t = deps.getToken();
         if (t) return t;
         if (stopOnError && deps.hasError()) {
+          lastWaitNote =
+            "widget errored during the first wait, wait stopped early";
           log("wait: widget errored during wait, failing open");
           return null;
         }
@@ -101,8 +198,11 @@
     }
 
     // First attempt: skip the wait entirely if the widget is in error.
+    var lastWaitNote = null;
     async function awaitTokenOrNull() {
+      lastWaitNote = null;
       if (deps.hasError()) {
+        lastWaitNote = "widget in error, first wait skipped";
         log("wait: widget in error state, failing open (no wait)");
         return null;
       }
@@ -164,11 +264,13 @@
         lastAttachedToken: null,
         sentWithoutToken: false,
         elapsedMs: 0,
+        firstWaitNote: null,
       };
 
       var token = null;
       if (needsToken) {
         token = o.forceToken || deps.getToken() || (await awaitTokenOrNull());
+        result.firstWaitNote = token ? null : lastWaitNote;
       }
       var first = await doFetch(method, url, token, body);
       if (token) {
@@ -191,11 +293,18 @@
         log(method + ": no token, sent WITHOUT header, status " + first.status);
       }
 
+      // The consume above already reset the widget for this request; do not
+      // burst a second reset (can make Cloudflare fire its error callback).
+      var alreadyReset = !!token && o.consume !== false;
       var final = first;
       if (first.status === 403 && needsToken && o.retry !== false) {
         log("403: requestReset then wait for a fresh token, exactly one retry");
-        deps.consumeToken();
-        deps.resetWidget();
+        if (alreadyReset) {
+          log("403: widget already reset by this request, not resetting again");
+        } else {
+          deps.consumeToken();
+          deps.resetWidget();
+        }
         var fresh = await awaitFreshTokenOrNull();
         result.retries = 1;
         if (fresh) {
@@ -232,6 +341,9 @@
     TOKEN_WAIT_MS: TOKEN_WAIT_MS,
     RETRY_TOKEN_WAIT_MS: RETRY_TOKEN_WAIT_MS,
     deriveApiBase: deriveApiBase,
+    isAllowedApiBase: isAllowedApiBase,
+    buildEndpoint: buildEndpoint,
+    evaluateSingleUse: evaluateSingleUse,
     truncateToken: truncateToken,
     detectEnvironment: detectEnvironment,
     createInterceptor: createInterceptor,

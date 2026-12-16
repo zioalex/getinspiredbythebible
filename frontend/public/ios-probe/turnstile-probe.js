@@ -1,11 +1,17 @@
 /* Turnstile probe page glue (BITB-424). Uses ProbeCore. Tokens live only in
- * memory and are never logged in full or stored. */
+ * memory and are never logged in full or stored.
+ * This probe attaches a token only on POST and stops the first wait early on
+ * a widget error; Android attaches a cached token to any non-ungated request
+ * (GETs included) and checks the error flag once before waiting. */
 (function () {
   "use strict";
   var Core = window.ProbeCore;
   var $ = function (id) {
     return document.getElementById(id);
   };
+
+  var FETCH_TIMEOUT_MS = 15000;
+  var TEST_BOUND_MS = 45000;
 
   var state = {
     token: null,
@@ -19,6 +25,7 @@
     recoveryTimer: null,
     busy: false,
     results: {},
+    ctrl: null,
   };
   var logLines = [];
 
@@ -26,8 +33,7 @@
     return new Date().toISOString().slice(11, 23);
   }
   function log(msg) {
-    var line = stamp() + "  " + msg;
-    logLines.push(line);
+    logLines.push(stamp() + "  " + msg);
     var el = $("log");
     el.textContent = logLines.join("\n");
     el.scrollTop = el.scrollHeight;
@@ -89,18 +95,46 @@
   }
 
   // ---- Settings
-  function apiBase() {
-    return $("api").value.replace(/\/+$/, "");
+  // A real, human-solved token must only ever go to the page's own domain.
+  function checkedBase() {
+    var chk = Core.isAllowedApiBase(
+      $("api").value.trim(),
+      location.hostname,
+      location.protocol,
+    );
+    if (!chk.ok) {
+      $("api-error").textContent =
+        "API base rejected: " + chk.reason + ". No token will be sent.";
+      return null;
+    }
+    $("api-error").textContent = "";
+    return chk.origin;
   }
   function endpoint() {
-    return apiBase() + $("path").value;
+    var b = Core.buildEndpoint(
+      $("api").value.trim(),
+      $("path").value,
+      location.hostname,
+      location.protocol,
+    );
+    if (!b.ok) {
+      $("api-error").textContent =
+        "Endpoint rejected: " + b.reason + ". No token will be sent.";
+      return null;
+    }
+    $("api-error").textContent = "";
+    return b.url;
   }
 
   async function fetchSiteKey() {
-    var url = apiBase() + "/config";
+    var base = checkedBase();
+    if (!base) {
+      log("config: skipped, API base rejected");
+      return;
+    }
     log("config: fetching site key");
     try {
-      var res = await fetch(url);
+      var res = await fetch(base + "/config");
       var data = await res.json();
       var key = data && data.security && data.security.turnstile_site_key;
       if (key) {
@@ -115,7 +149,14 @@
   }
 
   // ---- Widget (mirrors android turnstile.html + reload-with-backoff)
+  function clearRecoveryTimer() {
+    if (state.recoveryTimer) {
+      clearTimeout(state.recoveryTimer);
+      state.recoveryTimer = null;
+    }
+  }
   function renderWidget() {
+    clearRecoveryTimer();
     var key = $("sitekey").value.trim();
     if (!window.turnstile || !key) {
       setWidgetState(
@@ -165,9 +206,12 @@
     });
   }
   function scheduleRecovery() {
-    if (state.recoveryTimer || state.recoveryAttempts >= 5) {
-      if (state.recoveryAttempts >= 5)
-        log("widget: recovery gave up after 5 attempts");
+    if (state.recoveryTimer) return;
+    if (state.recoveryAttempts >= 5) {
+      log(
+        "widget: recovery gave up after 5 attempts, tap Re-render widget to try again",
+      );
+      setWidgetState("error, recovery gave up (tap Re-render widget)");
       return;
     }
     var delay = Math.min(1000 * Math.pow(2, state.recoveryAttempts), 8000);
@@ -183,6 +227,11 @@
       state.recoveryTimer = null;
       renderWidget();
     }, delay);
+  }
+  function manualRerender() {
+    clearRecoveryTimer();
+    state.recoveryAttempts = 0;
+    renderWidget();
   }
   function resetWidget() {
     state.token = null;
@@ -200,40 +249,66 @@
     renderEnv();
     renderWidget();
   };
-  window.onTurnstileScriptError = function () {
+  function scriptFailed() {
+    if (state.scriptLoaded || window.turnstile) return;
     setWidgetState("script failed to load");
-    log("script: failed to load");
-  };
+    log("script: failed to load or blocked");
+  }
+  var scriptEl = document.getElementById("turnstile-api");
+  if (scriptEl) scriptEl.addEventListener("error", scriptFailed);
+  setTimeout(scriptFailed, 10000);
 
-  // ---- Interceptor wiring (real clock, real fetch)
-  var interceptor = Core.createInterceptor({
-    fetch: function (u, i) {
-      return fetch(u, i);
-    },
-    sleep: function (ms) {
-      return new Promise(function (r) {
-        setTimeout(r, ms);
-      });
-    },
-    now: function () {
-      return Date.now();
-    },
-    getToken: function () {
-      return state.suppress ? null : state.token;
-    },
-    hasError: function () {
-      return state.hasError;
-    },
-    consumeToken: function () {
-      state.token = null;
-    },
-    resetWidget: resetWidget,
-    log: log,
-  });
+  // ---- Interceptor wiring (real clock, real fetch), one per run so a
+  // timed-out run is aborted and can never overlap the next one.
+  function makeInterceptor(ctrl) {
+    function guard() {
+      if (ctrl.signal.aborted) throw new Error("run aborted");
+    }
+    return Core.createInterceptor({
+      fetch: function (u, i) {
+        guard();
+        var one = new AbortController();
+        var t = setTimeout(function () {
+          one.abort();
+        }, FETCH_TIMEOUT_MS);
+        var onAbort = function () {
+          one.abort();
+        };
+        ctrl.signal.addEventListener("abort", onAbort);
+        var init = {};
+        for (var k in i) init[k] = i[k];
+        init.signal = one.signal;
+        return fetch(u, init).finally(function () {
+          clearTimeout(t);
+          ctrl.signal.removeEventListener("abort", onAbort);
+        });
+      },
+      sleep: function (ms) {
+        guard();
+        return new Promise(function (r) {
+          setTimeout(r, ms);
+        }).then(guard);
+      },
+      now: function () {
+        return Date.now();
+      },
+      getToken: function () {
+        return state.suppress ? null : state.token;
+      },
+      hasError: function () {
+        return state.hasError;
+      },
+      consumeToken: function () {
+        state.token = null;
+      },
+      resetWidget: resetWidget,
+      log: log,
+    });
+  }
 
   // ---- Tests
-  function record(name, pass, detail, extra) {
-    var r = { outcome: pass ? "PASS" : "FAIL", detail: detail };
+  function record(name, outcome, detail, extra) {
+    var r = { outcome: outcome, detail: detail };
     for (var k in extra) r[k] = extra[k];
     state.results[name] = r;
     log("=== " + name + ": " + r.outcome + " " + detail);
@@ -241,125 +316,142 @@
     return r;
   }
   function renderResults() {
-    var names = ["a", "b", "c", "d"];
     var rows = [];
-    names.forEach(function (n) {
+    ["a", "b", "c", "d"].forEach(function (n) {
       var r = state.results[n];
       if (r)
         rows.push([
           "(" + n + ")",
           r.outcome + " - " + r.detail,
-          r.outcome === "PASS" ? "pass" : "fail",
+          r.outcome === "PASS" ? "pass" : r.outcome === "FAIL" ? "fail" : "",
         ]);
     });
     fillTable($("results").tBodies[0], rows);
   }
-  function post(opts) {
-    return interceptor.send("POST", endpoint(), "{}", opts);
+  function verdict(pass) {
+    return pass ? "PASS" : "FAIL";
+  }
+  function rejected(name) {
+    return record(name, "FAIL", "API base or endpoint rejected, nothing sent", {
+      status: null,
+    });
   }
 
-  var tests = {
-    a: async function () {
-      log("=== (a) obtain token and POST ===");
-      var r = await post();
-      state.lastAttached = r.lastAttachedToken;
-      var pass = r.status === 422 && !r.sentWithoutToken && r.retries === 0;
-      return record(
-        "a",
-        pass,
-        "status " +
-          r.status +
-          ", retries " +
-          r.retries +
-          ", token attached " +
-          !r.sentWithoutToken +
-          " (expect 422, 0 retries)",
-        { status: r.status, retries: r.retries },
-      );
-    },
-    b: async function () {
-      log("=== (b) single-use: re-send last attached token ===");
-      if (!state.lastAttached) {
-        return record("b", false, "no earlier attached token, run (a) first", {
-          status: null,
+  function makeTests(api) {
+    function post(opts) {
+      var url = endpoint();
+      if (!url) return null;
+      return api.send("POST", url, "{}", opts);
+    }
+    return {
+      a: async function () {
+        log("=== (a) obtain token and POST ===");
+        var r = await post();
+        if (!r) return rejected("a");
+        state.lastAttached = r.lastAttachedToken;
+        var pass = r.status === 422 && !r.sentWithoutToken && r.retries === 0;
+        return record(
+          "a",
+          verdict(pass),
+          "status " +
+            r.status +
+            ", retries " +
+            r.retries +
+            ", token attached " +
+            !r.sentWithoutToken +
+            " (expect 422, 0 retries)",
+          {
+            status: r.status,
+            retries: r.retries,
+            firstWaitNote: r.firstWaitNote,
+          },
+        );
+      },
+      b: async function () {
+        log("=== (b) single-use: re-send last attached token ===");
+        var aPassed = !!(state.results.a && state.results.a.outcome === "PASS");
+        if (!state.lastAttached || !aPassed) {
+          var inc = Core.evaluateSingleUse(false, null);
+          return record("b", inc.outcome, inc.detail, { status: null });
+        }
+        var r = await post({
+          forceToken: state.lastAttached,
+          consume: false,
+          retry: false,
         });
-      }
-      var r = await post({
-        forceToken: state.lastAttached,
-        consume: false,
-        retry: false,
-      });
-      var dup = /duplicate|timeout/i.test(r.body);
-      return record(
-        "b",
-        r.status === 403,
-        "status " +
-          r.status +
-          (dup ? " (timeout-or-duplicate)" : "") +
-          " (expect 403)",
-        { status: r.status },
-      );
-    },
-    c: async function () {
-      log("=== (c) forced 403 with stale token, reset, one retry ===");
-      var r = await post({ forceToken: "STALE-TOKEN-FORCED-403-PROBE" });
-      var pass =
-        r.firstStatus === 403 &&
-        r.retries === 1 &&
-        r.status === 422 &&
-        !r.sentWithoutToken;
-      return record(
-        "c",
-        pass,
-        "first " +
-          r.firstStatus +
-          ", retries " +
-          r.retries +
-          ", retry status " +
-          r.status +
-          " (expect 403, 1, 422)",
-        { status: r.status, firstStatus: r.firstStatus, retries: r.retries },
-      );
-    },
-    d: async function () {
-      log("=== (d) timeout: token delivery suppressed ===");
-      state.suppress = true;
-      resetWidget();
-      var t0 = Date.now();
-      var r;
-      try {
-        r = await post();
-      } finally {
-        state.suppress = false;
+        if (!r) return rejected("b");
+        var v = Core.evaluateSingleUse(true, r.status);
+        var dup = /duplicate|timeout/i.test(r.body)
+          ? " (timeout-or-duplicate)"
+          : "";
+        return record("b", v.outcome, v.detail + dup, { status: r.status });
+      },
+      c: async function () {
+        log("=== (c) forced 403 with stale token, reset, one retry ===");
+        var r = await post({ forceToken: "STALE-TOKEN-FORCED-403-PROBE" });
+        if (!r) return rejected("c");
+        var pass =
+          r.firstStatus === 403 &&
+          r.retries === 1 &&
+          r.status === 422 &&
+          !r.sentWithoutToken;
+        return record(
+          "c",
+          verdict(pass),
+          "first " +
+            r.firstStatus +
+            ", retries " +
+            r.retries +
+            ", retry status " +
+            r.status +
+            " (expect 403, 1, 422)",
+          { status: r.status, firstStatus: r.firstStatus, retries: r.retries },
+        );
+      },
+      d: async function () {
+        log("=== (d) timeout: token delivery suppressed ===");
+        state.suppress = true;
         resetWidget();
-      }
-      var secs = (Date.now() - t0) / 1000;
-      var pass =
-        r.sentWithoutToken &&
-        r.status === 403 &&
-        r.retries === 1 &&
-        secs >= 12.5 &&
-        secs < 25;
-      return record(
-        "d",
-        pass,
-        "status " +
-          r.status +
-          ", sent without token " +
-          r.sentWithoutToken +
-          ", retries " +
-          r.retries +
-          ", elapsed " +
-          secs.toFixed(1) +
-          "s (expect 403, no token, 1 retry, about 13s, no hang)",
-        {
-          status: r.status,
-          retries: r.retries,
-          elapsedSeconds: Number(secs.toFixed(1)),
-        },
-      );
-    },
-  };
+        var t0 = Date.now();
+        var r;
+        try {
+          r = await post();
+        } finally {
+          state.suppress = false;
+          resetWidget();
+        }
+        if (!r) return rejected("d");
+        var secs = (Date.now() - t0) / 1000;
+        var pass =
+          r.sentWithoutToken &&
+          r.status === 403 &&
+          r.retries === 1 &&
+          secs >= 12.5 &&
+          secs < 25;
+        var note = r.firstWaitNote ? ", " + r.firstWaitNote : "";
+        return record(
+          "d",
+          verdict(pass),
+          "status " +
+            r.status +
+            ", sent without token " +
+            r.sentWithoutToken +
+            ", retries " +
+            r.retries +
+            ", elapsed " +
+            secs.toFixed(1) +
+            "s (expect 403, no token, 1 retry, about 13s, no hang)" +
+            note,
+          {
+            status: r.status,
+            retries: r.retries,
+            elapsedSeconds: Number(secs.toFixed(1)),
+            firstWaitNote: r.firstWaitNote,
+          },
+        );
+      },
+    };
+  }
 
   async function run(names) {
     if (state.busy) {
@@ -368,24 +460,40 @@
     }
     state.busy = true;
     setButtons(true);
+    var ctrl = new AbortController();
+    state.ctrl = ctrl;
+    var tests = makeTests(makeInterceptor(ctrl));
     try {
       for (var i = 0; i < names.length; i++) {
+        var name = names[i];
+        var timer;
         try {
           await Promise.race([
-            tests[names[i]](),
+            tests[name](),
             new Promise(function (_, rej) {
-              setTimeout(function () {
-                rej(new Error("test exceeded 45s bound"));
-              }, 45000);
+              timer = setTimeout(function () {
+                rej(
+                  new Error(
+                    "test exceeded " + TEST_BOUND_MS / 1000 + "s bound",
+                  ),
+                );
+              }, TEST_BOUND_MS);
             }),
           ]);
         } catch (err) {
-          record(names[i], false, "error: " + (err && err.message), {
+          // Abort the stale run so nothing keeps going or overlaps the next.
+          ctrl.abort();
+          state.suppress = false;
+          record(name, "FAIL", "error: " + (err && err.message), {
             status: null,
           });
+          break;
+        } finally {
+          clearTimeout(timer);
         }
       }
     } finally {
+      state.suppress = false;
       state.busy = false;
       setButtons(false);
     }
@@ -437,10 +545,26 @@
   }
 
   // ---- Init
+  var derived = Core.deriveApiBase(
+    location.hostname,
+    location.port,
+    location.protocol,
+  );
+  $("api").value = derived;
   var override = new URLSearchParams(location.search).get("api");
-  $("api").value =
-    override ||
-    Core.deriveApiBase(location.hostname, location.port, location.protocol);
+  if (override) {
+    var chk = Core.isAllowedApiBase(
+      override,
+      location.hostname,
+      location.protocol,
+    );
+    if (chk.ok) {
+      $("api").value = chk.origin;
+      log("api override accepted");
+    } else {
+      log("override rejected: " + chk.reason);
+    }
+  }
   renderEnv();
   renderResults();
   $("t-a").addEventListener("click", function () {
@@ -466,8 +590,9 @@
   });
   $("reload-key").addEventListener("click", async function () {
     await fetchSiteKey();
-    renderWidget();
+    manualRerender();
   });
+  $("rerender").addEventListener("click", manualRerender);
   log("probe ready");
   fetchSiteKey().then(function () {
     if (window.turnstile) renderWidget();
