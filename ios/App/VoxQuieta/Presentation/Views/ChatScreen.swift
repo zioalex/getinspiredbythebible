@@ -91,6 +91,7 @@ struct ChatScreen: View {
     }
 }
 
+@MainActor
 private struct MessageList: View {
     let model: ChatViewModel
     let onCitationTap: (VerseTarget) -> Void
@@ -127,6 +128,7 @@ private struct MessageList: View {
     }
 }
 
+@MainActor
 private struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 8) {
@@ -143,6 +145,7 @@ private struct WelcomeView: View {
     }
 }
 
+@MainActor
 private struct InputBar: View {
     @Bindable var model: ChatViewModel
 
@@ -185,6 +188,7 @@ private struct InputBar: View {
     }
 }
 
+@MainActor
 private struct OfflineBanner: View {
     var body: some View {
         Label(L10n.offlineBanner, systemImage: "wifi.slash")
@@ -196,6 +200,7 @@ private struct OfflineBanner: View {
     }
 }
 
+@MainActor
 private struct ErrorBanner: View {
     let text: String
     let onDismiss: () -> Void
@@ -213,6 +218,7 @@ private struct ErrorBanner: View {
     }
 }
 
+@MainActor
 private struct BreakBanner: View {
     let onNewSession: () -> Void
 

@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Saved conversations, readable offline, with swipe to delete and a new-chat action.
+@MainActor
 struct ConversationsView: View {
     @State private var model: ConversationsViewModel
     let onSelect: (String) -> Void

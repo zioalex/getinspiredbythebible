@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Bottom sheet with the text of a tapped citation in the selected translation.
+@MainActor
 struct VerseSheet: View {
     @State private var model: VerseSheetViewModel
     @Environment(\.dismiss) private var dismiss

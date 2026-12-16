@@ -1,6 +1,7 @@
 import XCTest
 @testable import VoxQuieta
 
+@MainActor
 final class AppConfigTests: XCTestCase {
     private func info(api: Any? = nil, key: Any? = nil, frontend: Any? = nil) -> [String: Any] {
         var values: [String: Any] = [:]

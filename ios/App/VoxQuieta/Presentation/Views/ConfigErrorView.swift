@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Shown instead of the chat when the build has no API base address or Turnstile site key.
+@MainActor
 struct ConfigErrorView: View {
     let missing: [String]
 

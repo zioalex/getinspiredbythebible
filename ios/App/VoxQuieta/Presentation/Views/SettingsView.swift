@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
+@MainActor
 struct SettingsView: View {
     @State private var model: SettingsViewModel
     let preferences: AppPreferences

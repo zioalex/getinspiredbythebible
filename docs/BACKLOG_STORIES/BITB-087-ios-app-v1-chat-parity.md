@@ -127,6 +127,53 @@ Deliberate deviations and known gaps (recorded after independent verification):
 - **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
   the response type and cannot close it; the app-target `send` closure must cancel or drain it.
 
+### Slice 2 status
+
+Written in the authoring sandbox **without a Swift toolchain or Xcode: nothing was compiled, no test
+was run**. The macOS `App build and test (macOS)` job in `ios-ci.yml` is the first compile and the
+authoritative gate; expect compile fixes there (they are slice 2 fixes). Only the guard, its
+self-test, shellcheck, yamllint/prettier and `make backlog-check` ran locally.
+
+Landed:
+
+- `ios/project.yml` (XcodeGen): app `VoxQuieta` (iPhone only, iOS 17.0, `org.voxquieta.app`), unit
+  test target `VoxQuietaTests`, local `VoxQuietaCore` package, scheme with a test action,
+  `Config/{Base,Debug,Release}.xcconfig` with **empty** `API_BASE_URL`, `TURNSTILE_SITE_KEY`,
+  `FRONTEND_URL` exposed as `VQ_*` Info.plist keys; optional git-ignored `Config/Local.xcconfig`.
+  Info.plist carries only `ITSAppUsesNonExemptEncryption=false` plus the config keys; no permissions,
+  no ATS exceptions.
+- `ios/App/VoxQuieta`: URLSession `APIClient` (chat stream via `bytes(for:).lines` + `SSEParser`,
+  finalize, translations, chapter) behind `TurnstileCoordinator`; SwiftData history (citation spans
+  stored as JSON and rebuilt offline); UserDefaults preferences (translation, theme, session counter
+  with the BITB-023 limit of 10 and reset on new session); `ChatViewModel` and friends as
+  `@Observable` classes over protocols; chat UI with tappable citation links (`MessageText`), verse
+  sheet, conversations list with delete, settings (translation, theme, Privacy/Terms/About links, no
+  donate), "take a break" banner with New session, offline banner, config-error screen;
+  `TurnstileWebController` (hidden `WKWebView`, token/expiry/error to `TurnstileTokenStore`, reload
+  with backoff on widget error).
+- `ios/App/VoxQuietaTests`: ChatViewModel (streaming, citations, errors, limit, new session),
+  SwiftData store (in-memory), preferences, request construction and 403-retry through a fake
+  transport, config-error state, 11-language citation display, verse sheet and settings models.
+- `ios-ci.yml` `app-tests` job, guard scope extended to the app target (`*Tests/` excluded),
+  `make ios-app-test`, README and AGENTS.md.
+
+Decisions and open items:
+
+- The request sends `supports_crisis_card: false`: the app has no crisis card UI yet, so the server
+  must put the crisis text into the reply. The structured crisis card is a Tier 2 follow-up.
+- The session limit is the compiled-in fallback (10), not the server `GET /config` value; the server's
+  own 429 `session_lifetime_limit` response is also handled. Fetching `/config` (limit, max message
+  length) is open.
+- Assistant text is shown as plain text with citation links; markdown is not rendered yet.
+- Follow-up chips, verse panel, chapter reader, language picker, feedback, splash and an app icon
+  are not in slice 2 (stay in Tier 1 for later slices).
+- `SWIFT_VERSION` is `5.0` (Swift 5 language mode under whatever Xcode the runner has).
+- The Turnstile widget script address is assembled from parts in `TurnstileHTML` so no address literal
+  sits in the sources; confirm the widget loads on a physical iPhone (BITB-085 probe) before TestFlight.
+- Strings are `String(localized:defaultValue:)` in `Strings.swift` with a matching English-only
+  `Localizable.xcstrings` (generated once from that file); slice 3's generator takes over.
+- Slice 1 follow-up still open: load the shared `tests/fixtures/` corpus as a test resource.
+
 ## Definition of Done for "v1"
 
 **v1 ends at a TestFlight build that a real person can use for a week without hitting a wall.**

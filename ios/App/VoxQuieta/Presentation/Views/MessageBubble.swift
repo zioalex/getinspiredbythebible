@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// One chat message. Assistant replies render server citation spans as tappable verse links.
+@MainActor
 struct MessageBubble: View {
     let message: ChatMessage
     let onCitationTap: (VerseTarget) -> Void
