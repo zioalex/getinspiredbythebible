@@ -1,0 +1,100 @@
+import Foundation
+import Observation
+
+enum ThemeMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+}
+
+/// The slice of preferences the chat flow needs; lets view-model tests use a fake.
+protocol ChatPreferences: AnyObject {
+    /// Preferred Bible translation code for the UI language; empty means "server default".
+    var preferredTranslation: String { get }
+    var languageCode: String { get }
+    /// Messages allowed per session before the friendly "take a break" message (BITB-023).
+    var sessionMaxRequests: Int { get }
+    var interactionCount: Int { get }
+    func currentSessionId() -> String
+    func setInteractionCount(_ count: Int)
+    /// Starts a new session: fresh session id and the interaction count back to 0.
+    @discardableResult
+    func resetSession() -> String
+}
+
+/// UserDefaults-backed settings. Mirrors Android `data/preferences/` (Translation, Theme, Session).
+@Observable
+final class AppPreferences: ChatPreferences {
+    /// Pre-config fallback, same as Android `ChatViewModel.MAX_INTERACTIONS`.
+    static let defaultSessionMaxRequests = 10
+
+    enum Keys {
+        static let theme = "theme_mode"
+        static let sessionId = "session_id"
+        static let interactionCount = "interaction_count"
+        static func translation(_ languageCode: String) -> String {
+            return "preferred_translation_\(languageCode)"
+        }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
+    let languageCode: String
+    let sessionMaxRequests: Int
+    private(set) var theme: ThemeMode
+    private(set) var preferredTranslation: String
+    private(set) var interactionCount: Int
+
+    init(
+        defaults: UserDefaults = .standard,
+        languageCode: String = "en",
+        sessionMaxRequests: Int = AppPreferences.defaultSessionMaxRequests
+    ) {
+        self.defaults = defaults
+        self.languageCode = languageCode
+        self.sessionMaxRequests = sessionMaxRequests
+        self.theme = ThemeMode(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        self.preferredTranslation = defaults.string(forKey: Keys.translation(languageCode)) ?? ""
+        self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
+    }
+
+    func setTheme(_ mode: ThemeMode) {
+        theme = mode
+        defaults.set(mode.rawValue, forKey: Keys.theme)
+    }
+
+    /// Pass an empty string to clear the preference.
+    func setPreferredTranslation(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        preferredTranslation = trimmed
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: Keys.translation(languageCode))
+        } else {
+            defaults.set(trimmed, forKey: Keys.translation(languageCode))
+        }
+    }
+
+    func currentSessionId() -> String {
+        if let existing = defaults.string(forKey: Keys.sessionId), !existing.isEmpty {
+            return existing
+        }
+        let created = UUID().uuidString
+        defaults.set(created, forKey: Keys.sessionId)
+        return created
+    }
+
+    func setInteractionCount(_ count: Int) {
+        let value = max(0, count)
+        interactionCount = value
+        defaults.set(value, forKey: Keys.interactionCount)
+    }
+
+    @discardableResult
+    func resetSession() -> String {
+        let created = UUID().uuidString
+        defaults.set(created, forKey: Keys.sessionId)
+        setInteractionCount(0)
+        return created
+    }
+}

@@ -1,0 +1,92 @@
+import XCTest
+import VoxQuietaCore
+@testable import VoxQuieta
+
+enum TestSupport {
+    /// Builds an https URL from parts, so no address literal appears in test sources.
+    static func makeURL(host: String = "unit-test-host", path: String = "") -> URL {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = host
+        components.path = path
+        return components.url!
+    }
+
+    static func makeDefaults() -> UserDefaults {
+        let name = "vq-tests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    static func makePreferences(max: Int = 10, defaults: UserDefaults? = nil) -> AppPreferences {
+        return AppPreferences(defaults: defaults ?? makeDefaults(), languageCode: "en", sessionMaxRequests: max)
+    }
+
+    @MainActor
+    static func makeStore() throws -> SwiftDataConversationStore {
+        return SwiftDataConversationStore(container: try SwiftDataConversationStore.makeContainer(inMemory: true))
+    }
+
+    // SSE lines shaped like the server's POST /api/v1/chat/stream output.
+    static let metadataLine = #"data: {"type":"metadata","message_id":"msg-1","model":"test-model","detected_translation":"web"}"#
+    static func contentLine(_ text: String) -> String {
+        return #"data: {"type":"content","content":""# + text + #"","done":false}"#
+    }
+    static let johnCompletion = #"data: {"type":"completion","verses_cited":["John 3:16"],"corrected_message":"God loved the world (John 3:16).","follow_ups":["What is love?"],"citations":[{"text":"John 3:16","start":22,"end":31,"occurrence":0,"book":"John","chapter":3,"verse":16,"verse_end":null}]}"#
+    static let johnLines = [metadataLine, contentLine("God loved the world "), contentLine("(John 3:16)."), johnCompletion]
+}
+
+/// Scripted chat API: each call to `streamChat` consumes the next script.
+final class FakeChatAPI: ChatAPI {
+    enum Script {
+        case lines([String])
+        case failure(Error)
+    }
+
+    var scripts: [Script] = []
+    var finalizeResult = FinalizeResult()
+    private(set) var requests: [ChatRequest] = []
+    private(set) var finalizeRequests: [FinalizeRequest] = []
+
+    init(scripts: [Script] = []) {
+        self.scripts = scripts
+    }
+
+    func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error> {
+        requests.append(request)
+        let script: Script = scripts.isEmpty ? .lines([]) : scripts.removeFirst()
+        switch script {
+        case .failure(let error):
+            throw error
+        case .lines(let lines):
+            let events = SSEParser.parse(lines: lines)
+            return AsyncThrowingStream<StreamEvent, Error> { continuation in
+                for event in events {
+                    continuation.yield(event)
+                }
+                continuation.finish()
+            }
+        }
+    }
+
+    func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
+        finalizeRequests.append(request)
+        return finalizeResult
+    }
+}
+
+final class FakeScriptureAPI: ScriptureAPI {
+    var translationsResult: Result<[TranslationInfo], Error> = .success([])
+    var chapterResult: Result<ChapterResponse, Error> = .failure(APIError.notConfigured)
+    private(set) var chapterCalls: [(book: String, chapter: Int, translation: String?, language: String?)] = []
+
+    func translations() async throws -> [TranslationInfo] {
+        return try translationsResult.get()
+    }
+
+    func chapter(book: String, chapter: Int, translation: String?, language: String?) async throws -> ChapterResponse {
+        chapterCalls.append((book: book, chapter: chapter, translation: translation, language: language))
+        return try chapterResult.get()
+    }
+}
