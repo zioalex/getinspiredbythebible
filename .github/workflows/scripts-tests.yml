@@ -12,6 +12,11 @@ name: Scripts Tests (BITB-274)
       - "scripts/**"
       - "Makefile"
       - ".github/workflows/scripts-tests.yml"
+      # test_ios_testflight.py asserts on these (BITB-087 slice 4).
+      - ".github/workflows/ios-testflight.yml"
+      - "ios/project.yml"
+      - "ios/App/VoxQuieta/Assets.xcassets/**"
+      - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
   push:
     branches:
       - main
@@ -19,6 +24,11 @@ name: Scripts Tests (BITB-274)
       - "scripts/**"
       - "Makefile"
       - ".github/workflows/scripts-tests.yml"
+      # test_ios_testflight.py asserts on these (BITB-087 slice 4).
+      - ".github/workflows/ios-testflight.yml"
+      - "ios/project.yml"
+      - "ios/App/VoxQuieta/Assets.xcassets/**"
+      - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
 
 permissions:
   contents: read

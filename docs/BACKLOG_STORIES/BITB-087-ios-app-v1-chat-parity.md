@@ -52,14 +52,20 @@ blocked until they are done.
 - [x] Owner step: create the App Store Connect record and reserve the bundle id
       (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
       created, 2026-12-17; the bundle id cannot change after first submission).
-- [ ] Owner step: create an App Store Connect API key (App Manager) and add the repository
-      secrets for slice 4 (never commit the `.p8` file, key id or issuer id).
+- [ ] Owner step: create an App Store Connect API key with **Admin** access (App Manager may be too
+      low for cloud signing; recreate it as Admin if signing fails with a permissions message) and
+      add the four secrets and three variables for slice 4 (names in `ios/README.md`; never commit
+      the `.p8` file, key id or issuer id).
+- [ ] Owner step: dispatch `iOS TestFlight` once with `dry_run` ticked and confirm archive and
+      export succeed (the workflow appears in the Actions tab only after it is merged).
+- [ ] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight.
+- [ ] Owner step: add yourself as an internal tester and install the build.
 - [ ] Owner step: decide the build machine (own Mac, or GitHub-hosted macOS runners, billed at a
       multiplier) and record the cost.
 - [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
       (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
       obtained, stop: every POST would 403.
-- [ ] Owner step: confirm the signing strategy (default: fastlane `match`).
+- [x] Owner step: confirm the signing strategy (decided 2026-12-17: cloud-managed signing, no `match`).
 
 ### Slice 2 spec (confirmed with the owner 2026-12-16): app shell, chat + history
 
@@ -225,6 +231,26 @@ Decisions and open items:
 #### Follow-ups
 
 - BITB-425: the backend finalize request must accept `"ios"`; the app then switches one constant.
+
+### Slice 4 status
+
+Landed in the slice 4 PR:
+
+- `.github/workflows/ios-testflight.yml` (dispatch only, `dry_run` input, cloud-managed signing,
+  `xcodebuild archive` + `-exportArchive`, key and generated config removed in an `always()` step).
+- `scripts/ios_testflight.py` (`check-env`, `write-xcconfig`, `export-options`, `build-number`,
+  `write-key`) with `scripts/test_ios_testflight.py` (config writer, secret-leak, build number,
+  key permissions, workflow, icon and privacy manifest assertions).
+- App Store Connect prerequisites: `Assets.xcassets` with a 1024 px opaque `AppIcon` (rendered by
+  `scripts/render_ios_app_icon.js` from the brand SVG with square corners), `PrivacyInfo.xcprivacy`
+  (UserDefaults, reason CA92.1; no other required-reason API found in the app sources), and
+  `ASSETCATALOG_COMPILER_APPICON_NAME` in `ios/project.yml`.
+- `ios/README.md` section "TestFlight upload (slice 4)", AGENTS.md CI table line.
+
+**Honest caveat:** no Swift toolchain, Xcode or Apple account was available when this was written.
+The Python helpers and the YAML/plist/JSON structure are tested; the `xcodebuild` flags, the
+ExportOptions keys, the asset catalog and the XcodeGen resource handling were never run. The first
+real `workflow_dispatch` after merge is the authoritative test, and a failure there is a slice 4 fix.
 
 ## Definition of Done for "v1"
 

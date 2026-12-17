@@ -1,0 +1,182 @@
+name: iOS TestFlight
+
+# BITB-087 slice 4: archive the iOS app with cloud-managed signing (App Store Connect API key) and
+# upload it to TestFlight with plain xcodebuild. Manual dispatch only; tag-triggered releases and
+# fastlane arrive with BITB-088.
+#
+# Repository SECRETS (Settings > Secrets and variables > Actions):
+#   APPSTORE_ISSUER_ID  App Store Connect API issuer id (UUID)
+#   APPSTORE_KEY_ID     API key id (10 characters)
+#   APPSTORE_KEY_P8     base64 of the AuthKey .p8 file (the key role must allow cloud signing)
+#   APPLE_TEAM_ID       Apple Developer team id (10 characters)
+# Repository VARIABLES:
+#   IOS_API_BASE_URL, IOS_TURNSTILE_SITE_KEY, IOS_FRONTEND_URL
+#     become ios/Config/Local.xcconfig (https only; the double-slash comment gotcha is handled).
+# The job fails closed, naming every missing or malformed one, and never prints a value.
+#
+# Dry run (input dry_run=true): archive and export with signing but do NOT upload. Run this first
+# to prove signing before the first real upload. The first dispatch after merge is the real test:
+# nothing here could be run against Xcode or App Store Connect when it was written.
+# See ios/README.md, "TestFlight upload (slice 4)".
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Archive and export without uploading to TestFlight"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Archive and upload (macOS)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      # Non-secret paths only; secrets are passed per step through env, never into run scripts.
+      ASC_DIR: ${{ runner.temp }}/asc
+      ARCHIVE_PATH: ${{ runner.temp }}/VoxQuieta.xcarchive
+      EXPORT_PATH: ${{ runner.temp }}/export
+      EXPORT_OPTIONS: ${{ runner.temp }}/ExportOptions.plist
+      LOG_DIR: ${{ runner.temp }}/xcodebuild-logs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Check secrets and variables
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_API_BASE_URL: ${{ vars.IOS_API_BASE_URL }}
+          IOS_TURNSTILE_SITE_KEY: ${{ vars.IOS_TURNSTILE_SITE_KEY }}
+          IOS_FRONTEND_URL: ${{ vars.IOS_FRONTEND_URL }}
+        run: python3 scripts/ios_testflight.py check-env
+
+      - name: Write build configuration
+        env:
+          IOS_API_BASE_URL: ${{ vars.IOS_API_BASE_URL }}
+          IOS_TURNSTILE_SITE_KEY: ${{ vars.IOS_TURNSTILE_SITE_KEY }}
+          IOS_FRONTEND_URL: ${{ vars.IOS_FRONTEND_URL }}
+        run: python3 scripts/ios_testflight.py write-xcconfig ios/Config/Local.xcconfig
+
+      - name: Write App Store Connect API key
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          KEY_PATH="$(python3 scripts/ios_testflight.py write-key "$ASC_DIR")"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Compute build number
+        id: build
+        run: |
+          NUMBER="$(python3 scripts/ios_testflight.py build-number)"
+          echo "Build number: $NUMBER"
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Write export options
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          DESTINATION=upload
+          if [ "$DRY_RUN" = "true" ]; then DESTINATION=export; fi
+          echo "Export destination: $DESTINATION"
+          python3 scripts/ios_testflight.py export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen --version
+          xcodegen generate
+          ls -d VoxQuieta.xcodeproj
+
+      - name: Archive
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          xcodebuild archive \
+            -project ios/VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE_PATH" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            2>&1 | tee "$LOG_DIR/archive.log"
+
+      - name: Export (and upload unless dry run)
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" \
+            -exportOptionsPlist "$EXPORT_OPTIONS" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
+            2>&1 | tee "$LOG_DIR/export.log"
+
+      # Logs are not masked once uploaded as an artifact, so blank the identifiers first.
+      - name: Redact identifiers from logs
+        if: failure()
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for f in "$LOG_DIR"/*.log; do
+            [ -f "$f" ] || continue
+            for v in "$APPSTORE_ISSUER_ID" "$APPSTORE_KEY_ID" "$APPLE_TEAM_ID"; do
+              [ -n "$v" ] && sed -i '' "s/$v/***/g" "$f"
+            done
+          done
+          exit 0
+
+      - name: Upload xcodebuild logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-testflight-logs
+          path: ${{ runner.temp }}/xcodebuild-logs
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Remove key and generated configuration
+        if: always()
+        run: |
+          rm -rf "$ASC_DIR"
+          rm -f ios/Config/Local.xcconfig "$EXPORT_OPTIONS"

@@ -218,6 +218,7 @@ ios/                  Native iOS app (Swift / SwiftUI), BITB-087
   Config/             xcconfig placeholders for API base address / Turnstile site key (empty)
   App/VoxQuieta/      App shell (slice 2): chat, history, settings, Turnstile WKWebView host
   App/VoxQuietaTests/ XCTest unit tests for the app target
+  App/VoxQuieta/Assets.xcassets, PrivacyInfo.xcprivacy  App Store Connect prerequisites (slice 4)
 
 k8s/                  Home-cluster KubeOpenCode deployment — THE canonical
   kubeopencode/       home for ALL kubeopencode manifests + docs (BITB-285):
@@ -474,8 +475,12 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
 | `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
 
-Path-filtered to `ios/**`. The guard also scans `ios/App/VoxQuieta`. XCUITest and TestFlight jobs
-arrive with later BITB-087 slices.
+Path-filtered to `ios/**`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
+BITB-087 slice.
+
+`ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
+`xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
+secrets and variables listed in `ios/README.md`. Unproven until its first real dispatch.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
