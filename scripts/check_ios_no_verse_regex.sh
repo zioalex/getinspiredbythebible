@@ -3,7 +3,8 @@
 #
 # The iOS client must never detect verse references itself: citations come from the server's
 # `citations` spans (BITB-086) and are located by literal text search. This script fails if
-# any iOS app/package Swift source (tests excluded) uses a regular-expression API or a
+# any iOS app/package Swift source (tests excluded: Tests/ and *Tests/ directories such as
+# ios/App/VoxQuietaTests) uses a regular-expression API or a
 # chapter:verse regex literal.
 #
 # Usage:
@@ -35,7 +36,7 @@ scan_dir() {
       fi
     done
   done < <(find "$root" -type f -name '*.swift' \
-    -not -path '*/Tests/*' -not -path '*/.build/*' -not -path '*/DerivedData/*' -print0)
+    -not -path '*Tests/*' -not -path '*/.build/*' -not -path '*/DerivedData/*' -print0)
   return "$found"
 }
 
@@ -98,6 +99,22 @@ self_test() {
   printf '%s\n' 'let r = try NSRegularExpression(pattern: "x")' >"$dir/Ok.swift"
   if ! scan_dir "$TMP_DIR/tests-only" >/dev/null; then
     echo "self-test FAIL: Tests/ must be excluded" >&2
+    failures=$((failures + 1))
+  fi
+
+  # The app target (ios/App/VoxQuieta, BITB-087 slice 2) is scanned; its *Tests directory is not.
+  dir="$TMP_DIR/app/App/VoxQuieta/Data"
+  mkdir -p "$dir"
+  printf '%s\n' 'let r = try NSRegularExpression(pattern: "x")' >"$dir/Bad.swift"
+  if scan_dir "$TMP_DIR/app" >/dev/null; then
+    echo "self-test FAIL: app target violation not caught" >&2
+    failures=$((failures + 1))
+  fi
+  dir="$TMP_DIR/app-tests/App/VoxQuietaTests"
+  mkdir -p "$dir"
+  printf '%s\n' 'let r = try NSRegularExpression(pattern: "x")' >"$dir/Ok.swift"
+  if ! scan_dir "$TMP_DIR/app-tests" >/dev/null; then
+    echo "self-test FAIL: *Tests directories must be excluded" >&2
     failures=$((failures + 1))
   fi
 

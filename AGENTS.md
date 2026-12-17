@@ -213,7 +213,11 @@ android/              Native Android app (Kotlin / Jetpack Compose)
 
 ios/                  Native iOS app (Swift / SwiftUI), BITB-087
   VoxQuietaCore/      Foundation-only Swift package: models, SSE parser, Turnstile
-                        state machine, citation-span renderer (slice 1; app shell follows)
+                        state machine, citation-span renderer (slice 1)
+  project.yml         XcodeGen spec (VoxQuieta.xcodeproj is generated, never committed)
+  Config/             xcconfig placeholders for API base address / Turnstile site key (empty)
+  App/VoxQuieta/      App shell (slice 2): chat, history, settings, Turnstile WKWebView host
+  App/VoxQuietaTests/ XCTest unit tests for the app target
 
 k8s/                  Home-cluster KubeOpenCode deployment — THE canonical
   kubeopencode/       home for ALL kubeopencode manifests + docs (BITB-285):
@@ -362,6 +366,7 @@ make test-scripts          # Every scripts/test_*.py (catch-all, BITB-274; exclu
 make android-test          # Android JVM unit tests
 make android-test-compose  # Android Compose UI tests (Robolectric — separate tier)
 make ios-test              # iOS no-verse-regex guard + VoxQuietaCore Swift tests (needs a Swift toolchain)
+make ios-app-test          # xcodegen generate + xcodebuild test on a simulator (macOS, Xcode 16+)
 ```
 
 ### iOS Tests
@@ -467,8 +472,10 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | ----- | ------------- |
 | `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
+| `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
 
-Path-filtered to `ios/**`. App-target and XCUITest jobs arrive with later BITB-087 slices.
+Path-filtered to `ios/**`. The guard also scans `ios/App/VoxQuieta`. XCUITest and TestFlight jobs
+arrive with later BITB-087 slices.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
