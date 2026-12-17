@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Turnstile probe (internal)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          16px/1.45 system-ui,
+          -apple-system,
+          sans-serif;
+        margin: 0 auto;
+        padding: 12px;
+        max-width: 46rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin: 18px 0 6px;
+      }
+      .note {
+        border: 1px solid #888;
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin: 8px 0;
+        font-size: 0.92rem;
+      }
+      label {
+        display: block;
+        margin: 8px 0 2px;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+        padding: 8px;
+      }
+      button {
+        font: inherit;
+        padding: 10px 12px;
+        margin: 4px 4px 4px 0;
+        min-height: 44px;
+        border-radius: 8px;
+        border: 1px solid #666;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #1a73e8;
+        outline-offset: 2px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.88rem;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid #8884;
+        padding: 4px;
+        word-break: break-word;
+      }
+      th {
+        width: 42%;
+      }
+      .pass {
+        color: #0a6b29;
+        font-weight: 700;
+      }
+      .fail {
+        color: #b3261e;
+        font-weight: 700;
+      }
+      #log {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        border: 1px solid #888;
+        border-radius: 8px;
+        padding: 8px;
+        max-height: 18rem;
+        overflow: auto;
+      }
+      @media (prefers-color-scheme: dark) {
+        .pass {
+          color: #7ee2a0;
+        }
+        .fail {
+          color: #ffb4ab;
+        }
+      }
+      #cf-turnstile {
+        min-height: 70px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Turnstile probe (internal, BITB-424)</h1>
+      <div class="note" role="note">
+        <p>
+          <strong>What a pass proves:</strong> Turnstile renders and issues
+          tokens in this browser, the API accepts a token sent as
+          <code>X-Turnstile-Token</code> (422 means the token passed and only
+          the deliberately empty body was rejected, nothing is stored and no
+          model is called), a token is single-use, and the 403 reset and
+          one-retry logic works.
+        </p>
+        <p>
+          <strong>What it does not prove:</strong> the BITB-085 gate needs the
+          widget inside a <code>WKWebView</code> in a native iOS app on a
+          physical device. This page is an early check. Open it in Safari and
+          again in an in-app browser and compare the Environment panel and the
+          results.
+        </p>
+      </div>
+
+      <h2>Environment</h2>
+      <table id="env" aria-label="Environment">
+        <tbody></tbody>
+      </table>
+
+      <h2>Settings</h2>
+      <label for="api">API base (override with ?api=)</label>
+      <input
+        id="api"
+        type="url"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <label for="path">Endpoint path</label>
+      <input
+        id="path"
+        type="text"
+        value="/api/v1/chat"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <label for="sitekey"
+        >Site key (auto-fetched from the config endpoint)</label
+      >
+      <input
+        id="sitekey"
+        type="text"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <p>
+        Only the derived API address or this page's own origin is accepted; a
+        token is never sent anywhere else, and redirects are refused.
+      </p>
+      <p id="api-error" role="alert" class="fail"></p>
+      <button id="reload-key" type="button">
+        Fetch key and re-render widget
+      </button>
+
+      <h2>Widget</h2>
+      <div id="cf-turnstile" aria-live="polite"></div>
+      <p id="widget-state" role="status">Widget: not started</p>
+      <button id="rerender" type="button">Re-render widget</button>
+
+      <h2>Tests</h2>
+      <div>
+        <button id="t-a" type="button">(a) Token and POST (expect 422)</button>
+        <button id="t-b" type="button">(b) Single-use (expect 403)</button>
+        <button id="t-c" type="button">(c) Forced 403, one retry</button>
+        <button id="t-d" type="button">
+          (d) Timeout, fail-open (about 15s)
+        </button>
+        <button id="t-all" type="button">Run all (a to d)</button>
+      </div>
+      <table id="results" aria-label="Results">
+        <tbody></tbody>
+      </table>
+
+      <h2>Log</h2>
+      <div>
+        <button id="copy-log" type="button">Copy log</button>
+        <button id="copy-json" type="button">Copy result JSON</button>
+        <span id="copy-status" role="status"></span>
+      </div>
+      <div id="log" role="log" aria-live="off" tabindex="0"></div>
+    </main>
+
+    <script src="probe-core.js"></script>
+    <script src="turnstile-probe.js"></script>
+    <script
+      id="turnstile-api"
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit"
+      async
+      defer
+    ></script>
+  </body>
+</html>
