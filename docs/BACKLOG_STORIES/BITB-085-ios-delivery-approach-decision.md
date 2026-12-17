@@ -6,6 +6,7 @@ kind: spike
 size: M
 rank: 1110
 created: 2026-07-29
+prs: [1436]
 ---
 
 # BITB-085: Decide the iOS Delivery Approach — Decision Record + Apple Prerequisites
