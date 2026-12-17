@@ -13,14 +13,21 @@ depends_on: [BITB-280]
 # BITB-427: opencode Live Config Gate Intermittently Dies in the Scratch Boot (Exit 143)
 
 **Bug.** The `opencode Live Config Gate` job (`opencode-ci.yml`, BITB-280) fails intermittently on PRs
-that do not touch any opencode path. A PR blocked by it cannot merge until someone re-runs the job,
-and the failure message does not say why.
+that change no opencode config or plugin file. A PR blocked by it cannot merge until someone
+re-runs the job, and the failure message does not say why.
+
+**Why it runs on an iOS PR at all.** The workflow's `paths:` filter includes `Makefile` (and
+`k8s/kubeopencode/**` and others), not only `.opencode/**` and `opencode.json`. PR #1430 edits
+`Makefile` (a new `ios-test` target), so the whole workflow, live gate included, runs. That is the
+filter working as written; whether `Makefile` belongs in it is a design question for this story
+(see acceptance criteria).
 
 **Evidence (2026-12-17, PR #1430, run 50047618461, head `daee4cd6`).**
 
 - #1430 changes zero files under `.opencode/`, `opencode.json` or
-  `scripts/generate-opencode-config.py`. The same gate passed on the same opencode files earlier
-  the same day and on every other recent run except two (below).
+  `scripts/generate-opencode-config.py`; it changes `Makefile` (an added `ios-test` target), which
+  is why the workflow ran. The same gate passed on the same opencode files earlier the same day
+  and on every other recent run except two (below).
 - Run 1, step `[7/8]` scratch live boot: the first boot stalled before instance init
   ("known transient: npm plugin resolution", the gate's own warning); the gate's one retry then
   succeeded and step 7 passed. The selftest step then ended with `make: *** Terminated` and exit
@@ -52,6 +59,10 @@ and the failure message does not say why.
       explicit `timeout-minutes` and make the gate print a clear, labelled failure (which step,
       which phase, last log lines) instead of a bare `Terminated`; stop the scratch process from
       signalling the gate's own process group if that is the cause.
+- [ ] Decide whether `Makefile` (a file almost every PR touches) should stay in the workflow's
+      `paths:` filter, or the gate should run only when a path that affects opencode loading
+      changes. Record the decision and its reason; do not narrow the filter without checking what
+      `make verify-opencode-config` and the gate read from the Makefile.
 - [ ] A failing boot or kill leaves an actionable message in the job log (step name, phase, elapsed
       time, last 20 log lines), not just exit code 143.
 - [ ] The gate still catches the 18:51 bug class: `make test-opencode-config-live` and
