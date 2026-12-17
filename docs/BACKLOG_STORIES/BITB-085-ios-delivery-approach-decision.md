@@ -163,6 +163,9 @@ The remaining rows below are maintainer-owned Apple/account items and stay open:
       *(2026-10-30)* Cloudflare's official docs support exactly this WebView pattern — see
       *Official vendor documentation* in `docs/ios/turnstile-wkwebview-probe.md`; the probe run
       itself is still required.
+      *(2026-12-17)* Browser probe page run in Mobile Safari on a physical iPhone: all four tests
+      PASS (`docs/ios/turnstile-wkwebview-probe.md`, result log). Not the gate: the native-app
+      `WKWebView` run is still open.
 - [ ] **Donation-link decision recorded.** BITB-074 plans an in-app "Support us" link to Ko-fi.
       Apple treats donations far more restrictively than Google Play's carve-out that BITB-074
       relies on (Guideline 3.2.1(vi) limits donation collection to approved nonprofit
