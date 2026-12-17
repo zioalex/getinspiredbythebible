@@ -4,7 +4,7 @@
 .PHONY: backlog backlog-changelog backlog-check az-lint clean-worktrees release-notes help venv install-hooks setup-dev lint format type-check security install-deps \
 	test-backend test-frontend test check-all pre-commit alembic-roundtrip db-upgrade \
 	android-test android-test-compose android-build android-build-prod android-lint android-clean \
-	android-security-check ios-test \
+	android-security-check ios-test ios-app-test \
 	test-functional test-functional-local test-e2e test-e2e-local \
 	follow-up-eval follow-up-checklist golden-test golden-live safety-golden-set \
 	gen-opencode-config verify-opencode-config sync-opencode-configmap sync-opencode-workspace test-opencode-plugin \
@@ -341,6 +341,19 @@ ios-test: ## Run the iOS no-verse-regex guard and VoxQuietaCore Swift tests (req
 	@echo "$(BLUE)Running VoxQuietaCore Swift tests...$(NC)"
 	@cd ios/VoxQuietaCore && swift test
 	@echo "$(GREEN)✓ iOS core tests complete$(NC)"
+
+ios-app-test: ## Generate the Xcode project (XcodeGen) and run the iOS app unit tests on a simulator (macOS, Xcode 16+, brew install xcodegen)
+	@echo "$(BLUE)Running iOS no-verse-regex guard...$(NC)"
+	@bash scripts/check_ios_no_verse_regex.sh --self-test
+	@bash scripts/check_ios_no_verse_regex.sh
+	@echo "$(BLUE)Generating ios/VoxQuieta.xcodeproj...$(NC)"
+	@cd ios && xcodegen generate
+	@echo "$(BLUE)Running VoxQuieta app unit tests...$(NC)"
+	@udid="$$(bash scripts/ios_pick_simulator.sh)" && \
+		cd ios && xcodebuild test -project VoxQuieta.xcodeproj -scheme VoxQuieta \
+		-destination "platform=iOS Simulator,id=$$udid" \
+		-derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO
+	@echo "$(GREEN)✓ iOS app tests complete$(NC)"
 
 test-functional: install-deps ## Run functional tests against the backend API (requires BACKEND_API_URL)
 	@echo "$(BLUE)Running functional tests against backend API...$(NC)"

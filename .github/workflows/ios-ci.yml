@@ -1,7 +1,8 @@
 name: iOS CI
 
-# BITB-087 slice 1: the Foundation-only Swift core package. App-target jobs (Xcode build,
-# XCUITest) arrive with later slices; BITB-088 adds publishing.
+# BITB-087: slice 1 is the Foundation-only Swift core package; slice 2 adds the app target
+# (XcodeGen project, simulator unit tests). XCUITest arrives with a later slice; BITB-088 adds
+# publishing.
 
 # yamllint disable-line rule:truthy
 on:
@@ -10,12 +11,14 @@ on:
     paths:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
       - ".github/workflows/ios-ci.yml"
   push:
     branches: [main]
     paths:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
@@ -66,6 +69,78 @@ jobs:
 
       - name: No verse regex (macOS, self-test then scan)
         working-directory: .
+        run: |
+          bash scripts/check_ios_no_verse_regex.sh --self-test
+          bash scripts/check_ios_no_verse_regex.sh
+
+  app-tests:
+    name: App build and test (macOS)
+    # Same runner image as core-tests (see the capacity note there).
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen --version
+          xcodegen generate
+          ls -d VoxQuieta.xcodeproj
+
+      - name: Pick an iPhone simulator
+        run: |
+          xcrun simctl list devices available
+          UDID="$(bash scripts/ios_pick_simulator.sh)"
+          echo "Selected simulator: $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      # The xcconfig placeholders are empty on purpose: the unit tests must pass without a real
+      # API base address or Turnstile site key (the app then shows its configuration error).
+      - name: Build for testing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Run unit tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/VoxQuietaTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-app-xcresult
+          path: ios/build/VoxQuietaTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: No verse regex (scan includes the app target)
         run: |
           bash scripts/check_ios_no_verse_regex.sh --self-test
           bash scripts/check_ios_no_verse_regex.sh

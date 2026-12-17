@@ -1,0 +1,5 @@
+// Debug configuration. Optional Local.xcconfig (git-ignored) overrides the empty placeholders.
+#include "Base.xcconfig"
+#include? "Local.xcconfig"
+
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
