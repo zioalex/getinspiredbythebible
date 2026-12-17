@@ -46,11 +46,14 @@ None of these can be done by an agent; the Apple account and a physical iPhone a
 Work proceeds in parallel (the Swift core below needs none of them), but the TestFlight build is
 blocked until they are done.
 
-- [ ] Owner step: enrol in the Apple Developer Program (US$99/yr; individual route is fastest;
-      organization needs a D-U-N-S number) and record the listing developer name in
-      `docs/ios/delivery-approach.md`.
-- [ ] Owner step: create the App Store Connect record and reserve the bundle id
-      (`org.voxquieta.app` is the candidate; it cannot change after first submission).
+- [x] Owner step: enrol in the Apple Developer Program (individual enrollment, done 2026-12-17;
+      Team ID `PDTY5CVBSV`, not a secret).
+- [ ] Owner step: record the listing developer name in `docs/ios/delivery-approach.md`.
+- [x] Owner step: create the App Store Connect record and reserve the bundle id
+      (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
+      created, 2026-12-17; the bundle id cannot change after first submission).
+- [ ] Owner step: create an App Store Connect API key (App Manager) and add the repository
+      secrets for slice 4 (never commit the `.p8` file, key id or issuer id).
 - [ ] Owner step: decide the build machine (own Mac, or GitHub-hosted macOS runners, billed at a
       multiplier) and record the cost.
 - [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
@@ -62,7 +65,7 @@ blocked until they are done.
 
 - **Project:** XcodeGen. A committed `ios/project.yml` generates `VoxQuieta.xcodeproj` (never
   committed) in CI and on a Mac. App target `VoxQuieta` (iPhone only, iOS 17.0) depends on the
-  local `VoxQuietaCore` package. Bundle id `org.voxquieta.app` (candidate; owner step records it).
+  local `VoxQuietaCore` package. Bundle id `org.voxquieta.app` (registered 2026-12-17).
 - **In scope:** streaming chat UI over `VoxQuietaCore` (SSE + Turnstile coordinator + citation
   renderer); tappable verse citations opening a verse sheet; SwiftData conversation history,
   readable offline; settings (translation, theme light/dark/system, Privacy/Terms/About links);
