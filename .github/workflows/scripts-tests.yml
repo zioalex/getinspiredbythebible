@@ -64,3 +64,24 @@ jobs:
 
       - name: Run every scripts test
         run: make test-scripts SCRIPT_PYTHON=python
+
+  # Lints ONLY the TestFlight workflow (the other workflows are not actionlint-clean). It caught a
+  # runner context used in job-level env, which GitHub rejects at parse time (BITB-087 slice 4).
+  actionlint-ios-testflight:
+    name: actionlint (ios-testflight.yml)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install actionlint
+        run: pip install actionlint-py==1.7.12.25
+
+      - name: Lint the TestFlight workflow
+        run: actionlint .github/workflows/ios-testflight.yml

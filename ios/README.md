@@ -124,11 +124,19 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
+**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
-branch. Then: Actions, "iOS TestFlight", "Run workflow". Run it **first with `dry_run` ticked**
+branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
 (archive and export with signing, no upload), then again with it cleared to upload. The build
 number is `run number * 10 + run attempt`, so re-runs never collide and it always increases;
 the marketing version stays `0.1.0` until BITB-088.
+
+**Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
+
+**Who can run it.** Under the current repository-level secrets, anyone with write access to the repository can dispatch this workflow on any branch and read the secrets. Recommended: move the secrets to a GitHub Environment limited to the `main` branch and add `environment: <name>` to the job. This is deliberately not forced by the workflow.
+
+**Workflow lint.** `scripts-tests.yml` has an `actionlint` job (`actionlint-py==1.7.12.25`) that lints only `.github/workflows/ios-testflight.yml`. Locally: `pip install actionlint-py==1.7.12.25 && actionlint .github/workflows/ios-testflight.yml`.
 
 **Expected outputs** (the xcodebuild lines are from memory, not yet observed). `check-env` prints one `ok:` line; the archive step ends with
 `** ARCHIVE SUCCEEDED **`; the export step ends with `** EXPORT SUCCEEDED **` (dry run) or
@@ -146,10 +154,15 @@ the build. They install it from the TestFlight app on their iPhone.
 - Missing or malformed secret or variable: `check-env` names it (never the value). Fix the
   secret or variable and re-run.
 - Signing fails with a permissions or "cloud signing" message: the API key role is too low.
-  Recreate the key with **Admin** access (App Manager is not enough for some cloud-signing
-  operations), replace the three key secrets and re-run.
+  Recreate the key with **Admin** access (App Manager may not be enough for cloud signing
+  operations), replace the three key secrets and dispatch a new run.
 - "The bundle version must be higher" or a duplicate build: a build with that number already
-  exists. Re-run the workflow (a new run number gives a higher one); do not re-run attempts past 9.
+  exists. Dispatch a new run (a new run number gives a higher one); attempts above 9 are refused.
+- Archive reports no devices or no matching development profile: Xcode's automatic signing may
+  need a registered device. Register your iPhone in the developer portal, Certificates,
+  Identifiers & Profiles, Devices, then dispatch a new run.
+- "PrivacyInfo.xcprivacy / Assets.car is missing from the archived app bundle": the
+  `Check archive contents` step failed; the XcodeGen resource handling needs a fix.
 - Icon or privacy manifest errors at processing (`ITMS-90xxx` emails): the icon must be a 1024 px
   opaque PNG (`scripts/render_ios_app_icon.js`) and `PrivacyInfo.xcprivacy` must declare every
   required-reason API the app uses (today only `UserDefaults`, reason `CA92.1`).
@@ -161,19 +174,25 @@ the build. They install it from the TestFlight app on their iPhone.
 None of these can be done by an agent (the Apple account and a physical iPhone are owner-only).
 Tracked on BITB-087.
 
-- [ ] Enrol in the Apple Developer Program (US$99/yr; the individual route is fastest;
-      an organization needs a D-U-N-S number) and record the listing developer name in
-      `docs/ios/delivery-approach.md`.
-- [ ] Create the App Store Connect record and reserve the bundle id (`org.voxquieta.app` is the
-      candidate; it cannot change after first submission).
-- [ ] Decide the build machine (own Mac, or GitHub-hosted macOS runners at a billing multiplier)
-      and record the cost.
+- [x] Enrol in the Apple Developer Program (done 2026-12-17).
+- [ ] Record the listing developer name in `docs/ios/delivery-approach.md`.
+- [x] Create the App Store Connect record and reserve the bundle id (`org.voxquieta.app`
+      registered, app record created 2026-12-17; the bundle id cannot change after first
+      submission).
+- [x] Build machine: GitHub-hosted macOS runner (decided with slice 4).
+- [ ] Record the macOS runner cost after the first runs.
 - [ ] Run the Turnstile WKWebView probe on a physical iPhone
       (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can
       be obtained, stop: every POST would 403.
 - [x] Signing strategy decided: cloud-managed signing with the API key (no `match`).
-- [ ] Create the App Store Connect API key (Admin access recommended for cloud signing) and add the
-      four secrets and three variables listed under *TestFlight upload (slice 4)*.
+- [x] Create the App Store Connect API key and add the four secrets and three variables listed
+      under *TestFlight upload (slice 4)* (done 2026-12-17).
+- [ ] If signing fails with a permissions message, recreate the key with Admin access.
+- [ ] If the archive step reports no devices, register your iPhone in the developer portal Devices
+      list.
+- [ ] Optional: move the secrets to a `main`-only GitHub Environment (see *Who can run it*).
+- [ ] App Store Connect App Privacy questionnaire: declare that user chat text is sent to the Vox
+      Quieta server (the privacy manifest is separate and lists no tracking).
 - [ ] Dispatch `iOS TestFlight` with `dry_run` ticked and confirm archive and export succeed.
 - [ ] Dispatch it again without `dry_run` and confirm the build appears in TestFlight.
 - [ ] Add yourself as an internal tester and install the build.

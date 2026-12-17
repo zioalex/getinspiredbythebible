@@ -52,16 +52,25 @@ blocked until they are done.
 - [x] Owner step: create the App Store Connect record and reserve the bundle id
       (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
       created, 2026-12-17; the bundle id cannot change after first submission).
-- [ ] Owner step: create an App Store Connect API key with **Admin** access (App Manager may be too
-      low for cloud signing; recreate it as Admin if signing fails with a permissions message) and
-      add the four secrets and three variables for slice 4 (names in `ios/README.md`; never commit
-      the `.p8` file, key id or issuer id).
+- [x] Owner step: create the App Store Connect API key and add the four secrets and three variables
+      for slice 4 (done by the owner 2026-12-17, names in `ios/README.md`; never commit the `.p8`
+      file, key id or issuer id).
+- [ ] Owner step: confirm the key role is enough for cloud signing: if signing fails with a
+      permissions message, recreate the key with **Admin** access and replace the key secrets.
+- [ ] Owner step: if the archive step reports no registered devices (a development profile needs
+      one), register your iPhone in the developer portal Devices list and dispatch a new run.
+- [ ] Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
+      add `environment:` to the job. Under the current repository-level secrets, anyone with write
+      access can dispatch a branch and read them.
+- [ ] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
+      the Vox Quieta server. The privacy manifest (no tracking, no collected data types) does not
+      replace the questionnaire.
 - [ ] Owner step: dispatch `iOS TestFlight` once with `dry_run` ticked and confirm archive and
       export succeed (the workflow appears in the Actions tab only after it is merged).
 - [ ] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight.
 - [ ] Owner step: add yourself as an internal tester and install the build.
-- [ ] Owner step: decide the build machine (own Mac, or GitHub-hosted macOS runners, billed at a
-      multiplier) and record the cost.
+- [x] Owner step: decide the build machine: GitHub-hosted macOS runner (decided with slice 4).
+- [ ] Owner step: record the macOS runner cost after the first runs (billed at a multiplier).
 - [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
       (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
       obtained, stop: every POST would 403.
@@ -104,7 +113,7 @@ stay in BITB-088), and the GitHub secret and variable names proposed below.
   variables (the xcconfig double-slash comment gotcha handled, values validated: https only, no
   whitespace, quotes, dollar signs or newlines). The `.p8` is written to the runner temp directory
   with owner-only permissions and removed in an `always()` step.
-- **Build number:** `CURRENT_PROJECT_VERSION` from the run number and run attempt (strictly
+- **Build number:** `CURRENT_PROJECT_VERSION` = run number * 10 + run attempt (strictly
   increasing, re-runs do not collide); marketing version stays `0.1.0` until BITB-088.
 - **App Store Connect prerequisites found while planning:** the app has no app icon and no privacy
   manifest, and uploads without them are rejected or warned at processing. This slice adds an
@@ -246,6 +255,10 @@ Landed in the slice 4 PR:
   (UserDefaults, reason CA92.1; no other required-reason API found in the app sources), and
   `ASSETCATALOG_COMPILER_APPICON_NAME` in `ios/project.yml`.
 - `ios/README.md` section "TestFlight upload (slice 4)", AGENTS.md CI table line.
+- Hardening from verification: explicit Xcode selection (optional `xcode_version` input), archive
+  contents check (privacy manifest and compiled icon), log scrubbing before the failure artifact
+  upload, `persist-credentials: false`, and an actionlint job for the workflow in
+  `scripts-tests.yml`.
 
 **Honest caveat:** no Swift toolchain, Xcode or Apple account was available when this was written.
 The Python helpers and the YAML/plist/JSON structure are tested; the `xcodebuild` flags, the

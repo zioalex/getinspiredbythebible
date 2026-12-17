@@ -14,6 +14,10 @@ name: iOS TestFlight
 #     become ios/Config/Local.xcconfig (https only; the double-slash comment gotcha is handled).
 # The job fails closed, naming every missing or malformed one, and never prints a value.
 #
+# Anyone with write access to the repository can dispatch this workflow on any branch and so read
+# these secrets. Recommended hardening (ios/README.md): move them to a GitHub Environment limited to
+# main and add `environment:` to the job.
+#
 # Dry run (input dry_run=true): archive and export with signing but do NOT upload. Run this first
 # to prove signing before the first real upload. The first dispatch after merge is the real test:
 # nothing here could be run against Xcode or App Store Connect when it was written.
@@ -27,6 +31,10 @@ on:
         description: "Archive and export without uploading to TestFlight"
         type: boolean
         default: false
+      xcode_version:
+        description: "Xcode version to select, digits and dots, for example 16.4 (empty: highest installed)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -40,19 +48,29 @@ jobs:
     name: Archive and upload (macOS)
     runs-on: macos-15-intel
     timeout-minutes: 60
-    env:
-      # Non-secret paths only; secrets are passed per step through env, never into run scripts.
-      ASC_DIR: ${{ runner.temp }}/asc
-      ARCHIVE_PATH: ${{ runner.temp }}/VoxQuieta.xcarchive
-      EXPORT_PATH: ${{ runner.temp }}/export
-      EXPORT_OPTIONS: ${{ runner.temp }}/ExportOptions.plist
-      LOG_DIR: ${{ runner.temp }}/xcodebuild-logs
     steps:
+      # Paths only, no secret content. The runner context is not available in job-level env.
+      - name: Set working paths
+        run: |
+          {
+            echo "ASC_DIR=$RUNNER_TEMP/asc"
+            echo "ARCHIVE_PATH=$RUNNER_TEMP/VoxQuieta.xcarchive"
+            echo "EXPORT_PATH=$RUNNER_TEMP/export"
+            echo "EXPORT_OPTIONS=$RUNNER_TEMP/ExportOptions.plist"
+            echo "LOG_DIR=$RUNNER_TEMP/xcodebuild-logs"
+          } >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Xcode and Swift versions
+      - name: Select Xcode
+        env:
+          XCODE_VERSION: ${{ inputs.xcode_version }}
         run: |
+          APP="$(python3 scripts/ios_testflight.py pick-xcode --requested "$XCODE_VERSION")"
+          sudo xcode-select -s "$APP/Contents/Developer"
           xcodebuild -version
           swift --version
 
@@ -97,8 +115,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          DESTINATION="upload"
-          if [ "$DRY_RUN" = "true" ]; then DESTINATION="export"; fi
+          DESTINATION="$(python3 scripts/ios_testflight.py destination)"
           echo "Export destination: $DESTINATION"
           python3 scripts/ios_testflight.py export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"
 
@@ -133,6 +150,18 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             2>&1 | tee "$LOG_DIR/archive.log"
 
+      # App Store Connect rejects a build without the privacy manifest or the compiled app icon.
+      - name: Check archive contents
+        run: |
+          APP_DIR="$ARCHIVE_PATH/Products/Applications"
+          for NAME in PrivacyInfo.xcprivacy Assets.car; do
+            if [ -z "$(find "$APP_DIR" -name "$NAME" -print -quit)" ]; then
+              echo "error: $NAME is missing from the archived app bundle" >&2
+              exit 1
+            fi
+          done
+          echo "ok: PrivacyInfo.xcprivacy and Assets.car are in the archive"
+
       - name: Export (and upload unless dry run)
         env:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
@@ -150,24 +179,19 @@ jobs:
             -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
             2>&1 | tee "$LOG_DIR/export.log"
 
-      # Logs are not masked once uploaded as an artifact, so blank the identifiers first.
-      - name: Redact identifiers from logs
+      # Logs are not masked once uploaded as an artifact, so blank the identifiers first. The upload
+      # below runs only when this step succeeded.
+      - name: Scrub identifiers from logs
+        id: scrub
         if: failure()
         env:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          for f in "$LOG_DIR"/*.log; do
-            [ -f "$f" ] || continue
-            for v in "$APPSTORE_ISSUER_ID" "$APPSTORE_KEY_ID" "$APPLE_TEAM_ID"; do
-              [ -n "$v" ] && sed -i '' "s/$v/***/g" "$f"
-            done
-          done
-          exit 0
+        run: python3 scripts/ios_testflight.py scrub-logs "${LOG_DIR:?}"
 
       - name: Upload xcodebuild logs
-        if: failure()
+        if: failure() && steps.scrub.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ios-testflight-logs
@@ -178,5 +202,5 @@ jobs:
       - name: Remove key and generated configuration
         if: always()
         run: |
-          rm -rf "$ASC_DIR"
-          rm -f ios/Config/Local.xcconfig "$EXPORT_OPTIONS"
+          rm -rf "$RUNNER_TEMP/asc"
+          rm -f ios/Config/Local.xcconfig "$RUNNER_TEMP/ExportOptions.plist"
