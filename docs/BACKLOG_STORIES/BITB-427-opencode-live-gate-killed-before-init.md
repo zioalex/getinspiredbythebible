@@ -38,6 +38,17 @@ filter working as written; whether `Makefile` belongs in it is a design question
   2026-12-16 around 12:37 UTC (PR #1432) with the same pre-init stall, and later runs on the same
   files passed.
 
+- Third kill (2026-12-17, PR #1432, run 50165012736, head `acb90d3d`): step `[7/8]` ended with
+  `make: *** [Makefile:482: test-opencode-config-live] Terminated`, exit code 143, after about
+  67 s. The three kill delays (about 172 s, 142 s and 67 s into the step) differ, so this is not a
+  fixed timer. All three jobs had no `timeout-minutes` and no `concurrency` block; none reached the
+  script's own 240 s boot limit.
+- Reading the gate script (`scripts/test-opencode-config-live.py`): the scratch `opencode run` is
+  launched with `start_new_session=True` and later killed with `os.killpg(os.getpgid(pid), SIGTERM)`
+  (`_kill_process_group`), so a group kill aimed at the child should not reach `make`. This is a
+  reading of the code, not a confirmed explanation; whether a pid-reuse race or something else
+  sends the signal to `make` is part of what the first acceptance criterion must settle.
+
 **What this does and does not show.**
 
 - Both kills came **before** the script's own limit: `BOOT_TIMEOUT_S` is 240 s per boot attempt in
