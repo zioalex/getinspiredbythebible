@@ -46,8 +46,8 @@ None of these can be done by an agent; the Apple account and a physical iPhone a
 Work proceeds in parallel (the Swift core below needs none of them), but the TestFlight build is
 blocked until they are done.
 
-- [x] Owner step: enrol in the Apple Developer Program (individual enrollment, done 2026-12-17;
-      Team ID `PDTY5CVBSV`, not a secret).
+- [x] Owner step: enrol in the Apple Developer Program (individual enrollment, done 2026-12-17).
+- [ ] Owner step: confirm the Team ID from Membership details (not a secret) and record it here.
 - [ ] Owner step: record the listing developer name in `docs/ios/delivery-approach.md`.
 - [x] Owner step: create the App Store Connect record and reserve the bundle id
       (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
