@@ -211,6 +211,10 @@ android/              Native Android app (Kotlin / Jetpack Compose)
   app/src/main/       Main source set
   app/src/test/       JVM unit tests
 
+ios/                  Native iOS app (Swift / SwiftUI), BITB-087
+  VoxQuietaCore/      Foundation-only Swift package: models, SSE parser, Turnstile
+                        state machine, citation-span renderer (slice 1; app shell follows)
+
 k8s/                  Home-cluster KubeOpenCode deployment — THE canonical
   kubeopencode/       home for ALL kubeopencode manifests + docs (BITB-285):
                         Agent CRs (agent-default-wf2.yaml, agent-default-wf3.yaml,
@@ -357,7 +361,18 @@ make test                  # Backend + frontend
 make test-scripts          # Every scripts/test_*.py (catch-all, BITB-274; exclusions in docs/CONTRIBUTING.md)
 make android-test          # Android JVM unit tests
 make android-test-compose  # Android Compose UI tests (Robolectric — separate tier)
+make ios-test              # iOS no-verse-regex guard + VoxQuietaCore Swift tests (needs a Swift toolchain)
 ```
+
+### iOS Tests
+
+```bash
+make ios-test                                   # guard + self-test + swift test
+cd ios/VoxQuietaCore && swift test              # Swift package tests only
+bash scripts/check_ios_no_verse_regex.sh        # regex guard only (no Swift needed)
+```
+
+CI: `.github/workflows/ios-ci.yml` (macOS runner). See `ios/README.md`.
 
 ### opencode config changes (BITB-280)
 
@@ -445,6 +460,15 @@ Independent workflow — **not a required check** while the tier stabilises.
 
 Artifacts uploaded on every run: HTML report + JUnit XML (14-day retention).
 See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
+
+### iOS CI (`ios-ci.yml`)
+
+| Job | What it does |
+| ----- | ------------- |
+| `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
+| `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
+
+Path-filtered to `ios/**`. App-target and XCUITest jobs arrive with later BITB-087 slices.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
@@ -849,3 +873,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
     flag is `--name`). Run `make az-lint` (needs `pip install azure-cli`) before proposing or
     reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
     `docs/CONTRIBUTING.md` -> *Azure CLI command lint*
+12. **No verse regex on iOS (BITB-087, BITB-059)** - The iOS client has no verse parser:
+    it renders the server `citations` spans by literal `text` + `occurrence` search.
+    `scripts/check_ios_no_verse_regex.sh` (run in `ios-ci.yml`) fails any non-test Swift
+    source using `NSRegularExpression`, `Regex`, `.regularExpression` or a chapter:verse
+    regex literal. Never add a fourth parser.

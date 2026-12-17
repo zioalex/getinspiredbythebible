@@ -1,12 +1,15 @@
 ---
 id: BITB-087
-status: blocked
-priority: P3
+status: in-progress
+priority: P1
 kind: feature
 size: XL
 rank: 250
+milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
+prs: [1430]
+follow_ups: [BITB-422]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -20,6 +23,90 @@ depends_on: [BITB-085, BITB-086, BITB-109]
 **As an** iPhone user, **I want** a Vox Quieta app that opens, lets me ask a question, streams a
 Scripture-grounded answer with tappable verse references, remembers my conversations, and speaks my
 language, **so that** I get the same companion Android users already have.
+
+## Spec (confirmed with the owner 2026-12-14)
+
+**Release goal.** The next release train (R2) ships an iPhone app **as a TestFlight build**
+(Tier 1 below). The public App Store listing (BITB-088) follows R2, because App Review latency and
+possible rejection are outside our control and must not slip the release.
+
+**Approach.** Native SwiftUI, iOS 17.0 minimum, iPhone-only; consume server `citations` spans (no
+verse regex); SwiftData; NoOp analytics; no donate entry point; KMP deferred. This confirms
+BITB-085's working assumption (option C).
+
+**Non-functional requirements.** All 11 locales including `ar` RTL; light/dark; Dynamic Type at the
+largest accessibility size; VoiceOver on messages and verse links; no new permission prompts; the
+Android app, backend and web are untouched.
+
+**Out of scope.** App Store submission (BITB-088), Tier 2 features, iPad layouts, push/widgets.
+
+### Owner actions required before a TestFlight build can exist
+
+None of these can be done by an agent; the Apple account and a physical iPhone are owner-only.
+Work proceeds in parallel (the Swift core below needs none of them), but the TestFlight build is
+blocked until they are done.
+
+- [ ] Owner step: enrol in the Apple Developer Program (US$99/yr; individual route is fastest;
+      organization needs a D-U-N-S number) and record the listing developer name in
+      `docs/ios/delivery-approach.md`.
+- [ ] Owner step: create the App Store Connect record and reserve the bundle id
+      (`org.voxquieta.app` is the candidate; it cannot change after first submission).
+- [ ] Owner step: decide the build machine (own Mac, or GitHub-hosted macOS runners, billed at a
+      multiplier) and record the cost.
+- [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
+      (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
+      obtained, stop: every POST would 403.
+- [ ] Owner step: confirm the signing strategy (default: fastlane `match`).
+
+### Build slices (delivered in order)
+
+1. **Core package scaffold** (`ios/VoxQuietaCore`, Swift Package, Foundation only, no UIKit):
+   domain models, SSE parser, Turnstile state machine behind a token-provider protocol, citation
+   span renderer, plus XCTest tests, the no-regex CI grep guard and `ios-ci.yml`. Runs without an
+   Xcode project, an Apple account or a device.
+2. **App shell**: Xcode project, SwiftUI chat, SwiftData history, settings, pickers.
+3. **Localization**: `scripts/generate_ios_strings.py` + CI missing-key check.
+4. **TestFlight**: signing + upload lane (shared with BITB-088's fastlane work).
+
+Slice 1 is the first PR; later slices are separate PRs against this story.
+
+### Slice 1 status
+
+Landed in the slice 1 PR (all code written without a Swift toolchain in the authoring sandbox;
+**nothing was compiled or run locally**, so the macOS CI run in `ios-ci.yml` is the authoritative
+gate and any compile error it finds is a slice 1 fix):
+
+- `ios/VoxQuietaCore` Swift package (Foundation only): Codable models (verse, correction, crisis
+  resources, citation span, chat request), SSE parser (AsyncSequence adapter plus a synchronous
+  helper), `TurnstileCoordinator` and `TurnstileTokenStore`, `CitationRenderer`.
+- XCTest suite: SSE fixtures, Turnstile state machine, citation rendering across all 11 languages
+  and the corrupt-span cases.
+- `scripts/check_ios_no_verse_regex.sh` (with `--self-test`), `.github/workflows/ios-ci.yml`,
+  `ios/README.md`, `make ios-test`, AGENTS.md updates.
+
+Not done in slice 1 (stay open): slices 2 to 4, every owner step above, the acceptance criteria
+below, XCUITest tier.
+
+Deliberate deviations and known gaps (recorded after independent verification):
+
+- **Inline citation cases.** The citation tests inline 27 cases instead of loading the shared
+  `tests/fixtures/` corpus. The verifier confirmed all 27 against the real server
+  `extract_citation_spans`. Follow-up for slice 2: load the shared fixture as a SwiftPM test
+  resource so the cases cannot drift.
+- **Turnstile is POST-only on iOS.** Android also attaches an already cached token to GET
+  requests (and consumes it); iOS does not, as this story's Spec says.
+- **Occurrence rule.** The server counts `occurrence` among the spans it returns, which never
+  overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
+  not count a literal match that overlaps an already-resolved span with a different text (same-text
+  spans are counted among themselves, so repeated references keep every link), so "John 3:1" after
+  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gaps (BITB-422): the server also
+  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) and
+  references rejected by its boundary rule (e.g. bold `**John 3:16**`) when counting `occurrence`,
+  so the link can land on an earlier, rejected copy of the same text.
+- **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
+  until it is reset), so one of them can 403 and retry.
+- **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
+  the response type and cannot close it; the app-target `send` closure must cancel or drain it.
 
 ## Definition of Done for "v1"
 
