@@ -344,8 +344,8 @@ def test_xcodebuild_flags_present(workflow):
 
 
 def test_app_icon_is_opaque_1024_square():
-    Image = pytest.importorskip("PIL.Image")
-    img = Image.open(ICONSET / "AppIcon-1024.png")
+    pil_image = pytest.importorskip("PIL.Image")
+    img = pil_image.open(ICONSET / "AppIcon-1024.png")
     assert img.size == (1024, 1024)
     assert img.mode in ("RGB", "L")
     assert "transparency" not in img.info
