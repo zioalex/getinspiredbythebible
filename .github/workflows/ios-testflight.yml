@@ -97,8 +97,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          DESTINATION=upload
-          if [ "$DRY_RUN" = "true" ]; then DESTINATION=export; fi
+          DESTINATION="upload"
+          if [ "$DRY_RUN" = "true" ]; then DESTINATION="export"; fi
           echo "Export destination: $DESTINATION"
           python3 scripts/ios_testflight.py export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"
 
