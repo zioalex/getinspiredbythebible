@@ -80,6 +80,39 @@ blocked until they are done.
 - **CI:** `ios-ci.yml` gains an `xcodegen generate` + `xcodebuild build test` job for the
   simulator, unit tests only; the no-verse-regex guard also scans the app target.
 
+### Slice 4 spec (confirmed with the owner 2026-12-17): signing and TestFlight upload
+
+Decisions (owner answers): **cloud-managed signing** with the App Store Connect API key (no
+certificate repository), **plain `xcodebuild`** (archive, then export with `destination upload`;
+no fastlane yet, BITB-088 adds it), **manual `workflow_dispatch` only** (tag-triggered releases
+stay in BITB-088), and the GitHub secret and variable names proposed below.
+
+- **Workflow:** `.github/workflows/ios-testflight.yml`, `workflow_dispatch` only, GitHub-hosted
+  `macos-15-intel`, `permissions: contents: read`, a `timeout-minutes`, a concurrency group that
+  does not cancel a running upload. Input `dry_run` (default `false`): archive and export without
+  uploading, to prove signing before the first upload.
+- **Secrets:** `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_ID`, `APPSTORE_KEY_P8` (base64 of the `.p8`),
+  `APPLE_TEAM_ID`. **Variables:** `IOS_API_BASE_URL`, `IOS_TURNSTILE_SITE_KEY`, `IOS_FRONTEND_URL`.
+  The job fails closed with a named message when any is empty, and never prints a value.
+- **Config injection:** a script writes the git-ignored `ios/Config/Local.xcconfig` from the
+  variables (the xcconfig double-slash comment gotcha handled, values validated: https only, no
+  whitespace, quotes, dollar signs or newlines). The `.p8` is written to the runner temp directory
+  with owner-only permissions and removed in an `always()` step.
+- **Build number:** `CURRENT_PROJECT_VERSION` from the run number and run attempt (strictly
+  increasing, re-runs do not collide); marketing version stays `0.1.0` until BITB-088.
+- **App Store Connect prerequisites found while planning:** the app has no app icon and no privacy
+  manifest, and uploads without them are rejected or warned at processing. This slice adds an
+  `Assets.xcassets` with a 1024 px opaque `AppIcon` (rendered from the existing brand icon vector
+  with the rounded corners removed, no alpha) and `PrivacyInfo.xcprivacy` declaring the
+  `UserDefaults` required-reason API (reason CA92.1), no tracking, no collected data types.
+- **Tests:** a Python test (`scripts/test_ios_testflight.py`, run by `make test-scripts`) for the
+  config writer, the export options, the build number and the secrets guard, plus structural
+  assertions on the workflow (dispatch only, no `pull_request_target`, no secret echoed, `.p8`
+  cleanup present) and on the icon and privacy manifest. The real signing and upload cannot run
+  in CI without secrets: the first `workflow_dispatch` after merge is the authoritative test.
+- **Owner steps:** see the list under *Owner actions required* (API key role, first dry run, first
+  upload, add yourself as an internal tester).
+
 ### Build slices (delivered in order)
 
 1. **Core package scaffold** (`ios/VoxQuietaCore`, Swift Package, Foundation only, no UIKit):
