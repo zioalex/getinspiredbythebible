@@ -54,8 +54,13 @@ class ConfigError(Exception):
     """A validation failure. The message never contains a value, only names."""
 
 
+_UNSTRIPPED = ("APPSTORE_KEY_P8", "APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID", "APPLE_TEAM_ID")
+
+
 def _get(env: Mapping[str, str], name: str) -> str:
-    return (env.get(name) or "").strip() if name != "APPSTORE_KEY_P8" else (env.get(name) or "")
+    """Environment value; identifiers and the key are never stripped (whitespace is an error)."""
+    value = env.get(name) or ""
+    return value if name in _UNSTRIPPED else value.strip()
 
 
 def decode_p8(value: str) -> str:
@@ -87,7 +92,7 @@ def check_env(env: Mapping[str, str]) -> list[str]:
             decode_p8(_get(env, "APPSTORE_KEY_P8"))
         except ConfigError as exc:
             problems.append(str(exc))
-    for xc_name, env_name, is_url in _XCCONFIG_KEYS:
+    for _xc_name, env_name, is_url in _XCCONFIG_KEYS:
         if env_name in present:
             try:
                 validate_value(env_name, _get(env, env_name), https_url=is_url)
@@ -197,8 +202,8 @@ def scrub_logs(directory: Path, env: Mapping[str, str]) -> int:
     return failures
 
 
-_XCODE_APP = re.compile(r"Xcode_(\d+(?:\.\d+)*)\.app")
-_XCODE_VERSION = re.compile(r"\d+(?:\.\d+)*")
+_XCODE_APP = re.compile(r"Xcode_([0-9]+(?:\.[0-9]+)*)\.app", re.ASCII)
+_XCODE_VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)*", re.ASCII)
 
 
 def pick_xcode(root: Path, requested: str = "") -> Path:

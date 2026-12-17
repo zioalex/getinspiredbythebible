@@ -255,6 +255,8 @@ Landed in the slice 4 PR:
   (UserDefaults, reason CA92.1; no other required-reason API found in the app sources), and
   `ASSETCATALOG_COMPILER_APPICON_NAME` in `ios/project.yml`.
 - `ios/README.md` section "TestFlight upload (slice 4)", AGENTS.md CI table line.
+- Helper subcommands: `check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
+  `destination` (dry run to export/upload), `pick-xcode`, `scrub-logs`.
 - Hardening from verification: explicit Xcode selection (optional `xcode_version` input), archive
   contents check (privacy manifest and compiled icon), log scrubbing before the failure artifact
   upload, `persist-credentials: false`, and an actionlint job for the workflow in

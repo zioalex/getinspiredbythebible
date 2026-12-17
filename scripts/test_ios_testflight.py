@@ -10,6 +10,7 @@ import json
 import os
 import plistlib
 import re
+import shlex
 import stat
 import struct
 import sys
@@ -318,12 +319,25 @@ def test_secrets_only_via_env(workflow):
             assert "secrets." not in json.dumps(step.get(key, "")), step.get("name")
 
 
+def _paths_step_run(workflow):
+    return next(st for st in _steps(workflow) if st["name"] == "Set working paths")["run"]
+
+
+def _rm_lines(run_text):
+    return [ln.strip() for ln in run_text.splitlines() if ln.strip().startswith("rm ")]
+
+
 def test_cleanup_step_always_runs_last(workflow):
     last = _steps(workflow)[-1]
     assert last["if"] == "always()"
-    assert re.search(r'rm -rf "\$RUNNER_TEMP/asc"', last["run"])
-    assert "ios/Config/Local.xcconfig" in last["run"]
-    assert "ExportOptions.plist" in last["run"]
+    paths = _paths_step_run(workflow)
+    # The removed locations must be exactly the ones the earlier steps created.
+    assert "ASC_DIR=$RUNNER_TEMP/asc" in paths
+    assert "EXPORT_OPTIONS=$RUNNER_TEMP/ExportOptions.plist" in paths
+    rms = _rm_lines(last["run"])
+    assert 'rm -rf "$RUNNER_TEMP/asc"' in rms
+    assert 'rm -f ios/Config/Local.xcconfig "$RUNNER_TEMP/ExportOptions.plist"' in rms
+    assert not any(ln.startswith("echo") for ln in last["run"].splitlines())
 
 
 def test_logs_uploaded_on_failure_with_short_retention(workflow):
@@ -331,6 +345,19 @@ def test_logs_uploaded_on_failure_with_short_retention(workflow):
     assert len(upload) == 1
     assert upload[0]["if"] == "failure() && steps.scrub.outcome == 'success'"
     assert upload[0]["with"]["retention-days"] <= 7
+
+
+def test_scrub_and_upload_use_the_same_log_dir(workflow):
+    steps = _steps(workflow)
+    scrub = next(s for s in steps if s.get("id") == "scrub")
+    upload = next(s for s in steps if "upload-artifact" in s.get("uses", ""))
+    assert 'scrub-logs "${LOG_DIR:?}"' in scrub["run"]
+    assert upload["with"]["path"] == "${{ env.LOG_DIR }}"
+    log_dir = re.search(
+        r"^echo \"LOG_DIR=(.*)\"$", _paths_step_run(workflow).replace("  ", ""), re.M
+    )
+    assert log_dir and log_dir.group(1) == "$RUNNER_TEMP/xcodebuild-logs"
+    assert "runner.temp }}\n" not in json.dumps(upload["with"])
 
 
 def _xcodebuild_commands(workflow):
@@ -344,22 +371,53 @@ def _xcodebuild_commands(workflow):
     return commands
 
 
+def _xcodebuild_steps(workflow):
+    return [
+        st
+        for st in _steps(workflow)
+        if " archive " in st.get("run", "") or "-exportArchive" in st.get("run", "")
+    ]
+
+
 def test_each_xcodebuild_command_has_signing_and_auth_flags(workflow):
     commands = _xcodebuild_commands(workflow)
-    archive = [c for c in commands if " archive " in c]
-    export = [c for c in commands if "-exportArchive" in c]
+    archive = [shlex.split(c) for c in commands if " archive " in c]
+    export = [shlex.split(c) for c in commands if "-exportArchive" in c]
     assert len(archive) == 1 and len(export) == 1
-    for cmd in (archive[0], export[0]):
+    for tokens in (archive[0], export[0]):
         for flag in (
             "-allowProvisioningUpdates",
             "-authenticationKeyPath",
             "-authenticationKeyID",
             "-authenticationKeyIssuerID",
         ):
-            assert flag in cmd
+            assert flag in tokens  # whole-token match, not a substring
+        assert tokens[tokens.index("-authenticationKeyPath") + 1] == "$ASC_KEY_PATH"
+        assert tokens[tokens.index("-authenticationKeyID") + 1] == "$APPSTORE_KEY_ID"
+        assert tokens[tokens.index("-authenticationKeyIssuerID") + 1] == "$APPSTORE_ISSUER_ID"
     assert "-exportOptionsPlist" in export[0]
-    for token in ("CURRENT_PROJECT_VERSION=", "DEVELOPMENT_TEAM=", "-configuration Release"):
-        assert token in archive[0]
+    assert "Release" == archive[0][archive[0].index("-configuration") + 1]
+    assert any(t.startswith("CURRENT_PROJECT_VERSION=") for t in archive[0])
+    assert any(t.startswith("DEVELOPMENT_TEAM=") for t in archive[0])
+
+
+def test_xcodebuild_steps_receive_identifiers_from_secrets(workflow):
+    by_name = {st["name"]: st for st in _xcodebuild_steps(workflow)}
+    assert set(by_name) == {"Archive", "Export (and upload unless dry run)"}
+    for name, needed in (
+        ("Archive", ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID", "APPLE_TEAM_ID")),
+        ("Export (and upload unless dry run)", ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID")),
+    ):
+        for var in needed:
+            assert by_name[name]["env"][var] == "${{ secrets." + var + " }}"
+
+
+def test_pipefail_is_in_effect_for_xcodebuild_steps(workflow):
+    shell = workflow["defaults"]["run"]["shell"]
+    assert shell == "bash -eo pipefail {0}"
+    for step in _xcodebuild_steps(workflow):
+        assert "shell" not in step  # no step may override the pipefail default
+        assert "| tee " in step["run"]  # the pipe the default protects
 
 
 def test_no_secret_names_in_job_level_env(workflow):
@@ -367,6 +425,7 @@ def test_no_secret_names_in_job_level_env(workflow):
     assert "env" not in job or not set(job["env"]) & set(mod.REQUIRED_NAMES)
     assert "env" not in workflow
     assert "runner." not in json.dumps(job.get("env", {}))
+    assert "secrets." not in json.dumps(job.get("env", {}))
 
 
 def test_no_xtrace_anywhere():
@@ -398,10 +457,32 @@ def test_scrub_step_gates_the_log_upload(workflow):
     assert steps.index(scrub) < steps.index(upload)
 
 
+def _destination_wiring_ok(run_text):
+    assigned = 'DESTINATION="$(python3 scripts/ios_testflight.py destination)"' in run_text
+    passed = 'export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"' in run_text
+    hard_coded = re.search(r"--destination\s+[\"']?(upload|export)\b", run_text)
+    return assigned and passed and not hard_coded
+
+
 def test_destination_comes_from_helper(workflow):
     step = next(s for s in _steps(workflow) if s["name"] == "Write export options")
-    assert "ios_testflight.py destination" in step["run"]
+    assert _destination_wiring_ok(step["run"])
     assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run }}"
+    assert not re.search(r"--destination\s+[\"']?(upload|export)\b", WORKFLOW.read_text())
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ('--destination "$DESTINATION"', "--destination upload"),
+        ('--destination "$DESTINATION"', '--destination "export"'),
+        ('DESTINATION="$(python3 scripts/ios_testflight.py destination)"', "DESTINATION=upload"),
+    ],
+)
+def test_destination_wiring_mutants_are_caught(workflow, old, new):
+    step = next(s for s in _steps(workflow) if s["name"] == "Write export options")
+    assert old in step["run"]
+    assert not _destination_wiring_ok(step["run"].replace(old, new))
 
 
 def test_xcode_selection_step(workflow):
@@ -421,14 +502,32 @@ def test_archive_contents_check_after_archive(workflow):
         < names.index("Check archive contents")
         < names.index("Export (and upload unless dry run)")
     )
-    assert "PrivacyInfo.xcprivacy" in check["run"] and "Assets.car" in check["run"]
+    run_text = check["run"]
+    assert 'APP="$ARCHIVE_PATH/Products/Applications/VoxQuieta.app"' in run_text
+    assert "find " not in run_text  # explicit paths under the one app bundle
+    loop = re.search(r"for NAME in (.*?); do", run_text)
+    assert loop and loop.group(1).split() == ["PrivacyInfo.xcprivacy", "Assets.car"]
+    assert '[ ! -f "$APP/$NAME" ]' in run_text
+    failure_branch = run_text.split("then", 1)[1].split("fi", 1)[0]
+    assert re.search(r"^\s*exit 1$", failure_branch, re.M)
 
 
 def test_actionlint_job_lints_only_the_testflight_workflow():
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "scripts-tests.yml").read_text())
-    run_text = json.dumps(ci["jobs"])
+    job = ci["jobs"]["actionlint-ios-testflight"]
+    run_text = json.dumps(job)
     assert "actionlint-py==" in run_text
-    assert "actionlint .github/workflows/ios-testflight.yml" in run_text
+    assert [s["run"] for s in job["steps"] if "run" in s][-1] == (
+        "actionlint .github/workflows/ios-testflight.yml"
+    )
+    assert "|| true" not in run_text and "continue-on-error" not in run_text
+    assert "continue-on-error" not in json.dumps(job.get("steps"))
+
+
+def test_check_env_runs_before_toolchain_setup(workflow):
+    names = [s["name"] for s in _steps(workflow)]
+    assert names.index("Check secrets and variables") < names.index("Select Xcode")
+    assert names.index("Select Xcode") < names.index("Install XcodeGen")
 
 
 # ------------------------------------------------- destination, scrub, xcode
@@ -607,3 +706,48 @@ def test_project_yml_wires_app_icon():
     base = spec["targets"]["VoxQuieta"]["settings"]["base"]
     assert base["ASSETCATALOG_COMPILER_APPICON_NAME"] == "AppIcon"
     assert "ASSETCATALOG_COMPILER_APPICON_NAME" not in str(spec["targets"]["VoxQuietaTests"])
+
+
+@pytest.mark.parametrize("name", ["APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID", "APPLE_TEAM_ID"])
+@pytest.mark.parametrize("pad", [" {}", "{} ", "{}\n", "\t{}", "{}\r\n"])
+def test_check_env_rejects_identifier_whitespace_without_stripping(name, pad, capsys):
+    padded = pad.format(GOOD[name])
+    code, out, err = run(["check-env"], {**GOOD, name: padded}, capsys)
+    assert code == 1 and name in err
+    assert GOOD[name] not in out + err
+
+
+@pytest.mark.parametrize("name", ["APPSTORE_KEY_ID", "APPLE_TEAM_ID"])
+def test_check_env_rejects_embedded_whitespace(name, capsys):
+    value = GOOD[name][:5] + " " + GOOD[name][5:]
+    code, _, err = run(["check-env"], {**GOOD, name: value}, capsys)
+    assert code == 1 and name in err
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "16.4;ls",
+        "16.4&x",
+        "16.4|x",
+        "$(id)",
+        "16 .4",
+        "16.4\n",
+        " 16.4",
+        "16.4 ",
+        "`id`",
+        "16.",
+        ".4",
+        "\u0661\u0666",
+    ],
+)
+def test_xcode_version_validator_rejects_shell_metacharacters(bad, tmp_path):
+    (tmp_path / "Xcode_16.4.app").mkdir()
+    with pytest.raises(mod.ConfigError):
+        mod.pick_xcode(tmp_path, bad)
+
+
+def test_xcode_app_name_regex_is_ascii_only(tmp_path):
+    (tmp_path / "Xcode_\u0661\u0666.app").mkdir()
+    with pytest.raises(mod.ConfigError):
+        mod.pick_xcode(tmp_path)

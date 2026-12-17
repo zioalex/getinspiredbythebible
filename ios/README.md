@@ -3,11 +3,12 @@
 Native SwiftUI iPhone app (BITB-087), mirroring the Android app's layering. The approach, the
 delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
 
-**Status: slice 4 of 4 written (slices 2 and 4 never compiled or run on a Mac in the authoring sandbox).** The Foundation-only core package (slice 1) and the SwiftUI app shell
-(slice 2: streaming chat, citation links, verse sheet, SwiftData history, settings, session limit,
-offline banner, Turnstile WKWebView host) exist. Slice 2 was written without a Swift toolchain, so
-the macOS CI run is its first compile. There is no localization generator yet (slice 3, the app is
-English-only) and the TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`) is unproven until its first dispatch.
+**Status: slices 1, 2 and 4 written (slice 2 merged; its macOS app job passes in `ios-ci.yml`).**
+The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: streaming chat,
+citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
+WKWebView host) are merged and compiled by CI. There is no localization generator yet (slice 3,
+the app is English-only). The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+was written without Xcode or an Apple account and is unproven until its first dispatch.
 
 ## Layout
 
@@ -129,7 +130,6 @@ Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
 (archive and export with signing, no upload), then again with it cleared to upload. The build
-number is `run number * 10 + run attempt`, so re-runs never collide and it always increases;
 the marketing version stays `0.1.0` until BITB-088.
 
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.

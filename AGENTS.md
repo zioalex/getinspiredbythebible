@@ -480,7 +480,9 @@ BITB-087 slice.
 
 `ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
-secrets and variables listed in `ios/README.md`. Unproven until its first real dispatch.
+secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
+`check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,
+`pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
