@@ -5,6 +5,10 @@ Turnstile reference behavior inside a native iOS `WKWebView`, so the feasibility
 probe required by `docs/ios/turnstile-wkwebview-probe.md` is pure execution on the
 maintainer's Mac — no design work left to do on the device.
 
+**No Mac yet?** An early browser-based version of the same checks (not the WKWebView gate) is
+served by the production frontend: see "Browser probe page (no Xcode needed)" in
+`docs/ios/turnstile-wkwebview-probe.md` (BITB-424).
+
 **This is a probe, not the app.** It exists to observe and log the checklist
 items below; it is not shippable UI.
 
