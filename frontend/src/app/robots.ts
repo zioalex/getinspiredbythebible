@@ -6,6 +6,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
+      // BITB-424: internal Turnstile probe page, never to be indexed.
+      disallow: ["/ios-probe/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
