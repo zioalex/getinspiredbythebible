@@ -15,6 +15,11 @@ created: 2026-07-29
 **Part of:** the iOS delivery plan — Stage 1 of BITB-084 → **BITB-085** → BITB-086 → BITB-109 → BITB-087 → BITB-088.
 **Gates:** BITB-087 and BITB-088 must not start before this closes.
 
+**Update (2026-12-14):** the owner confirmed option C (native SwiftUI, iOS 17+) and set the R2 goal to a
+TestFlight build (see BITB-087 *Spec*). BITB-087 slice 1 (a pure-Swift core package that needs no Apple
+account, Mac or device) proceeds in parallel with the open owner prerequisites below; the TestFlight
+build itself stays blocked until the Turnstile probe passes and the account steps are done.
+
 ## User Story
 
 **As the** maintainer, **I want** the iOS approach chosen once, in writing, against explicit
