@@ -1,6 +1,8 @@
 # Turnstile in WKWebView — Required Feasibility Probe (BITB-085)
 
-**Status:** REQUIRED, NOT YET EXECUTED. No token, iOS behavior, or pass result has been observed.
+**Status:** REQUIRED, NOT YET EXECUTED in a native-app `WKWebView`. The browser probe page has been
+run once in Mobile Safari on a physical iPhone (2026-12-17, all four tests PASS, see the result log),
+which is not the gate.
 **Owner:** Maintainer. **Target date:** 2026-09-12. **Blocks:** BITB-085 closure and BITB-087 start.
 **Why:** every POST (chat, chat/stream, church/search, feedback, contact) requires `X-Turnstile-Token`. Android proves the machine in `android/app/src/main/kotlin/org/voxquieta/app/data/remote/interceptors/TurnstileInterceptor.kt` (POST-only, single-use consumed on every attached request, 403 → `requestReset()` → exactly one retry, 5s first wait / 8s retry, fail-open). iOS must reproduce it in a `WKWebView` hosting the Cloudflare widget (Android parallel: `.../presentation/components/TurnstileWebView.kt` + `security/TurnstileManager.kt`).
 
@@ -117,6 +119,34 @@ Researched today against Cloudflare's "Mobile implementation" page —
   physical-device probe run remains **REQUIRED and UNRUN**.
 
 ## Result log (observations only)
+
+- **2026-12-17 — browser probe page (not the gate).** iPhone, iOS 18.7, Mobile Safari (not an
+  embedded web view, `likelyEmbeddedWebView: false`), production site, real Cloudflare widget and
+  real API. Widget reached "token ready"; (a) 422 with 0 retries, (b) re-sent token 403,
+  (c) 403 then 1 retry then 422, (d) no token: 403, sent without token, 1 retry, 13.3 s, no hang.
+  The in-app browser run was not done (owner could not run it). Observed with the page from
+  PR #1433. This shows the token state machine works on WebKit; it says nothing about a
+  native-app `WKWebView`, so the entry below stays open.
+
+  ```json
+  {
+    "date": "2026-12-17T21:05:43.243Z",
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+    "origin": "https://voxquieta.org",
+    "isSecureContext": true,
+    "likelyEmbeddedWebView": false,
+    "scriptLoaded": true,
+    "widgetState": "token ready",
+    "tests": {
+      "a": {"outcome": "PASS", "status": 422, "retries": 0},
+      "b": {"outcome": "PASS", "status": 403},
+      "c": {"outcome": "PASS", "firstStatus": 403, "retries": 1, "status": 422},
+      "d": {"outcome": "PASS", "status": 403, "retries": 1, "elapsedSeconds": 13.3}
+    }
+  }
+  ```
+
+  The JSON above drops the per-test `detail` strings and null fields of the page's output.
 
 - [ ] **UNRUN** — no observed result. Record date, device model, iOS version, site-key environment,
       token obtained (yes/no), single-use behavior, 403 retry count, timeout behavior, and artifact
