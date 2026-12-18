@@ -14,7 +14,7 @@
   },
   "chat.a11y.you": {
     "it": "Tu",
-    "de": "Sie",
+    "de": "Du",
     "es": "Tú",
     "fr": "Vous",
     "pt": "Você",
@@ -50,7 +50,7 @@
   },
   "chat.placeholder": {
     "it": "Fai una domanda sulla Bibbia",
-    "de": "Stellen Sie eine Frage zur Bibel",
+    "de": "Stelle eine Frage zur Bibel",
     "es": "Haz una pregunta sobre la Biblia",
     "fr": "Posez une question sur la Bible",
     "pt": "Faça uma pergunta sobre a Bíblia",
@@ -86,7 +86,7 @@
   },
   "chat.welcome.body": {
     "it": "Chiedi qualsiasi cosa sulla Bibbia e ricevi una risposta fondata sulla Scrittura.",
-    "de": "Fragen Sie alles über die Bibel und erhalten Sie eine Antwort, die auf der Heiligen Schrift gründet.",
+    "de": "Frage alles über die Bibel und erhalte eine Antwort, die auf der Heiligen Schrift gründet.",
     "es": "Pregunta lo que quieras sobre la Biblia y recibe una respuesta basada en las Escrituras.",
     "fr": "Posez toutes vos questions sur la Bible et recevez une réponse fondée sur l'Écriture.",
     "pt": "Pergunte o que quiser sobre a Bíblia e receba uma resposta fundamentada nas Escrituras.",
@@ -122,7 +122,7 @@
   },
   "config.error.body": {
     "it": "In questa build mancano impostazioni necessarie, quindi non può raggiungere il server. Impostale in ios/Config e ricompila.",
-    "de": "In diesem Build fehlen erforderliche Einstellungen, daher kann er den Server nicht erreichen. Legen Sie sie in ios/Config fest und erstellen Sie die App neu.",
+    "de": "In diesem Build fehlen erforderliche Einstellungen, daher kann er den Server nicht erreichen. Lege sie in ios/Config fest und erstelle die App neu.",
     "es": "A esta compilación le faltan ajustes necesarios, por lo que no puede conectarse al servidor. Defínelos en ios/Config y vuelve a compilar.",
     "fr": "Cette version n'a pas les réglages requis et ne peut donc pas joindre le serveur. Définissez-les dans ios/Config puis recompilez.",
     "pt": "Esta compilação não tem as definições necessárias, por isso não consegue contactar o servidor. Defina-as em ios/Config e compile novamente.",
@@ -182,7 +182,7 @@
   },
   "error.offline": {
     "it": "Nessuna connessione. Controlla la rete e riprova.",
-    "de": "Keine Verbindung. Prüfen Sie Ihr Netzwerk und versuchen Sie es erneut.",
+    "de": "Keine Verbindung. Prüfe dein Netzwerk und versuche es erneut.",
     "es": "Sin conexión. Revisa tu red e inténtalo de nuevo.",
     "fr": "Pas de connexion. Vérifiez votre réseau et réessayez.",
     "pt": "Sem ligação. Verifique a rede e tente novamente.",
@@ -194,7 +194,7 @@
   },
   "error.rateLimited": {
     "it": "Troppe richieste. Attendi un momento e riprova.",
-    "de": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "de": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.",
     "es": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
     "fr": "Trop de requêtes. Patientez un instant puis réessayez.",
     "pt": "Demasiados pedidos. Aguarde um momento e tente novamente.",
@@ -206,7 +206,7 @@
   },
   "error.server": {
     "it": "Il server ha avuto un problema. Riprova.",
-    "de": "Auf dem Server ist ein Problem aufgetreten. Bitte versuchen Sie es erneut.",
+    "de": "Auf dem Server ist ein Problem aufgetreten. Bitte versuche es erneut.",
     "es": "El servidor tuvo un problema. Inténtalo de nuevo.",
     "fr": "Le serveur a rencontré un problème. Veuillez réessayer.",
     "pt": "O servidor teve um problema. Tente novamente.",
@@ -218,7 +218,7 @@
   },
   "error.verification": {
     "it": "Verifica non riuscita. Riprova tra un momento.",
-    "de": "Die Überprüfung ist fehlgeschlagen. Bitte versuchen Sie es gleich noch einmal.",
+    "de": "Die Überprüfung ist fehlgeschlagen. Bitte versuche es gleich noch einmal.",
     "es": "La verificación falló. Inténtalo de nuevo en un momento.",
     "fr": "La vérification a échoué. Veuillez réessayer dans un instant.",
     "pt": "A verificação falhou. Tente novamente dentro de instantes.",
@@ -230,7 +230,7 @@
   },
   "offline.banner": {
     "it": "Sei offline. Le conversazioni salvate si possono ancora leggere.",
-    "de": "Sie sind offline. Gespeicherte Unterhaltungen können weiterhin gelesen werden.",
+    "de": "Du bist offline. Gespeicherte Unterhaltungen kannst du weiterhin lesen.",
     "es": "Estás sin conexión. Aún puedes leer las conversaciones guardadas.",
     "fr": "Vous êtes hors ligne. Les conversations enregistrées restent consultables.",
     "pt": "Está offline. As conversas guardadas continuam disponíveis para leitura.",

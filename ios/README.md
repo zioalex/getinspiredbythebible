@@ -89,6 +89,13 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 2. `ios/Localization/ios_translations.json`: translations authored for iOS-only wording, keyed by
    the iOS key, one entry per language. They are machine-drafted and need native-speaker review.
 
+**Android coupling.** A translation fix in an Android `values-<lang>/strings.xml` whose English text
+is also an iOS string changes the iOS catalog too, so the committed catalog becomes stale and the
+`string-catalog` job in `ios-ci.yml` fails on that Android PR. Run
+`python3 scripts/generate_ios_strings.py` and commit the regenerated
+`Localizable.xcstrings` with the Android change. `ios-ci.yml` (including its macOS jobs) also runs
+on Android string edits for this reason.
+
 To add or change a string:
 
 ```bash

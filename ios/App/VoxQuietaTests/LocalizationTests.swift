@@ -31,6 +31,12 @@ final class LocalizationTests: XCTestCase {
         let keys = try catalogKeys()
         XCTAssertGreaterThanOrEqual(keys.count, 47)
         for code in LanguageSupport.supportedCodes {
+            // Without the compiled <code>.lproj the lookup silently falls back to English, so
+            // prove every language folder really exists in the app bundle.
+            XCTAssertNotNil(
+                appBundle.path(forResource: code, ofType: "lproj"),
+                "\(code).lproj is missing from the app bundle"
+            )
             let bundle = LocalizedBundle(root: appBundle, languageCode: code)
             XCTAssertEqual(bundle.languageCode, code)
             for key in keys {

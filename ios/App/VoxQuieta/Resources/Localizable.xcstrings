@@ -226,7 +226,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sie"
+            "value": "Du"
           }
         },
         "en": {
@@ -581,7 +581,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stellen Sie eine Frage zur Bibel"
+            "value": "Stelle eine Frage zur Bibel"
           }
         },
         "en": {
@@ -1078,7 +1078,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragen Sie alles über die Bibel und erhalten Sie eine Antwort, die auf der Heiligen Schrift gründet."
+            "value": "Frage alles über die Bibel und erhalte eine Antwort, die auf der Heiligen Schrift gründet."
           }
         },
         "en": {
@@ -1362,7 +1362,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In diesem Build fehlen erforderliche Einstellungen, daher kann er den Server nicht erreichen. Legen Sie sie in ios/Config fest und erstellen Sie die App neu."
+            "value": "In diesem Build fehlen erforderliche Einstellungen, daher kann er den Server nicht erreichen. Lege sie in ios/Config fest und erstelle die App neu."
           }
         },
         "en": {
@@ -1859,7 +1859,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Verbindung. Prüfen Sie Ihr Netzwerk und versuchen Sie es erneut."
+            "value": "Keine Verbindung. Prüfe dein Netzwerk und versuche es erneut."
           }
         },
         "en": {
@@ -1930,7 +1930,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut."
+            "value": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut."
           }
         },
         "en": {
@@ -2001,7 +2001,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem Server ist ein Problem aufgetreten. Bitte versuchen Sie es erneut."
+            "value": "Auf dem Server ist ein Problem aufgetreten. Bitte versuche es erneut."
           }
         },
         "en": {
@@ -2072,7 +2072,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Überprüfung ist fehlgeschlagen. Bitte versuchen Sie es gleich noch einmal."
+            "value": "Die Überprüfung ist fehlgeschlagen. Bitte versuche es gleich noch einmal."
           }
         },
         "en": {
@@ -2143,7 +2143,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sie sind offline. Gespeicherte Unterhaltungen können weiterhin gelesen werden."
+            "value": "Du bist offline. Gespeicherte Unterhaltungen kannst du weiterhin lesen."
           }
         },
         "en": {

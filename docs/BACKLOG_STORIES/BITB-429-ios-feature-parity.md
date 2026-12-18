@@ -7,7 +7,7 @@ milestone: R2
 size: XL
 created: 2026-12-18
 prs: [1444]
-follow_ups: []
+follow_ups: [BITB-430]
 depends_on: [BITB-087]
 ---
 
