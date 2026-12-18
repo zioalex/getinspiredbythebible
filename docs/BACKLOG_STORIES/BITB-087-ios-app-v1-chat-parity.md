@@ -8,7 +8,7 @@ rank: 250
 milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
-prs: [1430, 1432, 1439, 1441]
+prs: [1430, 1432, 1439, 1441, 1442]
 follow_ups: [BITB-422, BITB-425]
 ---
 
