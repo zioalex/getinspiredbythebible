@@ -3,6 +3,7 @@ id: BITB-405
 status: done
 priority: P2
 kind: fix
+milestone: R2
 size: S
 created: 2026-12-10
 prs: [1409]
