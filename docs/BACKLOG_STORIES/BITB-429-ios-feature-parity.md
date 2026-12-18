@@ -222,6 +222,43 @@ Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/
 - [ ] Offline: a chapter already opened is readable without network (cached), otherwise a
   clear offline message.
 
+### Slice P3 plan (resolved 2026-12-18)
+
+Trigger: owner feedback on TestFlight (cry-for-help answer cited Psalm 40:12 alone; on Android the
+verse sheet opens the whole chapter, so verse 13 is one scroll away; the iPhone sheet fetched the
+chapter but showed only the cited verse). P3 mirrors Android `VerseDetailBottomSheet.kt` and
+`VersesPanel.kt`; the original "Read chapter" button is dropped because Android has none: the
+chapter loads automatically.
+- **Verse sheet = chapter reader:** opening a citation loads the chapter in the user's selected
+  translation (same `GET .../scripture/chapter/{book}/{chapter}` call as today) and shows header
+  (localized book + chapter + translation chip), the cited verse text in a highlighted quote (not
+  for placeholder text), and the whole chapter as a list with the cited verse(s) highlighted and
+  scrolled into view (the whole cited range, not only the first verse as Android does). Error
+  state with a Retry button labelled with the Android string `read_full_chapter`.
+- **Verses panel:** a toolbar button (Android string `action_open_verses_panel`) opens a sheet
+  titled `verses_panel_title` with the `verses_filter_referenced` ("Cited") and
+  `verses_filter_all_related` ("All Related (%d)") segments; each row opens the chapter sheet;
+  empty text `verses_panel_empty`. Deviation from Android that keeps the no-regex rule (BITB-087,
+  `check_ios_no_verse_regex.sh`): "Cited" is the server's structured `resolved_verses`, never a
+  client regex over the answer text; "All Related" is `scripture_context.verses` unioned with the
+  cited ones, de-duplicated by book/chapter/verse. Both lists are stored on the finished
+  assistant message (SwiftData optional JSON, so old rows migrate and simply show an empty panel).
+- **Offline:** a chapter that was opened is cached as a plain JSON file under the Caches
+  directory (injectable directory for tests; keyed by translation + book + chapter; capped at 100
+  chapters, oldest-read evicted). Network failure with a cache hit shows the cached chapter;
+  without one it shows the Android `error_network` text. SwiftData is not used for this.
+- **Dropped from the original bullets (not on Android, would need authored text):** previous/next
+  chapter buttons. Filed with the offline cache as one follow-up for all clients.
+- **Strings:** only existing Android keys (listed above plus `error_network` / `error_generic`);
+  no authored text. Catalog and mapped-key tests grow; generator needs no change.
+- **Parity registry:** rows `verses-panel` and `chapter-reading` (whatever the registry calls
+  them) become `synced` with evidence in the same PR.
+- **Tests:** chapter fetch uses the selected translation (two translations give different text,
+  nothing hardcoded); localized book names in all 11 languages reach the chapter call as the
+  English book name the citation carries; whole cited range highlighted incl. a range and a
+  single verse at chapter end; cache hit/miss/eviction/offline; panel filters and de-dupe; old
+  stored message without the new fields loads; all 11 languages for every new string.
+
 ### Slice P4: Tier 2 extras
 
 Church finder, contact form, What's New, About intro, language-switch banner, follow-up chips,
