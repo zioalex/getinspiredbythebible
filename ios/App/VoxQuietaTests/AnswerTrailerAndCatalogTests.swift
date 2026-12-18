@@ -34,7 +34,7 @@ final class AnswerTrailerTests: XCTestCase {
     }
 }
 
-/// Keeps Localizable.xcstrings in step with Strings.swift (slice 3 replaces this with a generator).
+/// Keeps Localizable.xcstrings in step with Strings.swift (the generator and its Linux tests are in scripts/generate_ios_strings.py).
 final class LocalizationCatalogTests: XCTestCase {
     private var appRoot: URL {
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -69,7 +69,7 @@ final class LocalizationCatalogTests: XCTestCase {
     func testEveryKeyInStringsSwiftIsInTheCatalogAndNothingElse() throws {
         let keys = try codeKeys()
         let strings = try catalog()
-        XCTAssertGreaterThan(keys.count, 40)
+        XCTAssertGreaterThanOrEqual(keys.count, 40)
         XCTAssertEqual(keys, Set(strings.keys))
         for key in keys {
             XCTAssertFalse((englishValue(key, in: strings) ?? "").isEmpty, key)
@@ -79,15 +79,11 @@ final class LocalizationCatalogTests: XCTestCase {
     func testInterpolatedStringsCarryTheirPlaceholdersInTheCatalog() throws {
         let strings = try catalog()
         XCTAssertTrue(englishValue("chat.sessionLimit", in: strings)?.contains("%lld") ?? false)
-        XCTAssertTrue(englishValue("config.error.missing", in: strings)?.contains("%@") ?? false)
     }
 
     func testInterpolatedStringsResolveWithoutLeakingPlaceholders() {
         let limit = L10n.sessionLimit(7)
         XCTAssertTrue(limit.contains("7"))
         XCTAssertFalse(limit.contains("%"))
-        let missing = L10n.configErrorMissing("API_BASE_URL")
-        XCTAssertTrue(missing.contains("API_BASE_URL"))
-        XCTAssertFalse(missing.contains("%"))
     }
 }

@@ -41,7 +41,7 @@ clients:
     repo_path: ios/
     status: planned
     story: BITB-087
-    description: Planned SwiftUI client (BITB-087, unscheduled); no ios/ directory exists yet.
+    description: SwiftUI client (BITB-087), iPhone-only, iOS 17+; TestFlight internal builds (unreleased, so the client stays planned).
 
 contracts:
   - id: chat-stream-sse
@@ -71,9 +71,13 @@ contracts:
           - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt:29-97
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatResponseDto.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Streaming chat over SSE"; match EventSourceParser.kt's lenient parsing exactly.
+        status: synced
+        evidence:
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/SSEParser.swift
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/StreamEvents.swift
+          - ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/SSEParserTests.swift
+        note: >-
+          Lenient parsing in VoxQuietaCore. Not yet checked against docs/parity/openapi.json by a test (planned with BITB-429 P2).
 
   - id: citations-spans
     description: >-
@@ -106,9 +110,13 @@ contracts:
           offsets; inline linkification stays client-regex (injectVerseLinks). The span contract itself is unconsumed on
           Android today.
       ios:
-        status: obligated
-        story: BITB-087
-        note: iOS's ONLY citation mechanism — locate spans by text+occurrence substring search.
+        status: synced
+        evidence:
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift
+          - ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/CitationRendererTests.swift
+          - ios/App/VoxQuietaTests/CitationDisplayTests.swift
+        note: >-
+          iOS's only citation mechanism; no verse regex (scripts/check_ios_no_verse_regex.sh).
 
   - id: verse-grammar
     description: >-
@@ -168,11 +176,14 @@ contracts:
           - android/app/src/main/res/values-ru/strings.xml
         note: Default (English) + 10 locale dirs; key completeness gated by translation-validation.
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - scripts/generate_ios_strings.py
+          - scripts/test_generate_ios_strings.py
+          - ios/App/VoxQuieta/Resources/Localizable.xcstrings
+          - .github/workflows/ios-ci.yml
         note: >-
-          255 strings × 11 locales via a conversion script from strings.xml/messages/*.json; mirror
-          translation-validation so a missing key fails CI (BITB-087 Localization).
+          BITB-429 P1 (not the 255-string conversion the old row promised): 40 keys x 11 locales, 39 taken from Android strings.xml byte-for-byte; generator --check in ios-ci job string-catalog fails on a missing locale/key or a stale catalog. Remaining Android strings arrive with later slices.
 
   - id: telemetry-os-enum
     description: >-
@@ -262,9 +273,9 @@ contracts:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/utils/LegalUrls.kt:27-32
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Settings with Privacy / Terms / About links" — mirror LegalUrls.kt.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/LegalLinks.swift
 
 capabilities:
   # ---- Chat core (WIP-plan GAP-001/002, re-verified 2026-11-08: shipped) ----
@@ -299,8 +310,11 @@ capabilities:
         note: >-
           GAP-001/GAP-002 from the 2026-03-12 WIP plan both shipped; the plan's snapshot is stale.
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift
+          - ios/App/VoxQuietaTests/ChatViewModelTests.swift
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/ChatRequest.swift
 
   - id: message-feedback
     title: Thumbs up/down feedback with optional comment
@@ -423,9 +437,12 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/VerseDetailBottomSheet.kt
         note: GAP-010 shipped — injectVerseLinks rewrites references as verse:// markdown links.
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Tappable verse citations → verse detail" — via citations spans, not a regex.
+        status: synced
+        evidence:
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift
+          - ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift
+        note: >-
+          Via server citations spans, not a regex.
 
   - id: verse-reference-detection
     title: Verse-reference detection in free text (the three parsers)
@@ -537,9 +554,10 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/local
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/screens/ConversationsScreen.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1; SwiftData mirrors data/local (Room).
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Data/Local/ConversationStore.swift
+          - ios/App/VoxQuietaTests/ConversationStoreTests.swift
 
   - id: session-message-limit
     title: Session message limit with friendly "take a break"
@@ -590,9 +608,13 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/interceptors/TurnstileInterceptor.kt:44
           - android/app/src/main/kotlin/org/voxquieta/app/security/TurnstileManager.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: BITB-087's highest-risk component — build it first; WKWebView proof is a gate.
+        status: synced
+        evidence:
+          - ios/VoxQuietaCore/Sources/VoxQuietaCore/TurnstileCoordinator.swift
+          - ios/App/VoxQuieta/Security/TurnstileHost.swift
+          - ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/TurnstileCoordinatorTests.swift
+        note: >-
+          WKWebView host; Safari probe passed 2026-12 (see BITB-087).
 
   - id: backend-warmup-ux
     title: Backend cold-start / warm-up UX

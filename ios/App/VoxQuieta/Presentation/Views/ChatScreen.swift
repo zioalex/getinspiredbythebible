@@ -224,8 +224,6 @@ private struct BreakBanner: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(L10n.breakTitle)
-                .font(.headline)
             Button(L10n.newSession, action: onNewSession)
                 .buttonStyle(.borderedProminent)
         }

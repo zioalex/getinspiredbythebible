@@ -445,7 +445,7 @@ final class ChatViewModel {
         if let api = error as? APIError {
             switch api {
             case .notConfigured:
-                return .message(L10n.errorNotConfigured)
+                return .message(L10n.errorGeneric)
             case .invalidURL, .invalidResponse:
                 return .message(L10n.errorGeneric)
             case .http(let status, let body):
@@ -453,8 +453,8 @@ final class ChatViewModel {
                     return .sessionLimit
                 }
                 if status == 403 { return .message(L10n.errorVerification) }
-                if status == 429 { return .message(L10n.errorRateLimited) }
-                if status >= 500 { return .message(L10n.errorServer) }
+                // Same as Android: any other 429 reads as a server problem.
+                if status == 429 || status >= 500 { return .message(L10n.errorServer) }
                 return .message(L10n.errorGeneric)
             }
         }
