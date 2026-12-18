@@ -7,7 +7,7 @@ milestone: R2
 size: XL
 created: 2026-12-18
 prs: [1444, 1445, 1446]
-follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433]
+follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433, BITB-435]
 depends_on: [BITB-087]
 ---
 
@@ -214,13 +214,21 @@ not the simplified bullets above.
 ### Slice P3: chapter reader and verse panel
 
 Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/chapter/{book}/{chapter}`.
-- [ ] From the verse sheet, "Read chapter" opens a chapter view in the selected translation with
-  the cited verse highlighted and scrolled into view; previous/next chapter works.
-- [ ] A verses panel lists the semantic and cited verses for an answer, each tappable to the sheet.
-- [ ] Translation faithfulness: tests prove a different selected translation changes the text
-  (not hardcoded), for at least two translations, across all 11 UI languages for book names.
-- [ ] Offline: a chapter already opened is readable without network (cached), otherwise a
-  clear offline message.
+- [x] Opening a citation shows the chapter in the selected translation with the cited verse(s)
+  highlighted and scrolled into view (no "Read chapter" button: Android has none, the chapter loads
+  on open; the whole cited range is highlighted).
+- [ ] Previous/next chapter works: moved to BITB-435 (not on Android or web either).
+- [x] A verses panel lists the cited and the related verses for the conversation, each tappable to
+  the chapter reader. ("Cited" is the server's resolved verses, not a client regex.)
+- [x] Translation faithfulness: tests prove a different selected translation changes the text
+  (not hardcoded), for two translations, and the chapter call carries the English book name for
+  localized citations in all 11 UI languages.
+- [x] Offline: a chapter already opened is readable without network (cached as files, 100 chapters,
+  oldest read removed first); otherwise the Android network error text shows. The same cache on web
+  and Android: BITB-435.
+- [ ] Owner step: after the TestFlight build, ask the cry-for-help question again, tap the Psalm
+  citation and check that the verse after it is in the chapter list, then open the verses panel
+  (book button, top right), and open one chapter in airplane mode after having read it online.
 
 ### Slice P3 plan (resolved 2026-12-18)
 
@@ -268,6 +276,8 @@ this slice**, because their scope depends on what P1 to P3 teach; the owner pick
 
 ## Follow-ups
 
+- BITB-435: previous/next chapter in the chapter reader and the offline chapter cache on web and
+  Android (iOS has the cache since P3).
 - BITB-433: Android and web drop a malformed `crisis_resources` event (no helpline); iOS shows the
   112 fallback card. Bring all clients to the same behaviour.
 
