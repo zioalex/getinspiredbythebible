@@ -96,6 +96,16 @@ enum L10n {
     static var verseFailed: String { tr(localized: "verse.failed", defaultValue: "Something went wrong. Please try again.") }
     static var verseRetry: String { tr(localized: "verse.retry", defaultValue: "Retry") }
     static var done: String { tr(localized: "common.done", defaultValue: "Done") }
+    // Chapter reader and verses panel (BITB-429 P3): Android verse sheet / verses panel wording
+    static var verseReadChapter: String { tr(localized: "verse.readChapter", defaultValue: "Read full chapter") }
+    static var versesOpen: String { tr(localized: "verses.open", defaultValue: "Related verses") }
+    static var versesTitle: String { tr(localized: "verses.title", defaultValue: "Related Verses") }
+    static var versesFilterCited: String { tr(localized: "verses.filter.cited", defaultValue: "Cited") }
+    static var versesEmpty: String { tr(localized: "verses.empty", defaultValue: "No verses found for this filter.") }
+
+    static func versesFilterAllRelated(_ count: Int) -> String {
+        return String(format: tr(localized: "verses.filter.allRelated", defaultValue: "All Related (%lld)"), count)
+    }
 
     // Conversations
     static var conversationsTitle: String { tr(localized: "conversations.title", defaultValue: "Conversations") }
