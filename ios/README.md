@@ -6,8 +6,9 @@ delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
 **Status: slices 1, 2 and 4 written (slice 2 merged; its macOS app job passes in `ios-ci.yml`).**
 The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: streaming chat,
 citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
-WKWebView host) are merged and compiled by CI. There is no localization generator yet (slice 3,
-the app is English-only). The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+WKWebView host) are merged and compiled by CI. Localization (BITB-429 slice P1) adds the 11 UI
+languages, a generated string catalog and a language picker in Settings. Slice P2 adds message
+feedback (thumbs with a 10 s rethink window) and the crisis resources card. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
 was written without Xcode or an Apple account and is unproven until its first dispatch.
 
 ## Layout
@@ -19,19 +20,20 @@ ios/
                               FRONTEND_URL placeholders (+ optional git-ignored Local.xcconfig)
   App/VoxQuieta/            App target sources (SwiftUI, Observation, SwiftData)
     Config/                 AppConfig: reads the VQ_* Info.plist keys, reports missing settings
-    Domain/                 ChatMessage, ConversationSummary, VerseTarget
+    Domain/                 ChatMessage, ConversationSummary, VerseTarget, Feedback (rating, reason)
     Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
     Presentation/           @Observable view models, SwiftUI views, MessageText (citation links)
-    Resources/              Localizable.xcstrings (English keys only until slice 3)
+    Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
     Package.swift           swift-tools-version 5.9, iOS 17 + macOS 14
     Sources/VoxQuietaCore/
       Models.swift          Verse, Correction, CitationSpan
       CrisisResources.swift crisis_resources payload
+      CrisisContact.swift   tel:/sms:/web addresses for the crisis card, dialableNumber (= Android)
       ChatRequest.swift     POST body (snake_case keys)
       StreamEvents.swift    metadata / content / completion / crisis / error events
       SSEParser.swift       line parser + AsyncSequence adapter (mirrors EventSourceParser.kt)
@@ -79,6 +81,80 @@ To run against a real server, create `ios/Config/Local.xcconfig` with `API_BASE_
 `TURNSTILE_SITE_KEY` and `FRONTEND_URL`, then regenerate and rebuild. No Apple account or device
 is needed for the simulator and the unit tests.
 
+## Strings and languages (BITB-429 slice P1)
+
+`Resources/Localizable.xcstrings` is **generated, never edited by hand**. The keys and English
+defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 languages come from:
+
+1. the Android `values-<lang>/strings.xml` string whose English text is identical (placeholders
+   converted: `%1$d` becomes `%lld`, `%s` becomes `%@`), else
+2. `ios/Localization/ios_translations.json`: translations authored for iOS-only wording, keyed by
+   the iOS key, one entry per language. They are machine-drafted and need native-speaker review.
+
+**One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
+in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
+and the two apps read the same. Today 68 of the 69 keys come from Android (all the feedback and crisis text of slice P2 included);
+the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+developer-facing text in the catalog: the configuration error screen shows the generic error text,
+and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
+
+**Android coupling.** A translation fix in an Android `values-<lang>/strings.xml` whose English text
+is also an iOS string changes the iOS catalog too, so the committed catalog becomes stale and the
+`string-catalog` job in `ios-ci.yml` fails on that Android PR. Run
+`python3 scripts/generate_ios_strings.py` and commit the regenerated
+`Localizable.xcstrings` with the Android change. `ios-ci.yml` (including its macOS jobs) also runs
+on Android string edits for this reason.
+
+To add or change a string:
+
+```bash
+# 1. add `static var x: String { tr(localized: "area.key", defaultValue: "English text") }` to
+#    L10n (use %lld / %@ for arguments and String(format:) at the call site)
+# 2. first look for the same meaning in android/app/src/main/res/values/strings.xml and copy its
+#    exact English text; only if Android has none, add "area.key" with all 10 languages
+#    (it de es fr pt ar ru zh hi ko) to ios/Localization/ios_translations.json
+python3 scripts/generate_ios_strings.py            # rewrites the catalog (idempotent)
+python3 scripts/generate_ios_strings.py --check    # what CI runs: stale catalog, missing
+                                                   # language or changed placeholder -> exit 1
+python3 -m pytest scripts/test_generate_ios_strings.py -q
+```
+
+At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
+English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
+native language names, or "System default") switches it; `RootView` re-renders the whole UI with
+the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
+`project.yml` lists the 11 codes.
+
+## Feedback and crisis card (BITB-429 slice P2)
+
+Both follow Android, including every string (Android `feedback_*`, `action_feedback_*`,
+`crisis_*` keys, so there is no iOS-only wording).
+
+- **Feedback** (`FeedbackViewModel`, `FeedbackControlsView`): a thumb starts a 10 s rethink window
+  (`feedbackRethinkSeconds`) with Undo and a progress bar; the rating is sent when it elapses.
+  Opening the comment pauses the countdown and leaves an explicit Send, so one rating is one
+  request. Thumbs-down shows the maintainer notice and five reason chips. A recorded rating locks
+  the thumbs and is stored on the message (`StoredMessage.feedbackRating`, an optional property so
+  an existing store migrates), so it survives a relaunch. A failed send keeps the choice, the
+  reason and the text and shows Retry. The thumbs appear only under a finished reply that has a
+  server message id. The body is the post-BITB-398 shape (`verses_cited`, `model_used`,
+  `response_time_ms`, `session_id`).
+- **Crisis card** (`CrisisCardModel`, `CrisisCardView`): the chat request sets
+  `supports_crisis_card` and sends `region` (device country, or the country picked in the card with
+  `region_override`). The `crisis_resources` event renders above the answer; Call / Text / website
+  buttons open `tel:`, `sms:` and the browser through the system (no permission, nothing is dialled
+  without a confirmation). `CrisisContact.dialableNumber` strips the same characters as Android's.
+  "Not in X? Choose your country" POSTs to `/api/v1/crisis-resources` and stores the pick for the
+  next message. The reply text always shows: an empty or missing card never blanks the answer, and
+  an empty card still offers the fallback emergency number, and the heading is announced to
+  VoiceOver. A missing or malformed `crisis_resources` payload becomes an empty card: this is
+  deliberate iOS behaviour, safer than Android and web, which drop such an event and show no
+  helpline (BITB-433 aligns them). iOS also sends the BITB-398 feedback fields ahead of Android and
+  web until PR 1413 merges.
+- **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
+  `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
+  is not in `docs/parity/openapi.json`.
+
 ## Build and test
 
 ```bash
@@ -99,7 +175,8 @@ bash scripts/check_ios_no_verse_regex.sh
 bash scripts/check_ios_no_verse_regex.sh --self-test
 ```
 
-CI (`.github/workflows/ios-ci.yml`) runs the guard on Linux, `swift build` plus `swift test` for the
+CI (`.github/workflows/ios-ci.yml`) runs the guard and the `generate_ios_strings.py --check`
+catalog job on Linux, `swift build` plus `swift test` for the
 core package on a macOS runner, and the `App build and test (macOS)` job (XcodeGen, then
 `xcodebuild build-for-testing` and `test-without-building` on the first available iPhone simulator,
 with empty config placeholders) for every change under `ios/`.
