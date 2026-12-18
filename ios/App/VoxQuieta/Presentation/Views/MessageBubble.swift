@@ -5,21 +5,46 @@ import SwiftUI
 struct MessageBubble: View {
     let message: ChatMessage
     let onCitationTap: (VerseTarget) -> Void
+    /// Rating controls for this message; nil when the thumbs do not apply (user messages, notices,
+    /// replies with no server id).
+    var feedback: FeedbackViewModel?
+    /// The language the card's country names are shown in.
+    var languageCode: String = "en"
+    var onCrisisCountry: (String) -> Void = { _ in }
 
     private var isUser: Bool {
         return message.role == .user
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if isUser {
-                Spacer(minLength: 40)
+        VStack(alignment: .leading, spacing: 8) {
+            // The crisis card sits above the answer, full width.
+            if !isUser, let crisis = message.crisis {
+                CrisisCardView(resources: crisis, languageCode: languageCode, onCountrySelected: onCrisisCountry)
             }
-            bubble
-            if !isUser {
-                Spacer(minLength: 40)
+            if showsBubble {
+                HStack(alignment: .top, spacing: 0) {
+                    if isUser {
+                        Spacer(minLength: 40)
+                    }
+                    bubble
+                    if !isUser {
+                        Spacer(minLength: 40)
+                    }
+                }
+            }
+            if let feedback = feedback {
+                FeedbackControlsView(model: feedback)
             }
         }
+    }
+
+    /// A reply that is only a crisis card (no text yet, or none at all) shows no empty bubble.
+    private var showsBubble: Bool {
+        if message.crisis != nil && !message.isStreaming && message.content.isEmpty {
+            return false
+        }
+        return true
     }
 
     private var bubble: some View {

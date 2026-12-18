@@ -7,7 +7,8 @@ delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
 The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: streaming chat,
 citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
 WKWebView host) are merged and compiled by CI. Localization (BITB-429 slice P1) adds the 11 UI
-languages, a generated string catalog and a language picker in Settings. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+languages, a generated string catalog and a language picker in Settings. Slice P2 adds message
+feedback (thumbs with a 10 s rethink window) and the crisis resources card. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
 was written without Xcode or an Apple account and is unproven until its first dispatch.
 
 ## Layout
@@ -19,7 +20,7 @@ ios/
                               FRONTEND_URL placeholders (+ optional git-ignored Local.xcconfig)
   App/VoxQuieta/            App target sources (SwiftUI, Observation, SwiftData)
     Config/                 AppConfig: reads the VQ_* Info.plist keys, reports missing settings
-    Domain/                 ChatMessage, ConversationSummary, VerseTarget
+    Domain/                 ChatMessage, ConversationSummary, VerseTarget, Feedback (rating, reason)
     Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
@@ -32,6 +33,7 @@ ios/
     Sources/VoxQuietaCore/
       Models.swift          Verse, Correction, CitationSpan
       CrisisResources.swift crisis_resources payload
+      CrisisContact.swift   tel:/sms:/web addresses for the crisis card, dialableNumber (= Android)
       ChatRequest.swift     POST body (snake_case keys)
       StreamEvents.swift    metadata / content / completion / crisis / error events
       SSEParser.swift       line parser + AsyncSequence adapter (mirrors EventSourceParser.kt)
@@ -91,8 +93,8 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 39 of the 40 keys come from Android; the only authored one is
-`chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+and the two apps read the same. Today 68 of the 69 keys come from Android (all the feedback and crisis text of slice P2 included);
+the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
 
@@ -122,6 +124,32 @@ English, then the default in code). `AppPreferences.setLanguageCode` (Settings p
 native language names, or "System default") switches it; `RootView` re-renders the whole UI with
 the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
 `project.yml` lists the 11 codes.
+
+## Feedback and crisis card (BITB-429 slice P2)
+
+Both mirror Android exactly, including every string (Android `feedback_*`, `action_feedback_*`,
+`crisis_*` keys, so there is no iOS-only wording).
+
+- **Feedback** (`FeedbackViewModel`, `FeedbackControlsView`): a thumb starts a 10 s rethink window
+  (`feedbackRethinkSeconds`) with Undo and a progress bar; the rating is sent when it elapses.
+  Opening the comment pauses the countdown and leaves an explicit Send, so one rating is one
+  request. Thumbs-down shows the maintainer notice and five reason chips. A recorded rating locks
+  the thumbs and is stored on the message (`StoredMessage.feedbackRating`, an optional property so
+  an existing store migrates), so it survives a relaunch. A failed send keeps the choice, the
+  reason and the text and shows Retry. The thumbs appear only under a finished reply that has a
+  server message id. The body is the post-BITB-398 shape (`verses_cited`, `model_used`,
+  `response_time_ms`, `session_id`).
+- **Crisis card** (`CrisisCardModel`, `CrisisCardView`): the chat request sets
+  `supports_crisis_card` and sends `region` (device country, or the country picked in the card with
+  `region_override`). The `crisis_resources` event renders above the answer; Call / Text / website
+  buttons open `tel:`, `sms:` and the browser through the system (no permission, nothing is dialled
+  without a confirmation). `CrisisContact.dialableNumber` strips the same characters as Android's.
+  "Not in X? Choose your country" POSTs to `/api/v1/crisis-resources` and stores the pick for the
+  next message. The reply text always shows: an empty or missing card never blanks the answer, and
+  an empty card still offers the fallback emergency number.
+- **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
+  `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
+  is not in `docs/parity/openapi.json`.
 
 ## Build and test
 

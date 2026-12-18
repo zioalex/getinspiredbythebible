@@ -121,7 +121,7 @@ Tests:
   session-limit string keeps exactly one `%lld`; generation is idempotent; `--check` fails on a
   deleted translation, a changed placeholder and a stale catalog; Android-sourced keys really come
   from Android (spot check by language).
-- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 40 keys (47 before the Android wording alignment) x 11
+- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 69 keys (40 after the P1 Android wording alignment, 69 with the P2 feedback and crisis text) x 11
   languages; `LocalizedBundle` returns the Arabic/Chinese string for `ar`/`zh` and English fallback
   for an unknown code; `AppPreferences.setLanguageCode` changes what `L10n` returns; layout
   direction helper returns right-to-left only for `ar`.
@@ -163,13 +163,19 @@ thing, and carry no iPhone-specific technical text. Plan (keys stay, English tex
 ### Slice P2: feedback and crisis card
 
 Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.kt`.
-- [ ] Thumbs up/down under each finished assistant answer; the choice is sent once, shown as
-  selected, and survives relaunch for that message.
-- [ ] A failed feedback request shows a retry state and never loses the user's selection.
-- [ ] When the response carries crisis resources, a card with the localized text and tappable
+- [x] Thumbs up/down under each finished assistant answer; the choice is sent once, shown as
+  selected, and survives relaunch for that message. (10 s rethink window, Undo, comment, reason
+  chips, maintainer notice, locked + "Thanks" once recorded.)
+- [x] A failed feedback request shows a retry state and never loses the user's selection.
+- [x] When the response carries crisis resources, a card with the localized text and tappable
   phone/web contacts renders above the answer, in all 11 languages.
-- [ ] Tests: API request shape, selected-state persistence, crisis card rendering for all 11
-  languages.
+- [x] Tests: API request shape, selected-state persistence, crisis card rendering for all 11
+  languages. (Plus the OpenAPI contract test `scripts/test_ios_parity_contract.py`: it parses the
+  Swift request bodies and checks every key, value and length limit against
+  `docs/parity/openapi.json`.)
+- [ ] Owner step: after the TestFlight build, rate one answer (wait 10 s, check "Thanks" and that
+  the thumbs stay locked after relaunch) and send a crisis-style message to see the card and a
+  Call button (the dialer opens; do not place the call).
 
 ### Slice P2 plan (resolved 2026-12-18)
 
