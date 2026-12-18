@@ -141,8 +141,14 @@ final class ChatViewModelTests: XCTestCase {
     func testUnconfiguredBuildShowsConfigurationMessageWithoutCrashing() async throws {
         let model = ChatViewModel(api: UnconfiguredAPI(), store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences())
         await model.perform("Hello")
-        XCTAssertEqual(model.errorMessage, L10n.errorNotConfigured)
+        XCTAssertEqual(model.errorMessage, L10n.errorGeneric)
         XCTAssertFalse(model.isStreaming)
+    }
+
+    func testClassifyMapsOtherRateLimitAndServerErrorsToTheServerMessage() {
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 429, body: "{}")), .message(L10n.errorServer))
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 503, body: "")), .message(L10n.errorServer))
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 403, body: "")), .message(L10n.errorVerification))
     }
 
     // MARK: Session limit (BITB-023)

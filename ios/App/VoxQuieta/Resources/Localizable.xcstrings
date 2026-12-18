@@ -143,77 +143,6 @@
         }
       }
     },
-    "chat.a11y.verseHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يفتح الآية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnet den Vers"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the verse"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre el versículo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre le verset"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पद खोलता है"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apre il versetto"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "구절을 엽니다"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre o versículo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открывает стих"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开经文"
-          }
-        }
-      }
-    },
     "chat.a11y.you": {
       "extractionState": "manual",
       "localizations": {
@@ -303,7 +232,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New session"
+            "value": "Start New Session"
           }
         },
         "es": {
@@ -352,77 +281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新会话"
-          }
-        }
-      }
-    },
-    "chat.break.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حان وقت الاستراحة"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeit für eine Pause"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time for a break"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es hora de un descanso"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "C'est l'heure de faire une pause"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "विराम लेने का समय"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "È ora di una pausa"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "잠시 쉬어 갈 시간"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hora de uma pausa"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пора сделать перерыв"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "该休息一下了"
           }
         }
       }
@@ -575,67 +433,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اطرح سؤالاً عن الكتاب المقدس"
+            "value": "شارك ما يدور في خاطرك…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stelle eine Frage zur Bibel"
+            "value": "Teile, was dir auf dem Herzen liegt…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask a question about the Bible"
+            "value": "Share what's on your heart…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz una pregunta sobre la Biblia"
+            "value": "Comparte lo que llevas en el corazón…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posez une question sur la Bible"
+            "value": "Partagez ce qui est sur votre cœur…"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बाइबल के बारे में प्रश्न पूछें"
+            "value": "अपने दिल की बात साझा करें…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fai una domanda sulla Bibbia"
+            "value": "Condividi cosa hai nel cuore…"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "성경에 대해 질문해 보세요"
+            "value": "마음에 있는 것을 나눠주세요…"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faça uma pergunta sobre a Bíblia"
+            "value": "Partilhe o que está no seu coração…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Задайте вопрос о Библии"
+            "value": "Поделитесь тем, что у вас на сердце…"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "就圣经提一个问题"
+            "value": "分享您心中所想…"
           }
         }
       }
@@ -646,67 +504,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تم إيقاف الرد"
+            "value": "انقطعت هذه الإجابة"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antwort gestoppt"
+            "value": "Diese Antwort wurde unterbrochen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Response stopped"
+            "value": "This response was interrupted"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respuesta detenida"
+            "value": "Esta respuesta se interrumpió"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réponse interrompue"
+            "value": "Cette réponse a été interrompue"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "उत्तर रोक दिया गया"
+            "value": "यह उत्तर बीच में रुक गया"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Risposta interrotta"
+            "value": "Questa risposta è stata interrotta"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "답변이 중지되었습니다"
+            "value": "이 답변이 중단되었습니다"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resposta interrompida"
+            "value": "Esta resposta foi interrompida"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ответ остановлен"
+            "value": "Этот ответ был прерван"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "回答已停止"
+            "value": "此回复已中断"
           }
         }
       }
@@ -995,144 +853,73 @@
         }
       }
     },
-    "chat.thinking": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ التفكير"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich denke nach"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thinking"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pensando"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réflexion en cours"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सोच रहा है"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sto riflettendo"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "생각하는 중"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pensar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Думаю"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "思考中"
-          }
-        }
-      }
-    },
     "chat.welcome.body": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اسأل عن أي شيء في الكتاب المقدس واحصل على إجابة مبنية على الكتاب المقدس."
+            "value": "أحضر أثقالك إلى كلمة الله. الكتاب المقدس يمنح العزاء والقوة والأمل في كل موسم من مواسم الحياة."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frage alles über die Bibel und erhalte eine Antwort, die auf der Heiligen Schrift gründet."
+            "value": "Bringe deine Lasten zu Gottes Wort. Die Heilige Schrift schenkt Trost, Kraft und Hoffnung in jeder Lebenslage."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask anything about the Bible and get an answer grounded in Scripture."
+            "value": "Bring your burdens to God's Word. Scripture speaks comfort, strength, and hope into every season of life."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta lo que quieras sobre la Biblia y recibe una respuesta basada en las Escrituras."
+            "value": "Trae tus cargas a la Palabra de Dios. Las Escrituras traen consuelo, fortaleza y esperanza en cada etapa de la vida."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posez toutes vos questions sur la Bible et recevez une réponse fondée sur l'Écriture."
+            "value": "Apportez vos fardeaux à la Parole de Dieu. L'Écriture apporte réconfort, force et espoir à chaque saison de la vie."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बाइबल के बारे में कुछ भी पूछें और पवित्रशास्त्र पर आधारित उत्तर पाएँ।"
+            "value": "अपने बोझ परमेश्वर के वचन के पास लाएं। पवित्रशास्त्र जीवन की हर परिस्थिति में सांत्वना, शक्ति और आशा देता है।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiedi qualsiasi cosa sulla Bibbia e ricevi una risposta fondata sulla Scrittura."
+            "value": "Porta i tuoi pesi alla Parola di Dio. Le Scritture portano conforto, forza e speranza in ogni stagione della vita."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "성경에 대해 무엇이든 물어보세요. 성경 말씀에 근거한 답을 드립니다."
+            "value": "하나님의 말씀에 당신의 짐을 가져오세요. 성경은 삶의 모든 계절에 위로, 힘, 소망을 전합니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pergunte o que quiser sobre a Bíblia e receba uma resposta fundamentada nas Escrituras."
+            "value": "Traga os seus fardos à Palavra de Deus. A Escritura traz conforto, força e esperança em cada fase da vida."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Задайте любой вопрос о Библии и получите ответ, основанный на Священном Писании."
+            "value": "Принесите свои тяготы к Слову Божьему. Писание несёт утешение, силу и надежду в каждый период жизни."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "关于圣经，您可以随意提问，并获得以经文为依据的解答。"
+            "value": "将你的重担带到上帝的话语前。圣经在生命的每个季节都带来安慰、力量和盼望。"
           }
         }
       }
@@ -1143,67 +930,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مرحباً بك"
+            "value": "استلهم يومياً من كلمة الله"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Willkommen"
+            "value": "Lass dich täglich von Gottes Wort inspirieren"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome"
+            "value": "Get inspired daily by God's Word"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bienvenido"
+            "value": "Inspírate cada día con la Palabra de Dios"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bienvenue"
+            "value": "Laissez-vous inspirer chaque jour par la Parole de Dieu"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "स्वागत है"
+            "value": "परमेश्वर के वचन से हर दिन प्रेरित हों"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Benvenuto"
+            "value": "Lasciati ispirare ogni giorno dalla Parola di Dio"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "환영합니다"
+            "value": "매일 하나님의 말씀에서 영감을 받으세요"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bem-vindo"
+            "value": "Inspire-se diariamente pela Palavra de Deus"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать"
+            "value": "Вдохновляйтесь каждый день Словом Божьим"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "欢迎"
+            "value": "每天从上帝的话语中获得灵感"
           }
         }
       }
@@ -1214,67 +1001,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حذف"
+            "value": "حذف المحادثة"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löschen"
+            "value": "Gespräch löschen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete"
+            "value": "Delete conversation"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eliminar"
+            "value": "Eliminar conversación"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer"
+            "value": "Supprimer la conversation"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "हटाएँ"
+            "value": "बातचीत हटाएं"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina"
+            "value": "Elimina conversazione"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "삭제"
+            "value": "대화 삭제"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Excluir"
+            "value": "Eliminar conversa"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить"
+            "value": "Удалить беседу"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除"
+            "value": "删除对话"
           }
         }
       }
@@ -1350,286 +1137,73 @@
         }
       }
     },
-    "config.error.body": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تفتقر هذه النسخة إلى إعدادات مطلوبة، لذلك لا تستطيع الوصول إلى الخادم. اضبطها في ios/Config ثم أعد البناء."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In diesem Build fehlen erforderliche Einstellungen, daher kann er den Server nicht erreichen. Lege sie in ios/Config fest und erstelle die App neu."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This build is missing required settings, so it cannot reach the server. Set them in ios/Config and rebuild."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A esta compilación le faltan ajustes necesarios, por lo que no puede conectarse al servidor. Defínelos en ios/Config y vuelve a compilar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cette version n'a pas les réglages requis et ne peut donc pas joindre le serveur. Définissez-les dans ios/Config puis recompilez."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इस बिल्ड में आवश्यक सेटिंग्स नहीं हैं, इसलिए यह सर्वर तक नहीं पहुँच सकता। उन्हें ios/Config में सेट करें और फिर से बिल्ड करें।"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In questa build mancano impostazioni necessarie, quindi non può raggiungere il server. Impostale in ios/Config e ricompila."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 빌드에 필요한 설정이 없어 서버에 연결할 수 없습니다. ios/Config에서 설정한 후 다시 빌드하세요."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta compilação não tem as definições necessárias, por isso não consegue contactar o servidor. Defina-as em ios/Config e compile novamente."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В этой сборке отсутствуют необходимые настройки, поэтому она не может подключиться к серверу. Задайте их в ios/Config и пересоберите приложение."
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此版本缺少必需的设置，因此无法连接服务器。请在 ios/Config 中进行设置并重新构建。"
-          }
-        }
-      }
-    },
-    "config.error.missing": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مفقود: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fehlt: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Missing: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Falta: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manquant : %@"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अनुपलब्ध: %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mancante: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "누락됨: %@"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em falta: %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсутствует: %@"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "缺少：%@"
-          }
-        }
-      }
-    },
-    "config.error.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التطبيق غير مهيأ"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App nicht konfiguriert"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App not configured"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App no configurada"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Application non configurée"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ऐप कॉन्फ़िगर नहीं है"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App non configurata"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "앱이 구성되지 않았습니다"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aplicação não configurada"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Приложение не настроено"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用未配置"
-          }
-        }
-      }
-    },
     "conversations.empty": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا توجد محادثات محفوظة بعد."
+            "value": "ابدأ محادثتك الأولى"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine gespeicherten Unterhaltungen."
+            "value": "Beginne dein erstes Gespräch"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No saved conversations yet."
+            "value": "Start your first conversation"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay conversaciones guardadas."
+            "value": "Empieza tu primera conversación"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune conversation enregistrée pour l'instant."
+            "value": "Commencez votre première conversation"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अभी तक कोई सहेजी हुई बातचीत नहीं है।"
+            "value": "अपनी पहली बातचीत शुरू करें"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna conversazione salvata."
+            "value": "Inizia la tua prima conversazione"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "저장된 대화가 아직 없습니다."
+            "value": "첫 번째 대화를 시작하세요"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ainda não há conversas guardadas."
+            "value": "Comece a sua primeira conversa"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранённых бесед пока нет."
+            "value": "Начните первую беседу"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无已保存的对话。"
+            "value": "开始您的第一次对话"
           }
         }
       }
@@ -1776,215 +1350,73 @@
         }
       }
     },
-    "error.notConfigured": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هذه النسخة غير مهيأة للوصول إلى الخادم."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Build ist nicht für die Verbindung zum Server konfiguriert."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This build is not configured to reach the server."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta compilación no está configurada para conectarse al servidor."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cette version n'est pas configurée pour joindre le serveur."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह बिल्ड सर्वर तक पहुँचने के लिए कॉन्फ़िगर नहीं है।"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questa build non è configurata per raggiungere il server."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 빌드는 서버에 연결하도록 구성되어 있지 않습니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta compilação não está configurada para contactar o servidor."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Эта сборка не настроена для подключения к серверу."
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此版本未配置为连接服务器。"
-          }
-        }
-      }
-    },
     "error.offline": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لا يوجد اتصال. تحقق من الشبكة وحاول مرة أخرى."
+            "value": "خطأ في الشبكة. يرجى التحقق من الاتصال."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Verbindung. Prüfe dein Netzwerk und versuche es erneut."
+            "value": "Netzwerkfehler. Bitte Verbindung prüfen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No connection. Check your network and try again."
+            "value": "Network error. Please check your connection."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin conexión. Revisa tu red e inténtalo de nuevo."
+            "value": "Error de red. Comprueba tu conexión."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas de connexion. Vérifiez votre réseau et réessayez."
+            "value": "Erreur réseau. Vérifiez votre connexion."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "कनेक्शन नहीं है। अपना नेटवर्क जाँचें और फिर प्रयास करें।"
+            "value": "नेटवर्क त्रुटि। अपना कनेक्शन जांचें।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna connessione. Controlla la rete e riprova."
+            "value": "Errore di rete. Controlla la connessione."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "연결되지 않았습니다. 네트워크를 확인하고 다시 시도해 주세요."
+            "value": "네트워크 오류입니다. 연결을 확인하세요."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem ligação. Verifique a rede e tente novamente."
+            "value": "Erro de rede. Verifique a sua ligação."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет соединения. Проверьте сеть и повторите попытку."
+            "value": "Ошибка сети. Проверьте подключение."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "无网络连接。请检查网络后重试。"
-          }
-        }
-      }
-    },
-    "error.rateLimited": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلبات كثيرة جداً. يرجى الانتظار لحظة ثم المحاولة مرة أخرى."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many requests. Please wait a moment and try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trop de requêtes. Patientez un instant puis réessayez."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बहुत अधिक अनुरोध हुए। कृपया थोड़ी देर प्रतीक्षा करें और फिर प्रयास करें।"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Troppe richieste. Attendi un momento e riprova."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "요청이 너무 많습니다. 잠시 기다린 후 다시 시도해 주세요."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demasiados pedidos. Aguarde um momento e tente novamente."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Слишком много запросов. Подождите немного и повторите попытку."
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请求过于频繁。请稍候再试。"
+            "value": "网络错误，请检查您的连接。"
           }
         }
       }
@@ -1995,67 +1427,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حدثت مشكلة في الخادم. يرجى المحاولة مرة أخرى."
+            "value": "خطأ في الخادم. يرجى المحاولة لاحقاً."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem Server ist ein Problem aufgetreten. Bitte versuche es erneut."
+            "value": "Serverfehler. Bitte später erneut versuchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server had a problem. Please try again."
+            "value": "Server error. Please try again later."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El servidor tuvo un problema. Inténtalo de nuevo."
+            "value": "Error del servidor. Inténtalo más tarde."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le serveur a rencontré un problème. Veuillez réessayer."
+            "value": "Erreur serveur. Veuillez réessayer plus tard."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सर्वर में समस्या आई। कृपया फिर से प्रयास करें।"
+            "value": "सर्वर त्रुटि। बाद में पुनः प्रयास करें।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il server ha avuto un problema. Riprova."
+            "value": "Errore del server. Riprova più tardi."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "서버에 문제가 발생했습니다. 다시 시도해 주세요."
+            "value": "서버 오류입니다. 나중에 다시 시도하세요."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O servidor teve um problema. Tente novamente."
+            "value": "Erro no servidor. Por favor, tente mais tarde."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "На сервере возникла проблема. Повторите попытку."
+            "value": "Ошибка сервера. Повторите попытку позже."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器出现问题。请重试。"
+            "value": "服务器错误，请稍后重试。"
           }
         }
       }
@@ -2066,67 +1498,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "فشل التحقق. يرجى المحاولة مرة أخرى بعد قليل."
+            "value": "تعذّر التحقق من جهازك. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Überprüfung ist fehlgeschlagen. Bitte versuche es gleich noch einmal."
+            "value": "Wir konnten dein Gerät nicht verifizieren. Bitte warte einen Moment und versuche es erneut."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verification failed. Please try again in a moment."
+            "value": "We couldn't verify your device. Please wait a moment and try again."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La verificación falló. Inténtalo de nuevo en un momento."
+            "value": "No pudimos verificar tu dispositivo. Espera un momento e inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La vérification a échoué. Veuillez réessayer dans un instant."
+            "value": "Impossible de vérifier votre appareil. Veuillez patienter un instant et réessayer."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सत्यापन विफल रहा। कृपया थोड़ी देर बाद फिर प्रयास करें।"
+            "value": "हम आपके डिवाइस को सत्यापित नहीं कर सके। कृपया कुछ क्षण रुककर पुनः प्रयास करें।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifica non riuscita. Riprova tra un momento."
+            "value": "Non è stato possibile verificare il tuo dispositivo. Attendi un momento e riprova."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "확인에 실패했습니다. 잠시 후 다시 시도해 주세요."
+            "value": "기기를 확인할 수 없습니다. 잠시 후 다시 시도하세요."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A verificação falhou. Tente novamente dentro de instantes."
+            "value": "Não foi possível verificar o seu dispositivo. Aguarde um momento e tente novamente."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось пройти проверку. Повторите попытку чуть позже."
+            "value": "Не удалось подтвердить ваше устройство. Подождите немного и попробуйте снова."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "验证失败。请稍后再试。"
+            "value": "无法验证您的设备。请稍候片刻后重试。"
           }
         }
       }
@@ -2137,67 +1569,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أنت غير متصل بالإنترنت. لا يزال بإمكانك قراءة المحادثات المحفوظة."
+            "value": "أنت غير متصل بالإنترنت. يمكنك قراءة الرسائل السابقة، لكن إرسال رسائل جديدة يتطلب اتصالاً بالإنترنت."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du bist offline. Gespeicherte Unterhaltungen kannst du weiterhin lesen."
+            "value": "Sie sind offline. Sie können vergangene Nachrichten lesen, aber zum Senden neuer Nachrichten ist eine Internetverbindung erforderlich."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are offline. Saved conversations can still be read."
+            "value": "You're offline. You can read past messages, but sending new ones requires an internet connection."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estás sin conexión. Aún puedes leer las conversaciones guardadas."
+            "value": "Estás sin conexión. Puedes leer mensajes anteriores, pero enviar nuevos requiere conexión a internet."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous êtes hors ligne. Les conversations enregistrées restent consultables."
+            "value": "Vous êtes hors ligne. Vous pouvez lire les anciens messages, mais l'envoi de nouveaux nécessite une connexion internet."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आप ऑफ़लाइन हैं। सहेजी हुई बातचीत अब भी पढ़ी जा सकती है।"
+            "value": "आप ऑफ़लाइन हैं। आप पुराने संदेश पढ़ सकते हैं, लेकिन नए संदेश भेजने के लिए इंटरनेट कनेक्शन की आवश्यकता है।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sei offline. Le conversazioni salvate si possono ancora leggere."
+            "value": "Sei offline. Puoi leggere i messaggi precedenti, ma per inviarne di nuovi è necessaria una connessione internet."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오프라인 상태입니다. 저장된 대화는 계속 읽을 수 있습니다."
+            "value": "오프라인 상태입니다. 이전 메시지는 읽을 수 있지만, 새 메시지를 보내려면 인터넷 연결이 필요합니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Está offline. As conversas guardadas continuam disponíveis para leitura."
+            "value": "Está offline. Pode ler as mensagens anteriores, mas para enviar novas é necessária uma ligação à internet."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы не в сети. Сохранённые беседы по-прежнему можно читать."
+            "value": "Вы не в сети. Вы можете читать прошлые сообщения, но для отправки новых требуется подключение к интернету."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "您已离线。仍可阅读已保存的对话。"
+            "value": "您已离线。您可以阅读以前的消息，但发送新消息需要互联网连接。"
           }
         }
       }
@@ -2421,67 +1853,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لغة الجهاز"
+            "value": "تلقائي"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gerätesprache"
+            "value": "Auto"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device language"
+            "value": "Auto"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idioma del dispositivo"
+            "value": "Auto"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Langue de l'appareil"
+            "value": "Auto"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "डिवाइस की भाषा"
+            "value": "स्वचालित"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lingua del dispositivo"
+            "value": "Auto"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기 언어"
+            "value": "자동"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idioma do dispositivo"
+            "value": "Auto"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Язык устройства"
+            "value": "Авто"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟随设备语言"
+            "value": "自动"
           }
         }
       }
@@ -2634,67 +2066,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "المظهر"
+            "value": "السمة"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Darstellung"
+            "value": "Design"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appearance"
+            "value": "Theme"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apariencia"
+            "value": "Tema"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apparence"
+            "value": "Thème"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "दिखावट"
+            "value": "थीम"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aspetto"
+            "value": "Tema"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 모드"
+            "value": "테마"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aparência"
+            "value": "Tema"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оформление"
+            "value": "Тема"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "外观"
+            "value": "主题"
           }
         }
       }
@@ -2847,55 +2279,55 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "النظام"
+            "value": "إعداد النظام"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "Systemstandard"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "System"
+            "value": "System default"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sistema"
+            "value": "Predeterminado del sistema"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Système"
+            "value": "Défaut du système"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सिस्टम"
+            "value": "सिस्टम डिफ़ॉल्ट"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sistema"
+            "value": "Predefinito di sistema"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시스템"
+            "value": "시스템 기본값"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sistema"
+            "value": "Predefinição do sistema"
           }
         },
         "ru": {
@@ -2907,7 +2339,7 @@
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统"
+            "value": "跟随系统"
           }
         }
       }
@@ -2989,43 +2421,43 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ترجمة الكتاب المقدس"
+            "value": "إصدار الكتاب المقدس"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bibelübersetzung"
+            "value": "Bibelversion"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bible translation"
+            "value": "Bible Version"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traducción de la Biblia"
+            "value": "Versión de la Biblia"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction de la Bible"
+            "value": "Version de la Bible"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बाइबल अनुवाद"
+            "value": "बाइबिल संस्करण"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduzione della Bibbia"
+            "value": "Versione della Bibbia"
           }
         },
         "ko": {
@@ -3037,19 +2469,19 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tradução da Bíblia"
+            "value": "Versão da Bíblia"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перевод Библии"
+            "value": "Версия Библии"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "圣经译本"
+            "value": "圣经版本"
           }
         }
       }
@@ -3060,67 +2492,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الافتراضية للغتي"
+            "value": "تلقائي"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Standard für meine Sprache"
+            "value": "Auto"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Default for my language"
+            "value": "Auto"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Predeterminada para mi idioma"
+            "value": "Auto"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par défaut pour ma langue"
+            "value": "Auto"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "मेरी भाषा के लिए डिफ़ॉल्ट"
+            "value": "स्वचालित"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Predefinita per la mia lingua"
+            "value": "Auto"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "내 언어의 기본값"
+            "value": "자동"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Predefinição para o meu idioma"
+            "value": "Auto"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "По умолчанию для моего языка"
+            "value": "Авто"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "我的语言默认译本"
+            "value": "自动"
           }
         }
       }
@@ -3131,67 +2563,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعذّر تحميل الترجمات."
+            "value": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Übersetzungen konnten nicht geladen werden."
+            "value": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Translations could not be loaded."
+            "value": "Something went wrong. Please try again."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudieron cargar las traducciones."
+            "value": "Algo salió mal. Inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible de charger les traductions."
+            "value": "Une erreur s'est produite. Veuillez réessayer."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अनुवाद लोड नहीं हो सके।"
+            "value": "कुछ गलत हो गया। पुनः प्रयास करें।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile caricare le traduzioni."
+            "value": "Qualcosa è andato storto. Riprova."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "번역본을 불러오지 못했습니다."
+            "value": "문제가 발생했습니다. 다시 시도하세요."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível carregar as traduções."
+            "value": "Algo correu mal. Por favor, tente novamente."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось загрузить переводы."
+            "value": "Что-то пошло не так. Повторите попытку."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载译本。"
+            "value": "出了些问题，请重试。"
           }
         }
       }
@@ -3273,138 +2705,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعذّر تحميل الآية."
+            "value": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Vers konnte nicht geladen werden."
+            "value": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The verse could not be loaded."
+            "value": "Something went wrong. Please try again."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo cargar el versículo."
+            "value": "Algo salió mal. Inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible de charger le verset."
+            "value": "Une erreur s'est produite. Veuillez réessayer."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "पद लोड नहीं हो सका।"
+            "value": "कुछ गलत हो गया। पुनः प्रयास करें।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile caricare il versetto."
+            "value": "Qualcosa è andato storto. Riprova."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "구절을 불러오지 못했습니다."
+            "value": "문제가 발생했습니다. 다시 시도하세요."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível carregar o versículo."
+            "value": "Algo correu mal. Por favor, tente novamente."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось загрузить стих."
+            "value": "Что-то пошло не так. Повторите попытку."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载经文。"
-          }
-        }
-      }
-    },
-    "verse.loading": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ تحميل الآية"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vers wird geladen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading verse"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargando versículo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chargement du verset"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पद लोड हो रहा है"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caricamento del versetto"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "구절을 불러오는 중"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A carregar o versículo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Загрузка стиха"
-          }
-        },
-        "zh": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在加载经文"
+            "value": "出了些问题，请重试。"
           }
         }
       }
@@ -3415,25 +2776,25 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حاول مرة أخرى"
+            "value": "إعادة المحاولة"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erneut versuchen"
+            "value": "Wiederholen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inténtalo de nuevo"
+            "value": "Reintentar"
           }
         },
         "fr": {
@@ -3445,7 +2806,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "फिर से प्रयास करें"
+            "value": "पुनः प्रयास करें"
           }
         },
         "it": {

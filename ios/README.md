@@ -89,6 +89,13 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 2. `ios/Localization/ios_translations.json`: translations authored for iOS-only wording, keyed by
    the iOS key, one entry per language. They are machine-drafted and need native-speaker review.
 
+**One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
+in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
+and the two apps read the same. Today 39 of the 40 keys come from Android; the only authored one is
+`chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+developer-facing text in the catalog: the configuration error screen shows the generic error text,
+and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
+
 **Android coupling.** A translation fix in an Android `values-<lang>/strings.xml` whose English text
 is also an iOS string changes the iOS catalog too, so the committed catalog becomes stale and the
 `string-catalog` job in `ios-ci.yml` fails on that Android PR. Run
@@ -101,7 +108,8 @@ To add or change a string:
 ```bash
 # 1. add `static var x: String { tr(localized: "area.key", defaultValue: "English text") }` to
 #    L10n (use %lld / %@ for arguments and String(format:) at the call site)
-# 2. if Android has no string with identical English, add "area.key" with all 10 languages
+# 2. first look for the same meaning in android/app/src/main/res/values/strings.xml and copy its
+#    exact English text; only if Android has none, add "area.key" with all 10 languages
 #    (it de es fr pt ar ru zh hi ko) to ios/Localization/ios_translations.json
 python3 scripts/generate_ios_strings.py            # rewrites the catalog (idempotent)
 python3 scripts/generate_ios_strings.py --check    # what CI runs: stale catalog, missing
@@ -111,7 +119,7 @@ python3 -m pytest scripts/test_generate_ios_strings.py -q
 
 At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
 English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
-native language names, or "Device language") switches it; `RootView` re-renders the whole UI with
+native language names, or "Auto") switches it; `RootView` re-renders the whole UI with
 the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
 `project.yml` lists the 11 codes.
 

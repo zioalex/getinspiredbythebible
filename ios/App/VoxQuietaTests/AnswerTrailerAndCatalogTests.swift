@@ -79,15 +79,11 @@ final class LocalizationCatalogTests: XCTestCase {
     func testInterpolatedStringsCarryTheirPlaceholdersInTheCatalog() throws {
         let strings = try catalog()
         XCTAssertTrue(englishValue("chat.sessionLimit", in: strings)?.contains("%lld") ?? false)
-        XCTAssertTrue(englishValue("config.error.missing", in: strings)?.contains("%@") ?? false)
     }
 
     func testInterpolatedStringsResolveWithoutLeakingPlaceholders() {
         let limit = L10n.sessionLimit(7)
         XCTAssertTrue(limit.contains("7"))
         XCTAssertFalse(limit.contains("%"))
-        let missing = L10n.configErrorMissing("API_BASE_URL")
-        XCTAssertTrue(missing.contains("API_BASE_URL"))
-        XCTAssertFalse(missing.contains("%"))
     }
 }

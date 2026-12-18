@@ -68,7 +68,7 @@ def sandbox(tmp_path: Path) -> Path:
 
 
 def test_catalog_has_exactly_the_keys_used_in_strings_swift(catalog, code_keys):
-    assert len(code_keys) >= 47
+    assert len(code_keys) >= 40
     assert set(catalog) == set(code_keys)
 
 
@@ -129,8 +129,57 @@ def test_android_sourced_keys_come_from_android(catalog, lang):
     assert android_en["chat_send_button"] == "Send"
     assert sources["chat.sessionLimit"][lang] == "android"
     assert value(catalog, "chat.sessionLimit", lang) == android["error_session_limit"]
-    # iOS-only wording is authored.
-    assert sources["chat.placeholder"][lang] == "authored"
+    # The one iOS-only string (VoiceOver label) is authored.
+    assert sources["chat.a11y.you"][lang] == "authored"
+
+
+# iOS key -> Android string name: one wording for both apps (BITB-429 P1 addendum).
+MAPPED_TO_ANDROID = {
+    "chat.placeholder": "chat_input_hint",
+    "chat.welcome.title": "welcome_title",
+    "chat.welcome.body": "welcome_subtitle",
+    "chat.break.newSession": "action_start_new_session",
+    "chat.responseStopped": "chat_interrupted_note",
+    "common.delete": "action_delete_conversation",
+    "conversations.empty": "conversations_empty_headline",
+    "error.offline": "error_network",
+    "error.server": "error_server",
+    "error.verification": "error_verification",
+    "offline.banner": "offline_notice",
+    "settings.theme": "settings_theme_title",
+    "settings.theme.system": "settings_theme_system",
+    "settings.translation": "translation_picker_title",
+    "settings.translation.default": "translation_auto",
+    "settings.language.device": "translation_auto",
+    "verse.retry": "action_retry",
+    "error.generic": "error_generic",
+    "settings.translation.loadFailed": "error_generic",
+    "verse.failed": "error_generic",
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_mapped_ios_keys_use_the_android_text_in_every_language(catalog, lang):
+    _translations, sources, problems = gen.build(ROOT)
+    assert problems == []
+    android = gen.load_android(ROOT, lang)
+    for key, name in MAPPED_TO_ANDROID.items():
+        assert value(catalog, key, lang) == android[name], f"{key} [{lang}]"
+        if lang != "en":
+            assert sources[key][lang] == "android", f"{key} [{lang}]"
+
+
+def test_only_one_string_is_authored_for_ios():
+    authored = gen.load_authored(ROOT)
+    assert set(authored) == {"chat.a11y.you"}
+    assert set(authored["chat.a11y.you"]) == set(NON_ENGLISH)
+    _translations, sources, _problems = gen.build(ROOT)
+    from_android = [k for k, per in sources.items() if per["it"] == "android"]
+    assert len(from_android) == len(sources) - 1
+
+
+def test_no_developer_facing_configuration_strings_in_the_catalog(code_keys):
+    assert not [k for k in code_keys if k.startswith("config.") or k == "error.notConfigured"]
 
 
 def test_android_placeholders_are_converted():
@@ -156,16 +205,16 @@ def test_swift_parser_reads_keys_unicode_and_placeholders(tmp_path):
 def test_check_fails_on_a_deleted_translation(sandbox, capsys):
     path = sandbox / gen.TRANSLATIONS
     data = json.loads(path.read_text(encoding="utf-8"))
-    del data["chat.placeholder"]["ko"]
+    del data["chat.a11y.you"]["ko"]
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     assert gen.main(["--check", "--root", str(sandbox)]) == 1
-    assert "chat.placeholder" in capsys.readouterr().err
+    assert "chat.a11y.you" in capsys.readouterr().err
 
 
 def test_check_fails_on_a_changed_placeholder(sandbox, capsys):
     path = sandbox / gen.TRANSLATIONS
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["config.error.missing"]["de"] = "Fehlt"
+    data["chat.a11y.you"]["de"] = "Du %lld"
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     assert gen.main(["--check", "--root", str(sandbox)]) == 1
     assert "placeholder mismatch" in capsys.readouterr().err
