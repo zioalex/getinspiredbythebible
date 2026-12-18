@@ -65,7 +65,7 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(request.sessionId, harness.preferences.currentSessionId())
         XCTAssertEqual(request.language, "en")
         XCTAssertNil(request.preferredTranslation)
-        XCTAssertFalse(request.supportsCrisisCard)
+        XCTAssertTrue(request.supportsCrisisCard)
         XCTAssertTrue(request.conversationHistory.isEmpty)
     }
 

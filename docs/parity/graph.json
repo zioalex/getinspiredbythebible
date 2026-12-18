@@ -412,10 +412,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/CrisisCardView.swift",
+        "ios/App/VoxQuieta/Presentation/Support/CrisisCardModel.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CrisisContact.swift",
+        "ios/App/VoxQuietaTests/CrisisCardTests.swift",
+        "ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift"
+      ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
-      "note": "BITB-255 postdates BITB-087's tier tables; no recorded iOS obligation yet — decide when the port is scheduled (safety-relevant, flag for the Tier-1 cut).",
-      "status": "n/a",
+      "note": "Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages. Deliberate iOS behaviour, safer than Android: a missing or malformed crisis_resources payload still shows a card with the 112 fallback hint, where Android and web drop the event and show no helpline (BITB-433 brings them to the same behaviour).",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -489,11 +497,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/ViewModels/FeedbackViewModel.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FeedbackControlsView.swift",
+        "ios/App/VoxQuietaTests/FeedbackViewModelTests.swift"
+      ],
       "from": "capability:feedback-rethink",
       "kind": "parity",
-      "note": "Inherits the rethink + notice with the Tier 1 feedback row (Android FeedbackControls.kt is the reference); BITB-042's iOS parity remains open until the port.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P2 mirrors Android FeedbackControls.kt: a 10 s rethink window (feedbackRethinkSeconds) with Undo and a progress bar, the comment pauses the countdown, one request per rating, thumbs-down shows the maintainer notice and the five reason chips, a failed send keeps the choice and offers Retry. All strings are Android's.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -784,11 +797,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/FeedbackControlsView.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/FeedbackViewModel.swift",
+        "ios/App/VoxQuieta/Data/Remote/APIModels.swift",
+        "ios/App/VoxQuietaTests/FeedbackAPITests.swift",
+        "scripts/test_ios_parity_contract.py"
+      ],
       "from": "capability:message-feedback",
       "kind": "parity",
-      "note": "Tier 1 \"Thumbs up/down feedback\".",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P2. Sends the post-BITB-398 body (verses_cited, model_used, response_time_ms, session_id); the keys, rating/reason values and length limits are checked against docs/parity/openapi.json by scripts/test_ios_parity_contract.py. The recorded rating is stored on the message and survives a relaunch.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -1473,7 +1493,7 @@
       ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "Lenient parsing in VoxQuietaCore. Not yet checked against docs/parity/openapi.json by a test (planned with BITB-429 P2).",
+      "note": "Lenient parsing in VoxQuietaCore. The request bodies iOS sends for feedback and crisis-resources are checked against docs/parity/openapi.json by scripts/test_ios_parity_contract.py (BITB-429 P2); the SSE event parser itself is covered by SSEParserTests.",
       "status": "synced",
       "to": "contract:chat-stream-sse"
     },
@@ -1985,10 +2005,10 @@
   "status_counts": {
     "absent": 4,
     "drifted": 1,
-    "n/a": 45,
-    "obligated": 16,
+    "n/a": 44,
+    "obligated": 14,
     "partial": 2,
-    "synced": 76
+    "synced": 79
   },
   "strings_catalog": {
     "android_locales": [

@@ -111,14 +111,20 @@ final class SSEParserTests: XCTestCase {
         XCTAssertNil(crisis.emergencyNumber)
     }
 
-    func testMalformedCrisisPayloadIsDroppedAndStreamContinues() {
+    func testMalformedCrisisPayloadBecomesAnEmptyCardAndStreamContinues() {
         let events = SSEParser.parse(lines: [
             #"data: {"type":"crisis_resources","resources":"nope"}"#,
             #"data: {"type":"crisis_resources"}"#,
             contentOne,
         ])
-        guard events.count == 1 else { return XCTFail("expected 1 events, got \(events.count)") }
-        guard case .content = events[0] else { return XCTFail("expected content") }
+        guard events.count == 3 else { return XCTFail("expected 3 events, got \(events.count)") }
+        for index in 0..<2 {
+            guard case .crisisResources(let crisis) = events[index] else { return XCTFail("expected an empty card at \(index)") }
+            XCTAssertEqual(crisis, CrisisResources())
+            XCTAssertNil(crisis.emergencyNumber)
+            XCTAssertTrue(crisis.lines.isEmpty)
+        }
+        guard case .content = events[2] else { return XCTFail("expected content") }
     }
 
     func testErrorEvent() {
