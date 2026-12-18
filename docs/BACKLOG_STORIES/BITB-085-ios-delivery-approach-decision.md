@@ -6,6 +6,7 @@ kind: spike
 size: M
 rank: 1110
 created: 2026-07-29
+prs: [1436]
 ---
 
 # BITB-085: Decide the iOS Delivery Approach — Decision Record + Apple Prerequisites
@@ -14,6 +15,11 @@ created: 2026-07-29
 **Migration note (2026-11-13, size):** S–M (1 day of analysis + the account/tooling setup it unblocks)
 **Part of:** the iOS delivery plan — Stage 1 of BITB-084 → **BITB-085** → BITB-086 → BITB-109 → BITB-087 → BITB-088.
 **Gates:** BITB-087 and BITB-088 must not start before this closes.
+
+**Update (2026-12-14):** the owner confirmed option C (native SwiftUI, iOS 17+) and set the R2 goal to a
+TestFlight build (see BITB-087 *Spec*). BITB-087 slice 1 (a pure-Swift core package that needs no Apple
+account, Mac or device) proceeds in parallel with the open owner prerequisites below; the TestFlight
+build itself stays blocked until the Turnstile probe passes and the account steps are done.
 
 ## User Story
 
@@ -163,6 +169,9 @@ The remaining rows below are maintainer-owned Apple/account items and stay open:
       *(2026-10-30)* Cloudflare's official docs support exactly this WebView pattern — see
       *Official vendor documentation* in `docs/ios/turnstile-wkwebview-probe.md`; the probe run
       itself is still required.
+      *(2026-12-17)* Browser probe page run in Mobile Safari on a physical iPhone: all four tests
+      PASS (`docs/ios/turnstile-wkwebview-probe.md`, result log). Not the gate: the native-app
+      `WKWebView` run is still open.
 - [ ] **Donation-link decision recorded.** BITB-074 plans an in-app "Support us" link to Ko-fi.
       Apple treats donations far more restrictively than Google Play's carve-out that BITB-074
       relies on (Guideline 3.2.1(vi) limits donation collection to approved nonprofit

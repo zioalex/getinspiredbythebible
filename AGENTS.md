@@ -211,6 +211,15 @@ android/              Native Android app (Kotlin / Jetpack Compose)
   app/src/main/       Main source set
   app/src/test/       JVM unit tests
 
+ios/                  Native iOS app (Swift / SwiftUI), BITB-087
+  VoxQuietaCore/      Foundation-only Swift package: models, SSE parser, Turnstile
+                        state machine, citation-span renderer (slice 1)
+  project.yml         XcodeGen spec (VoxQuieta.xcodeproj is generated, never committed)
+  Config/             xcconfig placeholders for API base address / Turnstile site key (empty)
+  App/VoxQuieta/      App shell (slice 2): chat, history, settings, Turnstile WKWebView host
+  App/VoxQuietaTests/ XCTest unit tests for the app target
+  App/VoxQuieta/Assets.xcassets, PrivacyInfo.xcprivacy  App Store Connect prerequisites (slice 4)
+
 k8s/                  Home-cluster KubeOpenCode deployment — THE canonical
   kubeopencode/       home for ALL kubeopencode manifests + docs (BITB-285):
                         Agent CRs (agent-default-wf2.yaml, agent-default-wf3.yaml,
@@ -357,7 +366,19 @@ make test                  # Backend + frontend
 make test-scripts          # Every scripts/test_*.py (catch-all, BITB-274; exclusions in docs/CONTRIBUTING.md)
 make android-test          # Android JVM unit tests
 make android-test-compose  # Android Compose UI tests (Robolectric — separate tier)
+make ios-test              # iOS no-verse-regex guard + VoxQuietaCore Swift tests (needs a Swift toolchain)
+make ios-app-test          # xcodegen generate + xcodebuild test on a simulator (macOS, Xcode 16+)
 ```
+
+### iOS Tests
+
+```bash
+make ios-test                                   # guard + self-test + swift test
+cd ios/VoxQuietaCore && swift test              # Swift package tests only
+bash scripts/check_ios_no_verse_regex.sh        # regex guard only (no Swift needed)
+```
+
+CI: `.github/workflows/ios-ci.yml` (macOS runner). See `ios/README.md`.
 
 ### opencode config changes (BITB-280)
 
@@ -445,6 +466,23 @@ Independent workflow — **not a required check** while the tier stabilises.
 
 Artifacts uploaded on every run: HTML report + JUnit XML (14-day retention).
 See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
+
+### iOS CI (`ios-ci.yml`)
+
+| Job | What it does |
+| ----- | ------------- |
+| `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
+| `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
+| `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
+
+Path-filtered to `ios/**`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
+BITB-087 slice.
+
+`ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
+`xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
+secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
+`check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,
+`pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
@@ -849,3 +887,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
     flag is `--name`). Run `make az-lint` (needs `pip install azure-cli`) before proposing or
     reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
     `docs/CONTRIBUTING.md` -> *Azure CLI command lint*
+12. **No verse regex on iOS (BITB-087, BITB-059)** - The iOS client has no verse parser:
+    it renders the server `citations` spans by literal `text` + `occurrence` search.
+    `scripts/check_ios_no_verse_regex.sh` (run in `ios-ci.yml`) fails any non-test Swift
+    source using `NSRegularExpression`, `Regex`, `.regularExpression` or a chapter:verse
+    regex literal. Never add a fourth parser.
