@@ -17,6 +17,8 @@ final class AppEnvironment {
 
     init(config: AppConfig = AppConfig.load(), defaults: UserDefaults = .standard) {
         let preferences = AppPreferences(defaults: defaults)
+        // Strings follow the stored language choice (or the device language) from the first frame.
+        LocalizedBundle.shared.select(preferences.languageCode)
         let network = NetworkMonitor()
         self.config = config
         self.preferences = preferences

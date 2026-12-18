@@ -54,7 +54,13 @@ final class SwiftDataConversationStore: ConversationStoring {
                 isStreaming: false,
                 isInterrupted: record.isInterrupted,
                 kind: .normal,
-                createdAt: record.createdAt
+                createdAt: record.createdAt,
+                serverMessageId: record.serverMessageId,
+                modelUsed: record.modelUsed,
+                versesCited: Self.decode([String].self, from: record.versesCitedJSON) ?? [],
+                responseTimeMs: record.responseTimeMs,
+                feedbackRating: record.feedbackRating.flatMap { FeedbackRating(rawValue: $0) },
+                crisis: Self.decode(CrisisResources.self, from: record.crisisJSON)
             )
         }
     }
@@ -70,11 +76,20 @@ final class SwiftDataConversationStore: ConversationStoring {
         lookup.fetchLimit = 1
         let citations = Self.encode(message.citations)
         let followUps = Self.encode(message.followUps)
+        let versesCited = Self.encode(message.versesCited)
+        let crisis = Self.encodeValue(message.crisis)
+        let feedback = message.feedbackRating?.rawValue
         if let existing = try context.fetch(lookup).first {
             existing.content = message.content
             existing.citationsJSON = citations
             existing.followUpsJSON = followUps
             existing.isInterrupted = message.isInterrupted
+            existing.serverMessageId = message.serverMessageId
+            existing.modelUsed = message.modelUsed
+            existing.versesCitedJSON = versesCited
+            existing.responseTimeMs = message.responseTimeMs
+            existing.feedbackRating = feedback
+            existing.crisisJSON = crisis
         } else {
             let ordinal = try storedMessages(conversationId: conversationId).count
             context.insert(StoredMessage(
@@ -86,7 +101,13 @@ final class SwiftDataConversationStore: ConversationStoring {
                 citationsJSON: citations,
                 followUpsJSON: followUps,
                 isInterrupted: message.isInterrupted,
-                createdAt: message.createdAt
+                createdAt: message.createdAt,
+                serverMessageId: message.serverMessageId,
+                modelUsed: message.modelUsed,
+                versesCitedJSON: versesCited,
+                responseTimeMs: message.responseTimeMs,
+                feedbackRating: feedback,
+                crisisJSON: crisis
             ))
         }
         try context.save()
@@ -132,6 +153,11 @@ final class SwiftDataConversationStore: ConversationStoring {
     private static func encode<T: Encodable>(_ value: [T]) -> String? {
         if value.isEmpty { return nil }
         guard let data = try? JSONEncoder().encode(value) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func encodeValue<T: Encodable>(_ value: T?) -> String? {
+        guard let value = value, let data = try? JSONEncoder().encode(value) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
