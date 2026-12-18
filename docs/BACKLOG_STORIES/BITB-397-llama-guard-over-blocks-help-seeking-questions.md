@@ -5,9 +5,8 @@ priority: P1
 kind: fix
 size: S
 created: 2026-12-10
-follow_ups: [BITB-413, BITB-409]
-prs: [1410], 1405]
-follow_ups: []
+prs: [1405, 1410]
+follow_ups: [BITB-409, BITB-413]
 depends_on: []
 ---
 
