@@ -29,7 +29,7 @@ struct CrisisCardView: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .tint(Theme.error)
                 .accessibilityLabel(emergency.accessibilityLabel)
             }
             if let hint = model.fallbackHint {
@@ -65,7 +65,7 @@ struct CrisisCardView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.errorContainer, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
         .onAppear {
             // Android's card is a polite live region: say the heading when the card appears.
@@ -100,7 +100,7 @@ struct CrisisCardView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func contactButton(_ action: CrisisCardModel.Action) -> some View {
@@ -123,7 +123,9 @@ struct CrisisCardView: View {
                     onCountrySelected(country.code)
                 }
                 .frame(minHeight: 44, alignment: .leading)
+                .listRowBackground(Theme.surface)
             }
+            .vqList()
             .navigationTitle(L10n.crisisChooseCountry)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
