@@ -73,7 +73,7 @@ final class APIClientTests: XCTestCase {
     // MARK: Request construction
 
     func testChatStreamRequestIsAJSONPostWithHeadersAndSnakeCaseBody() throws {
-        let body = ChatRequest(message: "Hi", sessionId: "s-1", preferredTranslation: "kjv", language: "en", supportsCrisisCard: false)
+        let body = ChatRequest(message: "Hi", sessionId: "s-1", preferredTranslation: "kjv", language: "en")
         let request = try APIEndpoint.chatStream(body).urlRequest(baseURL: base, userAgent: "UA/1", acceptLanguage: "en")
 
         XCTAssertEqual(request.httpMethod, "POST")
@@ -88,7 +88,7 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(json["message"] as? String, "Hi")
         XCTAssertEqual(json["session_id"] as? String, "s-1")
         XCTAssertEqual(json["preferred_translation"] as? String, "kjv")
-        XCTAssertEqual(json["supports_crisis_card"] as? Bool, false)
+        XCTAssertEqual(json["supports_crisis_card"] as? Bool, true)
         XCTAssertNotNil(json["conversation_history"])
     }
 

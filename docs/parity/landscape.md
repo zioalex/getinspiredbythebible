@@ -90,8 +90,8 @@ flowchart LR
 | Capability | api | web | android | ios |
 |---|---|---|---|---|
 | **Streaming chat over SSE (request fields + metadata/content/completion events)**<br/>`chat-streaming` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
-| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🔵 obligated (BITB-087) |
+| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🟢 synced (BITB-429) |
 | **Markdown rendering of assistant answers**<br/>`markdown-rendering` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
@@ -110,7 +110,7 @@ flowchart LR
 | **Settings with Privacy / Terms / About links**<br/>`settings-legal-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Offline / no-network handling**<br/>`offline-handling` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | ⚪ n/a |
+| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-429) |
 | **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Recover chips and verse references when a chat stream ends early (BITB-320)**<br/>`chat-stream-recovery` | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🔵 obligated (BITB-087) |
 | **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
@@ -163,12 +163,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 76 |
+| 🟢 synced | 79 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 2 |
 | ⚫ absent | 4 |
-| 🔵 obligated | 16 |
-| ⚪ n/a | 45 |
+| 🔵 obligated | 14 |
+| ⚪ n/a | 44 |
 
 ---
 

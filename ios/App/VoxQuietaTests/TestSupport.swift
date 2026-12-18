@@ -56,6 +56,13 @@ final class FakeChatAPI: ChatAPI {
     var finalizeFailures = 0
     private(set) var requests: [ChatRequest] = []
     private(set) var finalizeRequests: [FinalizeRequest] = []
+    private(set) var feedbackRequests: [FeedbackRequest] = []
+    private(set) var crisisRequests: [CrisisResourcesRequest] = []
+    /// The next N feedback calls throw a network error.
+    var feedbackFailures = 0
+    /// Suspends a feedback call after it was recorded, so a test can act while it is in flight.
+    var feedbackWait: (() async -> Void)?
+    var crisisResult: Result<CrisisResources, Error> = .failure(URLError(.notConnectedToInternet))
 
     init(scripts: [Script] = []) {
         self.scripts = scripts
@@ -86,6 +93,22 @@ final class FakeChatAPI: ChatAPI {
         case .stream(let stream):
             return stream
         }
+    }
+
+    func submitFeedback(_ request: FeedbackRequest) async throws {
+        feedbackRequests.append(request)
+        if let wait = feedbackWait {
+            await wait()
+        }
+        if feedbackFailures > 0 {
+            feedbackFailures -= 1
+            throw URLError(.notConnectedToInternet)
+        }
+    }
+
+    func crisisResources(_ request: CrisisResourcesRequest) async throws -> CrisisResources {
+        crisisRequests.append(request)
+        return try crisisResult.get()
     }
 
     func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
