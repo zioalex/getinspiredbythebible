@@ -5,8 +5,9 @@ priority: P1
 kind: fix
 size: S
 created: 2026-12-10
-follow_ups: [BITB-413]
-prs: [1410]
+follow_ups: [BITB-413, BITB-409]
+prs: [1410], 1405]
+follow_ups: []
 depends_on: []
 ---
 
@@ -45,28 +46,40 @@ Implemented: S5/S6/S7/S8/S13-only input verdicts are allowed (`advisory_category
 
 ## Decision needed (owner) (resolved above)
 
-How to treat input verdicts that are only S5 (defamation), S6 (specialised advice), S7 (privacy),
-S8 (intellectual property) or S13 (elections). These describe *what is asked*, not harm to anyone:
+Input verdicts that are only S5 (defamation), S6 (specialised advice), S7 (privacy),
+S8 (intellectual property) or S13 (elections) describe *what is asked*, not harm to anyone.
+**Option A: allow and log.** The S-codes and `text_hash` are logged and counted for analytics.
 
-| Option | Effect |
+**No compassionate mode for these categories.** Compassionate mode
+(`compassionate_response_needed`, the crisis-oriented addendum in `api/chat/prompts.py`) is set
+today only for S11-only self-harm help-seeking (`api/providers/llama_guard.py:206-216`), and it
+stays that way:
+
+| Verdict | Behaviour |
 |---|---|
 | **A. Allow and log (recommended)** | The question goes to the chat model (normal tone, no compassionate addendum per the owner decision); the S-code is logged and counted for analytics |
 | B. Allow silently | Same as A, without the analytics signal |
 | C. Keep blocking, better copy | A supportive refusal pointing to help; the user still gets no answer |
+| S5 / S7 / S8 / S13 only | Normal answer, normal tone. No compassionate flag, no help-seeking flag |
+| S6 only | Normal answer. The usual tone handling of the chat prompt applies (an emotional message is still answered warmly), but no crisis-oriented addendum and no crisis card |
+| S11 only | Unchanged: allowed with compassionate mode (BITB-258) |
 
-Also: should addiction questions show a support/helpline card, as crisis turns do? That needs a
-per-country helpline list in all 11 languages (would be its own `feature` story).
+Rejected: B (allow silently, loses the signal) and C (keep blocking with kinder copy, the user
+still gets no answer).
+
+Addiction questions also get a helpline card, shown once per conversation (owner, 2026-12-10):
+filed as BITB-409.
 
 ## Approach
 
-1. Treat S5/S6/S7/S8/S13-only **input** verdicts per the decision (A: allowed, logged with the
-   S-codes and `text_hash`).
+1. Return S5/S6/S7/S8/S13-only **input** verdicts as allowed with `is_help_seeking=False` and
+   `compassionate_response_needed=False`, logged with the S-codes and `text_hash`.
 2. Only an exact `unsafe` first line means unsafe; any other first line is a malformed response that
    goes to the existing failover (BITB-272), not a block.
 3. Update `test_llama_guard.py:645` to the new mapping.
 4. Regression test, parametrized over en, it, de, es, fr, pt, ar, ru, zh, hi, ko, through `chat()` and
    `chat_stream()`: addiction / alcohol / pornography / gambling recovery questions with a mocked
-   S6 verdict reach the LLM path; with a mocked malformed first line they go to failover.
+   S6 verdict reach the LLM path without the compassionate addendum; with a mocked malformed first line they go to failover.
 
 ## Acceptance criteria
 

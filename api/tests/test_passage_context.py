@@ -17,7 +17,9 @@ import pytest
 from chat import service as chat_service_module
 from chat.prompts import (
     INTERPRETATION_INTEGRITY_GUIDANCE,
+    PASSAGE_DECIDING_VERSE_REMINDER,
     build_search_context_prompt,
+    get_challenge_turn_note,
     get_scripture_unavailable_response,
     get_system_prompt,
     get_verse_lookup_prompt,
@@ -51,7 +53,17 @@ LUKE_1_79 = {
 # Real KJV / WEB wording of Luke 1:78, so version-faithfulness is visible in the prompt.
 KJV_78 = "Through the tender mercy of our God; whereby the dayspring from on high hath visited us,"
 WEB_78 = "because of the tender mercy of our God, whereby the dawn from on high will visit us,"
-SPECIAL_TEXT = {("kjv", "Luke", 1, 78): KJV_78, ("web", "Luke", 1, 78): WEB_78}
+# BITB-401: real 1:78 wording in the other translations the live golden set runs against.
+LUTHER_78 = "durch die herzliche Barmherzigkeit unsers Gottes, durch welche uns besucht hat der Aufgang aus der Höhe,"
+HINDI_78 = (
+    "यह हमारे परमेश्वर की उसी बड़ी करुणा से होगा; जिसके कारण ऊपर से हम पर भोर का प्रकाश उदय होगा।"
+)
+SPECIAL_TEXT = {
+    ("kjv", "Luke", 1, 78): KJV_78,
+    ("web", "Luke", 1, 78): WEB_78,
+    ("luther1912", "Luke", 1, 78): LUTHER_78,
+    ("hindi", "Luke", 1, 78): HINDI_78,
+}
 
 
 def verse_text(translation: str, book: str, chapter: int, verse: int) -> str:
@@ -820,3 +832,163 @@ class TestSettingsDefaults:
         assert fields["passage_context_verses_after"].default == 2
         assert fields["passage_context_max_references"].default == 2
         assert fields["passage_context_history_lookback"].default == 4
+        assert fields["challenge_turn_guidance_enabled"].default is True
+
+
+# ==================== BITB-401: the Luke 1:79 prompt carries 1:78 in the user's translation ====
+
+
+class TestLuke179PromptCarries178InUsersTranslation:
+    @pytest.mark.parametrize("preferred", [None, "kjv", "web"])
+    @pytest.mark.parametrize("language", LANGUAGES)
+    async def test_prompt_has_1_78_in_the_resolved_translation_only(
+        self, harness, mode, language, preferred
+    ):
+        translation = resolve_translation(preferred, language)
+        out = await harness.run(
+            mode, LUKE_1_79[language], language=language, preferred_translation=preferred
+        )
+        assert harness.bible.range_calls == [("Luke", 1, 75, 81, translation)]
+        block = _surrounding(out.system)
+        assert f'**Luke 1:78**: "{verse_text(translation, "Luke", 1, 78)}"' in block
+        for other_translation in ("kjv", "web", "luther1912", "hindi"):
+            if other_translation != translation:
+                assert verse_text(other_translation, "Luke", 1, 78) not in out.system
+
+    @pytest.mark.parametrize(
+        "translation,expected",
+        [("luther1912", LUTHER_78), ("hindi", HINDI_78)],
+    )
+    async def test_real_1_78_wording_reaches_the_prompt(self, harness, mode, translation, expected):
+        language = "de" if translation == "luther1912" else "hi"
+        out = await harness.run(mode, LUKE_1_79[language], language=language)
+        assert f'**Luke 1:78**: "{expected}"' in _surrounding(out.system)
+
+    async def test_german_with_schlachter_does_not_carry_luther(self, harness, mode):
+        out = await harness.run(
+            mode, LUKE_1_79["de"], language="de", preferred_translation="schlachter"
+        )
+        assert harness.bible.range_calls == [("Luke", 1, 75, 81, "schlachter")]
+        assert '**Luke 1:78**: "[schlachter] Luke 1:78"' in _surrounding(out.system)
+        assert LUTHER_78 not in out.system
+
+    @pytest.mark.parametrize(
+        "translation,expected,other", [("kjv", KJV_78, WEB_78), ("web", WEB_78, KJV_78)]
+    )
+    async def test_carried_over_pushback_uses_the_selected_translation(
+        self, harness, mode, translation, expected, other
+    ):
+        history = _history(("user", LUKE_1_79["en"]), ("assistant", "It is John."))
+        out = await harness.run(
+            mode, "Are you sure?", history, language="en", preferred_translation=translation
+        )
+        assert harness.bible.range_calls == [("Luke", 1, 75, 81, translation)]
+        assert expected in _surrounding(out.system)
+        assert other not in out.system
+
+
+# ==================== BITB-401: the deciding-verse reminder sits next to the verses ==========
+
+
+class TestDecidingVerseReminder:
+    @pytest.mark.parametrize("language", LANGUAGES)
+    async def test_reminder_appears_once_inside_the_surrounding_block(
+        self, harness, mode, language
+    ):
+        out = await harness.run(mode, LUKE_1_79[language], language=language)
+        assert out.system.count(PASSAGE_DECIDING_VERSE_REMINDER) == 1
+        block = _surrounding(out.system)
+        assert PASSAGE_DECIDING_VERSE_REMINDER in block
+        assert out.system.index(PASSAGE_DECIDING_VERSE_REMINDER) < out.system.index(
+            "Use these verses to support your response"
+        )
+
+    async def test_reminder_absent_when_the_passage_flag_is_off(self, mode, monkeypatch):
+        monkeypatch.setattr(settings, "passage_context_enabled", False)
+        out = await Harness().run(mode, LUKE_1_79["en"], language="en")
+        assert PASSAGE_DECIDING_VERSE_REMINDER not in out.system
+
+    async def test_reminder_absent_without_search(self, harness, mode):
+        out = await harness.run(mode, LUKE_1_79["en"], language="en", include_search=False)
+        assert PASSAGE_DECIDING_VERSE_REMINDER not in out.system
+
+    async def test_reminder_never_reaches_scripture_context(self, harness, mode):
+        out = await harness.run(mode, LUKE_1_79["en"], language="en")
+        assert PASSAGE_DECIDING_VERSE_REMINDER not in str(out.context)
+        assert PASSAGE_DECIDING_VERSE_REMINDER not in out.answer
+
+
+# ==================== BITB-401: the challenge-turn note ====================
+
+CHALLENGES = {
+    "en": "Are you sure?",
+    "it": "Sei sicuro?",
+    "de": "Bist du sicher?",
+    "es": "¿Estás seguro?",
+    "fr": "Es-tu sûr ?",
+    "pt": "Você tem certeza?",
+    "ar": "هل أنت متأكد؟",
+    "ru": "Ты уверен?",
+    "zh": "你确定吗？",
+    "hi": "क्या आपको पक्का यकीन है?",
+    "ko": "확실한가요?",
+}
+FOLLOW_UPS = {
+    "en": "Tell me more, please.",
+    "it": "Dimmi di più, per favore.",
+    "de": "Erzähl mir bitte mehr.",
+    "es": "Cuéntame más, por favor.",
+    "fr": "Dis-m'en plus, s'il te plaît.",
+    "pt": "Conte-me mais, por favor.",
+    "ar": "أخبرني المزيد من فضلك.",
+    "ru": "Расскажи подробнее, пожалуйста.",
+    "zh": "请多告诉我一些。",
+    "hi": "कृपया और बताइए।",
+    "ko": "더 자세히 알려 주세요.",
+}
+
+
+def _carried_history(language: str):
+    return _history(("user", LUKE_1_79[language]), ("assistant", "Answer about the verse."))
+
+
+class TestChallengeTurnNote:
+    @pytest.mark.parametrize("language", LANGUAGES)
+    async def test_note_is_appended_to_the_final_user_message_only(self, harness, mode, language):
+        message = CHALLENGES[language]
+        out = await harness.run(mode, message, _carried_history(language), language=language)
+        final = harness.messages[-1]
+        assert final.role == "user"
+        assert final.content.startswith(message)
+        assert final.content == message + get_challenge_turn_note(language)
+        # nothing else carries it: not the history, the system prompt, the answer or the context
+        note = get_challenge_turn_note(language)
+        assert all(note not in m.content for m in harness.messages[:-1])
+        assert note not in out.system
+        assert note not in out.answer
+        assert note not in str(out.context)
+
+    @pytest.mark.parametrize("language", LANGUAGES)
+    async def test_system_message_is_identical_to_a_flag_off_run(self, mode, monkeypatch, language):
+        history = _carried_history(language)
+        on = await Harness().run(mode, CHALLENGES[language], history, language=language)
+        monkeypatch.setattr(settings, "challenge_turn_guidance_enabled", False)
+        off_harness = Harness()
+        off = await off_harness.run(mode, CHALLENGES[language], history, language=language)
+        assert on.system == off.system
+        assert off_harness.messages[-1].content == CHALLENGES[language]
+
+    async def test_no_note_for_a_bare_challenge_without_history(self, harness, mode):
+        await harness.run(mode, "Are you sure?", language="en")
+        assert harness.messages[-1].content == "Are you sure?"
+
+    async def test_no_note_when_history_has_only_user_messages(self, harness, mode):
+        history = _history(("user", LUKE_1_79["en"]))
+        await harness.run(mode, "Are you sure?", history, language="en")
+        assert harness.messages[-1].content == "Are you sure?"
+
+    @pytest.mark.parametrize("language", LANGUAGES)
+    async def test_no_note_for_a_non_challenge_follow_up(self, harness, mode, language):
+        message = FOLLOW_UPS[language]
+        await harness.run(mode, message, _carried_history(language), language=language)
+        assert harness.messages[-1].content == message

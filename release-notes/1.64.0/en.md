@@ -1,0 +1,4 @@
+- Changing the language now opens a fresh chat in that language, and your earlier chats stay in your history.
+- The Android app tour is clearer: the explanations no longer hide behind the menu or cover the icons they describe.
+- When someone shares that they are struggling, the app now responds with care more reliably, and not when the words are just a figure of speech.
+- Welcome and getting-started texts are polished in all 11 languages, and Portuguese now reads consistently on web and Android.

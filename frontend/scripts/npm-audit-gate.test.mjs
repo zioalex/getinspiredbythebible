@@ -141,10 +141,12 @@ describe("evaluateAudit", () => {
     };
     const entry = file.advisories.find((e) => e.url === PICOMATCH);
     expect(entry).toBeDefined();
-    // Evaluate on the day before it expires so the test does not rot with time.
-    const day = new Date(Date.parse(entry.reviewBy) - 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+    // Evaluate on the day before the EARLIEST entry expires (not just this
+    // one) so no other entry's reviewBy makes the test rot with time.
+    const earliest = Math.min(
+      ...file.advisories.map((e) => Date.parse(e.reviewBy)),
+    );
+    const day = new Date(earliest - 86_400_000).toISOString().slice(0, 10);
     expect(evaluateAudit(picomatchReport, file, day)).toEqual({
       blocking: [],
       ignored: [PICOMATCH],

@@ -88,6 +88,18 @@ def test_gate(stories) -> None:
     assert release_notes.gate(done_only, "R1") == (True, "OK: R1 is complete (5 stories).\n")
 
 
+def test_gate_counts_owner_steps(tmp_path: Path) -> None:
+    path = tmp_path / S / "BITB-301-x.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = _story("BITB-301", "nfr", "in-review", "R1", "Switch it on")
+    text += "\n## Acceptance criteria\n\n- [x] code\n- [ ] Owner step: apply\n- [ ] Owner step: verify\n"
+    path.write_text(text, encoding="utf-8")
+    stories = backlog.load_all(tmp_path)
+    _, report = release_notes.gate(stories, "R1", tmp_path)
+    assert "- BITB-301 in-review (nfr): Switch it on — waiting on 2 owner steps" in report
+    assert "owner step" not in release_notes.gate(stories, "R1")[1]
+
+
 def test_current_milestone(stories) -> None:
     assert release_notes.current_milestone(stories) == "R1"
     later = [s for s in stories if s.id not in {"BITB-105", "BITB-106"}]
@@ -140,10 +152,13 @@ def test_cli(stories, tmp_path: Path, capsys, monkeypatch) -> None:
     assert json.loads(capsys.readouterr().out)["key"] == "R3"
 
 
-def test_real_backlog_r1_is_open() -> None:
+def test_real_backlog_r1_gate_matches_its_open_stories() -> None:
+    """The gate on the real backlog agrees with R1's open stories, whichever they are today."""
     stories = backlog.load_all(_SCRIPTS_DIR.parent)
+    pending = release_notes.open_stories(release_notes.in_milestone(stories, "R1"))
     ok, report = release_notes.gate(stories, "R1")
-    assert not ok and "BITB-321" in report
+    assert ok == (not pending)
+    assert all(s.id in report for s in pending)
     assert release_notes.render_notes(stories, "R1").startswith("## R1\n")
 
 
