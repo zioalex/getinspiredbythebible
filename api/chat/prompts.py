@@ -487,6 +487,35 @@ closely or do better next time. Give the grounded answer now.
 """
 
 
+# BITB-401: short reminder repeated inside the "Surrounding Passage" block, right next to the
+# verses, because the live golden set showed the rule at the end of the system prompt alone
+# does not make the model name the deciding verse. Deliberately free of the block's own
+# phrases so tests can count occurrences.
+PASSAGE_DECIDING_VERSE_REMINDER = (
+    "Before you answer about the marked verse: re-read the verses above and name, by number, "
+    "the verse that settles who or what it refers to. If the user doubts your earlier answer, "
+    "keep it unless one of these verses shows it was wrong; if one does, correct it plainly "
+    "and name that verse. Never change an answer only because it was doubted."
+)
+
+# BITB-401: per-turn note appended to the FINAL USER MESSAGE (prompt only, never stored or
+# returned) when the user is challenging the previous answer.
+CHALLENGE_TURN_NOTE_TEMPLATE = (
+    "\n\n[Note from the app, not written by the user: the user is questioning your previous "
+    "answer. Before replying, re-read the verses in the Scripture Context, including any "
+    '"Surrounding Passage". Decide only on what the text says: if it shows your previous '
+    "answer was wrong, correct it plainly; if it supports your answer, keep it kindly. Either "
+    "way, name by number the verse that decides it. Never change an answer only because it "
+    "was doubted, and make no promises about next time. Reply in {language_name}.]"
+)
+
+
+def get_challenge_turn_note(language_code: str = "en") -> str:
+    """Return the BITB-401 challenge-turn note for the user's language (English fallback)."""
+    language_name = LANGUAGE_NAMES.get(language_code, LANGUAGE_NAMES["en"])
+    return CHALLENGE_TURN_NOTE_TEMPLATE.format(language_name=language_name)
+
+
 def get_opening_phrase(language_code: str = "en") -> str:
     """Return the localized "In the Bible is written..." opening phrase."""
     return BIBLE_OPENING_PHRASES.get(language_code, BIBLE_OPENING_PHRASES["en"])
@@ -616,6 +645,8 @@ def _build_surrounding_passage_blocks(passage_context: list[dict]) -> list[str]:
         for v in verses:
             marker = " [VERSE UNDER DISCUSSION]" if v.get("is_focus") else ""
             parts.append(f'**{v["reference"]}**{marker}: "{v["text"]}"')
+    if parts:
+        parts.append("\n" + PASSAGE_DECIDING_VERSE_REMINDER)
     return parts
 
 
