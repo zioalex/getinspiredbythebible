@@ -62,7 +62,7 @@ jobs:
           set +e
           python3 scripts/pr_kind.py --title "$PR_TITLE" --author "$PR_AUTHOR" \
             --head-ref "$PR_HEAD_REF" --body "${PR_BODY:-}" --pr-number "$PR_NUMBER" \
-            --github-output "$GITHUB_OUTPUT"
+            --github-output "$GITHUB_OUTPUT" --step-summary "$GITHUB_STEP_SUMMARY"
           echo "status=$?" >> "$GITHUB_OUTPUT"
 
       - name: Apply the kind label and milestone
@@ -152,7 +152,8 @@ jobs:
       - name: Fail on rule violations
         if: steps.classify.outputs.status != '0'
         run: |
-          echo "See the annotations above (scripts/pr_kind.py, docs/backlog/LEGEND.md)."
+          echo "The PR breaks a PR-kind rule. The numbered list of problems and fixes is in the"
+          echo "'Classify the PR from its stories' step log above and in this run's Summary page."
           exit 1
 
   unit-tests:

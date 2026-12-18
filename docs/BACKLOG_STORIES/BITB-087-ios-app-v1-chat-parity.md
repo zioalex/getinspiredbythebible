@@ -1,12 +1,15 @@
 ---
 id: BITB-087
-status: blocked
-priority: P3
+status: in-progress
+priority: P1
 kind: feature
 size: XL
 rank: 250
+milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
+prs: [1430, 1432, 1439, 1441, 1442]
+follow_ups: [BITB-422, BITB-425]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -20,6 +23,249 @@ depends_on: [BITB-085, BITB-086, BITB-109]
 **As an** iPhone user, **I want** a Vox Quieta app that opens, lets me ask a question, streams a
 Scripture-grounded answer with tappable verse references, remembers my conversations, and speaks my
 language, **so that** I get the same companion Android users already have.
+
+## Spec (confirmed with the owner 2026-12-14)
+
+**Release goal.** The next release train (R2) ships an iPhone app **as a TestFlight build**
+(Tier 1 below). The public App Store listing (BITB-088) follows R2, because App Review latency and
+possible rejection are outside our control and must not slip the release.
+
+**Approach.** Native SwiftUI, iOS 17.0 minimum, iPhone-only; consume server `citations` spans (no
+verse regex); SwiftData; NoOp analytics; no donate entry point; KMP deferred. This confirms
+BITB-085's working assumption (option C).
+
+**Non-functional requirements.** All 11 locales including `ar` RTL; light/dark; Dynamic Type at the
+largest accessibility size; VoiceOver on messages and verse links; no new permission prompts; the
+Android app, backend and web are untouched.
+
+**Out of scope.** App Store submission (BITB-088), Tier 2 features, iPad layouts, push/widgets.
+
+### Owner actions required before a TestFlight build can exist
+
+None of these can be done by an agent; the Apple account and a physical iPhone are owner-only.
+Work proceeds in parallel (the Swift core below needs none of them), but the TestFlight build is
+blocked until they are done.
+
+- [x] Owner step: enrol in the Apple Developer Program (individual enrollment, done 2026-12-17).
+- [x] Owner step: confirm the Team ID from Membership details (`FNA6JTX2D2`, not a secret).
+- [ ] Owner step: record the listing developer name in `docs/ios/delivery-approach.md`.
+- [x] Owner step: create the App Store Connect record and reserve the bundle id
+      (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
+      created, 2026-12-17; the bundle id cannot change after first submission).
+- [x] Owner step: create the App Store Connect API key and add the four secrets and three variables
+      for slice 4 (done by the owner 2026-12-17, names in `ios/README.md`; never commit the `.p8`
+      file, key id or issuer id).
+- [ ] Owner step: confirm the key role is enough for cloud signing: if signing fails with a
+      permissions message, recreate the key with **Admin** access and replace the key secrets.
+- [ ] Owner step: if the archive step reports no registered devices (a development profile needs
+      one), register your iPhone in the developer portal Devices list and dispatch a new run.
+- [ ] Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
+      add `environment:` to the job. Under the current repository-level secrets, anyone with write
+      access can dispatch a branch and read them.
+- [ ] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
+      the Vox Quieta server. The privacy manifest (no tracking, no collected data types) does not
+      replace the questionnaire.
+- [ ] Owner step: dispatch `iOS TestFlight` once with `dry_run` ticked and confirm archive and
+      export succeed (the workflow appears in the Actions tab only after it is merged).
+- [ ] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight.
+- [ ] Owner step: add yourself as an internal tester and install the build.
+- [x] Owner step: decide the build machine: GitHub-hosted macOS runner (decided with slice 4).
+- [ ] Owner step: record the macOS runner cost after the first runs (billed at a multiplier).
+- [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
+      (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
+      obtained, stop: every POST would 403.
+- [x] Owner step: confirm the signing strategy (decided 2026-12-17: cloud-managed signing, no `match`).
+
+### Slice 2 spec (confirmed with the owner 2026-12-16): app shell, chat + history
+
+- **Project:** XcodeGen. A committed `ios/project.yml` generates `VoxQuieta.xcodeproj` (never
+  committed) in CI and on a Mac. App target `VoxQuieta` (iPhone only, iOS 17.0) depends on the
+  local `VoxQuietaCore` package. Bundle id `org.voxquieta.app` (registered 2026-12-17).
+- **In scope:** streaming chat UI over `VoxQuietaCore` (SSE + Turnstile coordinator + citation
+  renderer); tappable verse citations opening a verse sheet; SwiftData conversation history,
+  readable offline; settings (translation, theme light/dark/system, Privacy/Terms/About links);
+  the session message limit with the friendly "take a break" message and a new-session action;
+  `WKWebView` Turnstile host feeding `TurnstileTokenStore`; no-network handling.
+- **Out of scope for slice 2:** localization beyond English keys (slice 3), chapter reader,
+  language picker, feedback, TestFlight signing/upload (slice 4), analytics (NoOp only).
+- **Config:** the API base URL and Turnstile site key come from an xcconfig file
+  (`ios/Config/Release.xcconfig`, values injected by CI or the owner, never committed as literals
+  in Swift sources).
+- **Owner step:** fill the API base URL and Turnstile site key in the xcconfig for real builds.
+- **CI:** `ios-ci.yml` gains an `xcodegen generate` + `xcodebuild build test` job for the
+  simulator, unit tests only; the no-verse-regex guard also scans the app target.
+
+### Slice 4 spec (confirmed with the owner 2026-12-17): signing and TestFlight upload
+
+Decisions (owner answers): **cloud-managed signing** with the App Store Connect API key (no
+certificate repository), **plain `xcodebuild`** (archive, then export with `destination upload`;
+no fastlane yet, BITB-088 adds it), **manual `workflow_dispatch` only** (tag-triggered releases
+stay in BITB-088), and the GitHub secret and variable names proposed below.
+
+- **Workflow:** `.github/workflows/ios-testflight.yml`, `workflow_dispatch` only, GitHub-hosted
+  `macos-15-intel`, `permissions: contents: read`, a `timeout-minutes`, a concurrency group that
+  does not cancel a running upload. Input `dry_run` (default `false`): archive and export without
+  uploading, to prove signing before the first upload.
+- **Secrets:** `APPSTORE_ISSUER_ID`, `APPSTORE_KEY_ID`, `APPSTORE_KEY_P8` (base64 of the `.p8`),
+  `APPLE_TEAM_ID`. **Variables:** `IOS_API_BASE_URL`, `IOS_TURNSTILE_SITE_KEY`, `IOS_FRONTEND_URL`.
+  The job fails closed with a named message when any is empty, and never prints a value.
+- **Config injection:** a script writes the git-ignored `ios/Config/Local.xcconfig` from the
+  variables (the xcconfig double-slash comment gotcha handled, values validated: https only, no
+  whitespace, quotes, dollar signs or newlines). The `.p8` is written to the runner temp directory
+  with owner-only permissions and removed in an `always()` step.
+- **Build number:** `CURRENT_PROJECT_VERSION` = run number * 10 + run attempt (strictly
+  increasing, re-runs do not collide); marketing version stays `0.1.0` until BITB-088.
+- **App Store Connect prerequisites found while planning:** the app has no app icon and no privacy
+  manifest, and uploads without them are rejected or warned at processing. This slice adds an
+  `Assets.xcassets` with a 1024 px opaque `AppIcon` (rendered from the existing brand icon vector
+  with the rounded corners removed, no alpha) and `PrivacyInfo.xcprivacy` declaring the
+  `UserDefaults` required-reason API (reason CA92.1), no tracking, no collected data types.
+- **Tests:** a Python test (`scripts/test_ios_testflight.py`, run by `make test-scripts`) for the
+  config writer, the export options, the build number and the secrets guard, plus structural
+  assertions on the workflow (dispatch only, no `pull_request_target`, no secret echoed, `.p8`
+  cleanup present) and on the icon and privacy manifest. The real signing and upload cannot run
+  in CI without secrets: the first `workflow_dispatch` after merge is the authoritative test.
+- **Owner steps:** see the list under *Owner actions required* (API key role, first dry run, first
+  upload, add yourself as an internal tester).
+
+### Build slices (delivered in order)
+
+1. **Core package scaffold** (`ios/VoxQuietaCore`, Swift Package, Foundation only, no UIKit):
+   domain models, SSE parser, Turnstile state machine behind a token-provider protocol, citation
+   span renderer, plus XCTest tests, the no-regex CI grep guard and `ios-ci.yml`. Runs without an
+   Xcode project, an Apple account or a device.
+2. **App shell**: Xcode project, SwiftUI chat, SwiftData history, settings, pickers.
+3. **Localization**: `scripts/generate_ios_strings.py` + CI missing-key check.
+4. **TestFlight**: signing + upload lane (shared with BITB-088's fastlane work).
+
+Slice 1 is the first PR; later slices are separate PRs against this story.
+
+### Slice 1 status
+
+Landed in the slice 1 PR (all code written without a Swift toolchain in the authoring sandbox;
+**nothing was compiled or run locally**, so the macOS CI run in `ios-ci.yml` is the authoritative
+gate and any compile error it finds is a slice 1 fix):
+
+- `ios/VoxQuietaCore` Swift package (Foundation only): Codable models (verse, correction, crisis
+  resources, citation span, chat request), SSE parser (AsyncSequence adapter plus a synchronous
+  helper), `TurnstileCoordinator` and `TurnstileTokenStore`, `CitationRenderer`.
+- XCTest suite: SSE fixtures, Turnstile state machine, citation rendering across all 11 languages
+  and the corrupt-span cases.
+- `scripts/check_ios_no_verse_regex.sh` (with `--self-test`), `.github/workflows/ios-ci.yml`,
+  `ios/README.md`, `make ios-test`, AGENTS.md updates.
+
+Not done in slice 1 (stay open): slices 2 to 4, every owner step above, the acceptance criteria
+below, XCUITest tier.
+
+Deliberate deviations and known gaps (recorded after independent verification):
+
+- **Inline citation cases.** The citation tests inline 27 cases instead of loading the shared
+  `tests/fixtures/` corpus. The verifier confirmed all 27 against the real server
+  `extract_citation_spans`. Follow-up for slice 2: load the shared fixture as a SwiftPM test
+  resource so the cases cannot drift.
+- **Turnstile is POST-only on iOS.** Android also attaches an already cached token to GET
+  requests (and consumes it); iOS does not, as this story's Spec says.
+- **Occurrence rule.** The server counts `occurrence` among the spans it returns, which never
+  overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
+  not count a literal match that overlaps an already-resolved span with a different text (same-text
+  spans are counted among themselves, so repeated references keep every link), so "John 3:1" after
+  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gaps (BITB-422): the server also
+  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) and
+  references rejected by its boundary rule (e.g. bold `**John 3:16**`) when counting `occurrence`,
+  so the link can land on an earlier, rejected copy of the same text.
+- **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
+  until it is reset), so one of them can 403 and retry.
+- **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
+  the response type and cannot close it; the app-target `send` closure must cancel or drain it.
+
+### Slice 2 status
+
+Written in the authoring sandbox **without a Swift toolchain or Xcode: nothing was compiled, no test
+was run**. The macOS `App build and test (macOS)` job in `ios-ci.yml` is the first compile and the
+authoritative gate; expect compile fixes there (they are slice 2 fixes). Only the guard, its
+self-test, shellcheck, yamllint/prettier and `make backlog-check` ran locally.
+
+Landed:
+
+- `ios/project.yml` (XcodeGen): app `VoxQuieta` (iPhone only, iOS 17.0, `org.voxquieta.app`), unit
+  test target `VoxQuietaTests`, local `VoxQuietaCore` package, scheme with a test action,
+  `Config/{Base,Debug,Release}.xcconfig` with **empty** `API_BASE_URL`, `TURNSTILE_SITE_KEY`,
+  `FRONTEND_URL` exposed as `VQ_*` Info.plist keys; optional git-ignored `Config/Local.xcconfig`.
+  Info.plist carries only `ITSAppUsesNonExemptEncryption=false` plus the config keys; no permissions,
+  no ATS exceptions.
+- `ios/App/VoxQuieta`: URLSession `APIClient` (chat stream via `bytes(for:).lines` + `SSEParser`,
+  finalize, translations, chapter) behind `TurnstileCoordinator`; SwiftData history (citation spans
+  stored as JSON and rebuilt offline); UserDefaults preferences (translation, theme, session counter
+  with the BITB-023 limit of 10 and reset on new session); `ChatViewModel` and friends as
+  `@Observable` classes over protocols; chat UI with tappable citation links (`MessageText`), verse
+  sheet, conversations list with delete, settings (translation, theme, Privacy/Terms/About links, no
+  donate), "take a break" banner with New session, offline banner, config-error screen;
+  `TurnstileWebController` (hidden `WKWebView`, token/expiry/error to `TurnstileTokenStore`, reload
+  with backoff on widget error).
+- `ios/App/VoxQuietaTests`: ChatViewModel (streaming, citations, errors, limit, new session),
+  SwiftData store (in-memory), preferences, request construction and 403-retry through a fake
+  transport, config-error state, 11-language citation display, verse sheet and settings models.
+- `ios-ci.yml` `app-tests` job, guard scope extended to the app target (`*Tests/` excluded),
+  `make ios-app-test`, README and AGENTS.md.
+
+Decisions and open items:
+
+- The request sends `supports_crisis_card: false`: the app has no crisis card UI yet, so the server
+  must put the crisis text into the reply. The structured crisis card is a Tier 2 follow-up.
+- The session limit is the compiled-in fallback (10), not the server `GET /config` value; the server's
+  own 429 `session_lifetime_limit` response is also handled. Fetching `/config` (limit, max message
+  length) is open.
+- Assistant text is shown as plain text with citation links; markdown is not rendered yet.
+- Follow-up chips, verse panel, chapter reader, language picker, feedback, splash and an app icon
+  are not in slice 2 (stay in Tier 1 for later slices).
+- `SWIFT_VERSION` is `5.0` (Swift 5 language mode under whatever Xcode the runner has).
+- The Turnstile widget script address is assembled from parts in `TurnstileHTML` so no address literal
+  sits in the sources; confirm the widget loads on a physical iPhone (BITB-085 probe) before TestFlight.
+- Strings are `String(localized:defaultValue:)` in `Strings.swift` with a matching English-only
+  `Localizable.xcstrings` (generated once from that file); slice 3's generator takes over.
+- Verifier fixes: finalize sends platform `"web"` (the backend only accepts web/android) through
+  one constant, follow-up BITB-425 makes the server accept `"ios"`. Chat recovery now follows
+  Android BITB-320 (finalize after an `error` event, after a network error or timeout once text
+  arrived, after EOF; skipped above 8,000 characters; the answer trailer is stripped with plain
+  substring search when finalize fails). A generation counter stops a cancelled stream from touching
+  a newer thread or session. The UI language follows `Locale.preferredLanguages` mapped to the 11
+  supported codes (overridable through `AppPreferences.setLanguageCode` for slice 3). An unanswered
+  user turn is dropped from the history sent to the server; assistant follow-ups are echoed back
+  like Android (BITB-254). `scripts/ios_pick_simulator.sh` picks the simulator for CI and
+  `make ios-app-test`. The test target no longer lists the `VoxQuietaCore` package itself: it
+  reaches it through the host app (if CI cannot resolve `import VoxQuietaCore` in tests, add the
+  package dependency back). Docs say Xcode 16+.
+- Slice 1 follow-up still open: load the shared `tests/fixtures/` corpus as a test resource.
+
+#### Follow-ups
+
+- BITB-425: the backend finalize request must accept `"ios"`; the app then switches one constant.
+
+### Slice 4 status
+
+Landed in the slice 4 PR:
+
+- `.github/workflows/ios-testflight.yml` (dispatch only, `dry_run` input, cloud-managed signing,
+  `xcodebuild archive` + `-exportArchive`, key and generated config removed in an `always()` step).
+- `scripts/ios_testflight.py` (`check-env`, `write-xcconfig`, `export-options`, `build-number`,
+  `write-key`) with `scripts/test_ios_testflight.py` (config writer, secret-leak, build number,
+  key permissions, workflow, icon and privacy manifest assertions).
+- App Store Connect prerequisites: `Assets.xcassets` with a 1024 px opaque `AppIcon` (rendered by
+  `scripts/render_ios_app_icon.js` from the brand SVG with square corners), `PrivacyInfo.xcprivacy`
+  (UserDefaults, reason CA92.1; no other required-reason API found in the app sources), and
+  `ASSETCATALOG_COMPILER_APPICON_NAME` in `ios/project.yml`.
+- `ios/README.md` section "TestFlight upload (slice 4)", AGENTS.md CI table line.
+- Helper subcommands: `check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
+  `destination` (dry run to export/upload), `pick-xcode`, `scrub-logs`.
+- Hardening from verification: explicit Xcode selection (optional `xcode_version` input), archive
+  contents check (privacy manifest and compiled icon), log scrubbing before the failure artifact
+  upload, `persist-credentials: false`, and an actionlint job for the workflow in
+  `scripts-tests.yml`.
+
+**Honest caveat:** no Swift toolchain, Xcode or Apple account was available when this was written.
+The Python helpers and the YAML/plist/JSON structure are tested; the `xcodebuild` flags, the
+ExportOptions keys, the asset catalog and the XcodeGen resource handling were never run. The first
+real `workflow_dispatch` after merge is the authoritative test, and a failure there is a slice 4 fix.
 
 ## Definition of Done for "v1"
 
