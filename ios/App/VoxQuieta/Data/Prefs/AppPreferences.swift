@@ -1,0 +1,145 @@
+import Foundation
+import Observation
+
+enum ThemeMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+}
+
+/// The slice of preferences the chat flow needs; lets view-model tests use a fake.
+protocol ChatPreferences: AnyObject {
+    /// Preferred Bible translation code for the UI language; empty means "server default".
+    var preferredTranslation: String { get }
+    var languageCode: String { get }
+    /// Messages allowed per session before the friendly "take a break" message (BITB-023).
+    var sessionMaxRequests: Int { get }
+    var interactionCount: Int { get }
+    /// Country the user picked in the crisis card ("Not in X?"); nil until they pick one. It is
+    /// sent as `region` with `region_override` from the next message on (BITB-255).
+    var crisisRegionOverride: String? { get }
+    func setCrisisRegionOverride(_ code: String)
+    func currentSessionId() -> String
+    func setInteractionCount(_ count: Int)
+    /// Starts a new session: fresh session id and the interaction count back to 0.
+    @discardableResult
+    func resetSession() -> String
+}
+
+/// UserDefaults-backed settings. Mirrors Android `data/preferences/` (Translation, Theme, Session).
+@Observable
+final class AppPreferences: ChatPreferences {
+    /// Pre-config fallback, same as Android `ChatViewModel.MAX_INTERACTIONS`.
+    static let defaultSessionMaxRequests = 10
+
+    enum Keys {
+        static let theme = "theme_mode"
+        static let sessionId = "session_id"
+        /// Explicit UI-language choice (Settings picker); absent means "follow the device".
+        static let language = "language_override"
+        static let interactionCount = "interaction_count"
+        static let crisisRegionOverride = "crisis_region_override"
+        static func translation(_ languageCode: String) -> String {
+            return "preferred_translation_\(languageCode)"
+        }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults
+    private(set) var languageCode: String
+    /// True while no explicit language is stored, so the UI follows the device language.
+    private(set) var usesDeviceLanguage: Bool
+    let sessionMaxRequests: Int
+    private(set) var theme: ThemeMode
+    private(set) var preferredTranslation: String
+    private(set) var interactionCount: Int
+    private(set) var crisisRegionOverride: String?
+
+    init(
+        defaults: UserDefaults = .standard,
+        languageCode: String? = nil,
+        sessionMaxRequests: Int = AppPreferences.defaultSessionMaxRequests
+    ) {
+        self.defaults = defaults
+        // An explicit argument wins, then a stored picker choice, then the device language.
+        let stored = defaults.string(forKey: Keys.language).flatMap { LanguageSupport.supportedCode(forTag: $0) }
+        let resolved = languageCode ?? stored ?? LanguageSupport.deviceLanguageCode()
+        self.languageCode = resolved
+        self.usesDeviceLanguage = languageCode == nil && stored == nil
+        self.sessionMaxRequests = sessionMaxRequests
+        self.theme = ThemeMode(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
+        self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
+        self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
+        self.crisisRegionOverride = defaults.string(forKey: Keys.crisisRegionOverride).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Switches the UI language (the Settings picker). Unsupported codes are ignored; the
+    /// translation preference follows the language (it is stored per language). `L10n` resolves
+    /// through `LocalizedBundle`, which is switched here so the next render uses the new language.
+    func setLanguageCode(_ code: String) {
+        guard let supported = LanguageSupport.supportedCode(forTag: code) else { return }
+        LocalizedBundle.shared.select(supported)
+        languageCode = supported
+        usesDeviceLanguage = false
+        defaults.set(supported, forKey: Keys.language)
+        preferredTranslation = defaults.string(forKey: Keys.translation(supported)) ?? ""
+    }
+
+    /// Clears the explicit choice and follows the device language again.
+    func useDeviceLanguage() {
+        let device = LanguageSupport.deviceLanguageCode()
+        defaults.removeObject(forKey: Keys.language)
+        LocalizedBundle.shared.select(device)
+        languageCode = device
+        usesDeviceLanguage = true
+        preferredTranslation = defaults.string(forKey: Keys.translation(device)) ?? ""
+    }
+
+    func setTheme(_ mode: ThemeMode) {
+        theme = mode
+        defaults.set(mode.rawValue, forKey: Keys.theme)
+    }
+
+    /// Pass an empty string to clear the preference.
+    func setPreferredTranslation(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        preferredTranslation = trimmed
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: Keys.translation(languageCode))
+        } else {
+            defaults.set(trimmed, forKey: Keys.translation(languageCode))
+        }
+    }
+
+    /// Stores the country picked in the crisis card; stays on this device.
+    func setCrisisRegionOverride(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !trimmed.isEmpty else { return }
+        crisisRegionOverride = trimmed
+        defaults.set(trimmed, forKey: Keys.crisisRegionOverride)
+    }
+
+    func currentSessionId() -> String {
+        if let existing = defaults.string(forKey: Keys.sessionId), !existing.isEmpty {
+            return existing
+        }
+        let created = UUID().uuidString
+        defaults.set(created, forKey: Keys.sessionId)
+        return created
+    }
+
+    func setInteractionCount(_ count: Int) {
+        let value = max(0, count)
+        interactionCount = value
+        defaults.set(value, forKey: Keys.interactionCount)
+    }
+
+    @discardableResult
+    func resetSession() -> String {
+        let created = UUID().uuidString
+        defaults.set(created, forKey: Keys.sessionId)
+        setInteractionCount(0)
+        return created
+    }
+}

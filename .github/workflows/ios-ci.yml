@@ -1,0 +1,188 @@
+name: iOS CI
+
+# BITB-087: slice 1 is the Foundation-only Swift core package; slice 2 adds the app target
+# (XcodeGen project, simulator unit tests). XCUITest arrives with a later slice; BITB-088 adds
+# publishing.
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "scripts/check_ios_no_verse_regex.sh"
+      - "scripts/ios_pick_simulator.sh"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cheap guard: the iOS client must never parse verse references itself (BITB-059, BITB-087).
+  no-verse-regex:
+    name: No verse regex in iOS sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Guard self-test (must catch seeded violations)
+        run: bash scripts/check_ios_no_verse_regex.sh --self-test
+
+      - name: Scan iOS sources
+        run: bash scripts/check_ios_no_verse_regex.sh
+
+  # BITB-429 P1: the string catalog is generated; fail when it is stale or any of the 11 languages
+  # lacks a key or changed a placeholder.
+  string-catalog:
+    name: iOS string catalog is up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the generated catalog (11 languages, placeholders)
+        run: python3 scripts/generate_ios_strings.py --check
+
+      - name: Generator tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_generate_ios_strings.py -q
+
+  # BITB-429 P2: the request bodies the app sends must use field names the OpenAPI contract has.
+  openapi-contract:
+    name: iOS request bodies match the OpenAPI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Contract test (feedback and crisis-resources bodies)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_parity_contract.py -q
+
+  core-tests:
+    name: VoxQuietaCore build and test (macOS)
+    # GitHub-hosted Intel macOS image: the arm64 pool (macos-latest) left this job unassigned for
+    # 15 minutes on 2026-12-14 (capacity). Pinned so the OS does not drift under the job.
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ios/VoxQuietaCore
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: No verse regex (macOS, self-test then scan)
+        working-directory: .
+        run: |
+          bash scripts/check_ios_no_verse_regex.sh --self-test
+          bash scripts/check_ios_no_verse_regex.sh
+
+  app-tests:
+    name: App build and test (macOS)
+    # Same runner image as core-tests (see the capacity note there).
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          xcodegen --version
+          xcodegen generate
+          ls -d VoxQuieta.xcodeproj
+
+      - name: Pick an iPhone simulator
+        run: |
+          xcrun simctl list devices available
+          UDID="$(bash scripts/ios_pick_simulator.sh)"
+          echo "Selected simulator: $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      # The xcconfig placeholders are empty on purpose: the unit tests must pass without a real
+      # API base address or Turnstile site key (the app then shows its configuration error).
+      - name: Build for testing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Run unit tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/VoxQuietaTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-app-xcresult
+          path: ios/build/VoxQuietaTests.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: No verse regex (scan includes the app target)
+        run: |
+          bash scripts/check_ios_no_verse_regex.sh --self-test
+          bash scripts/check_ios_no_verse_regex.sh
