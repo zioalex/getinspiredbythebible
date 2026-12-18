@@ -3,7 +3,7 @@ id: BITB-351
 status: todo
 priority: P3
 kind: nfr
-milestone: R2
+milestone: R3
 size: XS
 created: 2026-11-19
 ---
