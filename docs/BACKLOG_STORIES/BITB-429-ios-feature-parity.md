@@ -65,6 +65,65 @@ Generate `Localizable.xcstrings` with all 11 languages from the existing Android
   left (checked on a TestFlight build).
 - [ ] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped.
 
+## Slice P1 plan (Plan stage, 2026-12-18)
+
+Findings from the code read:
+- `L10n` (`ios/App/VoxQuieta/Presentation/Support/Strings.swift`) holds 47 keys, each
+  `String(localized:defaultValue:)`; `Localizable.xcstrings` carries `en` only. Format arguments
+  are `%lld` / `%@` in the catalog.
+- `AppPreferences` already stores an explicit UI language (`language_override`,
+  `setLanguageCode`) but no Settings screen sets it, and `L10n` follows the device language only.
+  So P1 also needs the picker and runtime language switching, otherwise the acceptance criterion
+  "a language picked in Settings changes the whole UI" cannot hold.
+- Android has 11 `values*/strings.xml`; many iOS strings have an Android string with identical
+  English (e.g. conversations title, settings title, version, privacy, terms, about, light/dark,
+  verification and generic errors, session limit). The rest are iOS-only wording.
+
+Changes:
+1. `scripts/generate_ios_strings.py` (stdlib): reads the `L10n` keys and English defaults from
+   `Strings.swift`, takes the 10 non-English translations from Android `values-<lang>/strings.xml`
+   when an Android string has exactly the same English text (placeholders converted `%1$d` ->
+   `%lld`, `%s` -> `%@`, XML unescaped), otherwise from the committed
+   `ios/Localization/ios_translations.json` (authored, keyed by iOS key, 10 languages each; machine
+   drafted, flagged for native review in a follow-up story). Writes `Localizable.xcstrings`
+   deterministically (sorted keys, stable formatting). `--check` exits 1 when the committed
+   catalog differs from what would be generated, or any key lacks any of the 11 languages, or a
+   translation's placeholders differ from English.
+2. `ios/Localization/ios_translations.json`: authored translations for every key without an
+   identical Android English string, all 10 languages. `ios/Localization/README` is not needed:
+   document in `ios/README.md`.
+3. Runtime language: `L10n` resolves strings through a language bundle
+   (`Bundle` for `<code>.lproj`, falling back to English) held in one small type
+   (`LocalizedBundle`) that follows `AppPreferences.languageCode`; `RootView` applies
+   `.id(languageCode)`, `.environment(\.locale)` and `.environment(\.layoutDirection)` (right to
+   left for `ar`) so the whole UI re-renders when the language changes.
+4. Settings: a language section listing the 11 languages by their own names (English, Italiano,
+   Deutsch, Español, Français, Português, العربية, Русский, 中文, हिन्दी, 한국어) plus
+   "Device language"; the choice calls `AppPreferences.setLanguageCode` (which already aligns the
+   per-language translation preference). New strings for this section go through the same
+   generator.
+5. `ios/project.yml`: `CFBundleLocalizations` with the 11 codes so the system offers them in the
+   app's own iOS Settings screen and device-language following works.
+6. CI: `ios-ci.yml` (Ubuntu job) runs `python3 scripts/generate_ios_strings.py --check`; path
+   filters include the script, `ios/Localization/**`, Android `values*/strings.xml`.
+7. Docs: `ios/README.md` (how to add a string and regenerate), AGENTS.md iOS CI line.
+
+Tests:
+- `scripts/test_generate_ios_strings.py`: parametrized over the 11 languages: every key present;
+  core six strings non-empty and, for the 10 non-English languages, different from English;
+  session-limit string keeps exactly one `%lld`; generation is idempotent; `--check` fails on a
+  deleted translation, a changed placeholder and a stale catalog; Android-sourced keys really come
+  from Android (spot check by language).
+- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 47 keys x 11
+  languages; `LocalizedBundle` returns the Arabic/Chinese string for `ar`/`zh` and English fallback
+  for an unknown code; `AppPreferences.setLanguageCode` changes what `L10n` returns; layout
+  direction helper returns right-to-left only for `ar`.
+
+Verification: `make test-scripts` (new python tests run here), the generator `--check`, actionlint
+and the `ios-ci.yml` macOS jobs (Swift cannot be built in the authoring sandbox; those jobs are the
+gate and a compile error found there is a P1 fix). Owner step stays: look at one RTL language on the
+phone after the TestFlight build.
+
 ### Slice P2: feedback and crisis card
 
 Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.kt`.
