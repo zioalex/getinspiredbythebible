@@ -3,6 +3,7 @@ id: BITB-428
 status: todo
 priority: icebox
 kind: feature
+milestone: R3
 size: L
 created: 2026-12-18
 prs: [1443]
