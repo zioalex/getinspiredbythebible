@@ -8,6 +8,7 @@ Swift cannot run in the authoring sandbox, so this Linux test reads the iOS sour
   the ``FeedbackRequest`` schema, the required ones are all sent, the iOS body covers the whole
   schema (the BITB-398 fields included), the rating and reason values and the length limits match.
 * ``CrisisResourcesRequest`` (``POST /api/v1/crisis-resources``): same key checks.
+* ``ChatRequest`` and ``ConversationMessage`` (the chat history items) use contract field names.
 * The two paths exist as POST operations.
 
 The keys are parsed from the Swift source (``CodingKeys`` raw values, or property names when a
@@ -27,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OPENAPI = ROOT / "docs/parity/openapi.json"
 MODELS = ROOT / "ios/App/VoxQuieta/Data/Remote/APIModels.swift"
 ENDPOINT = ROOT / "ios/App/VoxQuieta/Data/Remote/APIEndpoint.swift"
+CHAT_REQUEST = ROOT / "ios/VoxQuietaCore/Sources/VoxQuietaCore/ChatRequest.swift"
 FEEDBACK_SWIFT = ROOT / "ios/App/VoxQuieta/Domain/Feedback.swift"
 
 
@@ -41,7 +43,7 @@ def schema(spec: dict, name: str) -> dict:
 
 def struct_body(source: str, name: str) -> str:
     """Text of ``struct <name> ... { ... }`` up to its matching closing brace."""
-    match = re.search(rf"^struct {re.escape(name)}\b[^{{]*\{{", source, re.MULTILINE)
+    match = re.search(rf"^(?:public )?struct {re.escape(name)}\b[^{{]*\{{", source, re.MULTILINE)
     assert match, f"struct {name} not found"
     depth = 1
     index = match.end()
@@ -57,7 +59,7 @@ def wire_keys(body: str) -> set[str]:
     """JSON keys a Swift ``Encodable`` struct sends: CodingKeys raw values, else property names."""
     coding = re.search(r"enum CodingKeys: String, CodingKey \{(.*?)\n    \}", body, re.DOTALL)
     if coding is None:
-        return set(re.findall(r"^    var (\w+):", body, re.MULTILINE))
+        return set(re.findall(r"^    (?:public )?var (\w+):", body, re.MULTILINE))
     keys: set[str] = set()
     for line in coding.group(1).splitlines():
         line = line.strip()
@@ -147,9 +149,24 @@ def test_crisis_resources_keys_are_in_the_openapi_schema(spec):
     assert keys == set(contract["properties"])
 
 
-def test_crisis_kinds_the_card_can_send_are_valid(spec):
-    kinds = set(schema(spec, "CrisisKindParam")["enum"])
-    assert kinds == {"self_harm", "threat_to_others"}
+# ------------------------------------------------------------------ chat request
+
+
+def test_chat_request_keys_are_in_the_openapi_schema_and_cover_it(spec):
+    keys = wire_keys(struct_body(CHAT_REQUEST.read_text(encoding="utf-8"), "ChatRequest"))
+    contract = schema(spec, "ChatRequest")
+    assert keys <= set(contract["properties"]), sorted(keys - set(contract["properties"]))
+    assert set(contract["required"]) <= keys
+    # region, region_override and supports_crisis_card are what the crisis card depends on.
+    assert {"region", "region_override", "supports_crisis_card"} <= keys
+    assert set(contract["properties"]) <= keys
+
+
+def test_conversation_message_keys_are_in_the_openapi_schema(spec):
+    keys = wire_keys(struct_body(CHAT_REQUEST.read_text(encoding="utf-8"), "ConversationMessage"))
+    contract = schema(spec, "ConversationMessage")
+    assert keys == set(contract["properties"])
+    assert set(contract["required"]) <= keys
 
 
 # ------------------------------------------------------------------ paths

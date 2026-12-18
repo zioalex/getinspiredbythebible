@@ -16,7 +16,8 @@ final class FeedbackCrisisChatTests: XCTestCase {
 
     private func makeHarness(
         scripts: [FakeChatAPI.Script] = [.lines(TestSupport.johnLines)],
-        deviceRegion: String? = "US"
+        deviceRegion: String? = "US",
+        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil
     ) throws -> Harness {
         let api = FakeChatAPI(scripts: scripts)
         let store = try TestSupport.makeStore()
@@ -26,7 +27,8 @@ final class FeedbackCrisisChatTests: XCTestCase {
             store: store,
             preferences: preferences,
             finalizeRetryDelay: 0,
-            deviceRegion: { deviceRegion }
+            deviceRegion: { deviceRegion },
+            feedbackSleeper: feedbackSleeper
         )
         return Harness(model: model, api: api, store: store, preferences: preferences)
     }
@@ -126,15 +128,79 @@ final class FeedbackCrisisChatTests: XCTestCase {
         XCTAssertTrue(harness.model.feedbackModel(for: reply) === harness.model.feedbackModel(for: reply))
     }
 
-    func testSwitchingConversationDropsPendingControls() async throws {
-        let harness = try makeHarness()
+    /// Lets the main-actor tasks run until the fake API has seen the feedback request.
+    private func waitForFeedbackRequest(_ api: FakeChatAPI) async {
+        var spins = 0
+        while api.feedbackRequests.isEmpty && spins < 1000 {
+            await Task.yield()
+            spins += 1
+        }
+    }
+
+    func testSwitchingConversationCancelsAPendingRatingSoNothingIsSent() async throws {
+        // The injected sleeper returns at once, so the rating WOULD be sent when the task runs
+        // unless switching conversation cancels the countdown.
+        let harness = try makeHarness(feedbackSleeper: { _ in })
         await harness.model.perform("Hi")
         let first = harness.model.feedbackModel(for: harness.model.messages[1])
         first.tapThumb(.positive)
+        let countdown = try XCTUnwrap(first.countdownTask)
         harness.model.startNewChat()
-        let countdown = first.countdownTask
-        await countdown?.value
+        await countdown.value
+        await first.sendTask?.value
         XCTAssertTrue(harness.api.feedbackRequests.isEmpty, "a pending rating is cancelled, never sent")
+    }
+
+    func testSwitchingConversationLetsAnInFlightRatingFinishAndStoreIt() async throws {
+        let harness = try makeHarness()
+        await harness.model.perform("Who loved the world?")
+        let conversationId = try XCTUnwrap(harness.model.currentConversationId)
+        let gate = AsyncStream<Void>.makeStream()
+        harness.api.feedbackWait = {
+            for await _ in gate.stream { break }
+        }
+        let feedback = harness.model.feedbackModel(for: harness.model.messages[1])
+        feedback.tapThumb(.positive)
+        feedback.sendNow()
+        await waitForFeedbackRequest(harness.api)
+        XCTAssertEqual(feedback.phase, .sending(.positive))
+
+        harness.model.startNewChat()
+        gate.continuation.yield(())
+        await feedback.sendTask?.value
+
+        XCTAssertEqual(feedback.phase, .recorded(.positive), "the in-flight request was not cancelled")
+        let stored = try harness.store.messages(conversationId: conversationId)
+        XCTAssertEqual(stored[1].feedbackRating, .positive, "stored against the conversation it was sent from")
+    }
+
+    func testAFeedbackResultDoesNotOverwriteACrisisCardRefreshedDuringTheSend() async throws {
+        let harness = try makeHarness(scripts: [.lines([Self.crisisLine] + TestSupport.johnLines)])
+        await harness.model.perform("I feel hopeless")
+        let messageId = harness.model.messages[1].id
+        let conversationId = try XCTUnwrap(harness.model.currentConversationId)
+        let gate = AsyncStream<Void>.makeStream()
+        harness.api.feedbackWait = {
+            for await _ in gate.stream { break }
+        }
+        harness.api.crisisResult = .success(CrisisResources(
+            kind: "self_harm", country: "GB", countrySource: "override",
+            emergency: CrisisEmergency(number: "999"), internationalUrl: "https://example.test/help",
+            availableCountries: ["US", "GB"]
+        ))
+        let feedback = harness.model.feedbackModel(for: harness.model.messages[1])
+        feedback.tapThumb(.positive)
+        feedback.sendNow()
+        await waitForFeedbackRequest(harness.api)
+
+        await harness.model.selectCrisisCountry(messageId: messageId, code: "GB")
+        gate.continuation.yield(())
+        await feedback.sendTask?.value
+
+        let stored = try harness.store.messages(conversationId: conversationId)
+        XCTAssertEqual(stored[1].feedbackRating, .positive)
+        XCTAssertEqual(stored[1].crisis?.emergencyNumber, "999", "the refreshed card is kept")
+        XCTAssertEqual(harness.model.messages[1].crisis?.emergencyNumber, "999")
     }
 
     func testStoredMessageRoundTripKeepsEveryNewField() throws {

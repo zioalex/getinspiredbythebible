@@ -7,7 +7,7 @@ milestone: R2
 size: XL
 created: 2026-12-18
 prs: [1444, 1445]
-follow_ups: [BITB-430, BITB-431, BITB-432]
+follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433]
 depends_on: [BITB-087]
 ---
 
@@ -181,6 +181,7 @@ Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.
 
 Decisions (owner: "the app shouldn't have any special iPhone behaviour"): P2 mirrors Android in full,
 not the simplified bullets above.
+
 - **Feedback = Android `FeedbackControls.kt` behaviour (BITB-042):** tapping a thumb starts a 10 s
   rethink window (constant `feedbackRethinkSeconds = 10`) with an Undo and a progress bar; the
   rating is sent when it elapses. Opening the optional comment pauses the countdown and shows an
@@ -202,7 +203,7 @@ not the simplified bullets above.
   URLs through the system (no permission); numbers are normalised like Android's `dialableNumber`.
   Safety rule: if the card payload is missing or empty the server text still shows (never a blank
   answer). The model `CrisisResources.swift` already exists in VoxQuietaCore.
-- **Strings:** every new string maps to an existing Android key (crisis_* and feedback_* and the two
+- **Strings:** every new string maps to an existing Android key (`crisis_*` and `feedback_*` and the two
   thumb labels); no new authored text. The generator's mapped list and the catalog grow; CI keeps
   the 11 locales complete.
 - **Parity registry:** rows `message-feedback`, `feedback-rethink` and the crisis row move to
@@ -228,6 +229,11 @@ diagnostic report, splash. **Detailed spec and split into sub-slices are written
 this slice**, because their scope depends on what P1 to P3 teach; the owner picks the order then.
 - [ ] Each sub-feature has an Android reference, acceptance criteria and tests before its build.
 
+## Follow-ups
+
+- BITB-433: Android and web drop a malformed `crisis_resources` event (no helpline); iOS shows the
+  112 fallback card. Bring all clients to the same behaviour.
+
 ## Out of scope
 
 iPad (BITB-428), App Store listing, screenshots, review submission and release automation
@@ -243,5 +249,6 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
 ## Open questions
 
 - Does the backend already return crisis resources and feedback endpoints in the shape iOS needs?
-  Check against `api/` at the start of P2 (a gap becomes its own story).
+  Resolved (P2): yes. `api/feedback/models.py` has the BITB-398 fields and the crisis-resources
+  endpoint exists.
 - Whether the chapter cache lives in SwiftData or a plain file cache (decide in P3's plan).

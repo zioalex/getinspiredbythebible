@@ -8,6 +8,7 @@ final class CrisisContactTests: XCTestCase {
         XCTAssertEqual(CrisisContact.dialableNumber("01.23.45.67.89"), "0123456789")
         XCTAssertEqual(CrisisContact.dialableNumber(" 988 "), "988")
         XCTAssertEqual(CrisisContact.dialableNumber("1\t2\n3"), "123")
+        XCTAssertEqual(CrisisContact.dialableNumber("1\r\n2"), "12", "CRLF is one Character but two scalars")
     }
 
     func testDialableNumberKeepsTheLeadingPlus() {

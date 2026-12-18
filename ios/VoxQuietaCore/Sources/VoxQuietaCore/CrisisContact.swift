@@ -10,11 +10,15 @@ public enum CrisisContact {
 
     /// Characters Android's `dialableNumber` strips: whitespace (`[ \t\n\x0B\f\r]`), `-`, `.`,
     /// `(` and `)`. A leading `+` and the digits stay.
-    private static let stripped: Set<Character> = [" ", "\t", "\n", "\u{0B}", "\u{0C}", "\r", "-", ".", "(", ")"]
+    /// Matched on unicode scalars, not Characters: "\r\n" is one Character in Swift but two
+    /// whitespace characters to Java's `\s`.
+    private static let stripped: Set<Unicode.Scalar> = [" ", "\t", "\n", "\u{0B}", "\u{0C}", "\r", "-", ".", "(", ")"]
 
     /// A display phone number reduced to what a `tel:` or `sms:` address may carry.
     public static func dialableNumber(_ raw: String) -> String {
-        return String(raw.filter { !stripped.contains($0) })
+        var kept = String.UnicodeScalarView()
+        kept.append(contentsOf: raw.unicodeScalars.filter { !stripped.contains($0) })
+        return String(kept)
     }
 
     /// `tel:` address for a display number, nil when nothing dialable is left.

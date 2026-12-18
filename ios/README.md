@@ -127,7 +127,7 @@ the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocal
 
 ## Feedback and crisis card (BITB-429 slice P2)
 
-Both mirror Android exactly, including every string (Android `feedback_*`, `action_feedback_*`,
+Both follow Android, including every string (Android `feedback_*`, `action_feedback_*`,
 `crisis_*` keys, so there is no iOS-only wording).
 
 - **Feedback** (`FeedbackViewModel`, `FeedbackControlsView`): a thumb starts a 10 s rethink window
@@ -146,8 +146,11 @@ Both mirror Android exactly, including every string (Android `feedback_*`, `acti
   without a confirmation). `CrisisContact.dialableNumber` strips the same characters as Android's.
   "Not in X? Choose your country" POSTs to `/api/v1/crisis-resources` and stores the pick for the
   next message. The reply text always shows: an empty or missing card never blanks the answer, and
-  an empty card (including a malformed `crisis_resources` payload, which the parser turns into an
-  empty card) still offers the fallback emergency number, and the heading is announced to VoiceOver.
+  an empty card still offers the fallback emergency number, and the heading is announced to
+  VoiceOver. A missing or malformed `crisis_resources` payload becomes an empty card: this is
+  deliberate iOS behaviour, safer than Android and web, which drop such an event and show no
+  helpline (BITB-433 aligns them). iOS also sends the BITB-398 feedback fields ahead of Android and
+  web until PR 1413 merges.
 - **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
   `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
   is not in `docs/parity/openapi.json`.

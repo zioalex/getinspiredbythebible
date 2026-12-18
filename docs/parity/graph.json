@@ -421,7 +421,7 @@
       ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
-      "note": "Slice P2 mirrors Android CrisisResourcesCard.kt (a malformed crisis payload still shows a card with the 112 fallback hint): supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages.",
+      "note": "Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages. Deliberate iOS behaviour, safer than Android: a missing or malformed crisis_resources payload still shows a card with the 112 fallback hint, where Android and web drop the event and show no helpline (BITB-433 brings them to the same behaviour).",
       "status": "synced",
       "story": "BITB-429",
       "to": "client:ios"

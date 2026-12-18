@@ -28,6 +28,8 @@ final class ChatViewModel {
     @ObservationIgnored private let makeID: () -> String
     @ObservationIgnored private let finalizeRetryDelay: TimeInterval
     @ObservationIgnored private let deviceRegion: () -> String?
+    /// Replaces the real 10 s wait of the rating controls; tests only (nil keeps the real wait).
+    @ObservationIgnored private let feedbackSleeper: ((TimeInterval) async throws -> Void)?
     /// One rating-controls model per assistant message, kept here (not in the row view) so a
     /// pending rating survives the row being recycled while the user scrolls.
     @ObservationIgnored private var feedbackModels: [String: FeedbackViewModel] = [:]
@@ -47,8 +49,10 @@ final class ChatViewModel {
         now: @escaping () -> Date = { Date() },
         makeID: @escaping () -> String = { UUID().uuidString },
         finalizeRetryDelay: TimeInterval = 1.5,
-        deviceRegion: @escaping () -> String? = { Locale.current.region?.identifier }
+        deviceRegion: @escaping () -> String? = { Locale.current.region?.identifier },
+        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil
     ) {
+        self.feedbackSleeper = feedbackSleeper
         self.finalizeRetryDelay = finalizeRetryDelay
         self.deviceRegion = deviceRegion
         self.api = api
@@ -399,13 +403,16 @@ final class ChatViewModel {
             return existing
         }
         let id = message.id
-        let model = FeedbackViewModel(
-            recorded: message.feedbackRating,
-            submit: { [weak self] submission in
-                guard let self = self else { throw CancellationError() }
-                try await self.sendFeedback(messageId: id, submission: submission)
-            }
-        )
+        let submit: (FeedbackSubmission) async throws -> Void = { [weak self] submission in
+            guard let self = self else { throw CancellationError() }
+            try await self.sendFeedback(messageId: id, submission: submission)
+        }
+        let model: FeedbackViewModel
+        if let sleeper = feedbackSleeper {
+            model = FeedbackViewModel(recorded: message.feedbackRating, sleeper: sleeper, submit: submit)
+        } else {
+            model = FeedbackViewModel(recorded: message.feedbackRating, submit: submit)
+        }
         feedbackModels[id] = model
         return model
     }
@@ -435,9 +442,11 @@ final class ChatViewModel {
             sessionId: preferences.currentSessionId()
         )
         try await api.submitFeedback(request)
-        var recorded = assistant
-        recorded.feedbackRating = submission.rating
         updateMessage(messageId) { $0.feedbackRating = submission.rating }
+        // Persist the message as it is now, not the copy from before the request: a crisis card
+        // refresh may have landed meanwhile. When the thread was switched away the copy is all we have.
+        var recorded = messages.first(where: { $0.id == messageId }) ?? assistant
+        recorded.feedbackRating = submission.rating
         if let conversationId = conversationId {
             persist(recorded, conversationId: conversationId)
         }

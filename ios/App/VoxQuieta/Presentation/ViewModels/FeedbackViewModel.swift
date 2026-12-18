@@ -156,11 +156,11 @@ final class FeedbackViewModel {
         commit()
     }
 
-    /// Drops any countdown and in-flight bookkeeping (the conversation was switched away).
+    /// Stops a running countdown (the conversation was switched away): nothing more is sent on its
+    /// own. A request already in flight is left to finish, so a rating the server is about to
+    /// record is not lost; its owner stores the result against the conversation it captured.
     func cancelAll() {
         cancelCountdown()
-        sendTask?.cancel()
-        sendTask = nil
     }
 
     // MARK: Internals
