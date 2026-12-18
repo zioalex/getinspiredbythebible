@@ -520,9 +520,18 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/VersesPanel.kt:189-198
         note: GAP-011 shipped; the panel reuses ChatMessageItem's regex (BITB-164).
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Verse panel (semantic + cited)".
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/VersesPanelView.swift
+          - ios/App/VoxQuieta/Domain/VerseLists.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift
+          - ios/App/VoxQuietaTests/VersesPanelTests.swift
+        story: BITB-429
+        note: >-
+          Slice P3. Deliberate difference from Android: "Cited" is the server's structured resolved_verses of the
+          conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087);
+          "All Related" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse.
+          Both lists are stored on each finished reply and re-derived on load.
 
   - id: chapter-reading
     title: Chapter reading view
@@ -545,8 +554,18 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/api/BibleApiService.kt:54
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChapterDto.kt
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/VerseSheetViewModel.swift
+          - ios/App/VoxQuieta/Data/Local/ChapterCache.swift
+          - ios/App/VoxQuietaTests/ChapterReaderTests.swift
+        story: BITB-429
+        note: >-
+          Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference:
+          the whole cited range is highlighted and scrolled into view (Android highlights the first verse only).
+          Chapters that were opened are cached as files for offline reading (Android and web have no such cache).
+          Previous/next chapter and the offline cache on all clients: BITB-435.
 
   - id: conversation-history
     title: Conversation history, offline-readable

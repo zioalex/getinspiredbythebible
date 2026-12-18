@@ -1,0 +1,98 @@
+import SwiftUI
+import VoxQuietaCore
+
+/// Verses panel (BITB-429 P3), mirrors Android `VersesPanel.kt`: a "Cited" / "All Related (N)"
+/// segmented control over the conversation's verses; a row opens the chapter reader.
+@MainActor
+struct VersesPanelView: View {
+    enum Filter: Hashable {
+        case cited
+        case allRelated
+    }
+
+    private let lists: VersesPanelLists
+    private let makeSheetModel: (VerseTarget) -> VerseSheetViewModel
+    @State private var filter: Filter = .cited
+    @State private var selected: VerseTarget?
+    @Environment(\.dismiss) private var dismiss
+
+    init(lists: VersesPanelLists, makeSheetModel: @escaping (VerseTarget) -> VerseSheetViewModel) {
+        self.lists = lists
+        self.makeSheetModel = makeSheetModel
+    }
+
+    private var shown: [Verse] {
+        return filter == .cited ? lists.cited : lists.allRelated
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                Picker(L10n.versesTitle, selection: $filter) {
+                    Text(L10n.versesFilterCited).tag(Filter.cited)
+                    Text(L10n.versesFilterAllRelated(lists.allRelated.count)).tag(Filter.allRelated)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if shown.isEmpty {
+                    Text(L10n.versesEmpty)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding()
+                } else {
+                    List(shown, id: \.versePanelKey) { verse in
+                        Button {
+                            selected = VerseTarget(verse: verse)
+                        } label: {
+                            VerseRow(verse: verse)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle(L10n.versesTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.done) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .sheet(item: $selected) { target in
+            VerseSheet(model: makeSheetModel(target))
+        }
+    }
+}
+
+extension Verse {
+    /// Stable row identity inside the panel (the lists are already de-duplicated by it).
+    var versePanelKey: String {
+        return VerseList.key(self)
+    }
+}
+
+@MainActor
+private struct VerseRow: View {
+    let verse: Verse
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verse.reference)
+                .font(.headline)
+            if !VerseList.isPlaceholder(verse.text) {
+                Text(verse.text)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}

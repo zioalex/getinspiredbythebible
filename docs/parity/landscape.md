@@ -95,8 +95,8 @@ flowchart LR
 | **Markdown rendering of assistant answers**<br/>`markdown-rendering` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
 | **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Session message limit with friendly "take a break"**<br/>`session-message-limit` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
@@ -163,11 +163,11 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 79 |
+| 🟢 synced | 81 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 2 |
 | ⚫ absent | 4 |
-| 🔵 obligated | 14 |
+| 🔵 obligated | 12 |
 | ⚪ n/a | 44 |
 
 ---

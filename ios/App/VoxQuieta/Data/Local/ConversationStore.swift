@@ -60,7 +60,9 @@ final class SwiftDataConversationStore: ConversationStoring {
                 versesCited: Self.decode([String].self, from: record.versesCitedJSON) ?? [],
                 responseTimeMs: record.responseTimeMs,
                 feedbackRating: record.feedbackRating.flatMap { FeedbackRating(rawValue: $0) },
-                crisis: Self.decode(CrisisResources.self, from: record.crisisJSON)
+                crisis: Self.decode(CrisisResources.self, from: record.crisisJSON),
+                resolvedVerses: Self.decode([Verse].self, from: record.resolvedVersesJSON) ?? [],
+                contextVerses: Self.decode([Verse].self, from: record.contextVersesJSON) ?? []
             )
         }
     }
@@ -78,6 +80,8 @@ final class SwiftDataConversationStore: ConversationStoring {
         let followUps = Self.encode(message.followUps)
         let versesCited = Self.encode(message.versesCited)
         let crisis = Self.encodeValue(message.crisis)
+        let resolvedVerses = Self.encode(message.resolvedVerses)
+        let contextVerses = Self.encode(message.contextVerses)
         let feedback = message.feedbackRating?.rawValue
         if let existing = try context.fetch(lookup).first {
             existing.content = message.content
@@ -90,6 +94,8 @@ final class SwiftDataConversationStore: ConversationStoring {
             existing.responseTimeMs = message.responseTimeMs
             existing.feedbackRating = feedback
             existing.crisisJSON = crisis
+            existing.resolvedVersesJSON = resolvedVerses
+            existing.contextVersesJSON = contextVerses
         } else {
             let ordinal = try storedMessages(conversationId: conversationId).count
             context.insert(StoredMessage(
@@ -107,7 +113,9 @@ final class SwiftDataConversationStore: ConversationStoring {
                 versesCitedJSON: versesCited,
                 responseTimeMs: message.responseTimeMs,
                 feedbackRating: feedback,
-                crisisJSON: crisis
+                crisisJSON: crisis,
+                resolvedVersesJSON: resolvedVerses,
+                contextVersesJSON: contextVerses
             ))
         }
         try context.save()

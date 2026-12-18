@@ -8,7 +8,8 @@ The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: s
 citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
 WKWebView host) are merged and compiled by CI. Localization (BITB-429 slice P1) adds the 11 UI
 languages, a generated string catalog and a language picker in Settings. Slice P2 adds message
-feedback (thumbs with a 10 s rethink window) and the crisis resources card. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+feedback (thumbs with a 10 s rethink window) and the crisis resources card. Slice P3 turns the verse
+sheet into a chapter reader and adds the verses panel. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
 was written without Xcode or an Apple account and is unproven until its first dispatch.
 
 ## Layout
@@ -93,7 +94,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 68 of the 69 keys come from Android (all the feedback and crisis text of slice P2 included);
+and the two apps read the same. Today 74 of the 75 keys come from Android (all the feedback, crisis and verses text of slices P2 and P3 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -154,6 +155,32 @@ Both follow Android, including every string (Android `feedback_*`, `action_feedb
 - **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
   `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
   is not in `docs/parity/openapi.json`.
+
+## Chapter reader and verses panel (BITB-429 slice P3)
+
+Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the Android strings
+(`read_full_chapter`, `action_open_verses_panel`, `verses_*`, `error_network`).
+
+- **Chapter reader** (`VerseSheet`, `VerseSheetViewModel`): tapping a citation opens the whole chapter
+  in the user's selected translation (`GET /api/v1/scripture/chapter/{book}/{chapter}`, called with the
+  English book name the citation carries, so a localized book name works in all 11 languages). Header:
+  localized book + chapter + a translation chip; below it the cited text in a highlighted quote (not
+  shown for empty or placeholder text) and the chapter list with the whole cited range highlighted and
+  scrolled into view (Android highlights only the first verse). States: loading, loaded, failed with a
+  "Read full chapter" retry button; offline shows the Android `error_network` text.
+- **Offline chapters** (`ChapterCache`): every chapter shown is written as one JSON file under the Caches
+  directory (`chapters/`), keyed by translation + English book + chapter, capped at 100 files with the
+  least recently read removed first. A failed request with a cached copy shows it; without one it shows
+  the error. Plain files, not SwiftData: the text is disposable. Previous/next chapter and the same
+  cache on web and Android are BITB-435.
+- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar book button opens "Related Verses"
+  with a "Cited" / "All Related (N)" segmented control; a row opens the chapter reader. Deliberate
+  difference from Android (no verse parser on iOS): "Cited" is the server's structured `resolved_verses`
+  of the conversation's replies, never a scan of the answer text; "All Related" is `scripture_context`
+  verses plus the cited ones, de-duplicated by book/chapter/verse in order of first appearance. Both
+  lists are stored on each finished reply (`StoredMessage.resolvedVersesJSON` / `contextVersesJSON`,
+  optional so an existing store migrates) and the panel is re-derived from the loaded messages; a reply
+  saved before P3 contributes nothing.
 
 ## Build and test
 
