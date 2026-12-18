@@ -3,6 +3,7 @@ id: BITB-403
 status: in-review
 priority: P1
 kind: fix
+milestone: R1
 size: M
 created: 2026-12-10
 depends_on: []
