@@ -33,4 +33,3 @@ Slice P4a of BITB-429. The iPhone app should look like the Android app: same pal
 - [x] Header matches Android (history, related verses with count badge, language, new chat); badge shows the related-verses count. The reader button is omitted: iPhone has no standalone Bible reader yet.
 - [ ] Splash configured; macOS CI green. (Splash done: launch colour and logo in Android's splash colours. CI pending: Swift was not compiled in the authoring sandbox.)
 - [ ] Owner step: install the build and compare side by side with Android (light and dark).
-

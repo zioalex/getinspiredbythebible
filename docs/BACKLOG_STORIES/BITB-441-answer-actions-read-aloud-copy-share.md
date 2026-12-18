@@ -14,4 +14,3 @@ depends_on: [BITB-437]
 # BITB-441: Per-Answer Read Aloud, Copy and Share on iPhone
 
 Android shows read aloud, copy and share buttons beside each answer. Add them to the iPhone app (read aloud needs its own speech decision). Left out of BITB-437 on purpose.
-
