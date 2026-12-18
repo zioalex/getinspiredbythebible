@@ -53,6 +53,9 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 - **fastlane** at `ios/fastlane/`, mirroring `android/fastlane/`, for build + upload. Signing per
   BITB-085's recorded strategy; if `match` is chosen, the certificate repo and its access are part of
   this story, not an afterthought.
+- **Build number continuity:** BITB-087 slice 4 uploads builds numbered run number * 10 + run
+  attempt from `ios-testflight.yml`. This pipeline must keep numbering above the last uploaded build
+  (App Store Connect rejects a number that is not higher).
 - **Fail closed on missing secrets**, the way the Android release signing config does: non-signing
   tasks (build, test, lint) must keep working locally without any Apple credentials, and only an
   actual publish attempt may fail for missing secrets.
