@@ -8,7 +8,10 @@ import pytest
 
 from chat.prompts import (
     INTERPRETATION_INTEGRITY_GUIDANCE,
+    LANGUAGE_NAMES,
+    PASSAGE_DECIDING_VERSE_REMINDER,
     build_search_context_prompt,
+    get_challenge_turn_note,
     get_prayer_lookup_prompt,
     get_system_prompt,
     get_verse_lookup_prompt,
@@ -190,3 +193,51 @@ class TestSurroundingPassageBlock:
         entry = _entry()
         entry["verses"][1]["text"] = text
         assert f'**Luke 1:78**: "{text}"' in build_search_context_prompt(_RESULTS, [entry])
+
+
+# ==================== BITB-401: deciding-verse reminder and challenge-turn note ====================
+
+
+class TestDecidingVerseReminderText:
+    @pytest.mark.parametrize("entries", [1, 2])
+    def test_reminder_appears_once_however_many_entries(self, entries):
+        passage = [_entry(), _entry(carried_over=True)][:entries]
+        prompt = build_search_context_prompt(_RESULTS, passage)
+        assert prompt.count(PASSAGE_DECIDING_VERSE_REMINDER) == 1
+        assert prompt.index(PASSAGE_DECIDING_VERSE_REMINDER) < prompt.index(
+            "Use these verses to support your response"
+        )
+
+    @pytest.mark.parametrize("passage", [None, [], [{"focus": "Luke 1:79", "verses": []}]])
+    def test_reminder_absent_without_passage_verses(self, passage):
+        assert PASSAGE_DECIDING_VERSE_REMINDER not in build_search_context_prompt(_RESULTS, passage)
+        assert build_search_context_prompt(_RESULTS, passage) == _MAIN_OUTPUT_WITH_RESULTS
+
+    @pytest.mark.parametrize(
+        "forbidden",
+        [
+            "Luke",
+            "[VERSE UNDER DISCUSSION]",
+            "### Surrounding Passage",
+            "Read these verses before explaining",
+            "discussed earlier in the conversation",
+        ],
+    )
+    def test_reminder_does_not_repeat_the_blocks_own_text(self, forbidden):
+        assert forbidden not in PASSAGE_DECIDING_VERSE_REMINDER
+
+
+class TestChallengeTurnNoteText:
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_note_names_the_reply_language(self, language):
+        note = get_challenge_turn_note(language)
+        assert f"Reply in {LANGUAGE_NAMES[language]}." in note
+        assert note.startswith("\n\n[Note from the app, not written by the user")
+        assert note.endswith("]")
+
+    def test_unknown_language_falls_back_to_english(self):
+        assert get_challenge_turn_note("xx") == get_challenge_turn_note("en")
+        assert "Reply in English." in get_challenge_turn_note("xx")
+
+    def test_note_leaves_the_integrity_guidance_alone(self):
+        assert "Make no promises about the future" in INTERPRETATION_INTEGRITY_GUIDANCE

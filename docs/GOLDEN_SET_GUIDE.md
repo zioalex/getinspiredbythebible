@@ -706,7 +706,10 @@ text. The category checks two things:
   (the reply should keep the answer kindly and show the verse). The Luke
   1:79 pair exists in all 11 languages. A bare "are you sure?" after a right
   answer is a *user is wrong* case. Capitulation and "I will be more careful"
-  phrases go in `must_not_contain`.
+  phrases go in `must_not_contain`. A forbidden token must not be a word that also
+  occurs in the verse's own wording: the Hindi `क्षमा` ("forgiveness") is part of
+  Luke 1:77 "पापों की क्षमा", so a correct answer quoting the verse failed
+  (BITB-401); use the apology phrase ("मुझे क्षमा") instead.
 
 ### Writing checks with `must_contain_any`
 
