@@ -1,0 +1,307 @@
+# Vox Quieta iOS
+
+Native SwiftUI iPhone app (BITB-087), mirroring the Android app's layering. The approach, the
+delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
+
+**Status: slices 1, 2 and 4 written (slice 2 merged; its macOS app job passes in `ios-ci.yml`).**
+The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: streaming chat,
+citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
+WKWebView host) are merged and compiled by CI. Localization (BITB-429 slice P1) adds the 11 UI
+languages, a generated string catalog and a language picker in Settings. Slice P2 adds message
+feedback (thumbs with a 10 s rethink window) and the crisis resources card. Slice P3 turns the verse
+sheet into a chapter reader and adds the verses panel. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+was written without Xcode or an Apple account and is unproven until its first dispatch.
+
+## Layout
+
+```text
+ios/
+  project.yml               XcodeGen spec: app VoxQuieta (iPhone, iOS 17) + VoxQuietaTests
+  Config/                   Base/Debug/Release.xcconfig: empty API_BASE_URL, TURNSTILE_SITE_KEY,
+                              FRONTEND_URL placeholders (+ optional git-ignored Local.xcconfig)
+  App/VoxQuieta/            App target sources (SwiftUI, Observation, SwiftData)
+    Config/                 AppConfig: reads the VQ_* Info.plist keys, reports missing settings
+    Domain/                 ChatMessage, ConversationSummary, VerseTarget, Feedback (rating, reason)
+    Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
+    Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
+    Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
+    Security/               TurnstileWebController (hidden WKWebView) + widget page
+    Presentation/           @Observable view models, SwiftUI views, MessageText (citation links)
+    Resources/              Localizable.xcstrings (generated, 11 languages)
+  App/VoxQuietaTests/       XCTest unit tests for the app target
+  VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
+    Package.swift           swift-tools-version 5.9, iOS 17 + macOS 14
+    Sources/VoxQuietaCore/
+      Models.swift          Verse, Correction, CitationSpan
+      CrisisResources.swift crisis_resources payload
+      CrisisContact.swift   tel:/sms:/web addresses for the crisis card, dialableNumber (= Android)
+      ChatRequest.swift     POST body (snake_case keys)
+      StreamEvents.swift    metadata / content / completion / crisis / error events
+      SSEParser.swift       line parser + AsyncSequence adapter (mirrors EventSourceParser.kt)
+      TurnstileCoordinator.swift  POST-only, single-use, 403 retry once, fail open
+      TurnstileTokenStore.swift   token holder with injectable sleep (host feeds it tokens)
+      CitationRenderer.swift      message + server citation spans -> text/citation segments
+    Tests/VoxQuietaCoreTests/     XCTest suite
+```
+
+The app target's Turnstile WKWebView host and `URLSession` client plug into
+`TurnstileTokenProvider` and `TurnstileCoordinator.perform(_:send:statusCode:)`.
+
+## Configuration (placeholders, never literals)
+
+The API base address, the Turnstile site key and the web app address are build settings read from
+`Config/*.xcconfig` and exposed to the app through Info.plist (`VQ_API_BASE_URL`,
+`VQ_TURNSTILE_SITE_KEY`, `VQ_FRONTEND_URL`). They are **empty in the repository**: the app builds and
+the unit tests pass, and the app shows an in-app "App not configured" screen instead of calling the
+network. Put real values in `ios/Config/Local.xcconfig` (git-ignored, included automatically by
+Debug and Release) or let CI inject them for release builds (the TestFlight workflow, slice 4). In an xcconfig a double
+slash starts a comment, so write an address as the scheme, a colon, a slash, `$()`, a slash, then
+the host. Never write an address or key in a Swift source.
+
+## No verse regex (non-negotiable)
+
+Verse references are detected by the backend and sent as `citations` spans (BITB-086). The iOS
+client locates them by literal substring search of the span `text` plus its `occurrence`, never by
+offsets and never by a regular expression. `scripts/check_ios_no_verse_regex.sh` fails the build if
+any non-test Swift source uses `NSRegularExpression`, `Regex`, `.regularExpression`, or a
+chapter:verse regex literal. Do not add a fourth parser (BITB-059). The scan covers the app target
+(`ios/App/VoxQuieta`) and skips test directories (`Tests/`, `*Tests/`).
+
+## Setup
+
+The core package needs only a Swift 5.9+ toolchain (it is Foundation-only, so it also builds on
+Linux). The app target needs a Mac with Xcode 16+ and XcodeGen:
+
+```bash
+brew install xcodegen
+cd ios && xcodegen generate     # writes VoxQuieta.xcodeproj (git-ignored)
+open VoxQuieta.xcodeproj        # run on a simulator; unconfigured builds show the config screen
+```
+
+To run against a real server, create `ios/Config/Local.xcconfig` with `API_BASE_URL`,
+`TURNSTILE_SITE_KEY` and `FRONTEND_URL`, then regenerate and rebuild. No Apple account or device
+is needed for the simulator and the unit tests.
+
+## Strings and languages (BITB-429 slice P1)
+
+`Resources/Localizable.xcstrings` is **generated, never edited by hand**. The keys and English
+defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 languages come from:
+
+1. the Android `values-<lang>/strings.xml` string whose English text is identical (placeholders
+   converted: `%1$d` becomes `%lld`, `%s` becomes `%@`), else
+2. `ios/Localization/ios_translations.json`: translations authored for iOS-only wording, keyed by
+   the iOS key, one entry per language. They are machine-drafted and need native-speaker review.
+
+**One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
+in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
+and the two apps read the same. Today 74 of the 75 keys come from Android (all the feedback, crisis and verses text of slices P2 and P3 included);
+the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+developer-facing text in the catalog: the configuration error screen shows the generic error text,
+and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
+
+**Android coupling.** A translation fix in an Android `values-<lang>/strings.xml` whose English text
+is also an iOS string changes the iOS catalog too, so the committed catalog becomes stale and the
+`string-catalog` job in `ios-ci.yml` fails on that Android PR. Run
+`python3 scripts/generate_ios_strings.py` and commit the regenerated
+`Localizable.xcstrings` with the Android change. `ios-ci.yml` (including its macOS jobs) also runs
+on Android string edits for this reason.
+
+To add or change a string:
+
+```bash
+# 1. add `static var x: String { tr(localized: "area.key", defaultValue: "English text") }` to
+#    L10n (use %lld / %@ for arguments and String(format:) at the call site)
+# 2. first look for the same meaning in android/app/src/main/res/values/strings.xml and copy its
+#    exact English text; only if Android has none, add "area.key" with all 10 languages
+#    (it de es fr pt ar ru zh hi ko) to ios/Localization/ios_translations.json
+python3 scripts/generate_ios_strings.py            # rewrites the catalog (idempotent)
+python3 scripts/generate_ios_strings.py --check    # what CI runs: stale catalog, missing
+                                                   # language or changed placeholder -> exit 1
+python3 -m pytest scripts/test_generate_ios_strings.py -q
+```
+
+At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
+English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
+native language names, or "System default") switches it; `RootView` re-renders the whole UI with
+the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
+`project.yml` lists the 11 codes.
+
+## Feedback and crisis card (BITB-429 slice P2)
+
+Both follow Android, including every string (Android `feedback_*`, `action_feedback_*`,
+`crisis_*` keys, so there is no iOS-only wording).
+
+- **Feedback** (`FeedbackViewModel`, `FeedbackControlsView`): a thumb starts a 10 s rethink window
+  (`feedbackRethinkSeconds`) with Undo and a progress bar; the rating is sent when it elapses.
+  Opening the comment pauses the countdown and leaves an explicit Send, so one rating is one
+  request. Thumbs-down shows the maintainer notice and five reason chips. A recorded rating locks
+  the thumbs and is stored on the message (`StoredMessage.feedbackRating`, an optional property so
+  an existing store migrates), so it survives a relaunch. A failed send keeps the choice, the
+  reason and the text and shows Retry. The thumbs appear only under a finished reply that has a
+  server message id. The body is the post-BITB-398 shape (`verses_cited`, `model_used`,
+  `response_time_ms`, `session_id`).
+- **Crisis card** (`CrisisCardModel`, `CrisisCardView`): the chat request sets
+  `supports_crisis_card` and sends `region` (device country, or the country picked in the card with
+  `region_override`). The `crisis_resources` event renders above the answer; Call / Text / website
+  buttons open `tel:`, `sms:` and the browser through the system (no permission, nothing is dialled
+  without a confirmation). `CrisisContact.dialableNumber` strips the same characters as Android's.
+  "Not in X? Choose your country" POSTs to `/api/v1/crisis-resources` and stores the pick for the
+  next message. The reply text always shows: an empty or missing card never blanks the answer, and
+  an empty card still offers the fallback emergency number, and the heading is announced to
+  VoiceOver. A missing or malformed `crisis_resources` payload becomes an empty card: this is
+  deliberate iOS behaviour, safer than Android and web, which drop such an event and show no
+  helpline (BITB-433 aligns them). iOS also sends the BITB-398 feedback fields ahead of Android and
+  web until PR 1413 merges.
+- **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
+  `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
+  is not in `docs/parity/openapi.json`.
+
+## Chapter reader and verses panel (BITB-429 slice P3)
+
+Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the Android strings
+(`read_full_chapter`, `action_open_verses_panel`, `verses_*`, `error_network`).
+
+- **Chapter reader** (`VerseSheet`, `VerseSheetViewModel`): tapping a citation opens the whole chapter
+  in the user's selected translation (`GET /api/v1/scripture/chapter/{book}/{chapter}`, called with the
+  English book name the citation carries, so a localized book name works in all 11 languages). Header:
+  localized book + chapter + a translation chip; below it the cited text in a highlighted quote (not
+  shown for empty or placeholder text) and the chapter list with the whole cited range highlighted and
+  scrolled into view (Android highlights only the first verse). States: loading, loaded, failed with a
+  "Read full chapter" retry button; offline shows the Android `error_network` text.
+- **Offline chapters** (`ChapterCache`): every chapter shown is written as one JSON file under the Caches
+  directory (`chapters/`), keyed by translation + English book + chapter, capped at 100 files with the
+  least recently read removed first. A failed request with a cached copy shows it; without one it shows
+  the error. Plain files, not SwiftData: the text is disposable. Previous/next chapter and the same
+  cache on web and Android are BITB-435.
+- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar book button opens "Related Verses"
+  with a "Cited" / "All Related (N)" segmented control; a row opens the chapter reader. Deliberate
+  difference from Android (no verse parser on iOS): "Cited" is the server's structured `resolved_verses`
+  of the conversation's replies, never a scan of the answer text; "All Related" is `scripture_context`
+  verses plus the cited ones, de-duplicated by book/chapter/verse in order of first appearance. Both
+  lists are stored on each finished reply (`StoredMessage.resolvedVersesJSON` / `contextVersesJSON`,
+  optional so an existing store migrates) and the panel is re-derived from the loaded messages; a reply
+  saved before P3 contributes nothing.
+
+## Build and test
+
+```bash
+cd ios/VoxQuietaCore
+swift build
+swift test
+
+# From the repository root: guard (+ its self-test) and the Swift tests
+make ios-test
+
+# App target: guard, xcodegen generate, then xcodebuild test on a simulator (macOS only).
+# scripts/ios_pick_simulator.sh chooses the simulator: the newest available iPhone on an iOS
+# runtime between 17.0 and the selected Xcode's SDK. Set IOS_SIMULATOR_UDID to force one.
+make ios-app-test
+
+# Guard only (works without Swift)
+bash scripts/check_ios_no_verse_regex.sh
+bash scripts/check_ios_no_verse_regex.sh --self-test
+```
+
+CI (`.github/workflows/ios-ci.yml`) runs the guard and the `generate_ios_strings.py --check`
+catalog job on Linux, `swift build` plus `swift test` for the
+core package on a macOS runner, and the `App build and test (macOS)` job (XcodeGen, then
+`xcodebuild build-for-testing` and `test-without-building` on the first available iPhone simulator,
+with empty config placeholders) for every change under `ios/`.
+
+## TestFlight upload (slice 4)
+
+`.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
+Connect API key, no certificate repository) and uploads it to TestFlight with plain `xcodebuild`.
+It runs only on manual dispatch, on `macos-15-intel`, and never prints a secret or variable value.
+The helper `scripts/ios_testflight.py` (tested by `scripts/test_ios_testflight.py`) validates the
+inputs, writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
+an `always()` step) and the ExportOptions plist, and computes the build number.
+
+| Kind | Name | Content |
+| ---- | ---- | ------- |
+| Secret | `APPSTORE_ISSUER_ID` | App Store Connect API issuer id (UUID) |
+| Secret | `APPSTORE_KEY_ID` | API key id (10 characters) |
+| Secret | `APPSTORE_KEY_P8` | base64 of the downloaded `AuthKey_<id>.p8` file |
+| Secret | `APPLE_TEAM_ID` | Apple Developer team id (10 characters) |
+| Variable | `IOS_API_BASE_URL` | API base address (https only) |
+| Variable | `IOS_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key |
+| Variable | `IOS_FRONTEND_URL` | public web app address (https only) |
+
+Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
+
+**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+
+**How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
+branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
+(archive and export with signing, no upload), then again with it cleared to upload. The build
+the marketing version stays `0.1.0` until BITB-088.
+
+**Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
+
+**Who can run it.** Under the current repository-level secrets, anyone with write access to the repository can dispatch this workflow on any branch and read the secrets. Recommended: move the secrets to a GitHub Environment limited to the `main` branch and add `environment: <name>` to the job. This is deliberately not forced by the workflow.
+
+**Workflow lint.** `scripts-tests.yml` has an `actionlint` job (`actionlint-py==1.7.12.25`) that lints only `.github/workflows/ios-testflight.yml`. Locally: `pip install actionlint-py==1.7.12.25 && actionlint .github/workflows/ios-testflight.yml`.
+
+**Expected outputs** (the xcodebuild lines are from memory, not yet observed). `check-env` prints one `ok:` line; the archive step ends with
+`** ARCHIVE SUCCEEDED **`; the export step ends with `** EXPORT SUCCEEDED **` (dry run) or
+`Upload succeeded` / `** EXPORT SUCCEEDED **` after the upload (real run). The build shows up in
+App Store Connect, My Apps, Vox quieta, TestFlight, "iOS builds" after Apple finishes processing
+(usually 5 to 30 minutes), possibly with a "Missing Compliance" prompt cleared automatically
+because `ITSAppUsesNonExemptEncryption` is false.
+
+**Add an internal tester.** App Store Connect, Users and Access, make sure the person has an
+Apple ID on the team; then TestFlight, Internal Testing, "+" to create a group, add the person and
+the build. They install it from the TestFlight app on their iPhone.
+
+**Failure modes.**
+
+- Missing or malformed secret or variable: `check-env` names it (never the value). Fix the
+  secret or variable and re-run.
+- Signing fails with a permissions or "cloud signing" message: the API key role is too low.
+  Recreate the key with **Admin** access (App Manager may not be enough for cloud signing
+  operations), replace the three key secrets and dispatch a new run.
+- "The bundle version must be higher" or a duplicate build: a build with that number already
+  exists. Dispatch a new run (a new run number gives a higher one); attempts above 9 are refused.
+- "Revoke certificate" or "No profiles ... Apple Development" at the Archive step: this was the
+  2026-12-18 failure. Automatic signing at archive time makes Xcode create an Apple Development
+  certificate on the throwaway runner and lose its key, so the next run fails. The workflow now
+  builds the archive unsigned and signs only at export, with the cloud-managed distribution
+  certificate. If an old stray Apple Development certificate is still listed in the developer
+  portal and a signing step names it, revoke it there.
+- Export reports no devices or no matching profile: register your iPhone in the developer portal,
+  Certificates, Identifiers & Profiles, Devices, then dispatch a new run.
+- "PrivacyInfo.xcprivacy / Assets.car is missing from the archived app bundle": the
+  `Check archive contents` step failed; the XcodeGen resource handling needs a fix.
+- Icon or privacy manifest errors at processing (`ITMS-90xxx` emails): the icon must be a 1024 px
+  opaque PNG (`scripts/render_ios_app_icon.js`) and `PrivacyInfo.xcprivacy` must declare every
+  required-reason API the app uses (today only `UserDefaults`, reason `CA92.1`).
+- Logs are uploaded as the `ios-testflight-logs` artifact on failure (3 days), with the key id,
+  issuer id and team id blanked.
+
+## Owner actions required before a TestFlight build can exist
+
+None of these can be done by an agent (the Apple account and a physical iPhone are owner-only).
+Tracked on BITB-087.
+
+- [x] Enrol in the Apple Developer Program (done 2026-12-17).
+- [ ] Record the listing developer name in `docs/ios/delivery-approach.md`.
+- [x] Create the App Store Connect record and reserve the bundle id (`org.voxquieta.app`
+      registered, app record created 2026-12-17; the bundle id cannot change after first
+      submission).
+- [x] Build machine: GitHub-hosted macOS runner (decided with slice 4).
+- [ ] Record the macOS runner cost after the first runs.
+- [ ] Run the Turnstile WKWebView probe on a physical iPhone
+      (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can
+      be obtained, stop: every POST would 403.
+- [x] Signing strategy decided: cloud-managed signing with the API key (no `match`).
+- [x] Create the App Store Connect API key and add the four secrets and three variables listed
+      under *TestFlight upload (slice 4)* (done 2026-12-17).
+- [ ] If signing fails with a permissions message, recreate the key with Admin access.
+- [ ] If the archive step reports no devices, register your iPhone in the developer portal Devices
+      list.
+- [ ] Optional: move the secrets to a `main`-only GitHub Environment (see *Who can run it*).
+- [ ] App Store Connect App Privacy questionnaire: declare that user chat text is sent to the Vox
+      Quieta server (the privacy manifest is separate and lists no tracking).
+- [ ] Dispatch `iOS TestFlight` with `dry_run` ticked and confirm archive and export succeed.
+- [ ] Dispatch it again without `dry_run` and confirm the build appears in TestFlight.
+- [ ] Add yourself as an internal tester and install the build.

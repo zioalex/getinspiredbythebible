@@ -48,16 +48,16 @@ flowchart LR
 
     SUB_WEB -->|"synced"| c0
     SUB_ANDROID -->|"synced"| c0
-    SUB_IOS -->|"obligated"| c0
+    SUB_IOS -->|"synced"| c0
     SUB_WEB -->|"synced"| c1
     SUB_ANDROID -->|"partial"| c1
-    SUB_IOS -->|"obligated"| c1
+    SUB_IOS -->|"synced"| c1
     API -->|"drifted"| c2
     SUB_WEB -->|"synced"| c2
     SUB_ANDROID -->|"synced"| c2
     SUB_WEB -->|"synced"| c3
     SUB_ANDROID -->|"synced"| c3
-    SUB_IOS -->|"obligated"| c3
+    SUB_IOS -->|"synced"| c3
     SUB_WEB -->|"synced"| c4
     SUB_ANDROID -->|"synced"| c4
     API -->|"absent"| c5
@@ -67,7 +67,7 @@ flowchart LR
     SUB_IOS -->|"obligated"| c6
     SUB_WEB -->|"synced"| c7
     SUB_ANDROID -->|"synced"| c7
-    SUB_IOS -->|"obligated"| c7
+    SUB_IOS -->|"synced"| c7
     classDef planned stroke-dasharray: 5 5
     class SUB_IOS planned
 ```
@@ -76,30 +76,30 @@ flowchart LR
 
 | Contract | Source of truth | api | web | android | ios |
 |---|---|---|---|---|---|
-| `chat-stream-sse` | `api/chat/service.py`, `docs/parity/openapi.json`, `BITB-086` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| `citations-spans` | `api/utils/verse_parser.py`, `api/chat/service.py:2135-2141`, `docs/DONE/BITB-086-server-emitted-citation-spans.md` | 🟢 synced | 🟢 synced (BITB-109) | 🟡 partial | 🔵 obligated (BITB-087) |
+| `chat-stream-sse` | `api/chat/service.py`, `docs/parity/openapi.json`, `BITB-086` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
+| `citations-spans` | `api/utils/verse_parser.py`, `api/chat/service.py:2135-2141`, `docs/DONE/BITB-086-server-emitted-citation-spans.md` | 🟢 synced | 🟢 synced (BITB-109) | 🟡 partial | 🟢 synced |
 | `verse-grammar` | `tests/fixtures/verse_grammar.json`, `scripts/generate_localized_book_map.py` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | ⚪ n/a |
-| `strings-catalog` | `android/app/src/main/res/values/strings.xml`, `.github/workflows/android-ci.yml`, `frontend/src/test/translations.test.ts` | — | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| `strings-catalog` | `android/app/src/main/res/values/strings.xml`, `.github/workflows/android-ci.yml`, `frontend/src/test/translations.test.ts` | — | 🟢 synced | 🟢 synced | 🟢 synced |
 | `telemetry-os-enum` | `api/main.py:567`, `docs/DONE/BITB-247-tts-start-failed-telemetry.md` | — | 🟢 synced | 🟢 synced | ⚪ n/a |
 | `platform-flags` | `docs/BACKLOG_STORIES/BITB-242-platform-selective-feature-flags.md` | ⚫ absent | ⚫ absent | ⚫ absent | ⚪ n/a |
 | `permissions` | `android/app/src/main/AndroidManifest.xml:5-6`, `docs/BACKLOG_STORIES/BITB-087-ios-app-v1-chat-parity.md` | — | ⚪ n/a | 🟢 synced | 🔵 obligated (BITB-087) |
-| `legal-urls` | `frontend/src/app/[locale]/privacy/page.tsx`, `frontend/src/app/[locale]/terms/page.tsx`, `android/app/src/main/kotlin/org/voxquieta/app/utils/LegalUrls.kt` | — | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| `legal-urls` | `frontend/src/app/[locale]/privacy/page.tsx`, `frontend/src/app/[locale]/terms/page.tsx`, `android/app/src/main/kotlin/org/voxquieta/app/utils/LegalUrls.kt` | — | 🟢 synced | 🟢 synced | 🟢 synced |
 
 ## Capability × client status matrix
 
 | Capability | api | web | android | ios |
 |---|---|---|---|---|
-| **Streaming chat over SSE (request fields + metadata/content/completion events)**<br/>`chat-streaming` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🔵 obligated (BITB-087) |
+| **Streaming chat over SSE (request fields + metadata/content/completion events)**<br/>`chat-streaming` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🟢 synced (BITB-429) |
 | **Markdown rendering of assistant answers**<br/>`markdown-rendering` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Session message limit with friendly "take a break"**<br/>`session-message-limit` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Backend cold-start / warm-up UX**<br/>`backend-warmup-ux` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Scroll-to-bottom affordance during streaming**<br/>`scroll-to-bottom` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Share an assistant answer (system share / copy)**<br/>`share-message` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
@@ -110,7 +110,7 @@ flowchart LR
 | **Settings with Privacy / Terms / About links**<br/>`settings-legal-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Offline / no-network handling**<br/>`offline-handling` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | ⚪ n/a |
+| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-429) |
 | **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Recover chips and verse references when a chat stream ends early (BITB-320)**<br/>`chat-stream-recovery` | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🔵 obligated (BITB-087) |
 | **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
@@ -163,12 +163,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 72 |
+| 🟢 synced | 81 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 2 |
 | ⚫ absent | 4 |
-| 🔵 obligated | 20 |
-| ⚪ n/a | 45 |
+| 🔵 obligated | 12 |
+| ⚪ n/a | 44 |
 
 ---
 
