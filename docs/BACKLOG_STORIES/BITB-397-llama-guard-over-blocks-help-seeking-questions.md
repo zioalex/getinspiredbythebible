@@ -4,6 +4,7 @@ status: in-review
 priority: P1
 kind: fix
 size: S
+milestone: R1
 created: 2026-12-10
 prs: [1405, 1410]
 follow_ups: [BITB-409, BITB-413]
