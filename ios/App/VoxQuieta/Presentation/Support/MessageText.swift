@@ -12,6 +12,8 @@ enum MessageText {
         let attributed: AttributedString
         /// Citation targets keyed by the segment index carried in each link.
         let targets: [Int: VerseTarget]
+        /// The quoted passages that got the serif italic amber look, marks included.
+        var quotedPassages: [String] = []
 
         func target(for url: URL) -> VerseTarget? {
             guard let index = MessageText.segmentIndex(from: url) else { return nil }
@@ -24,15 +26,44 @@ enum MessageText {
         return render(segments: segments)
     }
 
+    /// Citation segments become amber underlined links (the amber comes from the tint the bubble
+    /// applies to link runs). Text inside quotation marks, found by `QuoteScanner` over the whole
+    /// plain message, becomes serif italic on an amber tint, also across a citation boundary.
     static func render(segments: [MessageSegment]) -> Rendered {
+        let plain = segments.map { $0.displayText }.joined()
+        let quoteRanges = QuoteScanner.quotedRanges(in: plain)
+        let units = Array(plain.utf16)
+
+        // Every place the styling can change, in UTF-16 offsets: segment edges and quote edges.
+        var cuts: Set<Int> = [0, units.count]
+        var segmentStarts: [Int] = []
+        var offset = 0
+        for segment in segments {
+            segmentStarts.append(offset)
+            offset += segment.displayText.utf16.count
+            cuts.insert(offset)
+        }
+        for range in quoteRanges {
+            cuts.insert(range.lowerBound)
+            cuts.insert(range.upperBound)
+        }
+        let ordered = cuts.sorted()
+
         var result = AttributedString()
         var targets: [Int: VerseTarget] = [:]
-        for (index, segment) in segments.enumerated() {
-            var piece = AttributedString(segment.displayText)
-            if case .citation(let reference, let text, _) = segment {
-                piece.link = URL(string: "\(linkScheme):\(index)")
+        var segmentIndex = 0
+        for position in 0..<max(ordered.count - 1, 0) {
+            let from = ordered[position]
+            let to = ordered[position + 1]
+            if from >= to { continue }
+            while segmentIndex + 1 < segments.count && segmentStarts[segmentIndex + 1] <= from {
+                segmentIndex += 1
+            }
+            var piece = AttributedString(String(decoding: units[from..<to], as: UTF16.self))
+            if segmentIndex < segments.count, case .citation(let reference, let text, _) = segments[segmentIndex] {
+                piece.link = URL(string: "\(linkScheme):\(segmentIndex)")
                 piece.swiftUI.underlineStyle = Text.LineStyle.single
-                targets[index] = VerseTarget(
+                targets[segmentIndex] = VerseTarget(
                     book: reference.book,
                     chapter: reference.chapter,
                     verse: reference.verse,
@@ -40,9 +71,15 @@ enum MessageText {
                     title: text
                 )
             }
+            if quoteRanges.contains(where: { $0.lowerBound <= from && to <= $0.upperBound }) {
+                piece.swiftUI.font = Theme.quoteFont()
+                piece.swiftUI.foregroundColor = Theme.quoteText
+                piece.swiftUI.backgroundColor = Theme.quoteBackground
+            }
             result.append(piece)
         }
-        return Rendered(attributed: result, targets: targets)
+        let passages = quoteRanges.map { String(decoding: units[$0], as: UTF16.self) }
+        return Rendered(attributed: result, targets: targets, quotedPassages: passages)
     }
 
     /// Reads the segment index back out of a link made by `render` (nil for any other URL).
