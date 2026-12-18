@@ -8,6 +8,7 @@ struct ChatScreen: View {
     @State private var model: ChatViewModel
     @State private var showHistory = false
     @State private var showSettings = false
+    @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
 
     init(environment: AppEnvironment) {
@@ -48,6 +49,11 @@ struct ChatScreen: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { showVerses = true } label: {
+                        Label(L10n.versesOpen, systemImage: "book")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { model.startNewChat() } label: {
                         Label(L10n.newChat, systemImage: "square.and.pencil")
                     }
@@ -75,12 +81,20 @@ struct ChatScreen: View {
             )
         }
         .sheet(item: $verseTarget) { target in
-            VerseSheet(model: VerseSheetViewModel(
-                target: target,
-                api: environment.scriptureAPI,
-                preferences: environment.preferences
-            ))
+            VerseSheet(model: makeVerseModel(target))
         }
+        .sheet(isPresented: $showVerses) {
+            VersesPanelView(lists: model.versesPanel, makeSheetModel: { makeVerseModel($0) })
+        }
+    }
+
+    private func makeVerseModel(_ target: VerseTarget) -> VerseSheetViewModel {
+        return VerseSheetViewModel(
+            target: target,
+            api: environment.scriptureAPI,
+            preferences: environment.preferences,
+            cache: environment.chapterCache
+        )
     }
 
     @ViewBuilder

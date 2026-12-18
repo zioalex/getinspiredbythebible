@@ -12,6 +12,8 @@ final class AppEnvironment {
     let store: any ConversationStoring
     let chatAPI: any ChatAPI
     let scriptureAPI: any ScriptureAPI
+    /// Chapters the reader has shown, kept for offline reading (BITB-429 P3).
+    let chapterCache: any ChapterCaching
     let turnstileController: TurnstileWebController?
     private let container: ModelContainer?
 
@@ -23,6 +25,7 @@ final class AppEnvironment {
         self.config = config
         self.preferences = preferences
         self.network = network
+        self.chapterCache = ChapterCache(directory: ChapterCache.defaultDirectory())
 
         // Disk store first; an unreadable store falls back to memory so the app still opens.
         let openedContainer = (try? SwiftDataConversationStore.makeContainer(inMemory: false))

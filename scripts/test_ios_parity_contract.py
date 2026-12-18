@@ -138,6 +138,12 @@ def test_feedback_length_limits_equal_the_contract(spec):
     assert limits == expected
 
 
+def test_finalize_result_keys_are_in_the_openapi_schema(spec):
+    keys = wire_keys(struct_body(MODELS.read_text(encoding="utf-8"), "FinalizeResult"))
+    assert {"resolved_verses", "verses_cited", "corrected_message", "truncated"} <= keys
+    assert keys <= set(schema(spec, "FinalizeResponse")["properties"])
+
+
 # ------------------------------------------------------------------ crisis resources
 
 
