@@ -43,18 +43,32 @@ struct FinalizeResult: Decodable, Equatable {
     var followUps: [String]
     var citations: [CitationSpan]?
     var truncated: Bool
+    /// Same as the `completion` event, so a recovered reply fills the verses panel too.
+    var versesCited: [String]
+    var resolvedVerses: [Verse]
 
-    init(correctedMessage: String? = nil, followUps: [String] = [], citations: [CitationSpan]? = nil, truncated: Bool = false) {
+    init(
+        correctedMessage: String? = nil,
+        followUps: [String] = [],
+        citations: [CitationSpan]? = nil,
+        truncated: Bool = false,
+        versesCited: [String] = [],
+        resolvedVerses: [Verse] = []
+    ) {
         self.correctedMessage = correctedMessage
         self.followUps = followUps
         self.citations = citations
         self.truncated = truncated
+        self.versesCited = versesCited
+        self.resolvedVerses = resolvedVerses
     }
 
     enum CodingKeys: String, CodingKey {
         case correctedMessage = "corrected_message"
         case followUps = "follow_ups"
         case citations, truncated
+        case versesCited = "verses_cited"
+        case resolvedVerses = "resolved_verses"
     }
 
     init(from decoder: Decoder) throws {
@@ -63,6 +77,8 @@ struct FinalizeResult: Decodable, Equatable {
         followUps = (try? container.decodeIfPresent([String].self, forKey: .followUps)) ?? []
         citations = try? container.decodeIfPresent([CitationSpan].self, forKey: .citations)
         truncated = (try? container.decodeIfPresent(Bool.self, forKey: .truncated)) ?? false
+        versesCited = (try? container.decodeIfPresent([String].self, forKey: .versesCited)) ?? []
+        resolvedVerses = (try? container.decodeIfPresent([Verse].self, forKey: .resolvedVerses)) ?? []
     }
 }
 

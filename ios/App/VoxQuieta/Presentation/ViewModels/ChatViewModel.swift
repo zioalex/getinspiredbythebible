@@ -316,6 +316,12 @@ final class ChatViewModel {
                 }
                 citations = result.citations ?? []
                 followUps = result.followUps
+                if !result.versesCited.isEmpty {
+                    versesCited = result.versesCited
+                }
+                if !result.resolvedVerses.isEmpty {
+                    resolvedVerses = VerseList.unique(result.resolvedVerses)
+                }
                 markInterrupted = result.truncated
             } else {
                 // Finalize failed (or was too long, or Stop): never show a leaked trailer.

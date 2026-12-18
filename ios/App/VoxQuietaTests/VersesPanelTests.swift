@@ -111,6 +111,36 @@ final class VersesPanelTests: XCTestCase {
         XCTAssertEqual(model.versesPanel.allRelated.count, 3)
     }
 
+    func testARecoveredReplyFillsTheCitedList() async throws {
+        let api = FakeChatAPI(scripts: [.lines([VersesPanelTests.metadata, TestSupport.contentLine("Peace")])])
+        api.finalizeResult = FinalizeResult(
+            correctedMessage: "Peace.",
+            truncated: false,
+            versesCited: ["Psalms 40:12"],
+            resolvedVerses: [verse("Psalms", 40, 12), verse("Psalms", 40, 12)]
+        )
+        let store = try TestSupport.makeStore()
+        let model = ChatViewModel(api: api, store: store, preferences: TestSupport.makePreferences(), finalizeRetryDelay: 0)
+        await model.perform("I am drowning")
+
+        XCTAssertEqual(api.finalizeRequests.count, 1)
+        XCTAssertEqual(model.versesPanel.cited.map { $0.reference }, ["Psalms 40:12"])
+        XCTAssertEqual(model.messages[1].versesCited, ["Psalms 40:12"])
+        XCTAssertEqual(model.versesPanel.allRelated.count, 3)
+        let conversationId = try XCTUnwrap(model.currentConversationId)
+        XCTAssertEqual(try store.messages(conversationId: conversationId)[1].resolvedVerses.count, 1)
+    }
+
+    func testFinalizeResultDecodesTheVerseFieldsAndToleratesTheirAbsence() throws {
+        let full = #"{"corrected_message":"x","follow_ups":[],"verses_cited":["John 3:16"],"resolved_verses":[{"book":"John","chapter":3,"verse":16,"text":"t"}],"truncated":false}"#
+        let decoded = try JSONDecoder().decode(FinalizeResult.self, from: Data(full.utf8))
+        XCTAssertEqual(decoded.versesCited, ["John 3:16"])
+        XCTAssertEqual(decoded.resolvedVerses.map { $0.verse }, [16])
+        let bare = try JSONDecoder().decode(FinalizeResult.self, from: Data("{}".utf8))
+        XCTAssertTrue(bare.versesCited.isEmpty)
+        XCTAssertTrue(bare.resolvedVerses.isEmpty)
+    }
+
     func testStoredMessageRoundTripKeepsTheVerseLists() throws {
         let store = try TestSupport.makeStore()
         try store.createConversation(id: "c1", title: "T", at: Date(timeIntervalSince1970: 1))

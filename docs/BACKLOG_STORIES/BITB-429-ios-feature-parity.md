@@ -214,9 +214,11 @@ not the simplified bullets above.
 ### Slice P3: chapter reader and verse panel
 
 Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/chapter/{book}/{chapter}`.
+
 - [x] Opening a citation shows the chapter in the selected translation with the cited verse(s)
-  highlighted and scrolled into view (no "Read chapter" button: Android has none, the chapter loads
-  on open; the whole cited range is highlighted).
+  highlighted and the scroll target computed and tested (no "Read chapter" button: Android has
+  none, the chapter loads on open; the whole cited range is highlighted). The real on-device scroll
+  is the owner step below.
 - [ ] Previous/next chapter works: moved to BITB-435 (not on Android or web either).
 - [x] A verses panel lists the cited and the related verses for the conversation, each tappable to
   the chapter reader. ("Cited" is the server's resolved verses, not a client regex.)
@@ -227,7 +229,7 @@ Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/
   oldest read removed first); otherwise the Android network error text shows. The same cache on web
   and Android: BITB-435.
 - [ ] Owner step: after the TestFlight build, ask the cry-for-help question again, tap the Psalm
-  citation and check that the verse after it is in the chapter list, then open the verses panel
+  citation, check that the cited verse is scrolled into view and that the verse after it is in the chapter list, then open the verses panel
   (book button, top right), and open one chapter in airplane mode after having read it online.
 
 ### Slice P3 plan (resolved 2026-12-18)
@@ -237,6 +239,7 @@ verse sheet opens the whole chapter, so verse 13 is one scroll away; the iPhone 
 chapter but showed only the cited verse). P3 mirrors Android `VerseDetailBottomSheet.kt` and
 `VersesPanel.kt`; the original "Read chapter" button is dropped because Android has none: the
 chapter loads automatically.
+
 - **Verse sheet = chapter reader:** opening a citation loads the chapter in the user's selected
   translation (same `GET .../scripture/chapter/{book}/{chapter}` call as today) and shows header
   (localized book + chapter + translation chip), the cited verse text in a highlighted quote (not

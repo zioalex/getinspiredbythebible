@@ -26,6 +26,7 @@ and only iOS keeps opened chapters for offline reading (a plain-file cache since
 ## Acceptance Criteria
 
 ### All clients
+
 - [ ] Previous/next buttons in the chapter reader load the neighbouring chapter in the selected
   translation, with the same loading, error and retry states. The first chapter of a book has no
   previous button and the last has no next button (chapter counts come from the existing chapter
@@ -36,15 +37,18 @@ and only iOS keeps opened chapters for offline reading (a plain-file cache since
   boundaries hide the button, retry works.
 
 ### Web
+
 - [ ] Previous/next in `ChapterModal.tsx`.
 - [ ] A chapter already opened is readable without network (cache keyed by translation + English
   book + chapter, bounded, least recently read evicted); otherwise the offline message.
 
 ### Android
+
 - [ ] Previous/next in `VerseDetailBottomSheet.kt`.
 - [ ] The same offline cache (bounded, least recently read evicted) behind `loadChapter`.
 
 ### iOS
+
 - [ ] Previous/next in `VerseSheet.swift`; neighbouring chapters read through the existing
   `ChapterCache` (100 files, oldest read removed first).
 

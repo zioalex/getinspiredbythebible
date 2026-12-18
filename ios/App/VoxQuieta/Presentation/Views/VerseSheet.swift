@@ -57,30 +57,20 @@ private struct ChapterReaderView: View {
     let chapter: ChapterContent
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(chapter.header)
-                    .font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if !chapter.translationLabel.isEmpty {
-                    Text(chapter.translationLabel)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Color.secondary.opacity(0.18), in: Capsule())
-                }
-            }
-            if let quote = chapter.quote {
-                Text(quote)
-                    .font(.body.italic())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            ScrollViewReader { proxy in
-                ScrollView {
+        // Header and quote scroll with the verses, so a large text size can never squeeze the
+        // chapter list down to nothing.
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    if let quote = chapter.quote {
+                        Text(quote)
+                            .font(.body.italic())
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(chapter.verses, id: \.verse) { verse in
                             ChapterVerseRow(verse: verse, isHighlighted: chapter.highlighted.contains(verse.verse))
@@ -88,17 +78,43 @@ private struct ChapterReaderView: View {
                         }
                     }
                 }
-                .task {
-                    // One turn so the rows are laid out before scrolling.
-                    await Task.yield()
-                    if let target = chapter.scrollTarget {
-                        proxy.scrollTo(target, anchor: .top)
-                    }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            .onAppear {
+                scrollToTarget(proxy)
+                // Once more after layout: one scroll call alone can land before the rows have a size.
+                DispatchQueue.main.async {
+                    scrollToTarget(proxy)
                 }
             }
+            .task {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                scrollToTarget(proxy)
+            }
         }
-        .padding(.horizontal)
-        .padding(.top, 8)
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(chapter.header)
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if !chapter.translationLabel.isEmpty {
+                Text(chapter.translationLabel)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.secondary.opacity(0.18), in: Capsule())
+            }
+        }
+    }
+
+    private func scrollToTarget(_ proxy: ScrollViewProxy) {
+        if let target = chapter.scrollTarget {
+            proxy.scrollTo(target, anchor: .top)
+        }
     }
 }
 
