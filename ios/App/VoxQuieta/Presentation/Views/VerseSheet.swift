@@ -16,10 +16,7 @@ struct VerseSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     switch model.state {
                     case .loading:
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text(L10n.verseLoading)
-                        }
+                        ProgressView()
                     case .loaded(let text):
                         Text(text)
                             .font(.title3)

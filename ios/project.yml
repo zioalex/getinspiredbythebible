@@ -41,6 +41,9 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
+        # BITB-429 slice P1: the 11 UI languages, so iOS lists them in the app's own Settings
+        # screen and follows the device language.
+        CFBundleLocalizations: [en, it, de, es, fr, pt, ar, ru, zh, hi, ko]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false

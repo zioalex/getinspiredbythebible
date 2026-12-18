@@ -2,6 +2,12 @@ import XCTest
 @testable import VoxQuieta
 
 final class PreferencesTests: XCTestCase {
+    override func tearDown() {
+        // setLanguageCode switches the shared string bundle; put it back for the other tests.
+        LocalizedBundle.shared.select("en")
+        super.tearDown()
+    }
+
     func testDefaults() {
         let preferences = AppPreferences(defaults: TestSupport.makeDefaults())
         XCTAssertEqual(preferences.theme, .system)

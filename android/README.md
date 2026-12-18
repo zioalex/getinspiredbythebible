@@ -474,6 +474,7 @@ android/
 │       │   └── utils/                    # LocaleHelper (RTL support)
 │       ├── test/                         # Unit tests (JVM)
 │       └── main/res/                     # Layouts, strings (7 locales)
+│                                         # NB: iOS reuses identical-English strings (see ios/README.md)
 ├── gradle/
 │   ├── libs.versions.toml               # Version catalog
 │   └── wrapper/gradle-wrapper.properties
