@@ -1,0 +1,22 @@
+// BITB-087 slice 2: build-time configuration for the iOS app.
+//
+// Every value below is intentionally EMPTY in the repository. With empty values the app still
+// builds and the unit tests still pass, and the app shows an in-app "not configured" screen
+// instead of crashing. Real values are supplied by the owner (Local.xcconfig, ignored by git)
+// or injected by CI for release builds. Never commit real values or write them in Swift sources.
+//
+// xcconfig gotcha: a double slash starts a comment, so a full address such as the scheme followed
+// by two slashes is truncated. Write the two slashes as slash, dollar-open-paren-close-paren,
+// slash (the empty variable splits them), for example: https:/$()/your-host
+//
+// The values reach the app through Info.plist (see project.yml) under the VQ_* keys.
+
+// Base address of the Vox Quieta API (the host the Android app calls).
+API_BASE_URL =
+
+// Cloudflare Turnstile site key used by the hidden WKWebView widget.
+TURNSTILE_SITE_KEY =
+
+// Address of the public web app: Privacy / Terms / About links, and the page origin the
+// Turnstile widget is loaded under (falls back to API_BASE_URL when empty).
+FRONTEND_URL =

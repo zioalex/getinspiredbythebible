@@ -1,0 +1,4 @@
+// Release configuration. Optional Local.xcconfig (git-ignored) overrides the empty placeholders;
+// CI injects real values for TestFlight builds in slice 4 (BITB-087).
+#include "Base.xcconfig"
+#include? "Local.xcconfig"
