@@ -26,7 +26,8 @@ ios/
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
-    Presentation/           @Observable view models, SwiftUI views, MessageText (citation links)
+    Presentation/           @Observable view models, SwiftUI views, MessageText (citation links, quotes)
+    Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)
     Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
@@ -41,6 +42,8 @@ ios/
       TurnstileCoordinator.swift  POST-only, single-use, 403 retry once, fail open
       TurnstileTokenStore.swift   token holder with injectable sleep (host feeds it tokens)
       CitationRenderer.swift      message + server citation spans -> text/citation segments
+      QuoteScanner.swift          hand-written scanner for quoted text (BITB-437, no regex)
+      StarterPrompts.swift        picks the four welcome-screen chips from the 100 prompts
     Tests/VoxQuietaCoreTests/     XCTest suite
 ```
 
@@ -94,7 +97,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 74 of the 75 keys come from Android (all the feedback, crisis and verses text of slices P2 and P3 included);
+and the two apps read the same. Today 174 of the 175 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -181,6 +184,32 @@ Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the An
   lists are stored on each finished reply (`StoredMessage.resolvedVersesJSON` / `contextVersesJSON`,
   optional so an existing store migrates) and the panel is re-derived from the loaded messages; a reply
   saved before P3 contributes nothing.
+
+## Look and feel (BITB-437, slice P4a)
+
+The iPhone app follows the Android app visually; Android is the reference.
+
+- **Theme** (`Presentation/Theme/Theme.swift`): `ThemePalette.light` / `.dark` hold Android's `Theme.kt`
+  colours (parchment background, brown accent, amber verse links; the dark palette is copied exactly,
+  including Android's light-blue accent). `Theme.primary` and friends are dynamic colours that follow the
+  light or dark appearance, so the in-app system/light/dark setting (applied with `preferredColorScheme` at
+  the root) keeps working. Welcome heading and quoted scripture use the serif design; the rest is the system
+  font, so Dynamic Type scales everything. The `AccentColor` asset carries the same accent for system controls.
+  `scripts/test_ios_theme_parity.py` reads the hex values from `Theme.swift` and `Theme.kt` and fails on drift
+  (`python3 -m pytest scripts/test_ios_theme_parity.py`); it runs in the `theme-parity` job of `ios-ci.yml`.
+- **Welcome screen**: tan book icon, serif heading, and four starter-question chips in a two-column grid, picked
+  at random from the 100 prompts (`chat.prompt.1` to `chat.prompt.100`, Android `prompt_suggestion_*`, all 11
+  languages) by `StarterPrompts.choose` with an injectable random generator. Tapping a chip sends it through
+  `ChatViewModel.sendPrompt`.
+- **Header**: history, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
+  compact language sheet (same selection logic as Settings), and new chat. Settings is the gear in the history
+  sheet's toolbar. Android's reader button is omitted: there is no standalone Bible reader on iPhone yet.
+- **Quote colouring** (`VoxQuietaCore/QuoteScanner.swift`): text inside quotation marks becomes serif italic on an
+  amber tint, using the same mark pairs and the same three-character minimum as Android's quote highlighter. It is a
+  plain character scanner, never a regular expression, so `scripts/check_ios_no_verse_regex.sh` stays green. Server
+  citation spans remain the only source of verse links.
+- **Splash**: `UILaunchScreen` in `project.yml` uses the `LaunchBackground` colour (Android's splash brown) and the
+  `LaunchLogo` image (the Android open-Bible art), both in `Assets.xcassets`.
 
 ## Build and test
 

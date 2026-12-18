@@ -476,6 +476,7 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
 | `openapi-contract` | `scripts/test_ios_parity_contract.py`: iOS feedback and crisis-resources request bodies vs `docs/parity/openapi.json` (Ubuntu, BITB-429 P2) |
 | `string-catalog` | `scripts/generate_ios_strings.py --check` (catalog current, 11 languages, placeholders) + its pytest (Ubuntu, BITB-429) |
+| `theme-parity` | `scripts/test_ios_theme_parity.py`: iOS palette hex values vs Android `Theme.kt`, light and dark (Ubuntu, BITB-437) |
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
 | `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
 

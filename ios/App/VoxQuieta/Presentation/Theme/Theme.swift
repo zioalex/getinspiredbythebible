@@ -132,29 +132,29 @@ enum Theme {
         })
     }
 
-    private static func dynamic(_ keyPath: KeyPath<ThemePalette, UInt32>) -> Color {
+    private static func themeColor(_ keyPath: KeyPath<ThemePalette, UInt32>) -> Color {
         return Color(uiColor(keyPath))
     }
 
-    static let primary = dynamic(\.primary)
-    static let onPrimary = dynamic(\.onPrimary)
-    static let primaryContainer = dynamic(\.primaryContainer)
-    static let onPrimaryContainer = dynamic(\.onPrimaryContainer)
-    static let secondary = dynamic(\.secondary)
-    static let tertiary = dynamic(\.tertiary)
-    static let tertiaryContainer = dynamic(\.tertiaryContainer)
-    static let onTertiaryContainer = dynamic(\.onTertiaryContainer)
-    static let background = dynamic(\.background)
-    static let onBackground = dynamic(\.onBackground)
-    static let surface = dynamic(\.surface)
-    static let onSurface = dynamic(\.onSurface)
-    static let surfaceVariant = dynamic(\.surfaceVariant)
-    static let onSurfaceVariant = dynamic(\.onSurfaceVariant)
-    static let outline = dynamic(\.outline)
-    static let outlineVariant = dynamic(\.outlineVariant)
-    static let error = dynamic(\.error)
-    static let errorContainer = dynamic(\.errorContainer)
-    static let onErrorContainer = dynamic(\.onErrorContainer)
+    static let primary = themeColor(\.primary)
+    static let onPrimary = themeColor(\.onPrimary)
+    static let primaryContainer = themeColor(\.primaryContainer)
+    static let onPrimaryContainer = themeColor(\.onPrimaryContainer)
+    static let secondary = themeColor(\.secondary)
+    static let tertiary = themeColor(\.tertiary)
+    static let tertiaryContainer = themeColor(\.tertiaryContainer)
+    static let onTertiaryContainer = themeColor(\.onTertiaryContainer)
+    static let background = themeColor(\.background)
+    static let onBackground = themeColor(\.onBackground)
+    static let surface = themeColor(\.surface)
+    static let onSurface = themeColor(\.onSurface)
+    static let surfaceVariant = themeColor(\.surfaceVariant)
+    static let onSurfaceVariant = themeColor(\.onSurfaceVariant)
+    static let outline = themeColor(\.outline)
+    static let outlineVariant = themeColor(\.outlineVariant)
+    static let error = themeColor(\.error)
+    static let errorContainer = themeColor(\.errorContainer)
+    static let onErrorContainer = themeColor(\.onErrorContainer)
 
     // Quoted scripture: Android paints the text 0x78350F on 0xFFFBEB. Dark mode uses the amber
     // container pair of the dark palette so the quote stays readable on the dark bubble.
