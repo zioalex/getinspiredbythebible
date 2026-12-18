@@ -65,6 +65,6 @@ enum L10n {
     static var terms: String { tr(localized: "settings.terms", defaultValue: "Terms of Service") }
     static var aboutLink: String { tr(localized: "settings.aboutLink", defaultValue: "About Vox Quieta") }
     static var languageSection: String { tr(localized: "settings.language", defaultValue: "Language") }
-    static var languageDevice: String { tr(localized: "settings.language.device", defaultValue: "Auto") }
+    static var languageDevice: String { tr(localized: "settings.language.device", defaultValue: "System default") }
     static var version: String { tr(localized: "settings.version", defaultValue: "Version") }
 }

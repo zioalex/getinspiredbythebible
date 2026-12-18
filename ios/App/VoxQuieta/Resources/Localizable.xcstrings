@@ -1853,67 +1853,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تلقائي"
+            "value": "إعداد النظام"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "Systemstandard"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "System default"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "Predeterminado del sistema"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "Défaut du système"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "स्वचालित"
+            "value": "सिस्टम डिफ़ॉल्ट"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "Predefinito di sistema"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자동"
+            "value": "시스템 기본값"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto"
+            "value": "Predefinição do sistema"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Авто"
+            "value": "Системная"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动"
+            "value": "跟随系统"
           }
         }
       }

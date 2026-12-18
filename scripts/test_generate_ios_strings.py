@@ -150,7 +150,7 @@ MAPPED_TO_ANDROID = {
     "settings.theme.system": "settings_theme_system",
     "settings.translation": "translation_picker_title",
     "settings.translation.default": "translation_auto",
-    "settings.language.device": "translation_auto",
+    "settings.language.device": "settings_theme_system",
     "verse.retry": "action_retry",
     "error.generic": "error_generic",
     "settings.translation.loadFailed": "error_generic",
