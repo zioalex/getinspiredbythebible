@@ -159,6 +159,7 @@ def test_cli_json_and_github_output(root: Path, tmp_path: Path, capsys) -> None:
         "kind": "nfr",
         "milestone": "R1",
         "product": "true",
+        "release_train": "",
         "wip_limit": str(pr_kind.WIP_LIMIT),
     }
 
@@ -188,3 +189,175 @@ def test_real_tree_r1_titles() -> None:
         "fix(opencode): add stream-stall watchdog (BITB-270)", "a", "b", stories
     )
     assert tooling.kind == "chore" and tooling.errors
+
+
+# ------------------------------------------------- BITB-420: Completes / Part of / Release train
+
+
+def _write(root: Path, name: str, front: dict[str, str], criteria: list[str]) -> None:
+    lines = ["---"] + [f"{k}: {v}" for k, v in front.items()] + ["---", "", "# A story", ""]
+    lines += ["## Acceptance criteria", "", *criteria, "", "## Notes", "", "- [ ] not a criterion"]
+    path = root / S / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def decl_root(tmp_path: Path) -> Path:
+    base = {"priority": "P2", "size": "S", "created": "2026-12-13"}
+    _write(
+        tmp_path,
+        "BITB-201-done.md",
+        {
+            "id": "BITB-201",
+            "status": "done",
+            "kind": "nfr",
+            "milestone": "R1",
+            **base,
+            "prs": "[77]",
+        },
+        ["- [x] built", "- [ ] Owner step: switch it on (moved to BITB-205)"],
+    )
+    _write(
+        tmp_path,
+        "BITB-202-open.md",
+        {
+            "id": "BITB-202",
+            "status": "in-review",
+            "kind": "nfr",
+            "milestone": "R1",
+            **base,
+            "prs": "[77]",
+        },
+        ["- [x] built", "- [ ] Owner step: terraform apply"],
+    )
+    _write(
+        tmp_path,
+        "BITB-203-done-left.md",
+        {
+            "id": "BITB-203",
+            "status": "done",
+            "kind": "nfr",
+            "milestone": "R1",
+            **base,
+            "prs": "[77]",
+        },
+        ["- [x] built", "- [ ] Owner step: terraform apply"],
+    )
+    _write(
+        tmp_path,
+        "BITB-204-chore.md",
+        {"id": "BITB-204", "status": "done", "kind": "chore", **base, "prs": "[77]"},
+        ["- [x] done"],
+    )
+    _write(
+        tmp_path,
+        "BITB-206-fix-no-ms.md",
+        {"id": "BITB-206", "status": "done", "kind": "fix", **base, "prs": "[77]"},
+        ["- [x] done"],
+    )
+    return tmp_path
+
+
+def _decl(root: Path, title: str, body: str, pr: int = 77):
+    return pr_kind.classify(
+        title, "someone", "x", backlog.load_all(root), body=body, pr_number=pr, root=root
+    )
+
+
+TEMPLATE_BODY = """## Outcome
+
+<!-- Completes: BITB-999 is only an example inside a comment -->
+- **Kind:** nfr
+- **Completes:** BITB-201
+- **Release train:** R1
+"""
+
+
+def test_template_style_declaration_passes(decl_root: Path) -> None:
+    result = _decl(decl_root, "fix(api): x (BITB-201)", TEMPLATE_BODY)
+    assert result.errors == [], result.errors
+    assert result.completes == ["BITB-201"] and result.release_train == "R1"
+
+
+def test_part_of_an_open_story_passes(decl_root: Path) -> None:
+    body = "Part of: BITB-202\nRelease train: r1"
+    assert _decl(decl_root, "feat(infra): y (BITB-202)", body).errors == []
+
+
+def test_chore_without_milestone_declares_none(decl_root: Path) -> None:
+    body = "- Completes: BITB-204\n- Release train: none (internal tooling)"
+    assert _decl(decl_root, "ci: z (BITB-204)", body).errors == []
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "needle"),
+    [
+        ("fix(api): x (BITB-201)", "Release train: R1", "BITB-201 is not declared"),
+        (
+            "feat(a): y (BITB-202)",
+            "Completes: BITB-202\nRelease train: R1",
+            "its status is `in-review`",
+        ),
+        (
+            "fix(a): y (BITB-203)",
+            "Completes: BITB-203\nRelease train: R1",
+            "1 unticked acceptance criteria",
+        ),
+        ("fix(a): y (BITB-201)", "Part of: BITB-201\nRelease train: R1", "declare it Completes"),
+        (
+            "fix(a): y (BITB-201)",
+            "Completes: BITB-201\nPart of: BITB-201\nRelease train: R1",
+            "both Completes and Part of",
+        ),
+        (
+            "fix(a): y (BITB-201)",
+            "Completes: BITB-201, BITB-202\nRelease train: R1",
+            "BITB-202 is declared in the description but not named in the title",
+        ),
+        ("fix(a): y (BITB-201)", "Completes: BITB-201", "has no `Release train:"),
+        ("fix(a): y (BITB-201)", "Completes: BITB-201\nRelease train: R2", "the stories are in R1"),
+        (
+            "fix(a): y (BITB-206)",
+            "Completes: BITB-206\nRelease train: none",
+            "must ship in a release",
+        ),
+        ("ci: y (BITB-204)", "Completes: BITB-204\nRelease train: R3", "add `milestone: R3`"),
+    ],
+)
+def test_declaration_violations(decl_root: Path, title: str, body: str, needle: str) -> None:
+    errors = _decl(decl_root, title, body).errors
+    assert any(needle in e for e in errors), errors
+
+
+def test_pr_number_must_be_in_prs(decl_root: Path) -> None:
+    errors = _decl(decl_root, "fix(api): x (BITB-201)", TEMPLATE_BODY, pr=1415).errors
+    assert any("add 1415 to its front matter" in e for e in errors), errors
+    assert _decl(decl_root, "fix(api): x (BITB-201)", TEMPLATE_BODY, pr=0).errors == []
+
+
+def test_unticked_criteria_ignore_other_sections_and_moved_items(decl_root: Path) -> None:
+    stories = {s.id: s for s in backlog.load_all(decl_root)}
+    assert backlog.unticked_criteria(decl_root, stories["BITB-201"]) == []
+    assert backlog.unticked_criteria(decl_root, stories["BITB-202"]) == [
+        "Owner step: terraform apply"
+    ]
+
+
+def test_no_body_skips_the_declaration_checks(decl_root: Path) -> None:
+    result = pr_kind.classify("fix(api): x (BITB-203)", "a", "b", backlog.load_all(decl_root))
+    assert result.errors == []
+
+
+def test_automation_skips_the_declaration_checks(decl_root: Path) -> None:
+    result = pr_kind.classify(
+        "build(deps): bump", "dependabot[bot]", "dependabot/x", [], body="", pr_number=5
+    )
+    assert result.skip and result.errors == []
+
+
+def test_cli_reads_body_and_pr_number(decl_root: Path, capsys) -> None:
+    args = ["--root", str(decl_root), "--title", "fix(api): x (BITB-201)", "--body", TEMPLATE_BODY]
+    assert pr_kind.main([*args, "--pr-number", "77"]) == 0
+    assert "train=R1" in capsys.readouterr().out
+    assert pr_kind.main([*args, "--pr-number", "78"]) == 1

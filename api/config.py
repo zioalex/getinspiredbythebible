@@ -224,6 +224,10 @@ class Settings(BaseSettings):
     passage_context_verses_after: int = 2  # verses after the last referenced verse
     passage_context_max_references: int = 2  # references expanded per turn (bounds extra queries)
     passage_context_history_lookback: int = 4  # history messages scanned; 0 disables carry-over
+    # BITB-401: when the user questions the previous answer ("are you sure?", in any of the 11
+    # languages), append a per-turn note to the prompt's final user message telling the model to
+    # re-read the passage, decide on the text and name the deciding verse. Prompt-only.
+    challenge_turn_guidance_enabled: bool = True
     max_conversation_history: int = 10  # Max messages to keep in context
     # BITB-296: per-entry cap on client-supplied history content (truncated, not rejected).
     max_history_message_length: int = 8000

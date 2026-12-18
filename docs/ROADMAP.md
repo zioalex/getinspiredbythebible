@@ -38,14 +38,17 @@ provider fails, and the public API does not leak data or let others spend what t
 
 Live list: `make backlog ARGS="list --milestone R1"` · draft notes: `make release-notes ARGS="--milestone R1"`.
 
-## Next — R2: Smoother chat on web and Android
+## Next — R2: Smoother chat on web and Android, plus an iPhone TestFlight
 
 **Outcome:** switching language, reading aloud and search landing pages behave the way users
-expect.
+expect, and iPhone users can try the app on TestFlight.
 
 - Changing the UI language starts a new chat on web and Android (BITB-331, BITB-334, fix)
 - Android read aloud no longer stays paused when the speech engine never starts (BITB-252, fix)
 - Headings, descriptions, the localized 404 and sitemap dates are right (BITB-300, fix)
+- An iPhone app is on TestFlight: native SwiftUI chat with tappable verse references (BITB-087,
+  feature). App Store listing (BITB-088) follows once review is passed. Needs owner steps: Apple
+  Developer account, a Mac or macOS runners, and the Turnstile device probe (BITB-085).
 
 ## Later
 
