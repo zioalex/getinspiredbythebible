@@ -763,3 +763,19 @@ def test_xcode_app_name_regex_is_ascii_only(tmp_path):
     (tmp_path / "Xcode_\u0661\u0666.app").mkdir()
     with pytest.raises(mod.ConfigError):
         mod.pick_xcode(tmp_path)
+
+
+def test_project_yml_pins_iphone_only_on_the_app_target():
+    spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
+    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1"
+    app = spec["targets"]["VoxQuieta"]["settings"]["base"]
+    assert app["TARGETED_DEVICE_FAMILY"] == "1"
+
+
+def test_workflow_rejects_an_ipad_capable_archive_before_export(workflow):
+    steps = workflow["jobs"]["testflight"]["steps"]
+    names = [st["name"] for st in steps]
+    check = names.index("Check device family")
+    assert names.index("Archive") < check < names.index("Export (and upload unless dry run)")
+    script = steps[check]["run"]
+    assert "UIDeviceFamily" in script and "exit 1" in script

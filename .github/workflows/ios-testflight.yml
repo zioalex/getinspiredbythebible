@@ -165,6 +165,19 @@ jobs:
           done
           echo "ok: PrivacyInfo.xcprivacy and Assets.car are in the archive"
 
+      # App Store Connect rejects an iPad-capable build that is not portrait-only-safe (it demands
+      # all four orientations). The app is iPhone only, so UIDeviceFamily must not contain 2.
+      - name: Check device family
+        run: |
+          PLIST="$ARCHIVE_PATH/Products/Applications/VoxQuieta.app/Info.plist"
+          FAMILY="$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST" || true)"
+          echo "UIDeviceFamily: $FAMILY"
+          if printf '%s' "$FAMILY" | grep -Eq '(^|[^0-9])2([^0-9]|$)'; then
+            echo "error: the archived app declares iPad support (UIDeviceFamily contains 2)" >&2
+            exit 1
+          fi
+          echo "ok: the archived app is iPhone only"
+
       - name: Export (and upload unless dry run)
         env:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}

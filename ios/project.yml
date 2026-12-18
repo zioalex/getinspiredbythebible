@@ -51,6 +51,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.voxquieta.app
         PRODUCT_NAME: VoxQuieta
+        # iPhone only. Also set on the target (not just project-wide) so nothing can widen it:
+        # an iPad-capable build fails App Store Connect validation unless it supports all four
+        # orientations (first TestFlight upload, 2026-12-18).
+        TARGETED_DEVICE_FAMILY: "1"
         # BITB-087 slice 4: App Store Connect rejects a build without an app icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
