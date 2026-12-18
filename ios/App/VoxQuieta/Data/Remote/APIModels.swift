@@ -182,13 +182,13 @@ struct TranslationsResponse: Decodable, Equatable {
     let translations: [TranslationInfo]
 }
 
-struct ChapterVerse: Decodable, Equatable {
+struct ChapterVerse: Codable, Equatable {
     let verse: Int
     let text: String
 }
 
-/// `GET /api/v1/scripture/chapter/{book}/{chapter}`.
-struct ChapterResponse: Decodable, Equatable {
+/// `GET /api/v1/scripture/chapter/{book}/{chapter}`. Codable so the chapter cache can store it.
+struct ChapterResponse: Codable, Equatable {
     let book: String
     let chapter: Int
     let verses: [ChapterVerse]

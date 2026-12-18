@@ -177,6 +177,8 @@ final class ChatViewModel {
         var modelUsed: String?
         var versesCited: [String] = []
         var crisis: CrisisResources?
+        var contextVerses: [Verse] = []
+        var resolvedVerses: [Verse] = []
         var completed = false
         var failure: Error?
         var errorEvent: StreamError?
@@ -190,14 +192,22 @@ final class ChatViewModel {
                 case .metadata(let metadata):
                     messageId = metadata.messageId.isEmpty ? nil : metadata.messageId
                     modelUsed = metadata.model.isEmpty ? nil : metadata.model
+                    contextVerses = VerseList.unique(contextVerses + metadata.verses)
                     updateMessage(assistantId) {
                         $0.serverMessageId = messageId
                         $0.modelUsed = modelUsed
+                        $0.contextVerses = contextVerses
                     }
                 case .content(let chunk):
                     accumulated += chunk.text
                     if chunk.done { completed = true }
-                    updateMessage(assistantId) { $0.content = accumulated }
+                    if !chunk.verses.isEmpty {
+                        contextVerses = VerseList.unique(contextVerses + chunk.verses)
+                    }
+                    updateMessage(assistantId) {
+                        $0.content = accumulated
+                        $0.contextVerses = contextVerses
+                    }
                 case .completion(let completion):
                     if let corrected = completion.correctedMessage, !corrected.isEmpty {
                         accumulated = corrected
@@ -205,12 +215,14 @@ final class ChatViewModel {
                     citations = completion.citations ?? []
                     followUps = completion.followUps
                     versesCited = completion.versesCited
+                    resolvedVerses = VerseList.unique(completion.resolvedVerses)
                     completed = true
                     updateMessage(assistantId) {
                         $0.content = accumulated
                         $0.citations = citations
                         $0.followUps = followUps
                         $0.versesCited = versesCited
+                        $0.resolvedVerses = resolvedVerses
                     }
                 case .crisisResources(let card):
                     // BITB-255: the card is the first event of a crisis turn. It lives on the
@@ -247,7 +259,9 @@ final class ChatViewModel {
                 serverMessageId: messageId,
                 modelUsed: modelUsed,
                 versesCited: versesCited,
-                crisis: crisis
+                crisis: crisis,
+                resolvedVerses: resolvedVerses,
+                contextVerses: contextVerses
             )
             return
         }
@@ -290,7 +304,9 @@ final class ChatViewModel {
                     serverMessageId: messageId,
                     modelUsed: modelUsed,
                     versesCited: versesCited,
-                    crisis: crisis
+                    crisis: crisis,
+                    resolvedVerses: resolvedVerses,
+                    contextVerses: contextVerses
                 )
                 return
             }
@@ -345,6 +361,8 @@ final class ChatViewModel {
                 $0.versesCited = versesCited
                 $0.responseTimeMs = completed ? responseTimeMs : nil
                 $0.crisis = crisis
+                $0.resolvedVerses = resolvedVerses
+                $0.contextVerses = contextVerses
             }
             persist(
                 ChatMessage(
@@ -359,7 +377,9 @@ final class ChatViewModel {
                     modelUsed: modelUsed,
                     versesCited: versesCited,
                     responseTimeMs: completed ? responseTimeMs : nil,
-                    crisis: crisis
+                    crisis: crisis,
+                    resolvedVerses: resolvedVerses,
+                    contextVerses: contextVerses
                 ),
                 conversationId: conversationId
             )
@@ -385,6 +405,14 @@ final class ChatViewModel {
                 reachSessionLimit()
             }
         }
+    }
+
+    // MARK: Verses panel (BITB-429 P3)
+
+    /// The panel's "Cited" and "All Related" lists, derived from the messages on screen, so a
+    /// conversation loaded from the store shows the same panel as a live one.
+    var versesPanel: VersesPanelLists {
+        return VersesPanelLists.derive(from: messages)
     }
 
     // MARK: Feedback (BITB-042 / BITB-429 P2)
@@ -515,7 +543,9 @@ final class ChatViewModel {
         serverMessageId: String?,
         modelUsed: String?,
         versesCited: [String],
-        crisis: CrisisResources?
+        crisis: CrisisResources?,
+        resolvedVerses: [Verse],
+        contextVerses: [Verse]
     ) {
         // Never store a half-received machine trailer.
         let cleaned = AnswerTrailer.strip(content)
@@ -532,7 +562,9 @@ final class ChatViewModel {
                 serverMessageId: serverMessageId,
                 modelUsed: modelUsed,
                 versesCited: versesCited,
-                crisis: crisis
+                crisis: crisis,
+                resolvedVerses: resolvedVerses,
+                contextVerses: contextVerses
             ),
             conversationId: conversationId
         )

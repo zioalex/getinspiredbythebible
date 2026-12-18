@@ -42,6 +42,11 @@ final class StoredMessage {
     var feedbackRating: String?
     /// The crisis card payload (`CrisisResources`) as JSON.
     var crisisJSON: String?
+    // BITB-429 P3: the verses behind the verses panel, as JSON (nil on rows saved before P3).
+    /// `completion.resolved_verses` (the "Cited" list).
+    var resolvedVersesJSON: String?
+    /// `scripture_context.verses` (part of "All Related").
+    var contextVersesJSON: String?
 
     init(
         id: String,
@@ -58,7 +63,9 @@ final class StoredMessage {
         versesCitedJSON: String? = nil,
         responseTimeMs: Int? = nil,
         feedbackRating: String? = nil,
-        crisisJSON: String? = nil
+        crisisJSON: String? = nil,
+        resolvedVersesJSON: String? = nil,
+        contextVersesJSON: String? = nil
     ) {
         self.id = id
         self.conversationId = conversationId
@@ -75,5 +82,7 @@ final class StoredMessage {
         self.responseTimeMs = responseTimeMs
         self.feedbackRating = feedbackRating
         self.crisisJSON = crisisJSON
+        self.resolvedVersesJSON = resolvedVersesJSON
+        self.contextVersesJSON = contextVersesJSON
     }
 }
