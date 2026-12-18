@@ -1,13 +1,13 @@
 ---
 id: BITB-429
-status: todo
+status: in-progress
 priority: P1
 kind: feature
 milestone: R2
 size: XL
 created: 2026-12-18
-prs: [1444]
-follow_ups: []
+prs: [1444, 1445]
+follow_ups: [BITB-430, BITB-431, BITB-432]
 depends_on: [BITB-087]
 ---
 
@@ -54,6 +54,13 @@ languages; the web messages live in `frontend/messages/<locale>.json`.
 
 ### Slice P1: localization (was BITB-087 slice 3)
 
+**Status (2026-12-18): built on `claude/ios-p1-localization`, in review.** The generator, its tests,
+the 11-language catalog, runtime switching and the Settings picker are written; Swift was not
+compiled in the authoring sandbox, so the `ios-ci.yml` macOS jobs are the gate. Authored
+translations are machine-drafted and need native review (BITB-430). Addendum applied: 39 of 40
+strings now use Android's exact English text and translations; only `chat.a11y.you` is authored;
+the configuration error screen shows the generic error text (setting names in `#if DEBUG` only).
+
 Generate `Localizable.xcstrings` with all 11 languages from the existing Android and web sources.
 - [ ] `scripts/generate_ios_strings.py` builds the catalog and is idempotent (second run changes nothing).
 - [ ] Every key used in `L10n` exists in all 11 languages; a CI check fails when a key is missing
@@ -64,6 +71,94 @@ Generate `Localizable.xcstrings` with all 11 languages from the existing Android
 - [ ] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
   left (checked on a TestFlight build).
 - [ ] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped.
+
+## Slice P1 plan (Plan stage, 2026-12-18)
+
+Findings from the code read:
+- `L10n` (`ios/App/VoxQuieta/Presentation/Support/Strings.swift`) holds 47 keys, each
+  `String(localized:defaultValue:)`; `Localizable.xcstrings` carries `en` only. Format arguments
+  are `%lld` / `%@` in the catalog.
+- `AppPreferences` already stores an explicit UI language (`language_override`,
+  `setLanguageCode`) but no Settings screen sets it, and `L10n` follows the device language only.
+  So P1 also needs the picker and runtime language switching, otherwise the acceptance criterion
+  "a language picked in Settings changes the whole UI" cannot hold.
+- Android has 11 `values*/strings.xml`; many iOS strings have an Android string with identical
+  English (e.g. conversations title, settings title, version, privacy, terms, about, light/dark,
+  verification and generic errors, session limit). The rest are iOS-only wording.
+
+Changes:
+1. `scripts/generate_ios_strings.py` (stdlib): reads the `L10n` keys and English defaults from
+   `Strings.swift`, takes the 10 non-English translations from Android `values-<lang>/strings.xml`
+   when an Android string has exactly the same English text (placeholders converted `%1$d` ->
+   `%lld`, `%s` -> `%@`, XML unescaped), otherwise from the committed
+   `ios/Localization/ios_translations.json` (authored, keyed by iOS key, 10 languages each; machine
+   drafted, flagged for native review in a follow-up story). Writes `Localizable.xcstrings`
+   deterministically (sorted keys, stable formatting). `--check` exits 1 when the committed
+   catalog differs from what would be generated, or any key lacks any of the 11 languages, or a
+   translation's placeholders differ from English.
+2. `ios/Localization/ios_translations.json`: authored translations for every key without an
+   identical Android English string, all 10 languages. `ios/Localization/README` is not needed:
+   document in `ios/README.md`.
+3. Runtime language: `L10n` resolves strings through a language bundle
+   (`Bundle` for `<code>.lproj`, falling back to English) held in one small type
+   (`LocalizedBundle`) that follows `AppPreferences.languageCode`; `RootView` applies
+   `.id(languageCode)`, `.environment(\.locale)` and `.environment(\.layoutDirection)` (right to
+   left for `ar`) so the whole UI re-renders when the language changes.
+4. Settings: a language section listing the 11 languages by their own names (English, Italiano,
+   Deutsch, Español, Français, Português, العربية, Русский, 中文, हिन्दी, 한국어) plus
+   "System default"; the choice calls `AppPreferences.setLanguageCode` (which already aligns the
+   per-language translation preference). New strings for this section go through the same
+   generator.
+5. `ios/project.yml`: `CFBundleLocalizations` with the 11 codes so the system offers them in the
+   app's own iOS Settings screen and device-language following works.
+6. CI: `ios-ci.yml` (Ubuntu job) runs `python3 scripts/generate_ios_strings.py --check`; path
+   filters include the script, `ios/Localization/**`, Android `values*/strings.xml`.
+7. Docs: `ios/README.md` (how to add a string and regenerate), AGENTS.md iOS CI line.
+
+Tests:
+- `scripts/test_generate_ios_strings.py`: parametrized over the 11 languages: every key present;
+  core six strings non-empty and, for the 10 non-English languages, different from English;
+  session-limit string keeps exactly one `%lld`; generation is idempotent; `--check` fails on a
+  deleted translation, a changed placeholder and a stale catalog; Android-sourced keys really come
+  from Android (spot check by language).
+- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 40 keys (47 before the Android wording alignment) x 11
+  languages; `LocalizedBundle` returns the Arabic/Chinese string for `ar`/`zh` and English fallback
+  for an unknown code; `AppPreferences.setLanguageCode` changes what `L10n` returns; layout
+  direction helper returns right-to-left only for `ar`.
+
+Verification: `make test-scripts` (new python tests run here), the generator `--check`, actionlint
+and the `ios-ci.yml` macOS jobs (Swift cannot be built in the authoring sandbox; those jobs are the
+gate and a compile error found there is a P1 fix). Owner step stays: look at one RTL language on the
+phone after the TestFlight build.
+
+### Slice P1 addendum: one wording for both apps (owner request 2026-12-18)
+
+The owner asked that the iPhone app use the Android wording wherever a string means the same
+thing, and carry no iPhone-specific technical text. Plan (keys stay, English text changes):
+- Every iOS string with an Android counterpart takes Android's exact English text, so the existing
+  exact-match rule in `generate_ios_strings.py` then reuses the reviewed Android translations.
+  Mapping to apply (iOS key -> Android string): `chat.placeholder` -> `chat_input_hint`,
+  `chat.welcome.title` -> `welcome_title`, `chat.welcome.body` -> `welcome_subtitle`,
+  `chat.break.newSession` -> `action_start_new_session`, `chat.responseStopped` ->
+  `chat_interrupted_note`, `common.delete` -> `action_delete_conversation`, `conversations.empty` ->
+  `conversations_empty_headline`, `error.offline` -> `error_network`, `error.server` ->
+  `error_server`, `error.verification` -> `error_verification`, `offline.banner` -> `offline_notice`,
+  `settings.theme` -> `settings_theme_title`, `settings.theme.system` -> `settings_theme_system`,
+  `settings.translation` -> `translation_picker_title`, `settings.translation.default` ->
+  `translation_auto`, `verse.retry` -> `action_retry`, and `error.notConfigured`,
+  `settings.translation.loadFailed`, `verse.failed` -> `error_generic`.
+- For the remaining iOS-only strings (`chat.thinking`, `chat.a11y.you`, `chat.a11y.verseHint`,
+  `chat.break.title`, `settings.language.device`, `error.rateLimited`, `verse.loading`) search all
+  Android resources (content descriptions and other files too) for an equivalent and reuse it;
+  where none exists, drop the string if the UI works without it (`chat.break.title`: the session
+  limit message already says it), else keep it and list it in the report.
+- The configuration error screen (`config.error.*`) is developer-facing: release builds are always
+  configured (the TestFlight workflow checks it). The release UI shows only the generic error text;
+  the names of the missing settings appear in `#if DEBUG` builds only, as plain text outside the
+  string catalog. Tests update accordingly.
+- Update Swift and XCTest expectations that assert the old English text; `--check` and the catalog
+  tests keep passing; the number of authored translations in `ios_translations.json` drops to the
+  strings that really have no Android counterpart (the README and BITB-430 are updated to match).
 
 ### Slice P2: feedback and crisis card
 

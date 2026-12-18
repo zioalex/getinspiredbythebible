@@ -6,8 +6,8 @@ delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
 **Status: slices 1, 2 and 4 written (slice 2 merged; its macOS app job passes in `ios-ci.yml`).**
 The Foundation-only core package (slice 1) and the SwiftUI app shell (slice 2: streaming chat,
 citation links, verse sheet, SwiftData history, settings, session limit, offline banner, Turnstile
-WKWebView host) are merged and compiled by CI. There is no localization generator yet (slice 3,
-the app is English-only). The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
+WKWebView host) are merged and compiled by CI. Localization (BITB-429 slice P1) adds the 11 UI
+languages, a generated string catalog and a language picker in Settings. The TestFlight lane (slice 4, `.github/workflows/ios-testflight.yml`)
 was written without Xcode or an Apple account and is unproven until its first dispatch.
 
 ## Layout
@@ -25,7 +25,7 @@ ios/
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
     Presentation/           @Observable view models, SwiftUI views, MessageText (citation links)
-    Resources/              Localizable.xcstrings (English keys only until slice 3)
+    Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
     Package.swift           swift-tools-version 5.9, iOS 17 + macOS 14
@@ -79,6 +79,50 @@ To run against a real server, create `ios/Config/Local.xcconfig` with `API_BASE_
 `TURNSTILE_SITE_KEY` and `FRONTEND_URL`, then regenerate and rebuild. No Apple account or device
 is needed for the simulator and the unit tests.
 
+## Strings and languages (BITB-429 slice P1)
+
+`Resources/Localizable.xcstrings` is **generated, never edited by hand**. The keys and English
+defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 languages come from:
+
+1. the Android `values-<lang>/strings.xml` string whose English text is identical (placeholders
+   converted: `%1$d` becomes `%lld`, `%s` becomes `%@`), else
+2. `ios/Localization/ios_translations.json`: translations authored for iOS-only wording, keyed by
+   the iOS key, one entry per language. They are machine-drafted and need native-speaker review.
+
+**One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
+in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
+and the two apps read the same. Today 39 of the 40 keys come from Android; the only authored one is
+`chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+developer-facing text in the catalog: the configuration error screen shows the generic error text,
+and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
+
+**Android coupling.** A translation fix in an Android `values-<lang>/strings.xml` whose English text
+is also an iOS string changes the iOS catalog too, so the committed catalog becomes stale and the
+`string-catalog` job in `ios-ci.yml` fails on that Android PR. Run
+`python3 scripts/generate_ios_strings.py` and commit the regenerated
+`Localizable.xcstrings` with the Android change. `ios-ci.yml` (including its macOS jobs) also runs
+on Android string edits for this reason.
+
+To add or change a string:
+
+```bash
+# 1. add `static var x: String { tr(localized: "area.key", defaultValue: "English text") }` to
+#    L10n (use %lld / %@ for arguments and String(format:) at the call site)
+# 2. first look for the same meaning in android/app/src/main/res/values/strings.xml and copy its
+#    exact English text; only if Android has none, add "area.key" with all 10 languages
+#    (it de es fr pt ar ru zh hi ko) to ios/Localization/ios_translations.json
+python3 scripts/generate_ios_strings.py            # rewrites the catalog (idempotent)
+python3 scripts/generate_ios_strings.py --check    # what CI runs: stale catalog, missing
+                                                   # language or changed placeholder -> exit 1
+python3 -m pytest scripts/test_generate_ios_strings.py -q
+```
+
+At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
+English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
+native language names, or "System default") switches it; `RootView` re-renders the whole UI with
+the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
+`project.yml` lists the 11 codes.
+
 ## Build and test
 
 ```bash
@@ -99,7 +143,8 @@ bash scripts/check_ios_no_verse_regex.sh
 bash scripts/check_ios_no_verse_regex.sh --self-test
 ```
 
-CI (`.github/workflows/ios-ci.yml`) runs the guard on Linux, `swift build` plus `swift test` for the
+CI (`.github/workflows/ios-ci.yml`) runs the guard and the `generate_ios_strings.py --check`
+catalog job on Linux, `swift build` plus `swift test` for the
 core package on a macOS runner, and the `App build and test (macOS)` job (XcodeGen, then
 `xcodebuild build-for-testing` and `test-without-building` on the first available iPhone simulator,
 with empty config placeholders) for every change under `ios/`.
