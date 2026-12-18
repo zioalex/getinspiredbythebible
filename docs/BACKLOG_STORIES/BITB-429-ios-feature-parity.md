@@ -106,7 +106,7 @@ Changes:
    left for `ar`) so the whole UI re-renders when the language changes.
 4. Settings: a language section listing the 11 languages by their own names (English, Italiano,
    Deutsch, Español, Français, Português, العربية, Русский, 中文, हिन्दी, 한국어) plus
-   "Device language"; the choice calls `AppPreferences.setLanguageCode` (which already aligns the
+   "System default"; the choice calls `AppPreferences.setLanguageCode` (which already aligns the
    per-language translation preference). New strings for this section go through the same
    generator.
 5. `ios/project.yml`: `CFBundleLocalizations` with the 11 codes so the system offers them in the

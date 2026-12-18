@@ -119,7 +119,7 @@ python3 -m pytest scripts/test_generate_ios_strings.py -q
 
 At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
 English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
-native language names, or "Auto") switches it; `RootView` re-renders the whole UI with
+native language names, or "System default") switches it; `RootView` re-renders the whole UI with
 the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
 `project.yml` lists the 11 codes.
 
