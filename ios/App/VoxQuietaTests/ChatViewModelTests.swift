@@ -138,7 +138,7 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(harness.model.errorMessage, L10n.errorOffline)
     }
 
-    func testUnconfiguredBuildShowsConfigurationMessageWithoutCrashing() async throws {
+    func testUnconfiguredBuildShowsGenericErrorWithoutCrashing() async throws {
         let model = ChatViewModel(api: UnconfiguredAPI(), store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences())
         await model.perform("Hello")
         XCTAssertEqual(model.errorMessage, L10n.errorGeneric)

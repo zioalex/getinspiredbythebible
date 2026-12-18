@@ -7,7 +7,7 @@ milestone: R2
 size: XL
 created: 2026-12-18
 prs: [1444, 1445]
-follow_ups: [BITB-430, BITB-431]
+follow_ups: [BITB-430, BITB-431, BITB-432]
 depends_on: [BITB-087]
 ---
 
@@ -121,7 +121,7 @@ Tests:
   session-limit string keeps exactly one `%lld`; generation is idempotent; `--check` fails on a
   deleted translation, a changed placeholder and a stale catalog; Android-sourced keys really come
   from Android (spot check by language).
-- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 47 keys x 11
+- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 40 keys (47 before the Android wording alignment) x 11
   languages; `LocalizedBundle` returns the Arabic/Chinese string for `ar`/`zh` and English fallback
   for an unknown code; `AppPreferences.setLanguageCode` changes what `L10n` returns; layout
   direction helper returns right-to-left only for `ar`.

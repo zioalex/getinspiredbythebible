@@ -69,7 +69,7 @@ final class LocalizationCatalogTests: XCTestCase {
     func testEveryKeyInStringsSwiftIsInTheCatalogAndNothingElse() throws {
         let keys = try codeKeys()
         let strings = try catalog()
-        XCTAssertGreaterThan(keys.count, 40)
+        XCTAssertGreaterThanOrEqual(keys.count, 40)
         XCTAssertEqual(keys, Set(strings.keys))
         for key in keys {
             XCTAssertFalse((englishValue(key, in: strings) ?? "").isEmpty, key)

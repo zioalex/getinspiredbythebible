@@ -29,7 +29,7 @@ final class LocalizationTests: XCTestCase {
 
     func testEveryKeyResolvesInEveryLanguageFromTheAppBundle() throws {
         let keys = try catalogKeys()
-        XCTAssertGreaterThanOrEqual(keys.count, 47)
+        XCTAssertGreaterThanOrEqual(keys.count, 40)
         for code in LanguageSupport.supportedCodes {
             // Without the compiled <code>.lproj the lookup silently falls back to English, so
             // prove every language folder really exists in the app bundle.
