@@ -1,0 +1,131 @@
+import Foundation
+import VoxQuietaCore
+
+/// What the chat view model needs from the network.
+protocol ChatAPI {
+    func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error>
+    func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult
+}
+
+/// What the verse sheet and settings need from the network.
+protocol ScriptureAPI {
+    func translations() async throws -> [TranslationInfo]
+    func chapter(book: String, chapter: Int, translation: String?, language: String?) async throws -> ChapterResponse
+}
+
+/// URLSession-backed client. Every request goes through the `TurnstileCoordinator`, which
+/// attaches a single-use token to POSTs, retries a 403 once and fails open on a token timeout.
+struct APIClient: ChatAPI, ScriptureAPI {
+    let baseURL: URL
+    let transport: HTTPTransport
+    let coordinator: TurnstileCoordinator
+    let userAgent: String
+    let acceptLanguage: String?
+
+    init(
+        baseURL: URL,
+        transport: HTTPTransport = URLSessionTransport(),
+        coordinator: TurnstileCoordinator,
+        userAgent: String = APIClient.defaultUserAgent(),
+        acceptLanguage: String? = nil
+    ) {
+        self.baseURL = baseURL
+        self.transport = transport
+        self.coordinator = coordinator
+        self.userAgent = userAgent
+        self.acceptLanguage = acceptLanguage
+    }
+
+    static func defaultUserAgent(bundle: Bundle = .main) -> String {
+        let version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        return "VoxQuieta-iOS/\(version)"
+    }
+
+    func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error> {
+        let urlRequest = try APIEndpoint.chatStream(request)
+            .urlRequest(baseURL: baseURL, userAgent: userAgent, acceptLanguage: acceptLanguage)
+        let transport = self.transport
+        let response = try await coordinator.perform(
+            urlRequest,
+            send: { (outgoing: URLRequest) async throws -> StreamResponse in
+                return try await transport.stream(outgoing)
+            },
+            statusCode: { (response: StreamResponse) -> Int in
+                return response.statusCode
+            }
+        )
+        guard (200..<300).contains(response.statusCode) else {
+            throw APIError.http(status: response.statusCode, body: response.errorBody)
+        }
+        let lines = response.lines
+        return AsyncThrowingStream<StreamEvent, Error> { continuation in
+            let task = Task {
+                do {
+                    for try await event in SSEParser.events(from: lines) {
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+            }
+        }
+    }
+
+    func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
+        return try await fetch(.chatFinalize(request), as: FinalizeResult.self)
+    }
+
+    func translations() async throws -> [TranslationInfo] {
+        return try await fetch(.translations, as: TranslationsResponse.self).translations
+    }
+
+    func chapter(book: String, chapter: Int, translation: String?, language: String?) async throws -> ChapterResponse {
+        return try await fetch(
+            .chapter(book: book, chapter: chapter, translation: translation, language: language),
+            as: ChapterResponse.self
+        )
+    }
+
+    private func fetch<T: Decodable>(_ endpoint: APIEndpoint, as type: T.Type) async throws -> T {
+        let urlRequest = try endpoint.urlRequest(baseURL: baseURL, userAgent: userAgent, acceptLanguage: acceptLanguage)
+        let transport = self.transport
+        let result = try await coordinator.perform(
+            urlRequest,
+            send: { (outgoing: URLRequest) async throws -> HTTPResult in
+                return try await transport.send(outgoing)
+            },
+            statusCode: { (result: HTTPResult) -> Int in
+                return result.statusCode
+            }
+        )
+        guard (200..<300).contains(result.statusCode) else {
+            let body = String(data: result.data.prefix(4096), encoding: .utf8) ?? ""
+            throw APIError.http(status: result.statusCode, body: body)
+        }
+        return try JSONDecoder().decode(type, from: result.data)
+    }
+}
+
+/// Stand-in used when the build has no configuration: every call fails with `notConfigured`,
+/// so the UI shows a clear message and nothing touches the network.
+struct UnconfiguredAPI: ChatAPI, ScriptureAPI {
+    func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error> {
+        throw APIError.notConfigured
+    }
+
+    func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
+        throw APIError.notConfigured
+    }
+
+    func translations() async throws -> [TranslationInfo] {
+        throw APIError.notConfigured
+    }
+
+    func chapter(book: String, chapter: Int, translation: String?, language: String?) async throws -> ChapterResponse {
+        throw APIError.notConfigured
+    }
+}
