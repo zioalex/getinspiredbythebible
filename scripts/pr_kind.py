@@ -13,6 +13,17 @@ and decides:
   `fix(opencode)` lands in the user-facing release notes, so `chore`/`spike` work may not use
   `feat`/`fix`.
 
+With ``--body`` (the PR description; always passed by the workflow) it also checks what the PR
+declares (BITB-420), so "merged" and "done" can no longer be told apart only by reading diffs:
+
+* ``Completes: BITB-NNN`` or ``Part of: BITB-NNN`` for every story in the title. A completed story
+  must be ``done``/``cancelled`` in this PR with no unticked acceptance criteria (an item that
+  moved to another story says ``moved to BITB-NNN``); a story the PR is only part of stays open.
+* ``Release train: R<n>`` (the stories' milestone) or ``none``. Product work (feature, nfr, fix)
+  must be on a train: its stories need ``milestone: R<n>``. Chore/spike work without a milestone
+  declares ``none``.
+* With ``--pr-number``: each declared story lists this PR in ``prs:``, so a merge records itself.
+
 Bot PRs (Dependabot, GitHub Actions) and release-please Release PRs are skipped: they implement no
 story. A story created before the `kind` cut-over (backlog.KIND_REQUIRED_FROM) that still has no
 kind only produces a warning, so PRs opened before this check existed are not turned red.
@@ -20,7 +31,8 @@ kind only produces a warning, so PRs opened before this check existed are not tu
 Usage (see .github/workflows/pr-kind.yml):
 
     python3 scripts/pr_kind.py --title "fix(api): ... (BITB-321)" --author someone \
-        [--head-ref branch] [--json] [--github-output "$GITHUB_OUTPUT"]
+        [--head-ref branch] [--body "$PR_BODY" --pr-number 1415] [--json] \
+        [--github-output "$GITHUB_OUTPUT"]
 
 Exit codes: 0 = OK (warnings allowed), 1 = the PR breaks a rule. Stdlib only.
 Tests: python -m pytest scripts/test_pr_kind.py -v
@@ -60,6 +72,13 @@ BOOKKEEPING_SCOPE = "backlog"
 # to be revisited). Read by the workflow so the number lives in one place.
 WIP_LIMIT = 8
 
+# BITB-420: what a PR description declares. Lines look like "- **Completes:** BITB-294" (the
+# template) or "Part of: BITB-321, BITB-419"; markdown emphasis and list markers are ignored.
+_DECLARATION_RE = re.compile(r"^(completes|part of|release train)\s*:\s*(.*)$", re.IGNORECASE)
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_TRAIN_RE = re.compile(r"^(R[1-9]\d*|none)\b", re.IGNORECASE)
+NO_TRAIN = "none"
+
 _TITLE_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?!?: (?P<subject>.+)$")
 _RELEASE_PLEASE_PREFIX = "release-please--"
 # BITB-378: the "Draft user release notes" workflow opens its PRs from release-notes--v<version>.
@@ -72,7 +91,10 @@ class Result:
     kind: str = ""
     milestone: str = ""
     commit_type: str = ""
+    release_train: str = ""
     stories: list[str] = field(default_factory=list)
+    completes: list[str] = field(default_factory=list)
+    part_of: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -89,8 +111,16 @@ def is_automation(author: str, head_ref: str) -> bool:
 
 
 def classify(  # noqa: C901
-    title: str, author: str, head_ref: str, stories: list[backlog.Story]
+    title: str,
+    author: str,
+    head_ref: str,
+    stories: list[backlog.Story],
+    *,
+    body: str | None = None,
+    pr_number: int = 0,
+    root: Path | None = None,
 ) -> Result:
+    """``body=None`` skips the BITB-420 declaration checks (the CLI always passes a body)."""
     result = Result()
     if is_automation(author, head_ref):
         result.skip = True
@@ -170,7 +200,124 @@ def classify(  # noqa: C901
         )
     elif milestones:
         result.milestone = next(iter(milestones))
+
+    if body is not None and not result.errors:
+        check_declarations(result, body, by_id, pr_number, root or backlog._DEFAULT_ROOT)
     return result
+
+
+def parse_declarations(body: str) -> dict[str, list[str] | str]:
+    """``{"completes": [...], "part of": [...], "release train": "R2" | "none" | ""}``."""
+    found: dict[str, list[str] | str] = {
+        "completes": [],
+        "part of": [],
+        "release train": "",
+    }
+    for raw in _HTML_COMMENT_RE.sub("", body or "").splitlines():
+        line = re.sub(r"[*_`]", "", raw).strip().lstrip("-+").strip()
+        match = _DECLARATION_RE.match(line)
+        if not match:
+            continue
+        key, value = match.group(1).lower(), match.group(2).strip()
+        if key == "release train":
+            train = _TRAIN_RE.match(value)
+            if train and not found["release train"]:
+                found["release train"] = (
+                    train.group(1).upper() if train.group(1)[0] in "rR" else NO_TRAIN
+                )
+        else:
+            ids = found[key]
+            assert isinstance(ids, list)
+            ids.extend(i for i in backlog.expand_ids(value) if i not in ids)
+    return found
+
+
+def check_declarations(  # noqa: C901
+    result: Result,
+    body: str,
+    by_id: dict[str, backlog.Story],
+    pr_number: int,
+    root: Path,
+) -> None:
+    """BITB-420: every title story is declared Completes/Part of, and the release train is set."""
+    declared = parse_declarations(body)
+    completes, part_of = declared["completes"], declared["part of"]
+    assert isinstance(completes, list) and isinstance(part_of, list)
+    result.completes, result.part_of = completes, part_of
+    hint = (
+        "add `Completes: BITB-NNN` (this PR finishes the story) or `Part of: BITB-NNN` (more work "
+        "follows) to the PR description (.github/pull_request_template.md)"
+    )
+    for story_id in result.stories:
+        if story_id not in completes and story_id not in part_of:
+            result.errors.append(f"{story_id} is not declared — {hint}")
+    for story_id in sorted(set(completes) & set(part_of)):
+        result.errors.append(f"{story_id} is declared both Completes and Part of — pick one")
+    for story_id in [i for i in completes + part_of if i not in result.stories]:
+        result.errors.append(
+            f"{story_id} is declared in the description but not named in the title — add it "
+            "to the title or remove the declaration"
+        )
+
+    for story_id in completes:
+        story = by_id.get(story_id)
+        if story is None:
+            continue
+        if story.status not in backlog.CLOSED_STATUSES:
+            result.errors.append(
+                f"{story_id} is declared Completes but its status is `{story.status}` — set "
+                "`status: done` in this PR, or declare it `Part of`"
+            )
+        left = backlog.unticked_criteria(root, story)
+        if left:
+            result.errors.append(
+                f"{story_id} is declared Completes but has {len(left)} unticked acceptance "
+                f"criteria (first: {left[0]!r}) — tick them, declare it `Part of`, or move them "
+                "to a follow-up story and say `moved to BITB-NNN` on each"
+            )
+    for story_id in part_of:
+        story = by_id.get(story_id)
+        if story is not None and story.status in backlog.CLOSED_STATUSES:
+            result.errors.append(
+                f"{story_id} is `{story.status}` but declared Part of — declare it Completes"
+            )
+
+    if pr_number:
+        for story_id in completes + part_of:
+            story = by_id.get(story_id)
+            if story is not None and pr_number not in story.prs:
+                result.errors.append(
+                    f"{story_id} does not list this PR in `prs:` — add {pr_number} to its front "
+                    "matter so the merge is recorded on the story"
+                )
+
+    _check_release_train(result, str(declared["release train"]))
+
+
+def _check_release_train(result: Result, train: str) -> None:
+    result.release_train = train
+    if not train:
+        result.errors.append(
+            "the description has no `Release train: R<n>` (or `none` for chore/spike work "
+            "outside any release) — every PR says which release it ships in"
+        )
+        return
+    if result.milestone:
+        if train != result.milestone:
+            result.errors.append(
+                f"the description says `Release train: {train}` but the stories are in "
+                f"{result.milestone} — fix one of them"
+            )
+    elif result.is_product:
+        result.errors.append(
+            f"a `{result.kind}` PR must ship in a release: give its stories `milestone: R<n>` "
+            "(docs/backlog/LEGEND.md) and declare the same `Release train:`"
+        )
+    elif train != NO_TRAIN:
+        result.errors.append(
+            f"`Release train: {train}` but the stories have no milestone — add "
+            f"`milestone: {train}` to them or declare `none`"
+        )
 
 
 def _write_github_output(path: str, result: Result) -> None:
@@ -178,6 +325,7 @@ def _write_github_output(path: str, result: Result) -> None:
         handle.write(f"skip={'true' if result.skip else 'false'}\n")
         handle.write(f"kind={result.kind}\n")
         handle.write(f"milestone={result.milestone}\n")
+        handle.write(f"release_train={result.release_train}\n")
         handle.write(f"product={'true' if result.is_product else 'false'}\n")
         handle.write(f"wip_limit={WIP_LIMIT}\n")
 
@@ -187,13 +335,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--title", required=True)
     parser.add_argument("--author", default="")
     parser.add_argument("--head-ref", default="")
+    parser.add_argument("--body", help="PR description; enables the BITB-420 declaration checks")
+    parser.add_argument("--pr-number", type=int, default=0, help="this PR's number")
     parser.add_argument("--root", type=Path, default=backlog._DEFAULT_ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.add_argument("--github-output", help="append skip/kind/milestone/product here")
     args = parser.parse_args(argv)
 
     stories = [] if is_automation(args.author, args.head_ref) else backlog.load_all(args.root)
-    result = classify(args.title, args.author, args.head_ref, stories)
+    result = classify(
+        args.title,
+        args.author,
+        args.head_ref,
+        stories,
+        body=args.body,
+        pr_number=args.pr_number,
+        root=args.root,
+    )
     if args.github_output:
         _write_github_output(args.github_output, result)
     if args.json:
@@ -203,7 +361,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         stories_txt = ", ".join(result.stories) or "none"
         print(
-            f"kind={result.kind or '-'} milestone={result.milestone or '-'} stories={stories_txt}"
+            f"kind={result.kind or '-'} milestone={result.milestone or '-'} "
+            f"train={result.release_train or '-'} stories={stories_txt}"
         )
     for warning in result.warnings:
         print(f"::warning::{warning}")

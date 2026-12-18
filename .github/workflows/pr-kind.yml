@@ -9,7 +9,10 @@ name: PR Kind
 #   - assigns the GitHub milestone "R<n>: <outcome>" named by the stories' `milestone`,
 #   - fails when the stories mix kinds or milestones, a story is missing or has no kind, or a
 #     chore/spike PR uses feat:/fix: (that would put agent and CI tooling in the release notes),
-#   - comments once when more than WIP_LIMIT product PRs (feature/nfr/fix) are open.
+#   - comments once when more than WIP_LIMIT product PRs (feature/nfr/fix) are open,
+#   - BITB-420: fails unless the description declares `Completes:`/`Part of:` for every story
+#     in the title and a `Release train:` (R<n>, or none for chore/spike work), a completed story
+#     is done with no unticked criteria, and each story lists this PR in `prs:`.
 #
 # Bot PRs and release-please Release PRs are skipped. Fork PRs are classified but not labelled
 # (their token is read-only).
@@ -53,10 +56,13 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set +e
           python3 scripts/pr_kind.py --title "$PR_TITLE" --author "$PR_AUTHOR" \
-            --head-ref "$PR_HEAD_REF" --github-output "$GITHUB_OUTPUT"
+            --head-ref "$PR_HEAD_REF" --body "${PR_BODY:-}" --pr-number "$PR_NUMBER" \
+            --github-output "$GITHUB_OUTPUT"
           echo "status=$?" >> "$GITHUB_OUTPUT"
 
       - name: Apply the kind label and milestone

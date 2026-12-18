@@ -1,10 +1,13 @@
 ---
 id: BITB-401
-status: todo
+status: in-review
 priority: P1
 kind: fix
+milestone: R2
 size: M
 created: 2026-12-10
+prs: [1414, 1405, 1419]
+follow_ups: [BITB-417]
 depends_on: [BITB-178]
 ---
 
@@ -48,9 +51,18 @@ run JSON cannot show whether 1:78 reached the model; the first step proves that.
    the owner, with numbers.
 4. Narrow the Hindi `क्षमा` forbidden token.
 
+**Moved from R1 to R2 (owner, 2026-12-13):** the fix (#1414) ships in 1.64.0, but the two owner
+steps need three consecutive weekly live runs, and this is answer quality ("smoother chat"), not R1's
+"safe and secure chat". R1 ships without waiting for them.
+
 ## Acceptance criteria
 
-- [ ] Test (11 languages) proving the Luke 1:79 prompt contains 1:78 in the user's translation (KJV vs WEB, Luther 1912)
-- [ ] Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target proposed; owner to confirm, and it closes BITB-178's AC12)
-- [ ] Model comparison recorded with per-group numbers
-- [ ] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
+- [x] Test (11 languages) proving the Luke 1:79 prompt contains 1:78 in the user's translation (KJV vs WEB, Luther 1912)
+- [ ] Owner step: Live `interpretation` pass rate ≥ 85% for 3 consecutive weekly runs, with **0** cases that accept a wrong correction (target proposed; owner to confirm, and it closes BITB-178's AC12)
+- [ ] Owner step: Model comparison recorded with per-group numbers
+- [x] Hindi forbidden-token false positive fixed in `api/golden_set/test_cases/interpretation.yaml`
+- [x] The deciding-verse reminder sits inside the Surrounding Passage block, and a per-turn challenge note (11 languages, `chat/challenge.py`, flag `challenge_turn_guidance_enabled`) is appended to the final user message on challenge turns, prompt only
+
+## Follow-ups
+
+- BITB-417: measure recall and precision of the challenge-turn detector on real phrasing.
