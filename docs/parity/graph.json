@@ -252,10 +252,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift",
+        "ios/App/VoxQuietaTests/ChatViewModelTests.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/ChatRequest.swift"
+      ],
       "from": "capability:chat-streaming",
       "kind": "parity",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -366,11 +370,13 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Data/Local/ConversationStore.swift",
+        "ios/App/VoxQuietaTests/ConversationStoreTests.swift"
+      ],
       "from": "capability:conversation-history",
       "kind": "parity",
-      "note": "Tier 1; SwiftData mirrors data/local (Room).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -587,11 +593,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift",
+        "ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift"
+      ],
       "from": "capability:inline-verse-links",
       "kind": "parity",
-      "note": "Tier 1 \"Tappable verse citations → verse detail\" — via citations spans, not a regex.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Via server citations spans, not a regex.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1159,11 +1168,15 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/TurnstileCoordinator.swift",
+        "ios/App/VoxQuieta/Security/TurnstileHost.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/TurnstileCoordinatorTests.swift"
+      ],
       "from": "capability:turnstile-attestation",
       "kind": "parity",
-      "note": "BITB-087's highest-risk component — build it first; WKWebView proof is a gate.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "WKWebView host; Safari probe passed 2026-12 (see BITB-087).",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1453,27 +1466,36 @@
       "to": "contract:verse-grammar"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/SSEParser.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/StreamEvents.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/SSEParserTests.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "Tier 1 \"Streaming chat over SSE\"; match EventSourceParser.kt's lenient parsing exactly.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Lenient parsing in VoxQuietaCore. Not yet checked against docs/parity/openapi.json by a test (planned with BITB-429 P2).",
+      "status": "synced",
       "to": "contract:chat-stream-sse"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/CitationRendererTests.swift",
+        "ios/App/VoxQuietaTests/CitationDisplayTests.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "iOS's ONLY citation mechanism — locate spans by text+occurrence substring search.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "iOS's only citation mechanism; no verse regex (scripts/check_ios_no_verse_regex.sh).",
+      "status": "synced",
       "to": "contract:citations-spans"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/LegalLinks.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "Tier 1 \"Settings with Privacy / Terms / About links\" — mirror LegalUrls.kt.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "contract:legal-urls"
     },
     {
@@ -1492,11 +1514,16 @@
       "to": "contract:platform-flags"
     },
     {
+      "evidence": [
+        "scripts/generate_ios_strings.py",
+        "scripts/test_generate_ios_strings.py",
+        "ios/App/VoxQuieta/Resources/Localizable.xcstrings",
+        ".github/workflows/ios-ci.yml"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "255 strings × 11 locales via a conversion script from strings.xml/messages/*.json; mirror translation-validation so a missing key fails CI (BITB-087 Localization).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "BITB-429 P1 (not the 255-string conversion the old row promised): 40 keys x 11 locales, 39 taken from Android strings.xml byte-for-byte; generator --check in ios-ci job string-catalog fails on a missing locale/key or a stale catalog. Remaining Android strings arrive with later slices.",
+      "status": "synced",
       "to": "contract:strings-catalog"
     },
     {
@@ -1959,9 +1986,9 @@
     "absent": 4,
     "drifted": 1,
     "n/a": 45,
-    "obligated": 20,
+    "obligated": 16,
     "partial": 2,
-    "synced": 72
+    "synced": 76
   },
   "strings_catalog": {
     "android_locales": [

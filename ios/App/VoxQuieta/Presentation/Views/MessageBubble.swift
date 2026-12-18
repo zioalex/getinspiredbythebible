@@ -25,13 +25,7 @@ struct MessageBubble: View {
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 6) {
             if message.isStreaming && message.content.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L10n.thinking)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
+                ProgressView()
             } else {
                 content
             }
@@ -81,7 +75,6 @@ struct MessageBubble: View {
                     }
                     return .discarded
                 })
-                .accessibilityHint(L10n.verseLinkHint)
         }
     }
 
