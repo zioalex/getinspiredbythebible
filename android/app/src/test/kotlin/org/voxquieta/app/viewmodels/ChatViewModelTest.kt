@@ -1993,9 +1993,46 @@ class ChatViewModelTest {
                 userMessage = any(),
                 assistantResponse = any(),
                 comment = "The verse was off-topic",
+                versesCited = any(),
+                modelUsed = any(),
+                responseTimeMs = any(),
+                sessionId = any(),
             )
         }
         assertEquals("negative", viewModel.uiState.value.feedbackGiven[assistantMsg.id])
+    }
+
+    @Test
+    fun `submitFeedback forwards model, response time and session id (BITB-398)`() = runTest {
+        every { repository.chatStream(any()) } returns flowOf(
+            StreamChunk(type = "metadata", content = "", messageId = "backend-uuid-398", model = "claude-test", done = false),
+            StreamChunk(content = "Here is some inspiration.", done = true),
+        )
+        coEvery { sessionPreferences.getOrCreateSessionId() } returns "session-398"
+
+        viewModel.sendMessage("Tell me something inspiring")
+        testDispatcher.scheduler.advanceUntilIdle()
+        val assistantMsg = viewModel.uiState.value.messages.last { it.role == Message.Role.ASSISTANT }
+        assertEquals("claude-test", assistantMsg.model)
+        assertEquals("session-398", assistantMsg.sessionId)
+
+        viewModel.submitFeedback(assistantMsg.id, "positive")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify {
+            repository.submitFeedback(
+                messageId = "backend-uuid-398",
+                rating = FeedbackRating.POSITIVE,
+                userMessage = any(),
+                assistantResponse = any(),
+                comment = any(),
+                reason = any(),
+                versesCited = any(),
+                modelUsed = "claude-test",
+                responseTimeMs = more(-1),
+                sessionId = "session-398",
+            )
+        }
     }
 
     @Test
