@@ -32,7 +32,12 @@ concurrency:
 jobs:
   gate:
     name: Release Gate (BITB-367)
-    if: startsWith(github.event.pull_request.head.ref, 'release-please--')
+    # BITB-421: never re-run on a merged Release PR. Merging adds the `autorelease: tagged` label and
+    # the owner then closes the milestone, so a post-merge run would judge the *next* milestone and
+    # overwrite the shipped release's description with it.
+    if: >-
+      startsWith(github.event.pull_request.head.ref, 'release-please--')
+      && github.event.pull_request.merged != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
