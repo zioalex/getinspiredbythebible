@@ -129,6 +129,35 @@ and the `ios-ci.yml` macOS jobs (Swift cannot be built in the authoring sandbox;
 gate and a compile error found there is a P1 fix). Owner step stays: look at one RTL language on the
 phone after the TestFlight build.
 
+### Slice P1 addendum: one wording for both apps (owner request 2026-12-18)
+
+The owner asked that the iPhone app use the Android wording wherever a string means the same
+thing, and carry no iPhone-specific technical text. Plan (keys stay, English text changes):
+- Every iOS string with an Android counterpart takes Android's exact English text, so the existing
+  exact-match rule in `generate_ios_strings.py` then reuses the reviewed Android translations.
+  Mapping to apply (iOS key -> Android string): `chat.placeholder` -> `chat_input_hint`,
+  `chat.welcome.title` -> `welcome_title`, `chat.welcome.body` -> `welcome_subtitle`,
+  `chat.break.newSession` -> `action_start_new_session`, `chat.responseStopped` ->
+  `chat_interrupted_note`, `common.delete` -> `action_delete_conversation`, `conversations.empty` ->
+  `conversations_empty_headline`, `error.offline` -> `error_network`, `error.server` ->
+  `error_server`, `error.verification` -> `error_verification`, `offline.banner` -> `offline_notice`,
+  `settings.theme` -> `settings_theme_title`, `settings.theme.system` -> `settings_theme_system`,
+  `settings.translation` -> `translation_picker_title`, `settings.translation.default` ->
+  `translation_auto`, `verse.retry` -> `action_retry`, and `error.notConfigured`,
+  `settings.translation.loadFailed`, `verse.failed` -> `error_generic`.
+- For the remaining iOS-only strings (`chat.thinking`, `chat.a11y.you`, `chat.a11y.verseHint`,
+  `chat.break.title`, `settings.language.device`, `error.rateLimited`, `verse.loading`) search all
+  Android resources (content descriptions and other files too) for an equivalent and reuse it;
+  where none exists, drop the string if the UI works without it (`chat.break.title`: the session
+  limit message already says it), else keep it and list it in the report.
+- The configuration error screen (`config.error.*`) is developer-facing: release builds are always
+  configured (the TestFlight workflow checks it). The release UI shows only the generic error text;
+  the names of the missing settings appear in `#if DEBUG` builds only, as plain text outside the
+  string catalog. Tests update accordingly.
+- Update Swift and XCTest expectations that assert the old English text; `--check` and the catalog
+  tests keep passing; the number of authored translations in `ios_translations.json` drops to the
+  strings that really have no Android counterpart (the README and BITB-430 are updated to match).
+
 ### Slice P2: feedback and crisis card
 
 Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.kt`.
