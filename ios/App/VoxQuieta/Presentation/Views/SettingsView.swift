@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
+/// Language, translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
 @MainActor
 struct SettingsView: View {
     @State private var model: SettingsViewModel
@@ -28,6 +28,20 @@ struct SettingsView: View {
         )
     }
 
+    /// "" means "follow the device language"; otherwise one of the 11 language codes.
+    private var languageBinding: Binding<String> {
+        return Binding(
+            get: { preferences.usesDeviceLanguage ? "" : preferences.languageCode },
+            set: { newValue in
+                if newValue.isEmpty {
+                    preferences.useDeviceLanguage()
+                } else {
+                    preferences.setLanguageCode(newValue)
+                }
+            }
+        )
+    }
+
     private func link(_ page: LegalPage) -> URL? {
         return LegalLinks.url(for: page, languageCode: preferences.languageCode, base: frontendURL)
     }
@@ -39,6 +53,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section(L10n.languageSection) {
+                    Picker(L10n.languageSection, selection: languageBinding) {
+                        Text(L10n.languageDevice).tag("")
+                        ForEach(LanguageSupport.supportedCodes, id: \.self) { code in
+                            Text(verbatim: LanguageSupport.nativeName(for: code)).tag(code)
+                        }
+                    }
+                }
                 Section(L10n.translationSection) {
                     Picker(L10n.translationSection, selection: translationBinding) {
                         Text(L10n.translationDefault).tag("")

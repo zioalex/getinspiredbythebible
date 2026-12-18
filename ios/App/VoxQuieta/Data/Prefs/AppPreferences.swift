@@ -33,7 +33,7 @@ final class AppPreferences: ChatPreferences {
     enum Keys {
         static let theme = "theme_mode"
         static let sessionId = "session_id"
-        /// Explicit UI-language choice (slice 3's picker); absent means "follow the device".
+        /// Explicit UI-language choice (Settings picker); absent means "follow the device".
         static let language = "language_override"
         static let interactionCount = "interaction_count"
         static func translation(_ languageCode: String) -> String {
@@ -43,6 +43,8 @@ final class AppPreferences: ChatPreferences {
 
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var languageCode: String
+    /// True while no explicit language is stored, so the UI follows the device language.
+    private(set) var usesDeviceLanguage: Bool
     let sessionMaxRequests: Int
     private(set) var theme: ThemeMode
     private(set) var preferredTranslation: String
@@ -58,19 +60,33 @@ final class AppPreferences: ChatPreferences {
         let stored = defaults.string(forKey: Keys.language).flatMap { LanguageSupport.supportedCode(forTag: $0) }
         let resolved = languageCode ?? stored ?? LanguageSupport.deviceLanguageCode()
         self.languageCode = resolved
+        self.usesDeviceLanguage = languageCode == nil && stored == nil
         self.sessionMaxRequests = sessionMaxRequests
         self.theme = ThemeMode(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
         self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
         self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
     }
 
-    /// Switches the UI language (for the slice 3 picker). Unsupported codes are ignored; the
-    /// translation preference follows the language (it is stored per language).
+    /// Switches the UI language (the Settings picker). Unsupported codes are ignored; the
+    /// translation preference follows the language (it is stored per language). `L10n` resolves
+    /// through `LocalizedBundle`, which is switched here so the next render uses the new language.
     func setLanguageCode(_ code: String) {
         guard let supported = LanguageSupport.supportedCode(forTag: code) else { return }
+        LocalizedBundle.shared.select(supported)
         languageCode = supported
+        usesDeviceLanguage = false
         defaults.set(supported, forKey: Keys.language)
         preferredTranslation = defaults.string(forKey: Keys.translation(supported)) ?? ""
+    }
+
+    /// Clears the explicit choice and follows the device language again.
+    func useDeviceLanguage() {
+        let device = LanguageSupport.deviceLanguageCode()
+        defaults.removeObject(forKey: Keys.language)
+        LocalizedBundle.shared.select(device)
+        languageCode = device
+        usesDeviceLanguage = true
+        preferredTranslation = defaults.string(forKey: Keys.translation(device)) ?? ""
     }
 
     func setTheme(_ mode: ThemeMode) {

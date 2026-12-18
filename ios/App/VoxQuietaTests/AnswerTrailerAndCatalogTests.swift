@@ -34,7 +34,7 @@ final class AnswerTrailerTests: XCTestCase {
     }
 }
 
-/// Keeps Localizable.xcstrings in step with Strings.swift (slice 3 replaces this with a generator).
+/// Keeps Localizable.xcstrings in step with Strings.swift (the generator and its Linux tests are in scripts/generate_ios_strings.py).
 final class LocalizationCatalogTests: XCTestCase {
     private var appRoot: URL {
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

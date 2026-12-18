@@ -1,6 +1,6 @@
 ---
 id: BITB-429
-status: todo
+status: in-progress
 priority: P1
 kind: feature
 milestone: R2
@@ -53,6 +53,11 @@ languages; the web messages live in `frontend/messages/<locale>.json`.
 ## Slices
 
 ### Slice P1: localization (was BITB-087 slice 3)
+
+**Status (2026-12-18): built on `claude/ios-p1-localization`, in review.** The generator, its tests,
+the 11-language catalog, runtime switching and the Settings picker are written; Swift was not
+compiled in the authoring sandbox, so the `ios-ci.yml` macOS jobs are the gate. Authored
+translations are machine-drafted and need native review (follow-up to file when the PR opens).
 
 Generate `Localizable.xcstrings` with all 11 languages from the existing Android and web sources.
 - [ ] `scripts/generate_ios_strings.py` builds the catalog and is idempotent (second run changes nothing).
