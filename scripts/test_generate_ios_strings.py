@@ -193,6 +193,8 @@ MAPPED_TO_ANDROID = {
     "verses.filter.allRelated": "verses_filter_all_related",
     "verses.empty": "verses_panel_empty",
 }
+# BITB-437: the 100 welcome-screen starter prompts are Android prompt_suggestion_1..100.
+MAPPED_TO_ANDROID.update({f"chat.prompt.{n}": f"prompt_suggestion_{n}" for n in range(1, 101)})
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -228,6 +230,17 @@ def test_p3_strings_have_a_translation_and_the_count_placeholder(catalog, lang):
         assert text.strip(), f"{key} [{lang}]"
         expected = ["%lld"] if key == "verses.filter.allRelated" else []
         assert gen.placeholders(text) == expected, f"{key} [{lang}]"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_starter_prompts_are_complete_without_placeholders(catalog, lang):
+    """BITB-437: 100 starter prompts, Android wording, every language, no format placeholders."""
+    keys = [f"chat.prompt.{n}" for n in range(1, 101)]
+    assert all(key in MAPPED_TO_ANDROID for key in keys)
+    for key in keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        assert gen.placeholders(text) == [], f"{key} [{lang}]"
 
 
 ONE_PLACEHOLDER = {
