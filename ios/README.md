@@ -212,7 +212,7 @@ with empty config placeholders) for every change under `ios/`.
 
 `.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
 Connect API key, no certificate repository) and uploads it to TestFlight with plain `xcodebuild`.
-It runs only on manual dispatch, on `macos-15-intel`, and never prints a secret or variable value.
+It runs on manual dispatch and, since BITB-436, automatically on every push to `main` that changes the app itself (see *Automatic uploads* below), on `macos-15-intel`, and never prints a secret or variable value.
 The helper `scripts/ios_testflight.py` (tested by `scripts/test_ios_testflight.py`) validates the
 inputs, writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
 an `always()` step) and the ExportOptions plist, and computes the build number.
@@ -230,6 +230,8 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
 **Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/` (test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
