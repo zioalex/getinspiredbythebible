@@ -120,8 +120,13 @@ struct CrisisCardModel: Equatable {
 
     /// Localized country name for an ISO 3166-1 alpha-2 code; the code itself when unknown.
     static func countryName(_ code: String, languageCode: String) -> String {
-        let name = Locale(identifier: languageCode).localizedString(forRegionCode: code)
-        if let name = name, !name.trimmingCharacters(in: .whitespaces).isEmpty {
+        let locale = Locale(identifier: languageCode)
+        // Foundation answers an unknown code with its localized "Unknown Region" text, not nil.
+        // ZZ is the standard unknown region, so that text is what to treat as "not found".
+        let unknown = locale.localizedString(forRegionCode: "ZZ")
+        if let name = locale.localizedString(forRegionCode: code),
+           !name.trimmingCharacters(in: .whitespaces).isEmpty,
+           name != unknown {
             return name
         }
         return code
