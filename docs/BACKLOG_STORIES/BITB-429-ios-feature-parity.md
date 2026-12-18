@@ -171,6 +171,39 @@ Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.
 - [ ] Tests: API request shape, selected-state persistence, crisis card rendering for all 11
   languages.
 
+### Slice P2 plan (resolved 2026-12-18)
+
+Decisions (owner: "the app shouldn't have any special iPhone behaviour"): P2 mirrors Android in full,
+not the simplified bullets above.
+- **Feedback = Android `FeedbackControls.kt` behaviour (BITB-042):** tapping a thumb starts a 10 s
+  rethink window (constant `feedbackRethinkSeconds = 10`) with an Undo and a progress bar; the
+  rating is sent when it elapses. Opening the optional comment pauses the countdown and shows an
+  explicit Send, so exactly one request is sent per rating. Thumbs-down also offers the five reason
+  chips (inaccurate, unhelpful, wrong_verse, tone, other) and the maintainer-sharing notice. Once
+  recorded the controls lock and show "Thanks".
+- **Request body = the post-BITB-398 shape (PR 1413, open):** `message_id`, `rating`, `user_message`,
+  `assistant_response`, optional `comment`, `reason` (negative only), plus `verses_cited`,
+  `model_used`, `response_time_ms`, `session_id`. Field names are asserted against
+  `docs/parity/openapi.json` by a test (the OpenAPI contract check).
+- **Persistence:** the recorded rating is stored on the message in SwiftData (optional property, so
+  the existing store migrates lightly) and survives relaunch. A failed send leaves the selection
+  unlocked and shows a retry state; the choice is never lost.
+- **Crisis card = Android `CrisisResourcesCard.kt` (BITB-255):** the chat request flips
+  `supports_crisis_card` to true; the completion event's `crisis_resources` renders as a card above
+  the answer: heading, emergency number (Call), each line with Call / Text / website, "More helplines
+  worldwide", and the "Not in X? Choose your country" picker, which calls the crisis-resources
+  endpoint with the picked country and uses it for the next message. Calls use `tel:` and `sms:`
+  URLs through the system (no permission); numbers are normalised like Android's `dialableNumber`.
+  Safety rule: if the card payload is missing or empty the server text still shows (never a blank
+  answer). The model `CrisisResources.swift` already exists in VoxQuietaCore.
+- **Strings:** every new string maps to an existing Android key (crisis_* and feedback_* and the two
+  thumb labels); no new authored text. The generator's mapped list and the catalog grow; CI keeps
+  the 11 locales complete.
+- **Parity registry:** rows `message-feedback`, `feedback-rethink` and the crisis row move to
+  `synced` with evidence in the same PR; `chat-stream-sse` note updated.
+- **Out of scope (own stories if needed):** the contact form (P4), copy/share buttons next to the
+  thumbs.
+
 ### Slice P3: chapter reader and verse panel
 
 Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/chapter/{book}/{chapter}`.
