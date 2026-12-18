@@ -92,13 +92,19 @@ def test_multiple_ids_same_kind_and_slash_form(root: Path) -> None:
 @pytest.mark.parametrize(
     ("title", "needle"),
     [
-        ("fix(opencode): watchdog (BITB-104)", "a `chore` change may not use the `fix:` type"),
-        ("feat(parity): registry (BITB-104)", "a `chore` change may not use the `feat:` type"),
-        ("feat: experiment (BITB-105)", "a `spike` change may not use the `feat:` type"),
-        ("chore: new screen (BITB-101)", "a `feature` change may not use the `chore:` type"),
-        ("feat(web): bug (BITB-103)", "a `fix` change may not use the `feat:` type"),
-        ("ci: hardening (BITB-102)", "a `nfr` change may not use the `ci:` type"),
-        ("docs(api): describe it (BITB-102)", "a `nfr` change may not use the `docs:` type"),
+        (
+            "fix(opencode): watchdog (BITB-104)",
+            "type `fix:` does not fit the stories' kind `chore`",
+        ),
+        (
+            "feat(parity): registry (BITB-104)",
+            "type `feat:` does not fit the stories' kind `chore`",
+        ),
+        ("feat: experiment (BITB-105)", "type `feat:` does not fit the stories' kind `spike`"),
+        ("chore: new screen (BITB-101)", "type `chore:` does not fit the stories' kind `feature`"),
+        ("feat(web): bug (BITB-103)", "type `feat:` does not fit the stories' kind `fix`"),
+        ("ci: hardening (BITB-102)", "type `ci:` does not fit the stories' kind `nfr`"),
+        ("docs(api): describe it (BITB-102)", "type `docs:` does not fit the stories' kind `nfr`"),
         ("fix: mixed (BITB-101, BITB-103)", "different kinds (feature: BITB-101; fix: BITB-103)"),
         (
             "fix: two releases (BITB-103, BITB-106)",
@@ -167,7 +173,11 @@ def test_cli_json_and_github_output(root: Path, tmp_path: Path, capsys) -> None:
 def test_cli_fails_with_annotation(root: Path, capsys) -> None:
     code = pr_kind.main(["--root", str(root), "--title", "fix(opencode): x (BITB-104)"])
     assert code == 1
-    assert "::error::a `chore` change may not use the `fix:` type" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("PR kind check: FAILED — 1 problem to fix")
+    assert "  1. [PR title] the title type `fix:` does not fit the stories' kind `chore`" in out
+    assert "Fix: change the title type to" in out
+    assert "::error title=PR kind: PR title::the title type `fix:`" in out
 
 
 def test_allowed_types_cover_every_kind_and_match_commitlint() -> None:
@@ -293,7 +303,11 @@ def test_chore_without_milestone_declares_none(decl_root: Path) -> None:
 @pytest.mark.parametrize(
     ("title", "body", "needle"),
     [
-        ("fix(api): x (BITB-201)", "Release train: R1", "BITB-201 is not declared"),
+        (
+            "fix(api): x (BITB-201)",
+            "Release train: R1",
+            "BITB-201 is in the title but the description does not say",
+        ),
         (
             "feat(a): y (BITB-202)",
             "Completes: BITB-202\nRelease train: R1",
@@ -304,11 +318,11 @@ def test_chore_without_milestone_declares_none(decl_root: Path) -> None:
             "Completes: BITB-203\nRelease train: R1",
             "1 unticked acceptance criteria",
         ),
-        ("fix(a): y (BITB-201)", "Part of: BITB-201\nRelease train: R1", "declare it Completes"),
+        ("fix(a): y (BITB-201)", "Part of: BITB-201\nRelease train: R1", "but declared `Part of`"),
         (
             "fix(a): y (BITB-201)",
             "Completes: BITB-201\nPart of: BITB-201\nRelease train: R1",
-            "both Completes and Part of",
+            "both `Completes` and `Part of`",
         ),
         (
             "fix(a): y (BITB-201)",
@@ -316,7 +330,11 @@ def test_chore_without_milestone_declares_none(decl_root: Path) -> None:
             "BITB-202 is declared in the description but not named in the title",
         ),
         ("fix(a): y (BITB-201)", "Completes: BITB-201", "has no `Release train:"),
-        ("fix(a): y (BITB-201)", "Completes: BITB-201\nRelease train: R2", "the stories are in R1"),
+        (
+            "fix(a): y (BITB-201)",
+            "Completes: BITB-201\nRelease train: R2",
+            "the stories' milestone is R1",
+        ),
         (
             "fix(a): y (BITB-206)",
             "Completes: BITB-206\nRelease train: none",
@@ -332,7 +350,7 @@ def test_declaration_violations(decl_root: Path, title: str, body: str, needle: 
 
 def test_pr_number_must_be_in_prs(decl_root: Path) -> None:
     errors = _decl(decl_root, "fix(api): x (BITB-201)", TEMPLATE_BODY, pr=1415).errors
-    assert any("add 1415 to its front matter" in e for e in errors), errors
+    assert any("add 1415 to `prs:` in its front matter" in e for e in errors), errors
     assert _decl(decl_root, "fix(api): x (BITB-201)", TEMPLATE_BODY, pr=0).errors == []
 
 
@@ -359,5 +377,52 @@ def test_automation_skips_the_declaration_checks(decl_root: Path) -> None:
 def test_cli_reads_body_and_pr_number(decl_root: Path, capsys) -> None:
     args = ["--root", str(decl_root), "--title", "fix(api): x (BITB-201)", "--body", TEMPLATE_BODY]
     assert pr_kind.main([*args, "--pr-number", "77"]) == 0
-    assert "train=R1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("PR kind check: PASSED")
+    assert "release train: R1" in out
     assert pr_kind.main([*args, "--pr-number", "78"]) == 1
+
+
+def test_report_points_at_story_file_and_suggests_train(decl_root: Path, capsys) -> None:
+    code = pr_kind.main(
+        [
+            "--root",
+            str(decl_root),
+            "--title",
+            "fix(a): y (BITB-201)",
+            "--body",
+            "Completes: BITB-201",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "release train: (not declared)" in out
+    assert "[PR description] the description has no `Release train:` line" in out
+    assert "Fix: add the line `Release train: R1`" in out
+
+
+def test_report_lists_checks_skipped_after_title_errors(
+    decl_root: Path, tmp_path: Path, capsys
+) -> None:
+    summary = tmp_path / "summary.md"
+    code = pr_kind.main(
+        [
+            "--root",
+            str(decl_root),
+            "--title",
+            "Fix the thing",
+            "--body",
+            "",
+            "--step-summary",
+            str(summary),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "release train: (not checked)" in out
+    assert "Not checked yet (fix the problems above first)" in out
+    assert "### PR kind check" in summary.read_text(encoding="utf-8")
+
+
+def test_annotation_escapes_newlines() -> None:
+    assert pr_kind._annotation("a\nb 100%") == "a%0Ab 100%25"
