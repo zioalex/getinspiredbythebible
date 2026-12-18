@@ -380,37 +380,48 @@ def _xcodebuild_steps(workflow):
     ]
 
 
-def test_each_xcodebuild_command_has_signing_and_auth_flags(workflow):
+def test_archive_is_unsigned_and_export_signs_with_auth_flags(workflow):
     commands = _xcodebuild_commands(workflow)
     archive = [shlex.split(c) for c in commands if " archive " in c]
     export = [shlex.split(c) for c in commands if "-exportArchive" in c]
     assert len(archive) == 1 and len(export) == 1
-    for tokens in (archive[0], export[0]):
-        for flag in (
-            "-allowProvisioningUpdates",
-            "-authenticationKeyPath",
-            "-authenticationKeyID",
-            "-authenticationKeyIssuerID",
-        ):
-            assert flag in tokens  # whole-token match, not a substring
-        assert tokens[tokens.index("-authenticationKeyPath") + 1] == "$ASC_KEY_PATH"
-        assert tokens[tokens.index("-authenticationKeyID") + 1] == "$APPSTORE_KEY_ID"
-        assert tokens[tokens.index("-authenticationKeyIssuerID") + 1] == "$APPSTORE_ISSUER_ID"
-    assert "-exportOptionsPlist" in export[0]
+    # Archive: unsigned. Automatic signing at archive time creates an Apple Development
+    # certificate on the throwaway runner (key lost with the machine) and the next run fails with
+    # "Revoke certificate" (2026-12-18).
+    for token in ("CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO"):
+        assert token in archive[0]
+    for banned in (
+        "-allowProvisioningUpdates",
+        "-authenticationKeyPath",
+        "CODE_SIGN_STYLE=Automatic",
+    ):
+        assert banned not in archive[0]
     assert "Release" == archive[0][archive[0].index("-configuration") + 1]
     assert any(t.startswith("CURRENT_PROJECT_VERSION=") for t in archive[0])
-    assert any(t.startswith("DEVELOPMENT_TEAM=") for t in archive[0])
+    # Export: signs with the cloud-managed distribution certificate through the API key.
+    for flag in (
+        "-allowProvisioningUpdates",
+        "-authenticationKeyPath",
+        "-authenticationKeyID",
+        "-authenticationKeyIssuerID",
+    ):
+        assert flag in export[0]  # whole-token match, not a substring
+    assert export[0][export[0].index("-authenticationKeyPath") + 1] == "$ASC_KEY_PATH"
+    assert export[0][export[0].index("-authenticationKeyID") + 1] == "$APPSTORE_KEY_ID"
+    assert export[0][export[0].index("-authenticationKeyIssuerID") + 1] == "$APPSTORE_ISSUER_ID"
+    assert "-exportOptionsPlist" in export[0]
 
 
 def test_xcodebuild_steps_receive_identifiers_from_secrets(workflow):
     by_name = {st["name"]: st for st in _xcodebuild_steps(workflow)}
     assert set(by_name) == {"Archive", "Export (and upload unless dry run)"}
-    for name, needed in (
-        ("Archive", ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID", "APPLE_TEAM_ID")),
-        ("Export (and upload unless dry run)", ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID")),
-    ):
-        for var in needed:
-            assert by_name[name]["env"][var] == "${{ secrets." + var + " }}"
+    for var in ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID"):
+        assert by_name["Export (and upload unless dry run)"]["env"][var] == (
+            "${{ secrets." + var + " }}"
+        )
+    # The unsigned archive step needs no Apple credentials at all.
+    for var in ("APPSTORE_KEY_ID", "APPSTORE_ISSUER_ID", "APPLE_TEAM_ID"):
+        assert var not in by_name["Archive"].get("env", {})
 
 
 def test_pipefail_is_in_effect_for_xcodebuild_steps(workflow):
@@ -752,3 +763,19 @@ def test_xcode_app_name_regex_is_ascii_only(tmp_path):
     (tmp_path / "Xcode_\u0661\u0666.app").mkdir()
     with pytest.raises(mod.ConfigError):
         mod.pick_xcode(tmp_path)
+
+
+def test_project_yml_pins_iphone_only_on_the_app_target():
+    spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
+    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1"
+    app = spec["targets"]["VoxQuieta"]["settings"]["base"]
+    assert app["TARGETED_DEVICE_FAMILY"] == "1"
+
+
+def test_workflow_rejects_an_ipad_capable_archive_before_export(workflow):
+    steps = workflow["jobs"]["testflight"]["steps"]
+    names = [st["name"] for st in steps]
+    check = names.index("Check device family")
+    assert names.index("Archive") < check < names.index("Export (and upload unless dry run)")
+    script = steps[check]["run"]
+    assert "UIDeviceFamily" in script and "exit 1" in script

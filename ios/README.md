@@ -158,9 +158,14 @@ the build. They install it from the TestFlight app on their iPhone.
   operations), replace the three key secrets and dispatch a new run.
 - "The bundle version must be higher" or a duplicate build: a build with that number already
   exists. Dispatch a new run (a new run number gives a higher one); attempts above 9 are refused.
-- Archive reports no devices or no matching development profile: Xcode's automatic signing may
-  need a registered device. Register your iPhone in the developer portal, Certificates,
-  Identifiers & Profiles, Devices, then dispatch a new run.
+- "Revoke certificate" or "No profiles ... Apple Development" at the Archive step: this was the
+  2026-12-18 failure. Automatic signing at archive time makes Xcode create an Apple Development
+  certificate on the throwaway runner and lose its key, so the next run fails. The workflow now
+  builds the archive unsigned and signs only at export, with the cloud-managed distribution
+  certificate. If an old stray Apple Development certificate is still listed in the developer
+  portal and a signing step names it, revoke it there.
+- Export reports no devices or no matching profile: register your iPhone in the developer portal,
+  Certificates, Identifiers & Profiles, Devices, then dispatch a new run.
 - "PrivacyInfo.xcprivacy / Assets.car is missing from the archived app bundle": the
   `Check archive contents` step failed; the XcodeGen resource handling needs a fix.
 - Icon or privacy manifest errors at processing (`ITMS-90xxx` emails): the icon must be a 1024 px
