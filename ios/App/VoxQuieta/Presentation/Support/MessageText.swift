@@ -73,7 +73,10 @@ enum MessageText {
             }
             if quoteRanges.contains(where: { $0.lowerBound <= from && to <= $0.upperBound }) {
                 piece.swiftUI.font = Theme.quoteFont()
-                piece.swiftUI.foregroundColor = Theme.quoteText
+                // A link run keeps the link colour (the bubble's amber tint); quote text colour is for plain runs.
+                if piece.link == nil {
+                    piece.swiftUI.foregroundColor = Theme.quoteText
+                }
                 piece.swiftUI.backgroundColor = Theme.quoteBackground
             }
             result.append(piece)

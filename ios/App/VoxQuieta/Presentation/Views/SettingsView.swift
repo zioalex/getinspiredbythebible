@@ -60,14 +60,8 @@ struct SettingsView: View {
                 .listRowBackground(Theme.surface)
                 Section {
                     Picker(L10n.translationSection, selection: translationBinding) {
-                        Text(L10n.translationDefault).tag("")
-                        if !preferences.preferredTranslation.isEmpty
-                            && !model.translations.contains(where: { $0.code == preferences.preferredTranslation }) {
-                            // The saved choice is not in the (filtered or not yet loaded) list.
-                            Text(preferences.preferredTranslation).tag(preferences.preferredTranslation)
-                        }
-                        ForEach(model.translations) { translation in
-                            Text(translation.name).tag(translation.code)
+                        ForEach(TranslationChoices.options(saved: preferences.preferredTranslation, translations: model.translations), id: \.code) { choice in
+                            Text(choice.name ?? L10n.translationDefault).tag(choice.code)
                         }
                     }
                     if model.isLoading {
@@ -76,7 +70,7 @@ struct SettingsView: View {
                     if model.loadFailed {
                         Text(L10n.translationsLoadFailed)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.onSurfaceVariant)
                     }
                 } header: {
                     Text(L10n.translationSection).foregroundStyle(Theme.primary)

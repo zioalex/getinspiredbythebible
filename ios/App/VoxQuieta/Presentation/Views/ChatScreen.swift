@@ -9,6 +9,8 @@ struct ChatScreen: View {
     @State private var model: ChatViewModel
     @State private var showHistory = false
     @State private var showLanguages = false
+    @State private var showTranslations = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
 
@@ -43,22 +45,32 @@ struct ChatScreen: View {
                 }
             }
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle(L10n.appName)
+            // At accessibility text sizes the title goes first, so the five icons never overflow.
+            .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : L10n.appName)
             .navigationBarTitleDisplayMode(.inline)
             .vqNavigationBar()
             .toolbar {
-                // Header like Android: history, related verses (with a count), language, new chat.
-                // Settings lives in the history sheet's toolbar; there is no reader button
-                // because the iPhone app has no standalone Bible reader yet.
+                // Header like Android: history, related verses (with a count, only once there are
+                // some), Bible version, language, new chat. Settings lives in the history sheet's
+                // toolbar. Android's book icon is the Bible-version picker, not a reader.
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showHistory = true } label: {
                         Image(systemName: "line.3.horizontal")
-                            .frame(minWidth: 44, minHeight: 44)
+                            .frame(minWidth: 40, minHeight: 44)
                     }
                     .accessibilityLabel(L10n.history)
                 }
+                if !model.versesPanel.allRelated.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        versesButton
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    versesButton
+                    Button { showTranslations = true } label: {
+                        Image(systemName: "book")
+                            .frame(minWidth: 40, minHeight: 44)
+                    }
+                    .accessibilityLabel(L10n.translationSection)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showLanguages = true } label: {
@@ -69,7 +81,7 @@ struct ChatScreen: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { model.startNewChat() } label: {
-                        Image(systemName: "square.and.pencil")
+                        Image(systemName: "plus")
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .accessibilityLabel(L10n.newChat)
@@ -92,6 +104,12 @@ struct ChatScreen: View {
                 }
             )
         }
+        .sheet(isPresented: $showTranslations) {
+            TranslationPickerSheet(
+                model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
+                preferences: environment.preferences
+            )
+        }
         .sheet(isPresented: $showLanguages) {
             LanguagePickerSheet(preferences: environment.preferences)
         }
@@ -107,8 +125,8 @@ struct ChatScreen: View {
     private var versesButton: some View {
         let count = model.versesPanel.allRelated.count
         return Button { showVerses = true } label: {
-            Image(systemName: "book")
-                .frame(minWidth: 44, minHeight: 44)
+            Image(systemName: "text.book.closed")
+                .frame(minWidth: 40, minHeight: 44)
                 .overlay(alignment: .topTrailing) {
                     if let badge = VersesBadge.text(for: count) {
                         Text(badge)
@@ -198,11 +216,13 @@ private struct MessageList: View {
 private struct WelcomeView: View {
     let onPrompt: (String) -> Void
     @State private var prompts: [String] = []
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 8, alignment: .top),
-        GridItem(.flexible(), spacing: 8, alignment: .top),
-    ]
+    /// Two columns, one at accessibility text sizes where a chip would be too narrow to read.
+    private var columns: [GridItem] {
+        let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: count)
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -217,12 +237,13 @@ private struct WelcomeView: View {
                 .font(Theme.serif(.title2))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.onBackground)
+                .accessibilityAddTraits(.isHeader)
             Text(L10n.welcomeBody)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.onSurfaceVariant)
             LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(prompts, id: \.self) { prompt in
+                ForEach(Array(prompts.enumerated()), id: \.offset) { _, prompt in
                     PromptChip(text: prompt) { onPrompt(prompt) }
                 }
             }

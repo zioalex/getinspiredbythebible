@@ -87,7 +87,7 @@ final class ChatViewModel {
     /// Sends a starter-question chip as a message (BITB-437): the chip's text replaces whatever is
     /// in the input and goes through the normal send path, which clears the input again.
     func sendPrompt(_ text: String) {
-        guard !isStreaming, !isSessionLimitReached else { return }
+        guard !isStreaming, !isSessionLimitReached, !sendPending else { return }
         inputText = text
         send()
     }

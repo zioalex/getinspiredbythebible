@@ -57,6 +57,8 @@ final class HeaderAndWelcomeTests: XCTestCase {
     func testStarterPromptsAreOneHundredNonEmptyDistinctStrings() {
         let prompts = L10n.starterPrompts
         XCTAssertEqual(prompts.count, 100)
+        // English has 100 distinct prompts. The one known repeat (Korean 27 and 90) is pinned for
+        // every language in scripts/test_generate_ios_strings.py and handled by StarterPrompts.choose.
         XCTAssertEqual(Set(prompts).count, 100)
         XCTAssertFalse(prompts.contains { $0.isEmpty })
         XCTAssertEqual(prompts.first, "I'm struggling and need God's comfort")
@@ -87,6 +89,17 @@ final class HeaderAndWelcomeTests: XCTestCase {
         XCTAssertEqual(model.inputText, "")
     }
 
+    func testChipDoesNotOverwriteADraftThatIsAlreadyBeingSent() throws {
+        let api = FakeChatAPI(scripts: [.lines(TestSupport.johnLines)])
+        let model = ChatViewModel(api: api, store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences(), finalizeRetryDelay: 0)
+        model.inputText = "my draft"
+        model.send()
+
+        model.sendPrompt("a chip")
+
+        XCTAssertEqual(model.inputText, "my draft")
+    }
+
     func testChipIsIgnoredWhileTheSessionLimitIsReached() throws {
         let api = FakeChatAPI(scripts: [])
         let store = try TestSupport.makeStore()
@@ -99,5 +112,30 @@ final class HeaderAndWelcomeTests: XCTestCase {
 
         XCTAssertTrue(model.messages.isEmpty)
         XCTAssertTrue(api.requests.isEmpty)
+    }
+}
+
+/// The Bible-version choices shared by Settings and the header sheet (BITB-437).
+final class TranslationChoicesTests: XCTestCase {
+    private func info(_ code: String, _ name: String) -> TranslationInfo {
+        return TranslationInfo(code: code, name: name, language: "English", languageCode: "en")
+    }
+
+    func testAutoComesFirstThenEveryTranslation() {
+        let choices = TranslationChoices.options(saved: "", translations: [info("kjv", "King James"), info("web", "World English")])
+        XCTAssertEqual(choices.map { $0.code }, ["", "kjv", "web"])
+        XCTAssertNil(choices[0].name)
+        XCTAssertEqual(choices[2].name, "World English")
+    }
+
+    func testSavedChoiceMissingFromTheListStaysSelectable() {
+        let choices = TranslationChoices.options(saved: "asv", translations: [info("kjv", "King James")])
+        XCTAssertEqual(choices.map { $0.code }, ["", "asv", "kjv"])
+        XCTAssertEqual(choices[1].name, "asv")
+    }
+
+    func testSavedChoiceInTheListIsNotRepeated() {
+        let choices = TranslationChoices.options(saved: "kjv", translations: [info("kjv", "King James")])
+        XCTAssertEqual(choices.map { $0.code }, ["", "kjv"])
     }
 }

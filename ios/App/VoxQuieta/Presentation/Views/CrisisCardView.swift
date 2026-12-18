@@ -27,6 +27,7 @@ struct CrisisCardView: View {
                 } label: {
                     Label(emergency.label, systemImage: "phone.fill")
                         .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(Theme.onError)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.error)

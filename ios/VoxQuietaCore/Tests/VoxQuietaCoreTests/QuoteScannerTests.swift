@@ -65,6 +65,15 @@ final class QuoteScannerTests: XCTestCase {
         XCTAssertTrue(QuoteScanner.quotedRanges(in: "\u{300C}\u{795E}\u{7231}\u{300D}").isEmpty)
     }
 
+    func testMinimumCountsCodePointsSoAnEmojiIsOneCharacter() {
+        // Two emoji are four UTF-16 units but two code points: too short, like Android.
+        XCTAssertTrue(QuoteScanner.quotedRanges(in: "\"\u{1F333}\u{1F333}\"").isEmpty)
+        // Three emoji are three code points (six units): long enough.
+        let three = "\"\u{1F333}\u{1F333}\u{1F333}\""
+        XCTAssertEqual(QuoteScanner.quotedPassages(in: three), [three])
+        XCTAssertEqual(QuoteScanner.quotedRanges(in: three), [0..<8])
+    }
+
     func testTooShortFirstPairDoesNotHideALaterQuote() {
         XCTAssertEqual(QuoteScanner.quotedPassages(in: "\"\"abc\""), ["\"abc\""])
     }

@@ -243,6 +243,20 @@ def test_starter_prompts_are_complete_without_placeholders(catalog, lang):
         assert gen.placeholders(text) == [], f"{key} [{lang}]"
 
 
+# Known exception, listed explicitly: Android's Korean prompt_suggestion_27 and _90 are identical.
+# Android is the source and stays as is (BITB-437); the app de-duplicates by text when choosing chips.
+KNOWN_DUPLICATE_PROMPTS = {"ko": [[27, 90]]}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_starter_prompts_are_distinct_except_the_known_exceptions(catalog, lang):
+    by_text: dict[str, list[int]] = {}
+    for n in range(1, 101):
+        by_text.setdefault(value(catalog, f"chat.prompt.{n}", lang), []).append(n)
+    duplicates = sorted(numbers for numbers in by_text.values() if len(numbers) > 1)
+    assert duplicates == KNOWN_DUPLICATE_PROMPTS.get(lang, []), lang
+
+
 ONE_PLACEHOLDER = {
     "crisis.emergencyAria",
     "crisis.notInCountry",

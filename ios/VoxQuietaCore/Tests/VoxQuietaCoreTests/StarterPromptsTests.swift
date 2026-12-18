@@ -59,6 +59,21 @@ final class StarterPromptsTests: XCTestCase {
         XCTAssertTrue(StarterPrompts.choose(from: hundred, count: 0, using: &generator).isEmpty)
     }
 
+    func testDuplicateTextsNeverComeBackTwice() {
+        // A catalog with repeats (Korean has two identical prompts): equal strings count once.
+        let withDuplicates = ["A", "B", "A", "C", "B", "A", "D"]
+        for seed in UInt64(1)...UInt64(50) {
+            var generator = SeededGenerator(seed: seed)
+            let chosen = StarterPrompts.choose(from: withDuplicates, using: &generator)
+            XCTAssertEqual(chosen.count, 4)
+            XCTAssertEqual(Set(chosen).count, 4, "seed \(seed)")
+        }
+        var generator = SeededGenerator(seed: 3)
+        XCTAssertEqual(Set(StarterPrompts.choose(from: ["X", "X", "X"], using: &generator)), ["X"])
+        var again = SeededGenerator(seed: 3)
+        XCTAssertEqual(StarterPrompts.choose(from: ["X", "X", "X"], using: &again).count, 1)
+    }
+
     func testSystemGeneratorOverloadReturnsFourDistinctPrompts() {
         let chosen = StarterPrompts.choose(from: hundred)
         XCTAssertEqual(Set(chosen).count, StarterPrompts.chipCount)

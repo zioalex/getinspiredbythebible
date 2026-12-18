@@ -5,14 +5,14 @@ import Foundation
 /// character scanner: iOS has no regular expressions anywhere (BITB-087, BITB-059), and it never
 /// looks for verse references (the server's citation spans are the only source for those).
 ///
-/// A quote starts at an opening mark, runs over at least `minimumContentLength` characters that
+/// A quote starts at an opening mark, runs over at least `minimumContentLength` code points that
 /// are neither a closing mark nor a line break, and ends at the first closing mark.
 ///   * Opening: straight double, left and right curly double, guillemet open, German low-9,
 ///     CJK corner bracket open, CJK double angle bracket open.
 ///   * Closing: straight double, right and left curly double, guillemet close, CJK corner
 ///     bracket close, CJK double angle bracket close.
 /// A quote never crosses a line break, and an unclosed or too short quote matches nothing.
-/// All counts and offsets are UTF-16 code units, like Android's.
+/// Offsets are UTF-16 code units; the minimum length counts code points, like Android's regex.
 public enum QuoteScanner {
     /// Android requires three content characters between the marks.
     public static let minimumContentLength = 3
@@ -24,6 +24,16 @@ public enum QuoteScanner {
         0x0022, 0x201D, 0x201C, 0x00BB, 0x300D, 0x300B,
     ]
     private static let lineFeed: UInt16 = 0x000A
+
+    /// Code points in a run of UTF-16 units: low surrogates are the second half of a pair and do
+    /// not count, so an emoji is one character, as in Android's regex (Java counts code points).
+    private static func contentLength(_ units: ArraySlice<UInt16>) -> Int {
+        var length = 0
+        for unit in units where !(unit >= 0xDC00 && unit <= 0xDFFF) {
+            length += 1
+        }
+        return length
+    }
 
     /// The quoted passages (marks included) as ranges of UTF-16 offsets, in order, never overlapping.
     public static func quotedRanges(in text: String) -> [Range<Int>] {
@@ -44,7 +54,7 @@ public enum QuoteScanner {
                 // No closing mark before the line ends: every opening mark up to here fails the
                 // same way, so continue from the stop.
                 index = end
-            } else if end - index - 1 >= minimumContentLength {
+            } else if contentLength(units[(index + 1)..<end]) >= minimumContentLength {
                 result.append(index..<(end + 1))
                 index = end + 1
             } else {

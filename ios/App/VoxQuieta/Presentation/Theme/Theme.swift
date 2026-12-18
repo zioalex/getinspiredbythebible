@@ -103,6 +103,22 @@ enum ThemeHex {
         return UInt32(digits, radix: 16)
     }
 
+    /// WCAG relative luminance of a colour, 0 (black) to 1 (white).
+    static func relativeLuminance(_ hex: UInt32) -> Double {
+        let parts = components(hex)
+        func linear(_ channel: Double) -> Double {
+            return channel <= 0.03928 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(parts.red) + 0.7152 * linear(parts.green) + 0.0722 * linear(parts.blue)
+    }
+
+    /// WCAG contrast ratio between two colours, 1 to 21.
+    static func contrastRatio(_ first: UInt32, _ second: UInt32) -> Double {
+        let a = relativeLuminance(first)
+        let b = relativeLuminance(second)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
     /// Red, green and blue as 0...1 components.
     static func components(_ hex: UInt32) -> (red: Double, green: Double, blue: Double) {
         let red = Double((hex >> 16) & 0xFF) / 255.0
@@ -153,6 +169,7 @@ enum Theme {
     static let outline = themeColor(\.outline)
     static let outlineVariant = themeColor(\.outlineVariant)
     static let error = themeColor(\.error)
+    static let onError = themeColor(\.onError)
     static let errorContainer = themeColor(\.errorContainer)
     static let onErrorContainer = themeColor(\.onErrorContainer)
 

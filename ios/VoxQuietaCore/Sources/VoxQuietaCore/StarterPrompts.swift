@@ -5,7 +5,7 @@ public enum StarterPrompts {
     /// How many chips the welcome screen shows.
     public static let chipCount = 4
 
-    /// `count` distinct prompts chosen at random from `prompts`, in random order. With fewer than
+    /// `count` distinct (by text) prompts chosen at random from `prompts`, in random order. With fewer than
     /// `count` prompts, all of them are returned. The generator is injectable so tests are
     /// deterministic; the app passes the system generator.
     public static func choose<G: RandomNumberGenerator>(
@@ -13,8 +13,13 @@ public enum StarterPrompts {
         count: Int = StarterPrompts.chipCount,
         using generator: inout G
     ) -> [String] {
-        let wanted = min(max(count, 0), prompts.count)
-        var pool = prompts
+        // Equal texts count once (a language can repeat a prompt), keeping the first of each.
+        var seen = Set<String>()
+        var pool: [String] = []
+        for prompt in prompts where seen.insert(prompt).inserted {
+            pool.append(prompt)
+        }
+        let wanted = min(max(count, 0), pool.count)
         var chosen: [String] = []
         while chosen.count < wanted {
             let pick = Int.random(in: 0..<pool.count, using: &generator)

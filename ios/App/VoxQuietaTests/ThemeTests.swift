@@ -42,6 +42,18 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(hex(of: accent, traits: dark), 0x90CAF9)
     }
 
+    func testContrastHelperMatchesKnownRatios() {
+        XCTAssertEqual(ThemeHex.contrastRatio(0x000000, 0xFFFFFF), 21, accuracy: 0.01)
+        XCTAssertEqual(ThemeHex.contrastRatio(0xFFFFFF, 0xFFFFFF), 1, accuracy: 0.0001)
+    }
+
+    func testOnErrorIsReadableOnErrorInBothModesAtAA() {
+        XCTAssertEqual(ThemePalette.light.onError, 0xFFFFFF)
+        XCTAssertEqual(ThemePalette.dark.onError, 0x7F0000)
+        XCTAssertGreaterThanOrEqual(ThemeHex.contrastRatio(ThemePalette.light.onError, ThemePalette.light.error), 4.5)
+        XCTAssertGreaterThanOrEqual(ThemeHex.contrastRatio(ThemePalette.dark.onError, ThemePalette.dark.error), 4.5)
+    }
+
     func testPaletteKeepsAndroidsBrandColours() {
         XCTAssertEqual(ThemePalette.light.background, 0xF8F5F0)
         XCTAssertEqual(ThemePalette.light.tertiary, 0xD97706)

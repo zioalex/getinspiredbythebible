@@ -176,7 +176,7 @@ Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the An
   least recently read removed first. A failed request with a cached copy shows it; without one it shows
   the error. Plain files, not SwiftData: the text is disposable. Previous/next chapter and the same
   cache on web and Android are BITB-435.
-- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar book button opens "Related Verses"
+- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar verses button (shown once there are related verses) opens "Related Verses"
   with a "Cited" / "All Related (N)" segmented control; a row opens the chapter reader. Deliberate
   difference from Android (no verse parser on iOS): "Cited" is the server's structured `resolved_verses`
   of the conversation's replies, never a scan of the answer text; "All Related" is `scripture_context`
@@ -203,11 +203,14 @@ The iPhone app follows the Android app visually; Android is the reference.
   `ChatViewModel.sendPrompt`.
 - **Header**: history, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
   compact language sheet (same selection logic as Settings), and new chat. Settings is the gear in the history
-  sheet's toolbar. Android's reader button is omitted: there is no standalone Bible reader on iPhone yet.
+  sheet's toolbar. Android's book icon is the Bible-version picker, and the iPhone header has it too: a sheet with the same choices as Settings. The related-verses button appears only once there are related verses, like Android.
 - **Quote colouring** (`VoxQuietaCore/QuoteScanner.swift`): text inside quotation marks becomes serif italic on an
   amber tint, using the same mark pairs and the same three-character minimum as Android's quote highlighter. It is a
   plain character scanner, never a regular expression, so `scripts/check_ios_no_verse_regex.sh` stays green. Server
   citation spans remain the only source of verse links.
+- **Known contrast exception**: amber verse links on a white bubble are about 3.2:1, the same as Android; kept for parity on purpose.
+- **Dark-mode quotes**: Android paints quotes with a fixed light amber in both modes; iPhone dark mode deliberately
+  uses the dark palette's amber container pair instead, so quotes stay readable on the dark bubble.
 - **Splash**: `UILaunchScreen` in `project.yml` uses the `LaunchBackground` colour (Android's splash brown) and the
   `LaunchLogo` image (the Android open-Bible art), both in `Assets.xcassets`.
 

@@ -19,7 +19,7 @@ Slice P4a of BITB-429. The iPhone app should look like the Android app: same pal
 
 - One shared theme in the app (colours, fonts, spacing) with Android's light and dark palettes (`Theme.kt`: parchment `#F8F5F0`, brown accent `#A35F38`, amber `#D97706` for verse links; dark copied exactly).
 - Chat: serif welcome heading with the tan book icon, four random starter-question chips (tap sends), user and assistant bubbles in the Android colours, bordered pill input bar with a send arrow.
-- Header like current Android: history, related verses with a count badge, reader, language, new chat.
+- Header like current Android: history, related verses with a count badge, Bible version, language, new chat.
 - Verse references are amber underlined links; quoted text is serif italic on an amber tint, found by a hand-written scanner (no regex) for straight, curly, German, guillemet and CJK quote marks.
 - History and Settings stay native grouped lists, restyled with the theme.
 - Splash screen in Android's colours with the logo.
@@ -30,6 +30,11 @@ Slice P4a of BITB-429. The iPhone app should look like the Android app: same pal
 - [x] Shared theme used by every screen; palette test against Android `Theme.kt` passes.
 - [x] 100 starter prompts come from Android strings (all 11 languages); four random chips on the welcome screen; tapping one sends it.
 - [x] Quote scanner tested across the 11 languages' quote styles; no regex (guard green).
-- [x] Header matches Android (history, related verses with count badge, language, new chat); badge shows the related-verses count. The reader button is omitted: iPhone has no standalone Bible reader yet.
+- [x] Header matches Android (history, related verses with count badge shown only when there are related verses, Bible version, language, new chat); badge shows the related-verses count. Android's book icon is the Bible-version picker, which the iPhone header has too (it opens a sheet with the same choices as Settings).
 - [ ] Splash configured; macOS CI green. (Splash done: launch colour and logo in Android's splash colours. CI pending: Swift was not compiled in the authoring sandbox.)
 - [ ] Owner step: install the build and compare side by side with Android (light and dark).
+
+## Known exceptions
+
+- Amber verse links on a white bubble are about 3.2:1 contrast. This matches Android (`tertiary` `#D97706` on white) and is kept for parity on purpose, not an oversight.
+- Android Korean `prompt_suggestion_27` and `prompt_suggestion_90` are identical text. Android is unchanged; the iPhone chip chooser never shows two equal prompts.
