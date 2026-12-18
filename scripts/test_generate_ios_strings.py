@@ -68,7 +68,7 @@ def sandbox(tmp_path: Path) -> Path:
 
 
 def test_catalog_has_exactly_the_keys_used_in_strings_swift(catalog, code_keys):
-    assert len(code_keys) >= 40
+    assert len(code_keys) >= 69
     assert set(catalog) == set(code_keys)
 
 
@@ -155,6 +155,36 @@ MAPPED_TO_ANDROID = {
     "error.generic": "error_generic",
     "settings.translation.loadFailed": "error_generic",
     "verse.failed": "error_generic",
+    # BITB-429 P2: feedback controls and the crisis card.
+    "feedback.helpful": "action_feedback_helpful",
+    "feedback.notHelpful": "action_feedback_not_helpful",
+    "feedback.thanks": "feedback_thanks",
+    "feedback.undo": "feedback_undo",
+    "feedback.commentHint": "feedback_comment_hint",
+    "feedback.send": "feedback_send",
+    "feedback.sending": "feedback_sending",
+    "feedback.maintainerNotice": "feedback_maintainer_notice",
+    "feedback.reasonPrompt": "feedback_reason_prompt",
+    "feedback.reason.inaccurate": "feedback_reason_inaccurate",
+    "feedback.reason.unhelpful": "feedback_reason_unhelpful",
+    "feedback.reason.wrongVerse": "feedback_reason_wrong_verse",
+    "feedback.reason.tone": "feedback_reason_tone",
+    "feedback.reason.other": "feedback_reason_other",
+    "feedback.failed": "error_generic",
+    "feedback.retry": "action_retry",
+    "crisis.heading": "crisis_heading",
+    "crisis.emergencyLabel": "crisis_emergency_label",
+    "crisis.emergencyAria": "crisis_emergency_aria",
+    "crisis.call": "crisis_call",
+    "crisis.text": "crisis_text",
+    "crisis.international": "crisis_international",
+    "crisis.notInCountry": "crisis_not_in_country",
+    "crisis.chooseCountry": "crisis_choose_country",
+    "crisis.callLineAria": "crisis_call_line_aria",
+    "crisis.textLineAria": "crisis_text_line_aria",
+    "crisis.regionSaved": "crisis_region_saved",
+    "crisis.localEmergencyHint": "crisis_local_emergency_hint",
+    "crisis.cancel": "action_cancel",
 }
 
 
@@ -167,6 +197,28 @@ def test_mapped_ios_keys_use_the_android_text_in_every_language(catalog, lang):
         assert value(catalog, key, lang) == android[name], f"{key} [{lang}]"
         if lang != "en":
             assert sources[key][lang] == "android", f"{key} [{lang}]"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_p2_strings_have_every_placeholder_and_a_translation(catalog, lang):
+    """Feedback and crisis text (BITB-429 P2): complete in every language, placeholders intact."""
+    p2_keys = [k for k in MAPPED_TO_ANDROID if k.startswith(("feedback.", "crisis."))]
+    assert len(p2_keys) == 29
+    for key in p2_keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        expected = 1 if key in ONE_PLACEHOLDER else 0
+        assert gen.placeholders(text) == ["%@"] * expected, f"{key} [{lang}]"
+
+
+ONE_PLACEHOLDER = {
+    "crisis.emergencyAria",
+    "crisis.notInCountry",
+    "crisis.callLineAria",
+    "crisis.textLineAria",
+    "crisis.regionSaved",
+    "crisis.localEmergencyHint",
+}
 
 
 def test_only_one_string_is_authored_for_ios():

@@ -5,12 +5,14 @@ import VoxQuietaCore
 enum APIEndpoint {
     case chatStream(ChatRequest)
     case chatFinalize(FinalizeRequest)
+    case feedback(FeedbackRequest)
+    case crisisResources(CrisisResourcesRequest)
     case translations
     case chapter(book: String, chapter: Int, translation: String?, language: String?)
 
     var method: String {
         switch self {
-        case .chatStream, .chatFinalize:
+        case .chatStream, .chatFinalize, .feedback, .crisisResources:
             return "POST"
         case .translations, .chapter:
             return "GET"
@@ -24,6 +26,10 @@ enum APIEndpoint {
             return "api/v1/chat/stream"
         case .chatFinalize:
             return "api/v1/chat/finalize"
+        case .feedback:
+            return "api/v1/feedback"
+        case .crisisResources:
+            return "api/v1/crisis-resources"
         case .translations:
             return "api/v1/scripture/translations"
         case .chapter(let book, let chapter, _, _):
@@ -82,6 +88,12 @@ enum APIEndpoint {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         case .chatFinalize(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .feedback(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .crisisResources(let body):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         case .translations, .chapter:
