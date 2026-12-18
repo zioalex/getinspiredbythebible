@@ -146,7 +146,8 @@ Both mirror Android exactly, including every string (Android `feedback_*`, `acti
   without a confirmation). `CrisisContact.dialableNumber` strips the same characters as Android's.
   "Not in X? Choose your country" POSTs to `/api/v1/crisis-resources` and stores the pick for the
   next message. The reply text always shows: an empty or missing card never blanks the answer, and
-  an empty card still offers the fallback emergency number.
+  an empty card (including a malformed `crisis_resources` payload, which the parser turns into an
+  empty card) still offers the fallback emergency number, and the heading is announced to VoiceOver.
 - **Contract check:** `scripts/test_ios_parity_contract.py` (Linux, `openapi-contract` job in
   `ios-ci.yml`) parses the Swift request bodies and fails when a field name, value or length limit
   is not in `docs/parity/openapi.json`.

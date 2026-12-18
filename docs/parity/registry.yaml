@@ -923,7 +923,7 @@ capabilities:
           - ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift
         story: BITB-429
         note: >-
-          Slice P2 mirrors Android CrisisResourcesCard.kt: supports_crisis_card is true, region / region_override are
+          Slice P2 mirrors Android CrisisResourcesCard.kt (a malformed crisis payload still shows a card with the 112 fallback hint): supports_crisis_card is true, region / region_override are
           sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms:
           through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows,
           even when the card is empty. Card text is checked in all 11 languages.

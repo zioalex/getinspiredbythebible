@@ -231,12 +231,34 @@ final class FeedbackCrisisChatTests: XCTestCase {
         XCTAssertNotNil(CrisisCardModel(resources: card, languageCode: "en").fallbackHint)
     }
 
-    func testAMalformedCardEventLeavesAnOrdinaryAnswer() async throws {
+    func testAMalformedCardEventStillShowsACardWithTheEmergencyFallback() async throws {
         let bad = #"data: {"type":"crisis_resources","resources":"nope"}"#
         let harness = try makeHarness(scripts: [.lines([bad] + TestSupport.johnLines)])
-        await harness.model.perform("Hello")
-        XCTAssertNil(harness.model.messages[1].crisis)
+        await harness.model.perform("I feel hopeless")
+        let card = try XCTUnwrap(harness.model.messages[1].crisis, "never no helpline")
         XCTAssertEqual(harness.model.messages[1].content, "God loved the world (John 3:16).")
+        for code in LanguageSupport.supportedCodes {
+            LocalizedBundle.shared.select(code)
+            let model = CrisisCardModel(resources: card, languageCode: code)
+            XCTAssertNil(model.emergency, code)
+            XCTAssertEqual(model.fallbackHint?.url.absoluteString, "tel:112", code)
+            XCTAssertEqual(model.fallbackHint?.label, L10n.crisisLocalEmergencyHint("112"), code)
+            XCTAssertTrue(model.fallbackHint?.label.contains("112") ?? false, code)
+            XCTAssertFalse(model.fallbackHint?.label.contains("%") ?? true, code)
+        }
+        LocalizedBundle.shared.select("en")
+    }
+
+    func testADecodedCardWithNoLinesAndNoEmergencyShowsTheFallbackHint() async throws {
+        let sparse = #"data: {"type":"crisis_resources","resources":{"kind":"self_harm","country":"US","lines":[],"available_countries":["US"]}}"#
+        let harness = try makeHarness(scripts: [.lines([sparse] + TestSupport.johnLines)])
+        await harness.model.perform("I feel hopeless")
+        let card = try XCTUnwrap(harness.model.messages[1].crisis)
+        XCTAssertTrue(card.lines.isEmpty)
+        XCTAssertNil(card.emergencyNumber)
+        let model = CrisisCardModel(resources: card, languageCode: "en")
+        XCTAssertEqual(model.fallbackHint?.url.absoluteString, "tel:112")
+        XCTAssertNil(model.emergency)
     }
 
     func testPickingACountryStoresItAndSwapsTheCard() async throws {

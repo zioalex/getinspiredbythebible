@@ -67,6 +67,10 @@ struct CrisisCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
+        .onAppear {
+            // Android's card is a polite live region: say the heading when the card appears.
+            UIAccessibility.post(notification: .announcement, argument: model.heading)
+        }
         .sheet(isPresented: $showPicker) {
             countryPicker(model.countries)
         }
