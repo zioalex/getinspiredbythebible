@@ -1,0 +1,4 @@
+- Beim Sprachwechsel startet jetzt ein neuer Chat in dieser Sprache; deine früheren Chats bleiben im Verlauf.
+- Die Tour der Android-App ist klarer: Erklärungen verschwinden nicht mehr hinter dem Menü und verdecken keine Symbole.
+- Wenn jemand mitteilt, dass es ihm schlecht geht, antwortet die App zuverlässiger mit Fürsorge, nicht aber bei bloßen Redensarten.
+- Begrüßungstexte sind in allen 11 Sprachen überarbeitet; Portugiesisch ist im Web und auf Android einheitlich.

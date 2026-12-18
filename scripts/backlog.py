@@ -277,6 +277,34 @@ def load_story(root: Path, path: Path) -> Story:
     return story
 
 
+_UNTICKED_RE = re.compile(r"^\s*[-*] \[ \]")
+_MOVED_RE = re.compile(r"moved to BITB-\d+", re.IGNORECASE)
+
+
+def unticked_criteria(root: Path, story: Story) -> list[str]:
+    """Unticked ``- [ ]`` items under the story's ``## Acceptance criteria`` heading."""
+    try:
+        text = (root / story.path).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    items: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line[3:].strip().lower().startswith("acceptance criteria")
+            continue
+        if inside and _UNTICKED_RE.match(line) and not _MOVED_RE.search(line):
+            items.append(_UNTICKED_RE.sub("", line).strip()[:70])
+    return items
+
+
+def owner_steps_left(root: Path, story: Story) -> int:
+    """How many unticked acceptance criteria are owner steps (``Owner step: ...``)."""
+    return sum(
+        1 for item in unticked_criteria(root, story) if item.lower().startswith("owner step")
+    )
+
+
 def story_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for rel in STORY_DIRS:

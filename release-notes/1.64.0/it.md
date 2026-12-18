@@ -1,0 +1,4 @@
+- Cambiando lingua si apre ora una nuova chat in quella lingua, e le chat precedenti restano nella cronologia.
+- Il tour dell'app Android è più chiaro: le spiegazioni non finiscono più dietro il menu né coprono le icone.
+- Quando qualcuno dice di attraversare un momento difficile, l'app risponde con più attenzione, e non per semplici modi di dire.
+- Testi di benvenuto rifiniti in tutte le 11 lingue; il portoghese ora è coerente su web e Android.
