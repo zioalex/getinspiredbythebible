@@ -185,6 +185,13 @@ MAPPED_TO_ANDROID = {
     "crisis.regionSaved": "crisis_region_saved",
     "crisis.localEmergencyHint": "crisis_local_emergency_hint",
     "crisis.cancel": "action_cancel",
+    # BITB-429 P3: chapter reader and verses panel.
+    "verse.readChapter": "read_full_chapter",
+    "verses.open": "action_open_verses_panel",
+    "verses.title": "verses_panel_title",
+    "verses.filter.cited": "verses_filter_referenced",
+    "verses.filter.allRelated": "verses_filter_all_related",
+    "verses.empty": "verses_panel_empty",
 }
 
 
@@ -209,6 +216,18 @@ def test_p2_strings_have_every_placeholder_and_a_translation(catalog, lang):
         assert text.strip(), f"{key} [{lang}]"
         expected = 1 if key in ONE_PLACEHOLDER else 0
         assert gen.placeholders(text) == ["%@"] * expected, f"{key} [{lang}]"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_p3_strings_have_a_translation_and_the_count_placeholder(catalog, lang):
+    """Chapter reader and verses panel text (BITB-429 P3): Android wording, complete in every language."""
+    p3_keys = [k for k in MAPPED_TO_ANDROID if k.startswith(("verses.", "verse.readChapter"))]
+    assert len(p3_keys) == 6
+    for key in p3_keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        expected = ["%lld"] if key == "verses.filter.allRelated" else []
+        assert gen.placeholders(text) == expected, f"{key} [{lang}]"
 
 
 ONE_PLACEHOLDER = {

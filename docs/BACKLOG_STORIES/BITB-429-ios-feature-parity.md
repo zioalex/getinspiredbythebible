@@ -6,8 +6,8 @@ kind: feature
 milestone: R2
 size: XL
 created: 2026-12-18
-prs: [1444, 1445, 1446]
-follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433]
+prs: [1444, 1445, 1446, 1447]
+follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433, BITB-435]
 depends_on: [BITB-087]
 ---
 
@@ -214,13 +214,61 @@ not the simplified bullets above.
 ### Slice P3: chapter reader and verse panel
 
 Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/chapter/{book}/{chapter}`.
-- [ ] From the verse sheet, "Read chapter" opens a chapter view in the selected translation with
-  the cited verse highlighted and scrolled into view; previous/next chapter works.
-- [ ] A verses panel lists the semantic and cited verses for an answer, each tappable to the sheet.
-- [ ] Translation faithfulness: tests prove a different selected translation changes the text
-  (not hardcoded), for at least two translations, across all 11 UI languages for book names.
-- [ ] Offline: a chapter already opened is readable without network (cached), otherwise a
-  clear offline message.
+
+- [x] Opening a citation shows the chapter in the selected translation with the cited verse(s)
+  highlighted and the scroll target computed and tested (no "Read chapter" button: Android has
+  none, the chapter loads on open; the whole cited range is highlighted). The real on-device scroll
+  is the owner step below.
+- [ ] Previous/next chapter works: moved to BITB-435 (not on Android or web either).
+- [x] A verses panel lists the cited and the related verses for the conversation, each tappable to
+  the chapter reader. ("Cited" is the server's resolved verses, not a client regex.)
+- [x] Translation faithfulness: tests prove a different selected translation changes the text
+  (not hardcoded), for two translations, and the chapter call carries the English book name for
+  localized citations in all 11 UI languages.
+- [x] Offline: a chapter already opened is readable without network (cached as files, 100 chapters,
+  oldest read removed first); otherwise the Android network error text shows. The same cache on web
+  and Android: BITB-435.
+- [ ] Owner step: after the TestFlight build, ask the cry-for-help question again, tap the Psalm
+  citation, check that the cited verse is scrolled into view and that the verse after it is in the chapter list, then open the verses panel
+  (book button, top right), and open one chapter in airplane mode after having read it online.
+
+### Slice P3 plan (resolved 2026-12-18)
+
+Trigger: owner feedback on TestFlight (cry-for-help answer cited Psalm 40:12 alone; on Android the
+verse sheet opens the whole chapter, so verse 13 is one scroll away; the iPhone sheet fetched the
+chapter but showed only the cited verse). P3 mirrors Android `VerseDetailBottomSheet.kt` and
+`VersesPanel.kt`; the original "Read chapter" button is dropped because Android has none: the
+chapter loads automatically.
+
+- **Verse sheet = chapter reader:** opening a citation loads the chapter in the user's selected
+  translation (same `GET .../scripture/chapter/{book}/{chapter}` call as today) and shows header
+  (localized book + chapter + translation chip), the cited verse text in a highlighted quote (not
+  for placeholder text), and the whole chapter as a list with the cited verse(s) highlighted and
+  scrolled into view (the whole cited range, not only the first verse as Android does). Error
+  state with a Retry button labelled with the Android string `read_full_chapter`.
+- **Verses panel:** a toolbar button (Android string `action_open_verses_panel`) opens a sheet
+  titled `verses_panel_title` with the `verses_filter_referenced` ("Cited") and
+  `verses_filter_all_related` ("All Related (%d)") segments; each row opens the chapter sheet;
+  empty text `verses_panel_empty`. Deviation from Android that keeps the no-regex rule (BITB-087,
+  `check_ios_no_verse_regex.sh`): "Cited" is the server's structured `resolved_verses`, never a
+  client regex over the answer text; "All Related" is `scripture_context.verses` unioned with the
+  cited ones, de-duplicated by book/chapter/verse. Both lists are stored on the finished
+  assistant message (SwiftData optional JSON, so old rows migrate and simply show an empty panel).
+- **Offline:** a chapter that was opened is cached as a plain JSON file under the Caches
+  directory (injectable directory for tests; keyed by translation + book + chapter; capped at 100
+  chapters, oldest-read evicted). Network failure with a cache hit shows the cached chapter;
+  without one it shows the Android `error_network` text. SwiftData is not used for this.
+- **Dropped from the original bullets (not on Android, would need authored text):** previous/next
+  chapter buttons. Filed with the offline cache as one follow-up for all clients.
+- **Strings:** only existing Android keys (listed above plus `error_network` / `error_generic`);
+  no authored text. Catalog and mapped-key tests grow; generator needs no change.
+- **Parity registry:** rows `verses-panel` and `chapter-reading` (whatever the registry calls
+  them) become `synced` with evidence in the same PR.
+- **Tests:** chapter fetch uses the selected translation (two translations give different text,
+  nothing hardcoded); localized book names in all 11 languages reach the chapter call as the
+  English book name the citation carries; whole cited range highlighted incl. a range and a
+  single verse at chapter end; cache hit/miss/eviction/offline; panel filters and de-dupe; old
+  stored message without the new fields loads; all 11 languages for every new string.
 
 ### Slice P4: Tier 2 extras
 
@@ -231,6 +279,8 @@ this slice**, because their scope depends on what P1 to P3 teach; the owner pick
 
 ## Follow-ups
 
+- BITB-435: previous/next chapter in the chapter reader and the offline chapter cache on web and
+  Android (iOS has the cache since P3).
 - BITB-433: Android and web drop a malformed `crisis_resources` event (no helpline); iOS shows the
   112 fallback card. Bring all clients to the same behaviour.
 
