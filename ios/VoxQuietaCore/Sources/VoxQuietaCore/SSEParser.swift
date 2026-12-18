@@ -76,9 +76,11 @@ public enum SSEParser {
                 citations: raw.citations
             )))
         case "crisis_resources":
-            // A malformed payload is dropped; the reply that follows must still render.
-            guard let resources = raw.resources else { return .skip }
-            return .event(.crisisResources(resources))
+            // A missing or malformed payload still yields a card: the client told the server it
+            // renders the card, so the server sent no text fallback and dropping the event would
+            // leave the person with no helpline at all. An empty card shows the fallback
+            // emergency hint. The reply that follows renders as usual.
+            return .event(.crisisResources(raw.resources ?? CrisisResources()))
         case "error":
             return .event(.error(StreamError(
                 message: raw.errorText ?? "",

@@ -6,8 +6,8 @@ kind: feature
 milestone: R2
 size: XL
 created: 2026-12-18
-prs: [1444, 1445]
-follow_ups: [BITB-430, BITB-431, BITB-432]
+prs: [1444, 1445, 1446]
+follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433]
 depends_on: [BITB-087]
 ---
 
@@ -121,7 +121,7 @@ Tests:
   session-limit string keeps exactly one `%lld`; generation is idempotent; `--check` fails on a
   deleted translation, a changed placeholder and a stale catalog; Android-sourced keys really come
   from Android (spot check by language).
-- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 40 keys (47 before the Android wording alignment) x 11
+- XCTest `LocalizationTests`: loads the catalog from the app bundle and asserts all 69 keys (40 after the P1 Android wording alignment, 69 with the P2 feedback and crisis text) x 11
   languages; `LocalizedBundle` returns the Arabic/Chinese string for `ar`/`zh` and English fallback
   for an unknown code; `AppPreferences.setLanguageCode` changes what `L10n` returns; layout
   direction helper returns right-to-left only for `ar`.
@@ -163,13 +163,53 @@ thing, and carry no iPhone-specific technical text. Plan (keys stay, English tex
 ### Slice P2: feedback and crisis card
 
 Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.kt`.
-- [ ] Thumbs up/down under each finished assistant answer; the choice is sent once, shown as
-  selected, and survives relaunch for that message.
-- [ ] A failed feedback request shows a retry state and never loses the user's selection.
-- [ ] When the response carries crisis resources, a card with the localized text and tappable
+- [x] Thumbs up/down under each finished assistant answer; the choice is sent once, shown as
+  selected, and survives relaunch for that message. (10 s rethink window, Undo, comment, reason
+  chips, maintainer notice, locked + "Thanks" once recorded.)
+- [x] A failed feedback request shows a retry state and never loses the user's selection.
+- [x] When the response carries crisis resources, a card with the localized text and tappable
   phone/web contacts renders above the answer, in all 11 languages.
-- [ ] Tests: API request shape, selected-state persistence, crisis card rendering for all 11
-  languages.
+- [x] Tests: API request shape, selected-state persistence, crisis card rendering for all 11
+  languages. (Plus the OpenAPI contract test `scripts/test_ios_parity_contract.py`: it parses the
+  Swift request bodies and checks every key, value and length limit against
+  `docs/parity/openapi.json`.)
+- [ ] Owner step: after the TestFlight build, rate one answer (wait 10 s, check "Thanks" and that
+  the thumbs stay locked after relaunch) and send a crisis-style message to see the card and a
+  Call button (the dialer opens; do not place the call).
+
+### Slice P2 plan (resolved 2026-12-18)
+
+Decisions (owner: "the app shouldn't have any special iPhone behaviour"): P2 mirrors Android in full,
+not the simplified bullets above.
+
+- **Feedback = Android `FeedbackControls.kt` behaviour (BITB-042):** tapping a thumb starts a 10 s
+  rethink window (constant `feedbackRethinkSeconds = 10`) with an Undo and a progress bar; the
+  rating is sent when it elapses. Opening the optional comment pauses the countdown and shows an
+  explicit Send, so exactly one request is sent per rating. Thumbs-down also offers the five reason
+  chips (inaccurate, unhelpful, wrong_verse, tone, other) and the maintainer-sharing notice. Once
+  recorded the controls lock and show "Thanks".
+- **Request body = the post-BITB-398 shape (PR 1413, open):** `message_id`, `rating`, `user_message`,
+  `assistant_response`, optional `comment`, `reason` (negative only), plus `verses_cited`,
+  `model_used`, `response_time_ms`, `session_id`. Field names are asserted against
+  `docs/parity/openapi.json` by a test (the OpenAPI contract check).
+- **Persistence:** the recorded rating is stored on the message in SwiftData (optional property, so
+  the existing store migrates lightly) and survives relaunch. A failed send leaves the selection
+  unlocked and shows a retry state; the choice is never lost.
+- **Crisis card = Android `CrisisResourcesCard.kt` (BITB-255):** the chat request flips
+  `supports_crisis_card` to true; the completion event's `crisis_resources` renders as a card above
+  the answer: heading, emergency number (Call), each line with Call / Text / website, "More helplines
+  worldwide", and the "Not in X? Choose your country" picker, which calls the crisis-resources
+  endpoint with the picked country and uses it for the next message. Calls use `tel:` and `sms:`
+  URLs through the system (no permission); numbers are normalised like Android's `dialableNumber`.
+  Safety rule: if the card payload is missing or empty the server text still shows (never a blank
+  answer). The model `CrisisResources.swift` already exists in VoxQuietaCore.
+- **Strings:** every new string maps to an existing Android key (`crisis_*` and `feedback_*` and the two
+  thumb labels); no new authored text. The generator's mapped list and the catalog grow; CI keeps
+  the 11 locales complete.
+- **Parity registry:** rows `message-feedback`, `feedback-rethink` and the crisis row move to
+  `synced` with evidence in the same PR; `chat-stream-sse` note updated.
+- **Out of scope (own stories if needed):** the contact form (P4), copy/share buttons next to the
+  thumbs.
 
 ### Slice P3: chapter reader and verse panel
 
@@ -189,6 +229,11 @@ diagnostic report, splash. **Detailed spec and split into sub-slices are written
 this slice**, because their scope depends on what P1 to P3 teach; the owner picks the order then.
 - [ ] Each sub-feature has an Android reference, acceptance criteria and tests before its build.
 
+## Follow-ups
+
+- BITB-433: Android and web drop a malformed `crisis_resources` event (no helpline); iOS shows the
+  112 fallback card. Bring all clients to the same behaviour.
+
 ## Out of scope
 
 iPad (BITB-428), App Store listing, screenshots, review submission and release automation
@@ -204,5 +249,6 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
 ## Open questions
 
 - Does the backend already return crisis resources and feedback endpoints in the shape iOS needs?
-  Check against `api/` at the start of P2 (a gap becomes its own story).
+  Resolved (P2): yes. `api/feedback/models.py` has the BITB-398 fields and the crisis-resources
+  endpoint exists.
 - Whether the chapter cache lives in SwiftData or a plain file cache (decide in P3's plan).

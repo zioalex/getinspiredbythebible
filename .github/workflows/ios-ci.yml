@@ -14,6 +14,8 @@ on:
       - "scripts/ios_pick_simulator.sh"
       - "scripts/generate_ios_strings.py"
       - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "docs/parity/openapi.json"
       - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   push:
@@ -24,6 +26,8 @@ on:
       - "scripts/ios_pick_simulator.sh"
       - "scripts/generate_ios_strings.py"
       - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "docs/parity/openapi.json"
       - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
@@ -68,6 +72,20 @@ jobs:
         run: |
           python3 -m pip install --quiet pytest
           python3 -m pytest scripts/test_generate_ios_strings.py -q
+
+  # BITB-429 P2: the request bodies the app sends must use field names the OpenAPI contract has.
+  openapi-contract:
+    name: iOS request bodies match the OpenAPI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Contract test (feedback and crisis-resources bodies)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_parity_contract.py -q
 
   core-tests:
     name: VoxQuietaCore build and test (macOS)

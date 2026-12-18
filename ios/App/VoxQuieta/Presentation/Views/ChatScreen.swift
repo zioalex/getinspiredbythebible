@@ -25,7 +25,11 @@ struct ChatScreen: View {
                 if !environment.network.isOnline {
                     OfflineBanner()
                 }
-                MessageList(model: model, onCitationTap: { verseTarget = $0 })
+                MessageList(
+                    model: model,
+                    languageCode: environment.preferences.languageCode,
+                    onCitationTap: { verseTarget = $0 }
+                )
                 if let error = model.errorMessage {
                     ErrorBanner(text: error, onDismiss: { model.dismissError() })
                 }
@@ -94,6 +98,7 @@ struct ChatScreen: View {
 @MainActor
 private struct MessageList: View {
     let model: ChatViewModel
+    let languageCode: String
     let onCitationTap: (VerseTarget) -> Void
 
     var body: some View {
@@ -104,8 +109,16 @@ private struct MessageList: View {
                         WelcomeView()
                     }
                     ForEach(model.messages) { message in
-                        MessageBubble(message: message, onCitationTap: onCitationTap)
-                            .id(message.id)
+                        MessageBubble(
+                            message: message,
+                            onCitationTap: onCitationTap,
+                            feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
+                            languageCode: languageCode,
+                            onCrisisCountry: { code in
+                                model.chooseCrisisCountry(messageId: message.id, code: code)
+                            }
+                        )
+                        .id(message.id)
                     }
                 }
                 .padding(.horizontal, 16)
