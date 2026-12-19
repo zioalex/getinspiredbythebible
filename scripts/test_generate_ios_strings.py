@@ -222,6 +222,53 @@ MAPPED_TO_ANDROID.update(
         "settings.showTour": "settings_show_app_tour",
     }
 )
+# BITB-439 (P4c): church finder, contact form, Support / Contact settings sections and the
+# diagnostic note are Android wording.
+MAPPED_TO_ANDROID.update(
+    {
+        "church.banner.text": "church_finder_banner_text",
+        "church.find": "church_finder_find_church",
+        "church.dismiss": "church_finder_dismiss",
+        "church.close": "action_close_church_finder",
+        "church.search.placeholder": "church_finder_search_placeholder",
+        "church.search.button": "church_finder_search_button",
+        "church.search.hint": "church_finder_location_hint",
+        "church.search.required": "church_finder_location_required",
+        "church.search.enter": "church_finder_enter_location",
+        "church.none": "church_finder_no_churches_found",
+        "church.noneHint": "church_finder_no_churches_hint",
+        "church.website": "church_finder_website",
+        "church.email": "church_finder_email",
+        "church.entry": "drawer_search_community",
+        "settings.support": "settings_support_title",
+        "contact.section": "contact_section_title",
+        "contact.open": "contact_open_button",
+        "contact.subtitle": "contact_subtitle",
+        "contact.subject.label": "contact_subject_label",
+        "contact.subject.spiritual": "contact_subject_spiritual",
+        "contact.subject.feedback": "contact_subject_feedback",
+        "contact.subject.bug": "contact_subject_bug",
+        "contact.subject.feature": "contact_subject_feature",
+        "contact.subject.other": "contact_subject_other",
+        "contact.email.label": "contact_email_label",
+        "contact.email.placeholder": "contact_email_placeholder",
+        "contact.email.required": "contact_email_required",
+        "contact.email.invalid": "contact_email_invalid",
+        "contact.message.label": "contact_message_label",
+        "contact.message.placeholder": "contact_message_placeholder",
+        "contact.message.required": "contact_message_required",
+        "contact.bug.steps.label": "contact_bug_steps_label",
+        "contact.bug.steps.placeholder": "contact_bug_steps_placeholder",
+        "contact.bug.expected.label": "contact_bug_expected_label",
+        "contact.bug.expected.placeholder": "contact_bug_expected_placeholder",
+        "contact.privacyNote": "contact_privacy_note",
+        "contact.send": "contact_send_button",
+        "contact.success.title": "contact_success_title",
+        "contact.success.description": "contact_success_description",
+        "error.contact.emailInvalid": "error_contact_email_invalid",
+        "diagnostic.note": "diagnostic_attachment_note",
+    }
+)
 MAPPED_TO_ANDROID.update({f"chat.prompt.{n}": f"prompt_suggestion_{n}" for n in range(1, 101)})
 
 
@@ -308,13 +355,60 @@ ONE_PLACEHOLDER = {
 }
 
 
-def test_only_one_string_is_authored_for_ios():
+AUTHORED_KEYS = {
+    "chat.a11y.you",
+    "diagnostic.title",
+    "diagnostic.subtitle",
+    "diagnostic.deviceSection",
+    "diagnostic.logSection",
+    "diagnostic.logEmpty",
+    "diagnostic.share",
+    "diagnostic.copy",
+    "diagnostic.copied",
+}
+
+
+def test_only_the_ios_only_strings_are_authored():
+    """The VoiceOver label and the diagnostic sheet have no Android twin; everything else is Android's."""
     authored = gen.load_authored(ROOT)
-    assert set(authored) == {"chat.a11y.you"}
-    assert set(authored["chat.a11y.you"]) == set(NON_ENGLISH)
+    assert set(authored) == AUTHORED_KEYS
+    for key in AUTHORED_KEYS:
+        assert set(authored[key]) == set(NON_ENGLISH), key
     _translations, sources, _problems = gen.build(ROOT)
     from_android = [k for k, per in sources.items() if per["it"] == "android"]
-    assert len(from_android) == len(sources) - 1
+    assert len(from_android) == len(sources) - len(AUTHORED_KEYS)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_p4c_strings_are_complete_and_translated(catalog, lang):
+    """Church finder, contact form and diagnostic text (BITB-439): every language, no placeholders."""
+    keys = [
+        k
+        for k in list(MAPPED_TO_ANDROID) + sorted(AUTHORED_KEYS - {"chat.a11y.you"})
+        if k.startswith(("church.", "contact.", "diagnostic.", "error.contact.", "settings.support"))
+    ]
+    assert len(keys) == 41 + 8  # 41 Android-mapped, 8 authored (the diagnostic sheet)
+    for key in keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        assert gen.placeholders(text) == [], f"{key} [{lang}]"
+        # Loan words and an e-mail address read the same as English in a few languages (listed).
+        if lang != "en" and (key, lang) not in SAME_AS_ENGLISH_OK:
+            assert text != value(catalog, key, "en"), f"{key} [{lang}] equals English"
+
+
+# (key, language) pairs that legitimately read the same as English (Android's own translations).
+SAME_AS_ENGLISH_OK = {
+    ("church.website", "de"),
+    ("church.website", "pt"),
+    ("contact.email.placeholder", "ar"),
+    ("contact.email.placeholder", "ko"),
+    ("contact.email.placeholder", "zh"),
+    ("contact.message.label", "fr"),
+    ("contact.section", "fr"),
+    ("settings.support", "de"),
+    ("settings.support", "fr"),
+}
 
 
 def test_no_developer_facing_configuration_strings_in_the_catalog(code_keys):
