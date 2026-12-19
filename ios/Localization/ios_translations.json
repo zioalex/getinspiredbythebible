@@ -1,0 +1,15 @@
+{
+  "_note": "Machine-drafted translations for the one iOS-only string (no Android string with the same meaning: the VoiceOver label for the user's own messages). It needs native-speaker review; see BITB-429. scripts/generate_ios_strings.py merges it with the Android translations into Localizable.xcstrings.",
+  "chat.a11y.you": {
+    "it": "Tu",
+    "de": "Du",
+    "es": "Tú",
+    "fr": "Vous",
+    "pt": "Você",
+    "ar": "أنت",
+    "ru": "Вы",
+    "zh": "您",
+    "hi": "आप",
+    "ko": "나"
+  }
+}

@@ -5,6 +5,10 @@ import VoxQuietaCore
 protocol ChatAPI {
     func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error>
     func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult
+    /// `POST /api/v1/feedback`: throws unless the server accepted the rating.
+    func submitFeedback(_ request: FeedbackRequest) async throws
+    /// `POST /api/v1/crisis-resources`: the crisis card for the country the user picked.
+    func crisisResources(_ request: CrisisResourcesRequest) async throws -> CrisisResources
 }
 
 /// What the verse sheet and settings need from the network.
@@ -79,6 +83,14 @@ struct APIClient: ChatAPI, ScriptureAPI {
         return try await fetch(.chatFinalize(request), as: FinalizeResult.self)
     }
 
+    func submitFeedback(_ request: FeedbackRequest) async throws {
+        _ = try await fetchData(.feedback(request))
+    }
+
+    func crisisResources(_ request: CrisisResourcesRequest) async throws -> CrisisResources {
+        return try await fetch(.crisisResources(request), as: CrisisResources.self)
+    }
+
     func translations() async throws -> [TranslationInfo] {
         return try await fetch(.translations, as: TranslationsResponse.self).translations
     }
@@ -91,6 +103,13 @@ struct APIClient: ChatAPI, ScriptureAPI {
     }
 
     private func fetch<T: Decodable>(_ endpoint: APIEndpoint, as type: T.Type) async throws -> T {
+        let data = try await fetchData(endpoint)
+        return try JSONDecoder().decode(type, from: data)
+    }
+
+    /// Sends a non-streaming request through the Turnstile coordinator and returns the body of a
+    /// 2xx answer; any other status becomes `APIError.http`.
+    private func fetchData(_ endpoint: APIEndpoint) async throws -> Data {
         let urlRequest = try endpoint.urlRequest(baseURL: baseURL, userAgent: userAgent, acceptLanguage: acceptLanguage)
         let transport = self.transport
         let result = try await coordinator.perform(
@@ -106,7 +125,7 @@ struct APIClient: ChatAPI, ScriptureAPI {
             let body = String(data: result.data.prefix(4096), encoding: .utf8) ?? ""
             throw APIError.http(status: result.statusCode, body: body)
         }
-        return try JSONDecoder().decode(type, from: result.data)
+        return result.data
     }
 }
 
@@ -118,6 +137,14 @@ struct UnconfiguredAPI: ChatAPI, ScriptureAPI {
     }
 
     func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
+        throw APIError.notConfigured
+    }
+
+    func submitFeedback(_ request: FeedbackRequest) async throws {
+        throw APIError.notConfigured
+    }
+
+    func crisisResources(_ request: CrisisResourcesRequest) async throws -> CrisisResources {
         throw APIError.notConfigured
     }
 

@@ -1,5 +1,11 @@
 import "fake-indexeddb/auto";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import Home from "./ChatIsland";
@@ -124,6 +130,33 @@ describe("ChatIsland crisis card (BITB-255)", () => {
       );
     });
   });
+
+  it.each([
+    ["no resources", { type: "crisis_resources" }],
+    ["empty resources object", { type: "crisis_resources", resources: {} }],
+    ["null resources", { type: "crisis_resources", resources: null }],
+  ])(
+    "BITB-433: shows the fallback card for a chunk with %s",
+    async (_label, chunk) => {
+      vi.mocked(streamMessage).mockImplementation(async function* () {
+        yield chunk as never;
+        yield { type: "content", content: "I am here with you." };
+        yield { type: "completion", verses_cited: [] };
+      });
+      renderChat();
+      await send("I want to end it all");
+
+      await screen.findByTestId("crisis-resources-card");
+      expect(screen.getByTestId("crisis-local-emergency")).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId("crisis-local-emergency")).getByRole("link"),
+      ).toHaveAttribute("href", "tel:112");
+      expect(
+        screen.queryByRole("link", { name: enMessages.Crisis.international }),
+      ).toBeNull();
+      expect(await screen.findByText("I am here with you.")).toBeVisible();
+    },
+  );
 
   it("keeps the card when the stream errors after it arrived", async () => {
     vi.mocked(streamMessage).mockImplementation(async function* () {

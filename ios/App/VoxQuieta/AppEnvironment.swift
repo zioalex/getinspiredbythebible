@@ -12,15 +12,20 @@ final class AppEnvironment {
     let store: any ConversationStoring
     let chatAPI: any ChatAPI
     let scriptureAPI: any ScriptureAPI
+    /// Chapters the reader has shown, kept for offline reading (BITB-429 P3).
+    let chapterCache: any ChapterCaching
     let turnstileController: TurnstileWebController?
     private let container: ModelContainer?
 
     init(config: AppConfig = AppConfig.load(), defaults: UserDefaults = .standard) {
         let preferences = AppPreferences(defaults: defaults)
+        // Strings follow the stored language choice (or the device language) from the first frame.
+        LocalizedBundle.shared.select(preferences.languageCode)
         let network = NetworkMonitor()
         self.config = config
         self.preferences = preferences
         self.network = network
+        self.chapterCache = ChapterCache(directory: ChapterCache.defaultDirectory())
 
         // Disk store first; an unreadable store falls back to memory so the app still opens.
         let openedContainer = (try? SwiftDataConversationStore.makeContainer(inMemory: false))

@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Phone, MessageSquare, ExternalLink, LifeBuoy } from "lucide-react";
 import type { CrisisResources } from "@/lib/api";
 import { setCrisisRegionOverride } from "@/lib/crisisRegion";
+import { normalizeCrisisResources, usableWebUrl } from "@/lib/crisisResources";
 
 /**
  * BITB-255: deterministic emergency / crisis contacts, rendered ABOVE the
@@ -41,9 +42,12 @@ interface CrisisResourcesCardProps {
 }
 
 export default function CrisisResourcesCard({
-  resources,
+  resources: rawResources,
   onRegionChange,
 }: CrisisResourcesCardProps) {
+  // Defensive (BITB-433): never trust the shape of a stored / streamed payload.
+  const resources = normalizeCrisisResources(rawResources);
+  const internationalUrl = usableWebUrl(resources.international_url);
   const t = useTranslations("Crisis");
   const locale = useLocale();
   const pickerId = useId();
@@ -173,15 +177,17 @@ export default function CrisisResourcesCard({
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1">
-        <a
-          href={resources.international_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={linkClass}
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>{t("international")}</span>
-        </a>
+        {internationalUrl && (
+          <a
+            href={internationalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={linkClass}
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span>{t("international")}</span>
+          </a>
+        )}
         {resources.available_countries.length > 0 && (
           <button
             type="button"

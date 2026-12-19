@@ -1,75 +1,252 @@
 import Foundation
 
-/// Every user-facing string, in one place, as `String(localized:defaultValue:)` with English
-/// defaults. `Resources/Localizable.xcstrings` carries the same keys (English only until the
-/// localization slice generates the other 10 languages from the Android / web sources).
+/// Every user-facing string, in one place, with an English default. `Resources/Localizable.xcstrings`
+/// is generated from this file by `scripts/generate_ios_strings.py` (11 languages); never edit the
+/// catalog by hand. Strings resolve through `LocalizedBundle`, so the language picked in Settings
+/// applies at runtime and an unknown key or language falls back to English.
 enum L10n {
+    private static func tr(localized key: String, defaultValue: String) -> String {
+        return LocalizedBundle.shared.string(forKey: key, defaultValue: defaultValue)
+    }
+
     // Chat
-    static var appName: String { String(localized: "app.name", defaultValue: "Vox Quieta") }
-    static var chatPlaceholder: String { String(localized: "chat.placeholder", defaultValue: "Ask a question about the Bible") }
-    static var send: String { String(localized: "chat.send", defaultValue: "Send") }
-    static var stop: String { String(localized: "chat.stop", defaultValue: "Stop") }
-    static var newChat: String { String(localized: "chat.newChat", defaultValue: "New chat") }
-    static var history: String { String(localized: "chat.history", defaultValue: "Conversations") }
-    static var settings: String { String(localized: "chat.settings", defaultValue: "Settings") }
-    static var welcomeTitle: String { String(localized: "chat.welcome.title", defaultValue: "Welcome") }
-    static var welcomeBody: String { String(localized: "chat.welcome.body", defaultValue: "Ask anything about the Bible and get an answer grounded in Scripture.") }
-    static var thinking: String { String(localized: "chat.thinking", defaultValue: "Thinking") }
-    static var responseStopped: String { String(localized: "chat.responseStopped", defaultValue: "Response stopped") }
-    static var youSaid: String { String(localized: "chat.a11y.you", defaultValue: "You") }
-    static var assistantSaid: String { String(localized: "chat.a11y.assistant", defaultValue: "Vox Quieta") }
-    static var verseLinkHint: String { String(localized: "chat.a11y.verseHint", defaultValue: "Opens the verse") }
-    static var breakTitle: String { String(localized: "chat.break.title", defaultValue: "Time for a break") }
-    static var newSession: String { String(localized: "chat.break.newSession", defaultValue: "New session") }
+    static var appName: String { tr(localized: "app.name", defaultValue: "Vox Quieta") }
+    static var chatPlaceholder: String { tr(localized: "chat.placeholder", defaultValue: "Share what's on your heart…") }
+    static var send: String { tr(localized: "chat.send", defaultValue: "Send") }
+    static var stop: String { tr(localized: "chat.stop", defaultValue: "Stop") }
+    static var newChat: String { tr(localized: "chat.newChat", defaultValue: "New chat") }
+    static var history: String { tr(localized: "chat.history", defaultValue: "Conversations") }
+    static var settings: String { tr(localized: "chat.settings", defaultValue: "Settings") }
+    static var welcomeTitle: String { tr(localized: "chat.welcome.title", defaultValue: "Get inspired daily by God's Word") }
+    static var welcomeBody: String { tr(localized: "chat.welcome.body", defaultValue: "Bring your burdens to God's Word. Scripture speaks comfort, strength, and hope into every season of life.") }
+    static var responseStopped: String { tr(localized: "chat.responseStopped", defaultValue: "This response was interrupted") }
+    static var youSaid: String { tr(localized: "chat.a11y.you", defaultValue: "You") }
+    static var assistantSaid: String { tr(localized: "chat.a11y.assistant", defaultValue: "Vox Quieta") }
+    static var newSession: String { tr(localized: "chat.break.newSession", defaultValue: "Start New Session") }
 
     static func sessionLimit(_ limit: Int) -> String {
-        return String(
+        let template = tr(
             localized: "chat.sessionLimit",
-            defaultValue: "You've had \(limit) messages in this session! Why not take a break and enjoy God's creation outside? \u{1F333}"
+            defaultValue: "You've had %lld messages in this session! Why not take a break and enjoy God's creation outside? \u{1F333}"
+        )
+        return String(format: template, limit)
+    }
+
+    // Follow-up chips and language-switch banner (BITB-438): Android wording
+    static var followUpsLabel: String { tr(localized: "chat.followUps.label", defaultValue: "Suggested follow-up questions") }
+    static var languageSwitchSwitch: String { tr(localized: "chat.languageSwitch.switch", defaultValue: "Switch") }
+    static var languageSwitchDismiss: String { tr(localized: "chat.languageSwitch.dismiss", defaultValue: "Dismiss language suggestion") }
+
+    static func languageSwitchText(_ languageName: String) -> String {
+        return String(
+            format: tr(localized: "chat.languageSwitch.text", defaultValue: "It looks like you're typing in %@. Switch the app language?"),
+            languageName
         )
     }
 
+    // Starter-question chips on the welcome screen (BITB-437): Android prompt_suggestion_1..100, same wording.
+    private static let starterPromptEntries: [(localized: String, defaultValue: String)] = [
+        (localized: "chat.prompt.1", defaultValue: "I'm struggling and need God's comfort"),
+        (localized: "chat.prompt.2", defaultValue: "Help me find the strength to forgive"),
+        (localized: "chat.prompt.3", defaultValue: "I need encouragement and hope today"),
+        (localized: "chat.prompt.4", defaultValue: "What does Scripture say about healing a broken heart?"),
+        (localized: "chat.prompt.5", defaultValue: "I feel anxious and can't stop worrying"),
+        (localized: "chat.prompt.6", defaultValue: "What does the Bible say about fear?"),
+        (localized: "chat.prompt.7", defaultValue: "I'm going through deep grief right now"),
+        (localized: "chat.prompt.8", defaultValue: "Help me trust God when life is hard"),
+        (localized: "chat.prompt.9", defaultValue: "I feel completely alone and lost"),
+        (localized: "chat.prompt.10", defaultValue: "What does God say about my worth?"),
+        (localized: "chat.prompt.11", defaultValue: "I'm struggling with anger and bitterness"),
+        (localized: "chat.prompt.12", defaultValue: "Verses about finding peace in chaos"),
+        (localized: "chat.prompt.13", defaultValue: "I need strength to keep going"),
+        (localized: "chat.prompt.14", defaultValue: "What does the Bible say about hope?"),
+        (localized: "chat.prompt.15", defaultValue: "Help me understand God's purpose for my life"),
+        (localized: "chat.prompt.16", defaultValue: "I'm facing a really hard decision"),
+        (localized: "chat.prompt.17", defaultValue: "What does Scripture say about marriage?"),
+        (localized: "chat.prompt.18", defaultValue: "I feel like God isn't listening to my prayers"),
+        (localized: "chat.prompt.19", defaultValue: "How do I forgive someone who hurt me deeply?"),
+        (localized: "chat.prompt.20", defaultValue: "I'm dealing with depression and darkness"),
+        (localized: "chat.prompt.21", defaultValue: "What does the Bible say about anxiety?"),
+        (localized: "chat.prompt.22", defaultValue: "I need wisdom for a difficult situation"),
+        (localized: "chat.prompt.23", defaultValue: "Help me find joy when I feel empty"),
+        (localized: "chat.prompt.24", defaultValue: "What does God say about loneliness?"),
+        (localized: "chat.prompt.25", defaultValue: "I'm struggling with doubt about my faith"),
+        (localized: "chat.prompt.26", defaultValue: "Verses about courage when I'm afraid"),
+        (localized: "chat.prompt.27", defaultValue: "What does the Bible say about patience?"),
+        (localized: "chat.prompt.28", defaultValue: "I'm grieving the loss of someone I love"),
+        (localized: "chat.prompt.29", defaultValue: "Help me love others the way God loves me"),
+        (localized: "chat.prompt.30", defaultValue: "What does Scripture say about temptation?"),
+        (localized: "chat.prompt.31", defaultValue: "I feel like I've failed God too many times"),
+        (localized: "chat.prompt.32", defaultValue: "Verses about God's grace and mercy"),
+        (localized: "chat.prompt.33", defaultValue: "What does the Bible say about forgiveness?"),
+        (localized: "chat.prompt.34", defaultValue: "I need help being a better parent"),
+        (localized: "chat.prompt.35", defaultValue: "How do I find peace in a broken world?"),
+        (localized: "chat.prompt.36", defaultValue: "What does God say about work and purpose?"),
+        (localized: "chat.prompt.37", defaultValue: "I'm struggling with feelings of shame"),
+        (localized: "chat.prompt.38", defaultValue: "Verses about trusting God's plan"),
+        (localized: "chat.prompt.39", defaultValue: "What does the Bible say about healing?"),
+        (localized: "chat.prompt.40", defaultValue: "I need guidance in my relationships"),
+        (localized: "chat.prompt.41", defaultValue: "How do I grow closer to God each day?"),
+        (localized: "chat.prompt.42", defaultValue: "What does Scripture say about gratitude?"),
+        (localized: "chat.prompt.43", defaultValue: "I'm facing persecution for my beliefs"),
+        (localized: "chat.prompt.44", defaultValue: "Help me understand what prayer really is"),
+        (localized: "chat.prompt.45", defaultValue: "What does the Bible say about death?"),
+        (localized: "chat.prompt.46", defaultValue: "I'm struggling with envy and comparison"),
+        (localized: "chat.prompt.47", defaultValue: "Verses about God's faithfulness"),
+        (localized: "chat.prompt.48", defaultValue: "What does Scripture say about eternal life?"),
+        (localized: "chat.prompt.49", defaultValue: "I feel unworthy of God's love"),
+        (localized: "chat.prompt.50", defaultValue: "How do I deal with a difficult person?"),
+        (localized: "chat.prompt.51", defaultValue: "What does the Bible say about money?"),
+        (localized: "chat.prompt.52", defaultValue: "I need help controlling my tongue"),
+        (localized: "chat.prompt.53", defaultValue: "Verses about God's promises to me"),
+        (localized: "chat.prompt.54", defaultValue: "What does Scripture say about creation?"),
+        (localized: "chat.prompt.55", defaultValue: "I'm struggling with pride in my life"),
+        (localized: "chat.prompt.56", defaultValue: "How do I handle conflict in my family?"),
+        (localized: "chat.prompt.57", defaultValue: "What does the Bible say about identity in Christ?"),
+        (localized: "chat.prompt.58", defaultValue: "I need courage to step out in faith"),
+        (localized: "chat.prompt.59", defaultValue: "Help me find meaning in my suffering"),
+        (localized: "chat.prompt.60", defaultValue: "What does God say about worship?"),
+        (localized: "chat.prompt.61", defaultValue: "I'm dealing with financial stress and fear"),
+        (localized: "chat.prompt.62", defaultValue: "Verses about the power of prayer"),
+        (localized: "chat.prompt.63", defaultValue: "What does the Bible say about wisdom?"),
+        (localized: "chat.prompt.64", defaultValue: "I feel distant from God lately"),
+        (localized: "chat.prompt.65", defaultValue: "How do I resist temptation every day?"),
+        (localized: "chat.prompt.66", defaultValue: "What does Scripture say about justice?"),
+        (localized: "chat.prompt.67", defaultValue: "I'm struggling to believe God is good"),
+        (localized: "chat.prompt.68", defaultValue: "Verses about walking by faith"),
+        (localized: "chat.prompt.69", defaultValue: "What does the Bible say about friendship?"),
+        (localized: "chat.prompt.70", defaultValue: "I need help forgiving myself"),
+        (localized: "chat.prompt.71", defaultValue: "How do I find rest when I'm exhausted?"),
+        (localized: "chat.prompt.72", defaultValue: "What does God say about spiritual growth?"),
+        (localized: "chat.prompt.73", defaultValue: "I'm afraid of what the future holds"),
+        (localized: "chat.prompt.74", defaultValue: "Verses about God's love for me"),
+        (localized: "chat.prompt.75", defaultValue: "What does the Bible say about humility?"),
+        (localized: "chat.prompt.76", defaultValue: "I feel overwhelmed by everything"),
+        (localized: "chat.prompt.77", defaultValue: "How do I deal with disappointment?"),
+        (localized: "chat.prompt.78", defaultValue: "What does Scripture say about renewal?"),
+        (localized: "chat.prompt.79", defaultValue: "I'm struggling with addiction and weakness"),
+        (localized: "chat.prompt.80", defaultValue: "Verses about strength in weakness"),
+        (localized: "chat.prompt.81", defaultValue: "What does the Bible say about compassion?"),
+        (localized: "chat.prompt.82", defaultValue: "I feel hopeless about my situation"),
+        (localized: "chat.prompt.83", defaultValue: "How do I trust God with my children?"),
+        (localized: "chat.prompt.84", defaultValue: "What does Scripture say about the Holy Spirit?"),
+        (localized: "chat.prompt.85", defaultValue: "I need help staying faithful to God"),
+        (localized: "chat.prompt.86", defaultValue: "Verses about new beginnings and fresh starts"),
+        (localized: "chat.prompt.87", defaultValue: "What does the Bible say about sacrifice?"),
+        (localized: "chat.prompt.88", defaultValue: "I'm questioning whether God really cares"),
+        (localized: "chat.prompt.89", defaultValue: "Help me pray when I don't know what to say"),
+        (localized: "chat.prompt.90", defaultValue: "What does Scripture say about perseverance?"),
+        (localized: "chat.prompt.91", defaultValue: "I'm struggling with loneliness in my marriage"),
+        (localized: "chat.prompt.92", defaultValue: "Verses about God's presence with me"),
+        (localized: "chat.prompt.93", defaultValue: "What does the Bible say about serving others?"),
+        (localized: "chat.prompt.94", defaultValue: "I need peace about a situation I can't control"),
+        (localized: "chat.prompt.95", defaultValue: "How do I raise my kids in faith?"),
+        (localized: "chat.prompt.96", defaultValue: "What does Scripture say about redemption?"),
+        (localized: "chat.prompt.97", defaultValue: "I feel stuck and don't know my next step"),
+        (localized: "chat.prompt.98", defaultValue: "Verses about light overcoming darkness"),
+        (localized: "chat.prompt.99", defaultValue: "What does the Bible say about generosity?"),
+        (localized: "chat.prompt.100", defaultValue: "I need to be reminded that God is with me"),
+    ]
+
+    /// All 100 starter prompts in the UI language, in Android's order.
+    static var starterPrompts: [String] {
+        return starterPromptEntries.map { tr(localized: $0.localized, defaultValue: $0.defaultValue) }
+    }
+
+    // Feedback (BITB-429 P2): Android feedback_* and action_feedback_* wording
+    static var feedbackHelpful: String { tr(localized: "feedback.helpful", defaultValue: "This was helpful") }
+    static var feedbackNotHelpful: String { tr(localized: "feedback.notHelpful", defaultValue: "This was not helpful") }
+    static var feedbackThanks: String { tr(localized: "feedback.thanks", defaultValue: "Thanks for your feedback!") }
+    static var feedbackUndo: String { tr(localized: "feedback.undo", defaultValue: "Undo") }
+    static var feedbackCommentHint: String { tr(localized: "feedback.commentHint", defaultValue: "Tell us more (optional)") }
+    static var feedbackSend: String { tr(localized: "feedback.send", defaultValue: "Send") }
+    static var feedbackSending: String { tr(localized: "feedback.sending", defaultValue: "Sending feedback…") }
+    static var feedbackMaintainerNotice: String { tr(localized: "feedback.maintainerNotice", defaultValue: "Your message will be shared with the app's maintainer.") }
+    static var feedbackReasonPrompt: String { tr(localized: "feedback.reasonPrompt", defaultValue: "What went wrong?") }
+    static var feedbackReasonInaccurate: String { tr(localized: "feedback.reason.inaccurate", defaultValue: "Inaccurate") }
+    static var feedbackReasonUnhelpful: String { tr(localized: "feedback.reason.unhelpful", defaultValue: "Unhelpful") }
+    static var feedbackReasonWrongVerse: String { tr(localized: "feedback.reason.wrongVerse", defaultValue: "Wrong verse") }
+    static var feedbackReasonTone: String { tr(localized: "feedback.reason.tone", defaultValue: "Tone") }
+    static var feedbackReasonOther: String { tr(localized: "feedback.reason.other", defaultValue: "Other") }
+    static var feedbackFailed: String { tr(localized: "feedback.failed", defaultValue: "Something went wrong. Please try again.") }
+    static var feedbackRetry: String { tr(localized: "feedback.retry", defaultValue: "Retry") }
+
+    // Crisis card (BITB-429 P2): Android crisis_* wording
+    static var crisisHeading: String { tr(localized: "crisis.heading", defaultValue: "You don't have to face this alone — talk to someone now") }
+    static var crisisEmergencyLabel: String { tr(localized: "crisis.emergencyLabel", defaultValue: "Emergency number") }
+    static var crisisCall: String { tr(localized: "crisis.call", defaultValue: "Call") }
+    static var crisisText: String { tr(localized: "crisis.text", defaultValue: "Text") }
+    static var crisisInternational: String { tr(localized: "crisis.international", defaultValue: "More helplines worldwide") }
+    static var crisisChooseCountry: String { tr(localized: "crisis.chooseCountry", defaultValue: "Choose your country") }
+    static var crisisCancel: String { tr(localized: "crisis.cancel", defaultValue: "Cancel") }
+
+    static func crisisEmergencyAria(_ number: String) -> String {
+        return String(format: tr(localized: "crisis.emergencyAria", defaultValue: "Call emergency number %@"), number)
+    }
+
+    static func crisisNotInCountry(_ country: String) -> String {
+        return String(format: tr(localized: "crisis.notInCountry", defaultValue: "Not in %@?"), country)
+    }
+
+    static func crisisCallLineAria(_ name: String) -> String {
+        return String(format: tr(localized: "crisis.callLineAria", defaultValue: "Call %@"), name)
+    }
+
+    static func crisisTextLineAria(_ name: String) -> String {
+        return String(format: tr(localized: "crisis.textLineAria", defaultValue: "Text %@"), name)
+    }
+
+    static func crisisRegionSaved(_ country: String) -> String {
+        return String(format: tr(localized: "crisis.regionSaved", defaultValue: "We'll use %@ numbers from your next message."), country)
+    }
+
+    static func crisisLocalEmergencyHint(_ number: String) -> String {
+        return String(format: tr(localized: "crisis.localEmergencyHint", defaultValue: "Call your local emergency number (%@ works from most mobile phones)."), number)
+    }
+
     // Offline
-    static var offlineBanner: String { String(localized: "offline.banner", defaultValue: "You are offline. Saved conversations can still be read.") }
+    static var offlineBanner: String { tr(localized: "offline.banner", defaultValue: "You're offline. You can read past messages, but sending new ones requires an internet connection.") }
 
     // Errors
-    static var errorNotConfigured: String { String(localized: "error.notConfigured", defaultValue: "This build is not configured to reach the server.") }
-    static var errorOffline: String { String(localized: "error.offline", defaultValue: "No connection. Check your network and try again.") }
-    static var errorVerification: String { String(localized: "error.verification", defaultValue: "Verification failed. Please try again in a moment.") }
-    static var errorRateLimited: String { String(localized: "error.rateLimited", defaultValue: "Too many requests. Please wait a moment and try again.") }
-    static var errorServer: String { String(localized: "error.server", defaultValue: "The server had a problem. Please try again.") }
-    static var errorGeneric: String { String(localized: "error.generic", defaultValue: "Something went wrong. Please try again.") }
+    static var errorOffline: String { tr(localized: "error.offline", defaultValue: "Network error. Please check your connection.") }
+    static var errorVerification: String { tr(localized: "error.verification", defaultValue: "We couldn't verify your device. Please wait a moment and try again.") }
+    static var errorServer: String { tr(localized: "error.server", defaultValue: "Server error. Please try again later.") }
+    static var errorGeneric: String { tr(localized: "error.generic", defaultValue: "Something went wrong. Please try again.") }
 
     // Verse sheet
-    static var verseLoading: String { String(localized: "verse.loading", defaultValue: "Loading verse") }
-    static var verseFailed: String { String(localized: "verse.failed", defaultValue: "The verse could not be loaded.") }
-    static var verseRetry: String { String(localized: "verse.retry", defaultValue: "Try again") }
-    static var done: String { String(localized: "common.done", defaultValue: "Done") }
+    static var verseFailed: String { tr(localized: "verse.failed", defaultValue: "Something went wrong. Please try again.") }
+    static var verseRetry: String { tr(localized: "verse.retry", defaultValue: "Retry") }
+    static var done: String { tr(localized: "common.done", defaultValue: "Done") }
+    // Chapter reader and verses panel (BITB-429 P3): Android verse sheet / verses panel wording
+    static var verseReadChapter: String { tr(localized: "verse.readChapter", defaultValue: "Read full chapter") }
+    static var versesOpen: String { tr(localized: "verses.open", defaultValue: "Related verses") }
+    static var versesTitle: String { tr(localized: "verses.title", defaultValue: "Related Verses") }
+    static var versesFilterCited: String { tr(localized: "verses.filter.cited", defaultValue: "Cited") }
+    static var versesEmpty: String { tr(localized: "verses.empty", defaultValue: "No verses found for this filter.") }
+
+    static func versesFilterAllRelated(_ count: Int) -> String {
+        return String(format: tr(localized: "verses.filter.allRelated", defaultValue: "All Related (%lld)"), count)
+    }
 
     // Conversations
-    static var conversationsTitle: String { String(localized: "conversations.title", defaultValue: "Conversations") }
-    static var conversationsEmpty: String { String(localized: "conversations.empty", defaultValue: "No saved conversations yet.") }
-    static var delete: String { String(localized: "common.delete", defaultValue: "Delete") }
+    static var conversationsTitle: String { tr(localized: "conversations.title", defaultValue: "Conversations") }
+    static var conversationsEmpty: String { tr(localized: "conversations.empty", defaultValue: "Start your first conversation") }
+    static var delete: String { tr(localized: "common.delete", defaultValue: "Delete conversation") }
 
     // Settings
-    static var settingsTitle: String { String(localized: "settings.title", defaultValue: "Settings") }
-    static var translationSection: String { String(localized: "settings.translation", defaultValue: "Bible translation") }
-    static var translationDefault: String { String(localized: "settings.translation.default", defaultValue: "Default for my language") }
-    static var translationsLoadFailed: String { String(localized: "settings.translation.loadFailed", defaultValue: "Translations could not be loaded.") }
-    static var themeSection: String { String(localized: "settings.theme", defaultValue: "Appearance") }
-    static var themeSystem: String { String(localized: "settings.theme.system", defaultValue: "System") }
-    static var themeLight: String { String(localized: "settings.theme.light", defaultValue: "Light") }
-    static var themeDark: String { String(localized: "settings.theme.dark", defaultValue: "Dark") }
-    static var aboutSection: String { String(localized: "settings.about", defaultValue: "About") }
-    static var privacy: String { String(localized: "settings.privacy", defaultValue: "Privacy Policy") }
-    static var terms: String { String(localized: "settings.terms", defaultValue: "Terms of Service") }
-    static var aboutLink: String { String(localized: "settings.aboutLink", defaultValue: "About Vox Quieta") }
-    static var version: String { String(localized: "settings.version", defaultValue: "Version") }
-
-    // Configuration error
-    static var configErrorTitle: String { String(localized: "config.error.title", defaultValue: "App not configured") }
-    static var configErrorBody: String { String(localized: "config.error.body", defaultValue: "This build is missing required settings, so it cannot reach the server. Set them in ios/Config and rebuild.") }
-    static func configErrorMissing(_ names: String) -> String {
-        return String(localized: "config.error.missing", defaultValue: "Missing: \(names)")
-    }
+    static var settingsTitle: String { tr(localized: "settings.title", defaultValue: "Settings") }
+    static var translationSection: String { tr(localized: "settings.translation", defaultValue: "Bible Version") }
+    static var translationDefault: String { tr(localized: "settings.translation.default", defaultValue: "Auto") }
+    static var translationsLoadFailed: String { tr(localized: "settings.translation.loadFailed", defaultValue: "Something went wrong. Please try again.") }
+    static var themeSection: String { tr(localized: "settings.theme", defaultValue: "Theme") }
+    static var themeSystem: String { tr(localized: "settings.theme.system", defaultValue: "System default") }
+    static var themeLight: String { tr(localized: "settings.theme.light", defaultValue: "Light") }
+    static var themeDark: String { tr(localized: "settings.theme.dark", defaultValue: "Dark") }
+    static var aboutSection: String { tr(localized: "settings.about", defaultValue: "About") }
+    static var privacy: String { tr(localized: "settings.privacy", defaultValue: "Privacy Policy") }
+    static var terms: String { tr(localized: "settings.terms", defaultValue: "Terms of Service") }
+    static var aboutLink: String { tr(localized: "settings.aboutLink", defaultValue: "About Vox Quieta") }
+    static var languageSection: String { tr(localized: "settings.language", defaultValue: "Language") }
+    static var languageDevice: String { tr(localized: "settings.language.device", defaultValue: "System default") }
+    static var version: String { tr(localized: "settings.version", defaultValue: "Version") }
 }
