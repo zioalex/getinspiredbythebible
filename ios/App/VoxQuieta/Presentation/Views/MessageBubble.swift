@@ -16,6 +16,12 @@ struct MessageBubble: View {
         return message.role == .user
     }
 
+    /// The text shown, copied and read aloud: assistant text without the machine trailer
+    /// (`<!-- VERSES: ... -->`, also a half-received one). The stored content stays raw (BITB-446).
+    private var displayContent: String {
+        return isUser ? message.content : MessageText.displayText(message.content, isStreaming: message.isStreaming)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // The crisis card sits above the answer, full width.
@@ -41,7 +47,7 @@ struct MessageBubble: View {
 
     /// A reply that is only a crisis card (no text yet, or none at all) shows no empty bubble.
     private var showsBubble: Bool {
-        if message.crisis != nil && !message.isStreaming && message.content.isEmpty {
+        if message.crisis != nil && !message.isStreaming && displayContent.isEmpty {
             return false
         }
         return true
@@ -49,7 +55,7 @@ struct MessageBubble: View {
 
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if message.isStreaming && message.content.isEmpty {
+            if message.isStreaming && displayContent.isEmpty {
                 ProgressView()
             } else {
                 content
@@ -84,26 +90,26 @@ struct MessageBubble: View {
     /// A message with verse links keeps its text as a child (so the links stay reachable) and
     /// only names the speaker; any other message is one element that reads speaker and text.
     private var accessibilityText: String {
-        if hasCitationLinks || message.isStreaming && message.content.isEmpty {
+        if hasCitationLinks || message.isStreaming && displayContent.isEmpty {
             return roleLabel
         }
-        return roleLabel + ": " + message.content
+        return roleLabel + ": " + displayContent
     }
 
     @ViewBuilder
     private var content: some View {
         if isUser {
-            Text(message.content)
+            Text(displayContent)
                 .font(.body)
                 .textSelection(.enabled)
         } else if message.citations.isEmpty {
             // No verse links: still rendered, so quoted passages are coloured, and selectable.
-            Text(MessageText.render(content: message.content, citations: []).attributed)
+            Text(MessageText.render(content: message.content, citations: [], isStreaming: message.isStreaming).attributed)
                 .font(.body)
                 .textSelection(.enabled)
         } else {
             // Verse links take the amber tint.
-            let rendered = MessageText.render(content: message.content, citations: message.citations)
+            let rendered = MessageText.render(content: message.content, citations: message.citations, isStreaming: message.isStreaming)
             Text(rendered.attributed)
                 .font(.body)
                 .tint(Theme.tertiary)

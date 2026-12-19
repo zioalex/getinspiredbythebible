@@ -63,41 +63,25 @@ struct ChatScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .vqNavigationBar()
             .toolbar {
-                // Header like Android: history, related verses (with a count, only once there are
-                // some), Bible version, language, new chat. Settings lives in the history sheet's
-                // toolbar. Android's book icon is the Bible-version picker, not a reader.
+                // Header like Android: history on the left; related verses (with a count, only once
+                // there are some), Bible version, language and new chat on the right. The right
+                // buttons live in ONE trailing item: iOS folds separate trailing items into an
+                // inert "..." overflow on a narrow iPhone (BITB-446). 44 + title + 4 x 40 fits 375pt.
+                // Settings lives in the history sheet's toolbar.
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showHistory = true } label: {
                         Image(systemName: "line.3.horizontal")
-                            .frame(minWidth: 40, minHeight: 44)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .accessibilityLabel(L10n.history)
                 }
-                if !model.versesPanel.allRelated.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        versesButton
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showTranslations = true } label: {
-                        Image(systemName: "book")
-                            .frame(minWidth: 40, minHeight: 44)
+                    HStack(spacing: 0) {
+                        ForEach(HeaderButtons.trailing(hasRelatedVerses: !model.versesPanel.allRelated.isEmpty), id: \.self) { button in
+                            headerButton(button)
+                        }
                     }
-                    .accessibilityLabel(L10n.translationSection)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showLanguages = true } label: {
-                        Image(systemName: "globe")
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel(L10n.languageSection)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.startNewChat() } label: {
-                        Image(systemName: "plus")
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel(L10n.newChat)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
         }
@@ -134,12 +118,41 @@ struct ChatScreen: View {
         }
     }
 
+    @ViewBuilder
+    private func headerButton(_ button: HeaderButton) -> some View {
+        switch button {
+        case .relatedVerses:
+            versesButton
+        case .bibleVersion:
+            Button { showTranslations = true } label: {
+                Image(systemName: "book")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.translationSection)
+            .accessibilityShowsLargeContentViewer()
+        case .language:
+            Button { showLanguages = true } label: {
+                Image(systemName: "globe")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.languageSection)
+            .accessibilityShowsLargeContentViewer()
+        case .newChat:
+            Button { model.startNewChat() } label: {
+                Image(systemName: "plus")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.newChat)
+            .accessibilityShowsLargeContentViewer()
+        }
+    }
+
     /// The related-verses button with its count badge (hidden at zero).
     private var versesButton: some View {
         let count = model.versesPanel.allRelated.count
         return Button { showVerses = true } label: {
             Image(systemName: "text.book.closed")
-                .frame(minWidth: 40, minHeight: 44)
+                .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
                 .overlay(alignment: .topTrailing) {
                     if let badge = VersesBadge.text(for: count) {
                         Text(badge)
@@ -153,6 +166,7 @@ struct ChatScreen: View {
                 }
         }
         .accessibilityLabel(VersesBadge.accessibilityLabel(base: L10n.versesOpen, count: count))
+        .accessibilityShowsLargeContentViewer()
     }
 
     private func makeVerseModel(_ target: VerseTarget) -> VerseSheetViewModel {

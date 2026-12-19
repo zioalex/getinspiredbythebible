@@ -139,3 +139,23 @@ final class TranslationChoicesTests: XCTestCase {
         XCTAssertEqual(choices.map { $0.code }, ["", "kjv"])
     }
 }
+
+/// BITB-446: the trailing header buttons live in one toolbar item; their order is pinned here.
+final class HeaderButtonsTests: XCTestCase {
+    func testOrderWithRelatedVerses() {
+        XCTAssertEqual(HeaderButtons.trailing(hasRelatedVerses: true),
+                       [.relatedVerses, .bibleVersion, .language, .newChat])
+    }
+
+    func testRelatedVersesIsHiddenAtZero() {
+        XCTAssertEqual(HeaderButtons.trailing(hasRelatedVerses: false),
+                       [.bibleVersion, .language, .newChat])
+    }
+
+    func testButtonsFitASmallIPhone() {
+        let titleWidth: CGFloat = 90
+        let width = 44 + 4 * HeaderButtons.buttonWidth + 32 + titleWidth
+        XCTAssertLessThanOrEqual(width, 375)
+        XCTAssertGreaterThanOrEqual(HeaderButtons.buttonHeight, 44)
+    }
+}
