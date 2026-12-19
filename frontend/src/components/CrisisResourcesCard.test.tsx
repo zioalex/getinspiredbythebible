@@ -65,6 +65,21 @@ describe("CrisisResourcesCard (BITB-255)", () => {
     ).toHaveAttribute("href", "https://findahelpline.com");
   });
 
+  it.each([
+    ["empty", ""],
+    ["javascript:", "javascript:alert(1)"],
+  ])("hides the international link for a %s url (BITB-433)", (_l, url) => {
+    renderWithIntl(
+      <CrisisResourcesCard
+        resources={{ ...crisisFixture, international_url: url }}
+      />,
+    );
+    expect(
+      screen.queryByRole("link", { name: enMessages.Crisis.international }),
+    ).toBeNull();
+    expect(screen.getByText("Telefono Amico")).toBeInTheDocument();
+  });
+
   it("renders without an emergency number or lines (international only)", () => {
     renderWithIntl(
       <CrisisResourcesCard

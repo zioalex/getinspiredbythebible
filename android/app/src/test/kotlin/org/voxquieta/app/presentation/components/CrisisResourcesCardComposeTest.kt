@@ -117,6 +117,26 @@ class CrisisResourcesCardComposeTest : ComposeTestHarness() {
     }
 
     @Test
+    fun `empty card shows heading and the 112 hint without international link or picker`() {
+        mount(org.voxquieta.app.domain.models.CrisisResources(kind = "self_harm"))
+
+        composeRule.onNodeWithText("You don't have to face this alone", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Call your local emergency number (112 works from most mobile phones).",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("More helplines worldwide").assertDoesNotExist()
+        composeRule.onNodeWithText("Choose your country").assertDoesNotExist()
+    }
+
+    @Test
+    fun `card with an unusable international url hides the link`() {
+        mount(crisisFixture.copy(internationalUrl = "javascript:alert(1)"))
+
+        composeRule.onNodeWithText("Telefono Amico").assertIsDisplayed()
+        composeRule.onNodeWithText("More helplines worldwide").assertDoesNotExist()
+    }
+
+    @Test
     fun `picker reports the chosen country and confirms it`() {
         mount()
 

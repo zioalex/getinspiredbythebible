@@ -486,7 +486,8 @@ class EventSourceParserTest {
     }
 
     @Test
-    fun `malformed crisis_resources is ignored and later events still arrive`() = runTest {
+    fun `missing null or undecodable crisis_resources emit an empty card and later events still arrive`() = runTest {
+        // BITB-433: the server relies on the card, so an unreadable payload must still show it.
         val body = bodyOf(
             """data: {"type":"crisis_resources","resources":"oops"}""" + "\n" +
                 """data: {"type":"crisis_resources","resources":{"emergency":{"nope":1},"lines":5}}""" + "\n" +
@@ -499,8 +500,26 @@ class EventSourceParserTest {
         // Must not throw and must not stop the stream.
         body.toChunkFlow().collect { chunks.add(it) }
 
+        assertEquals(5, chunks.size)
+        chunks.take(4).forEach {
+            assertEquals("crisis_resources", it.type)
+            assertEquals(org.voxquieta.app.data.remote.models.CrisisResourcesDto(), it.crisisResources)
+        }
+        assertEquals("still here", chunks[4].content)
+    }
+
+    @Test
+    fun `crisis_resources without international_url decodes to an empty link`() = runTest {
+        val body = bodyOf(
+            """data: {"type":"crisis_resources","resources":{"kind":"self_harm","emergency":{"number":"112"}}}""" + "\n",
+        )
+
+        val chunks = mutableListOf<org.voxquieta.app.data.remote.models.StreamChunkDto>()
+        body.toChunkFlow().collect { chunks.add(it) }
+
         assertEquals(1, chunks.size)
-        assertEquals("still here", chunks[0].content)
+        assertEquals("", chunks[0].crisisResources!!.internationalUrl)
+        assertEquals("112", chunks[0].crisisResources!!.emergency?.number)
     }
 
     // ── BITB-320: error events are surfaced, not dropped ───────────────────────

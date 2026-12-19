@@ -90,6 +90,8 @@ private fun launchSafely(context: Context, intent: Intent) {
  * - Dial and SMS go through `ACTION_DIAL` / `ACTION_SENDTO` (no permission needed).
  * - The card is a polite live region so TalkBack announces it when it appears.
  * - Every action is at least 48dp tall and carries a descriptive content description.
+ * - The international link is shown only when [CrisisResources.usableInternationalUrl] is
+ *   non-null (BITB-433); an empty card still shows the heading and the 112 hint.
  * - "Not in X?" opens a country picker; the pick is reported via [onCountrySelected] and used
  *   (with `region_override = true`) from the next message on.
  *
@@ -177,11 +179,13 @@ fun CrisisResourcesCard(
                 CrisisLineRow(line = line, launch = launch)
             }
 
-            TextButton(
-                onClick = { launch(viewUrlIntent(resources.internationalUrl)) },
-                modifier = Modifier.heightIn(min = MinTarget),
-            ) {
-                Text(stringResource(R.string.crisis_international))
+            resources.usableInternationalUrl?.let { intlUrl ->
+                TextButton(
+                    onClick = { launch(viewUrlIntent(intlUrl)) },
+                    modifier = Modifier.heightIn(min = MinTarget),
+                ) {
+                    Text(stringResource(R.string.crisis_international))
+                }
             }
 
             if (resources.availableCountries.isNotEmpty()) {
