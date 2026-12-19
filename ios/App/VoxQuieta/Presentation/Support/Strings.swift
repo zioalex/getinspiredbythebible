@@ -32,6 +32,18 @@ enum L10n {
         return String(format: template, limit)
     }
 
+    // Follow-up chips and language-switch banner (BITB-438): Android wording
+    static var followUpsLabel: String { tr(localized: "chat.followUps.label", defaultValue: "Suggested follow-up questions") }
+    static var languageSwitchSwitch: String { tr(localized: "chat.languageSwitch.switch", defaultValue: "Switch") }
+    static var languageSwitchDismiss: String { tr(localized: "chat.languageSwitch.dismiss", defaultValue: "Dismiss language suggestion") }
+
+    static func languageSwitchText(_ languageName: String) -> String {
+        return String(
+            format: tr(localized: "chat.languageSwitch.text", defaultValue: "It looks like you're typing in %@. Switch the app language?"),
+            languageName
+        )
+    }
+
     // Starter-question chips on the welcome screen (BITB-437): Android prompt_suggestion_1..100, same wording.
     private static let starterPromptEntries: [(localized: String, defaultValue: String)] = [
         (localized: "chat.prompt.1", defaultValue: "I'm struggling and need God's comfort"),

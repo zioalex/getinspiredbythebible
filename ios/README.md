@@ -97,7 +97,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 174 of the 175 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
+and the two apps read the same. Today 178 of the 179 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -213,6 +213,24 @@ The iPhone app follows the Android app visually; Android is the reference.
   uses the dark palette's amber container pair instead, so quotes stay readable on the dark bubble.
 - **Splash**: `UILaunchScreen` in `project.yml` uses the `LaunchBackground` colour (Android's splash brown) and the
   `LaunchLogo` image (the Android open-Bible art), both in `Assets.xcassets`.
+
+## Follow-up chips and language-switch banner (BITB-438, slice P4b-1)
+
+- **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
+  under the latest finished answer, never while streaming, at the session limit, or when empty
+  (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
+  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
+  as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
+  `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
+- **Language-switch banner**: the metadata event's `language_suggestion` shows a banner above the input bar when it
+  is a supported language other than the app's (`LanguageSuggestion.visibleCode`; unknown or blank codes show
+  nothing). It names the language in its own script. Switch applies it like the header language sheet
+  (`AppPreferences.applyLanguageSelection`) and starts a new chat; Dismiss hides it. A new send, new chat or loaded
+  conversation clears it.
+- Strings are Android's (`chat_follow_ups_label`, `language_switch_banner_*`), mapped in
+  `scripts/test_generate_ios_strings.py`; nothing authored for iOS.
+- Tests: `App/VoxQuietaTests/ChatExtrasTests.swift`.
 
 ## Build and test
 

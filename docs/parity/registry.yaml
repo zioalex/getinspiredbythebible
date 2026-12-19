@@ -989,8 +989,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FollowUpChips.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift
+          - ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift
+          - ios/App/VoxQuietaTests/ChatExtrasTests.swift
+        story: BITB-438
+        note: >-
+          Chips under the latest finished answer, same visibility rule as Android's shouldShowFollowUps; tap sends
+          the text. Gate: FollowUpChips.followUpsEnabled.
 
   - id: chat-stream-recovery
     title: Recover chips and verse references when a chat stream ends early (BITB-320)
@@ -1174,8 +1181,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/LanguageSwitchBanner.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift
+          - ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift
+          - ios/App/VoxQuietaTests/ChatExtrasTests.swift
+        story: BITB-438
+        note: >-
+          Banner above the input bar with Switch (applies the language and starts a new chat, BITB-331) and Dismiss;
+          shown only for a supported language that differs from the app's.
 
   - id: diagnostic-report
     title: Diagnostic report export

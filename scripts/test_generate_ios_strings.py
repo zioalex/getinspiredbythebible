@@ -192,6 +192,11 @@ MAPPED_TO_ANDROID = {
     "verses.filter.cited": "verses_filter_referenced",
     "verses.filter.allRelated": "verses_filter_all_related",
     "verses.empty": "verses_panel_empty",
+    # BITB-438: follow-up chips and the language-switch banner.
+    "chat.followUps.label": "chat_follow_ups_label",
+    "chat.languageSwitch.text": "language_switch_banner_text",
+    "chat.languageSwitch.switch": "language_switch_banner_switch",
+    "chat.languageSwitch.dismiss": "language_switch_banner_dismiss",
 }
 # BITB-437: the 100 welcome-screen starter prompts are Android prompt_suggestion_1..100.
 MAPPED_TO_ANDROID.update({f"chat.prompt.{n}": f"prompt_suggestion_{n}" for n in range(1, 101)})
@@ -264,6 +269,7 @@ ONE_PLACEHOLDER = {
     "crisis.textLineAria",
     "crisis.regionSaved",
     "crisis.localEmergencyHint",
+    "chat.languageSwitch.text",
 }
 
 
