@@ -34,10 +34,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/AboutIntroSheet.swift",
+        "ios/App/VoxQuieta/Domain/LaunchModals.swift"
+      ],
       "from": "capability:about-intro",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 (AboutIntroBottomSheet, itself BITB-082 on Android) — deferred.",
-      "status": "n/a",
+      "note": "BITB-444.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -78,6 +82,40 @@
       "from": "capability:app-install-cta",
       "kind": "parity",
       "status": "synced",
+      "to": "client:web"
+    },
+    {
+      "evidence": [
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/SpotlightPlacement.kt"
+      ],
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "status": "synced",
+      "to": "client:android"
+    },
+    {
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "status": "n/a",
+      "to": "client:api"
+    },
+    {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/SpotlightTourOverlay.swift",
+        "ios/App/VoxQuieta/Domain/Tour.swift"
+      ],
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "note": "BITB-444.",
+      "status": "synced",
+      "to": "client:ios"
+    },
+    {
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "note": "The web app has no spotlight tour.",
+      "status": "n/a",
       "to": "client:web"
     },
     {
@@ -1391,10 +1429,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/WhatsNewSheet.swift",
+        "ios/App/VoxQuieta/Domain/WhatsNew.swift",
+        "ios/App/VoxQuieta/Domain/LaunchModals.swift",
+        "scripts/generate_ios_whats_new.py"
+      ],
       "from": "capability:whats-new-sheet",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "BITB-444. Bundles the newest release-notes/<version>/ at build time; compares the notes version (not an app version) and records it on the launch that shows the intro.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1693,6 +1737,13 @@
       "id": "capability:app-install-cta",
       "kind": "capability",
       "label": "App install landing page"
+    },
+    {
+      "description": "A four-step coach-mark tour (menu, Bible version, language, input) on the first launch with an empty chat, shown once and replayable from Settings (BITB-054, BITB-385).",
+      "id": "capability:app-tour",
+      "ios_tier": 2,
+      "kind": "capability",
+      "label": "First-launch spotlight tour"
     },
     {
       "description": "Speak the question instead of typing it (BITB-120, Todo — not shipped anywhere).",
@@ -2047,7 +2098,7 @@
     "n/a": 42,
     "obligated": 10,
     "partial": 2,
-    "synced": 85
+    "synced": 89
   },
   "strings_catalog": {
     "android_locales": [

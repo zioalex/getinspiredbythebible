@@ -97,7 +97,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 178 of the 179 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
+and the two apps read the same. Today 197 of the 198 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 and the intro, What's New and tour text of BITB-444 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -236,6 +236,45 @@ The iPhone app follows the Android app visually; Android is the reference.
   `scripts/test_generate_ios_strings.py`; nothing authored for iOS.
 - Tests: `App/VoxQuietaTests/ChatExtrasTests.swift`.
 
+## First-launch overlays (BITB-444, slice P4b-2)
+
+The About intro, the What's New sheet and the spotlight tour follow Android (`MainActivity.kt`
+`resolveLaunchModals`, `AboutIntroBottomSheet`, `WhatsNewBottomSheet`, `FeatureSpotlight`) and reuse
+its `about_intro_*`, `whats_new_*` and `tour_*` strings.
+
+- **Show-once rule** (`Domain/LaunchModals.swift`, pure and unit-tested). The intro comes first and
+  never on the same launch as What's New; What's New shows once per new notes version; a release
+  without notes shows nothing. Flags live in `AppPreferences` (`about_intro_seen`, `tour_seen`,
+  `last_seen_whats_new_version`). `FirstLaunchCoordinator` (owned by `AppEnvironment`, so a language
+  switch does not show a sheet again) applies it once per cold start. The intro is marked seen when it
+  closes (Continue, Read more or a swipe), not at launch.
+  **Difference from Android:** Android compares version codes and records the version on the second
+  launch. The iPhone app has no real version yet, so it compares the *notes* version and records it
+  on the same launch that shows the intro. A new user never gets What's New right after the intro,
+  and the notes of the install release are not shown.
+- **About intro** (`AboutIntroSheet`): title, body, Continue, Read more (the website About page,
+  `LegalLinks` with `FRONTEND_URL`). A large-detent sheet, shown once per install.
+- **What's New** (`WhatsNewSheet`): `scripts/generate_ios_whats_new.py` writes
+  `App/VoxQuieta/Resources/whats_new.json` (same shape as Android's) from the version in
+  `.release-please-manifest.json` and `release-notes/<version>/<language>.md`; `[]` when the release has
+  no folder or no English notes, and then no sheet. The build workflows (`ios-ci.yml` app job,
+  `ios-testflight.yml`) and `make ios-app-test` run it before `xcodegen generate`, so a build always
+  bundles the newest notes; the committed file is a snapshot of the current release. The sheet shows
+  the UI language's notes (English fallback), Got it, and See all (the web changelog, since the app has
+  no in-app changelog screen). `ios-ci.yml` also runs `scripts/test_generate_ios_whats_new.py`,
+  which fails when the newest `release-notes/<version>/` lacks one of the 11 languages.
+- **Spotlight tour** (`Domain/Tour.swift`, `SpotlightTourOverlay`): four steps (history, Bible
+  version, language, input), "Step n of 4", Next / Skip / Done. It starts on first launch with an empty
+  chat once no sheet is up, after the history and input frames are known (or a 2 s wait, then a step
+  with an unknown frame shows its card centred without a cutout). Targets report their global frame
+  through `TourTargets` (`tourTarget(_:in:)`). The overlay is modal (`.isModal`, VoiceOver lands on
+  the card title), taps on the dimmed layer do nothing, the card scrolls at accessibility text sizes,
+  motion respects Reduce Motion, and the geometry is laid out left to right with the card content in
+  the real direction so Arabic mirrors correctly. **Settings > About > "Show app tour again"** replays
+  it (Android has the same entry), also on a non-empty chat.
+- **Not verified by a compiler or on a device** when written (no Swift toolchain): the macOS CI job is
+  the compile gate, and the toolbar buttons' global frames (the cutout position) need a look on a phone.
+
 ## Build and test
 
 ```bash
@@ -285,7 +324,7 @@ Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output
 
 **Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
 
-**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/` (test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**

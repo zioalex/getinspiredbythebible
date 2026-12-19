@@ -30,6 +30,8 @@ targets:
     deploymentTarget: "17.0"
     # XcodeGen puts every non-source file under this path into the Resources phase, which covers
     # Assets.xcassets (app icon) and PrivacyInfo.xcprivacy (required-reason API manifest).
+    # It also covers Resources/whats_new.json (BITB-444), which scripts/generate_ios_whats_new.py
+    # rewrites from release-notes/ before `xcodegen generate` in the build workflows.
     sources:
       - path: App/VoxQuieta
     dependencies:
