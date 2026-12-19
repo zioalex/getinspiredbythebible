@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Language, translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
 @MainActor
@@ -8,13 +9,35 @@ struct SettingsView: View {
     let frontendURL: URL?
     /// Replays the first-launch tour (Android "Show app tour again"); nil hides the row.
     let onShowTour: (() -> Void)?
+    /// Church search and the contact form (BITB-439); nil hides those rows (no network client).
+    let supportAPI: (any SupportAPI)?
+    let diagnostics: DiagnosticLog
+    @State private var sheet: SupportSheet?
     @Environment(\.dismiss) private var dismiss
 
-    init(model: SettingsViewModel, preferences: AppPreferences, frontendURL: URL?, onShowTour: (() -> Void)? = nil) {
+    /// The three sheets Settings can open (BITB-439).
+    private enum SupportSheet: String, Identifiable {
+        case church
+        case contact
+        case diagnostic
+
+        var id: String { rawValue }
+    }
+
+    init(
+        model: SettingsViewModel,
+        preferences: AppPreferences,
+        frontendURL: URL?,
+        onShowTour: (() -> Void)? = nil,
+        supportAPI: (any SupportAPI)? = nil,
+        diagnostics: DiagnosticLog = DiagnosticLog.shared
+    ) {
         _model = State(initialValue: model)
         self.preferences = preferences
         self.frontendURL = frontendURL
         self.onShowTour = onShowTour
+        self.supportAPI = supportAPI
+        self.diagnostics = diagnostics
     }
 
     private var translationBinding: Binding<String> {
@@ -108,6 +131,26 @@ struct SettingsView: View {
                     Text(L10n.aboutSection).foregroundStyle(Theme.primary)
                 }
                 .listRowBackground(Theme.surface)
+                Section {
+                    if supportAPI != nil {
+                        Button(L10n.churchEntry) { sheet = .church }
+                            .frame(minHeight: 44)
+                    }
+                    Button(L10n.diagnosticTitle) { sheet = .diagnostic }
+                        .frame(minHeight: 44)
+                } header: {
+                    Text(L10n.supportSection).foregroundStyle(Theme.primary)
+                }
+                .listRowBackground(Theme.surface)
+                if supportAPI != nil {
+                    Section {
+                        Button(L10n.contactOpen) { sheet = .contact }
+                            .frame(minHeight: 44)
+                    } header: {
+                        Text(L10n.contactSection).foregroundStyle(Theme.primary)
+                    }
+                    .listRowBackground(Theme.surface)
+                }
             }
             .vqList()
             .navigationTitle(L10n.settingsTitle)
@@ -121,5 +164,30 @@ struct SettingsView: View {
             .task { await model.load() }
         }
         .vqScreen()
+        .sheet(item: $sheet) { which in
+            supportSheet(which)
+        }
+    }
+
+    @ViewBuilder
+    private func supportSheet(_ which: SupportSheet) -> some View {
+        switch which {
+        case .church:
+            if let api = supportAPI {
+                ChurchFinderSheet(model: ChurchFinderViewModel(api: api, diagnostics: diagnostics))
+            }
+        case .contact:
+            if let api = supportAPI {
+                ContactFormSheet(model: ContactViewModel(api: api, diagnostics: diagnostics))
+            }
+        case .diagnostic:
+            DiagnosticReportSheet(
+                model: DiagnosticReportViewModel(
+                    info: DiagnosticDeviceInfo.current(languageCode: preferences.languageCode),
+                    log: diagnostics,
+                    copyToClipboard: { UIPasteboard.general.string = $0 }
+                )
+            )
+        }
     }
 }

@@ -12,6 +12,10 @@ final class AppEnvironment {
     let store: any ConversationStoring
     let chatAPI: any ChatAPI
     let scriptureAPI: any ScriptureAPI
+    /// Church search and the contact form (BITB-439).
+    let supportAPI: any SupportAPI
+    /// The in-memory event log behind Settings > Diagnostic report.
+    let diagnostics: DiagnosticLog
     /// Chapters the reader has shown, kept for offline reading (BITB-429 P3).
     let chapterCache: any ChapterCaching
     let turnstileController: TurnstileWebController?
@@ -27,6 +31,7 @@ final class AppEnvironment {
         self.config = config
         self.preferences = preferences
         self.network = network
+        self.diagnostics = DiagnosticLog.shared
         self.chapterCache = ChapterCache(directory: ChapterCache.defaultDirectory())
         self.firstLaunch = FirstLaunchCoordinator(preferences: preferences, whatsNew: WhatsNew.loadBundled())
 
@@ -54,11 +59,14 @@ final class AppEnvironment {
             self.turnstileController = controller
             self.chatAPI = client
             self.scriptureAPI = client
+            self.supportAPI = client
         } else {
             self.turnstileController = nil
             self.chatAPI = UnconfiguredAPI()
             self.scriptureAPI = UnconfiguredAPI()
+            self.supportAPI = UnconfiguredAPI()
         }
+        DiagnosticLog.shared.record(.info, .app, config.isValid ? "launch" : "launch without configuration")
         network.start()
     }
 }

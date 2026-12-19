@@ -10,6 +10,7 @@ struct ChatScreen: View {
     @State private var showHistory = false
     @State private var showLanguages = false
     @State private var showTranslations = false
+    @State private var showChurchFinder = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
@@ -37,7 +38,8 @@ struct ChatScreen: View {
                     languageCode: environment.preferences.languageCode,
                     onCitationTap: { verseTarget = $0 },
                     onPrompt: { model.sendPrompt($0) },
-                    onFollowUp: { model.sendFollowUp($0) }
+                    onFollowUp: { model.sendFollowUp($0) },
+                    onFindChurch: { openChurchFinder() }
                 )
                 if let error = model.errorMessage {
                     ErrorBanner(text: error, onDismiss: { model.dismissError() })
@@ -52,6 +54,13 @@ struct ChatScreen: View {
                             model.acceptLanguageSuggestion { environment.preferences.applyLanguageSelection($0) }
                         },
                         onDismiss: { model.dismissLanguageSuggestion() }
+                    )
+                }
+                // The church-finder banner shows above the input after the third exchange (Android).
+                if model.churchPrompt.showsBanner {
+                    ChurchFinderBannerView(
+                        onFind: { openChurchFinder() },
+                        onDismiss: { model.dismissChurchFinder() }
                     )
                 }
                 if model.isSessionLimitReached {
@@ -107,7 +116,9 @@ struct ChatScreen: View {
                             // Closes Settings and the history sheet, then the tour starts again.
                             showHistory = false
                             environment.firstLaunch.requestTourReplay()
-                        }
+                        },
+                        supportAPI: environment.supportAPI,
+                        diagnostics: environment.diagnostics
                     )
                 }
             )
@@ -120,6 +131,9 @@ struct ChatScreen: View {
         }
         .sheet(isPresented: $showLanguages) {
             LanguagePickerSheet(preferences: environment.preferences)
+        }
+        .sheet(isPresented: $showChurchFinder) {
+            ChurchFinderSheet(model: ChurchFinderViewModel(api: environment.supportAPI, diagnostics: environment.diagnostics))
         }
         .sheet(item: $verseTarget) { target in
             VerseSheet(model: makeVerseModel(target))
@@ -156,6 +170,13 @@ struct ChatScreen: View {
             }
         }
         .task(id: tourTrigger) { await startTourWhenReady() }
+    }
+
+    /// "Find a Church" on the banner or the inline card: the prompt turns into the inline card
+    /// (Android `openChurchFinder`) and the finder opens.
+    private func openChurchFinder() {
+        model.openChurchFinder()
+        showChurchFinder = true
     }
 
     // MARK: First-launch overlays (BITB-444)
@@ -319,6 +340,7 @@ private struct MessageList: View {
     let onCitationTap: (VerseTarget) -> Void
     let onPrompt: (String) -> Void
     let onFollowUp: (String) -> Void
+    let onFindChurch: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -343,6 +365,10 @@ private struct MessageList: View {
                             }
                         }
                         .id(message.id)
+                    }
+                    // The inline church-finder card (from the fifth exchange), after the thread.
+                    if model.churchPrompt.showsInlineCard {
+                        ChurchFinderBannerView(onFind: onFindChurch, onDismiss: { model.dismissChurchFinder() })
                     }
                 }
                 .padding(.horizontal, 16)

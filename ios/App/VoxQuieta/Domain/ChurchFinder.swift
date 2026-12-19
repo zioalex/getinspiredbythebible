@@ -1,0 +1,70 @@
+import Foundation
+
+/// When the church-finder prompt shows in the chat. Mirrors Android `ChatViewModel`'s
+/// `showChurchFinderBanner` / `showChurchFinderInlineCard` exactly, including that the flags are
+/// per session in memory only (a restart or a new chat clears them; dismissing is not stored):
+///
+/// - the banner above the input appears at exactly the third finished exchange (`== 3`, not
+///   `>= 3`, so a dismissed banner does not come back) and goes away at the next one;
+/// - the inline card in the message list appears from the fifth exchange when the banner is not
+///   showing, and stays until dismissed or until a new chat;
+/// - "Find a Church" hides the banner and shows the inline card;
+/// - dismissing hides both.
+struct ChurchPrompt: Equatable {
+    static let bannerAtInteraction = 3
+    static let inlineCardFromInteraction = 5
+
+    private(set) var showsBanner = false
+    private(set) var showsInlineCard = false
+
+    /// Called after a reply finished, with the session's new interaction count. Both flags are
+    /// worked out from the previous state, like Android's single state update.
+    mutating func recordInteraction(count: Int) {
+        let banner = !showsBanner && !showsInlineCard && count == ChurchPrompt.bannerAtInteraction
+        let inline = showsInlineCard || (count >= ChurchPrompt.inlineCardFromInteraction && !showsBanner)
+        showsBanner = banner
+        showsInlineCard = inline
+    }
+
+    /// The close button on the banner or the card.
+    mutating func dismiss() {
+        showsBanner = false
+        showsInlineCard = false
+    }
+
+    /// "Find a Church" was tapped (banner, card or the menu entry).
+    mutating func open() {
+        showsBanner = false
+        showsInlineCard = true
+    }
+
+    /// A new chat starts a new session.
+    mutating func reset() {
+        showsBanner = false
+        showsInlineCard = false
+    }
+}
+
+/// Where a church result's links go. Only web addresses open from a result (a `javascript:` or
+/// `tel:` value in the directory never does), and a website typed without a scheme gets https.
+enum ChurchLinks {
+    static func websiteURL(_ raw: String?) -> URL? {
+        guard let text = SupportText.nonBlank(raw) else { return nil }
+        if text.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }) {
+            return nil
+        }
+        let candidate = text.contains("://") ? text : "https://" + text
+        guard let url = URL(string: candidate), let scheme = url.scheme?.lowercased() else { return nil }
+        guard scheme == "http" || scheme == "https" else { return nil }
+        guard let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    static func emailURL(_ raw: String?) -> URL? {
+        guard let text = SupportText.nonBlank(raw), EmailValidator.isValid(text) else { return nil }
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = text
+        return components.url
+    }
+}
