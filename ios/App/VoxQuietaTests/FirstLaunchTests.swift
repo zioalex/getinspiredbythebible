@@ -213,6 +213,16 @@ final class FirstLaunchTests: XCTestCase {
         ])
     }
 
+    func testLinesSplitOnCRLFAndLoneCR() {
+        let markdown = "- One\r\n- Two\r\n\r\nPlain\rLast"
+        XCTAssertEqual(WhatsNew.lines(from: markdown), [
+            WhatsNewLine(text: "One", isBullet: true),
+            WhatsNewLine(text: "Two", isBullet: true),
+            WhatsNewLine(text: "Plain", isBullet: false),
+            WhatsNewLine(text: "Last", isBullet: false),
+        ])
+    }
+
     // MARK: Tour state machine and gate
 
     func testTourWalksTheFourStepsInOrderThenCompletes() {
@@ -344,8 +354,17 @@ final class FirstLaunchTests: XCTestCase {
     func testTargetsStoreIgnoresRepeatsAndReportsKnownFrames() {
         let store = TourTargets()
         XCTAssertFalse(store.isKnown(.history))
-        store.update(.history, frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        let first = CGRect(x: 0, y: 0, width: 44, height: 44)
+        store.update(.history, frame: first)
         XCTAssertTrue(store.isKnown(.history))
+        store.update(.history, frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        XCTAssertEqual(store.frame(for: .history), first)
+        let moved = CGRect(x: 8, y: 4, width: 44, height: 44)
+        store.update(.history, frame: moved)
+        XCTAssertEqual(store.frame(for: .history), moved)
+        store.clear(.history)
+        XCTAssertNil(store.frame(for: .history))
+        XCTAssertFalse(store.isKnown(.history))
         XCTAssertFalse(store.isKnown(.input))
         store.update(.input, frame: .zero)
         XCTAssertFalse(store.isKnown(.input), "an empty frame is not a frame")
@@ -354,8 +373,16 @@ final class FirstLaunchTests: XCTestCase {
     // MARK: Strings and links
 
     func testOverlayStringsResolveInEveryLanguage() {
+        LocalizedBundle.shared.select("en")
+        let englishSkip = L10n.tourSkip
+        let englishIntro = L10n.aboutIntroTitle
         for code in allLanguages {
             LocalizedBundle.shared.select(code)
+            if code != "en" {
+                // These two strings are translated differently from English in all ten other languages.
+                XCTAssertNotEqual(L10n.tourSkip, englishSkip, code)
+                XCTAssertNotEqual(L10n.aboutIntroTitle, englishIntro, code)
+            }
             XCTAssertFalse(L10n.aboutIntroTitle.isEmpty, code)
             XCTAssertFalse(L10n.whatsNewTitle.isEmpty, code)
             XCTAssertFalse(TourText.title(for: .input).isEmpty, code)
