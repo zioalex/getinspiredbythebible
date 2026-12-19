@@ -1134,8 +1134,15 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/WhatsNewBottomSheet.kt
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/WhatsNewSheet.swift
+          - ios/App/VoxQuieta/Domain/WhatsNew.swift
+          - ios/App/VoxQuieta/Domain/LaunchModals.swift
+          - scripts/generate_ios_whats_new.py
+        note: >-
+          BITB-444. Bundles the newest release-notes/<version>/ at build time; compares the notes
+          version (not an app version) and records it on the launch that shows the intro.
 
   - id: about-intro
     title: About / intro sheet
@@ -1155,8 +1162,36 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/AboutIntroBottomSheet.kt
       ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/AboutIntroSheet.swift
+          - ios/App/VoxQuieta/Domain/LaunchModals.swift
+        note: BITB-444.
+
+  - id: app-tour
+    title: First-launch spotlight tour
+    description: >-
+      A four-step coach-mark tour (menu, Bible version, language, input) on the first launch with an
+      empty chat, shown once and replayable from Settings (BITB-054, BITB-385).
+    kind: capability
+    tier: 2
+    parity:
+      api:
         status: n/a
-        note: BITB-087 Tier 2 (AboutIntroBottomSheet, itself BITB-082 on Android) — deferred.
+      web:
+        status: n/a
+        note: The web app has no spotlight tour.
+      android:
+        status: synced
+        evidence:
+          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/SpotlightPlacement.kt
+      ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/SpotlightTourOverlay.swift
+          - ios/App/VoxQuieta/Domain/Tour.swift
+        note: BITB-444.
 
   - id: language-mismatch-banner
     title: Language-mismatch switch banner

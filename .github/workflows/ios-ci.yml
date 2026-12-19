@@ -13,6 +13,10 @@ on:
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
       - "scripts/generate_ios_strings.py"
+      - "scripts/generate_ios_whats_new.py"
+      - "scripts/test_generate_ios_whats_new.py"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
       - "scripts/test_generate_ios_strings.py"
       - "scripts/test_ios_parity_contract.py"
       - "scripts/test_ios_theme_parity.py"
@@ -27,6 +31,10 @@ on:
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
       - "scripts/generate_ios_strings.py"
+      - "scripts/generate_ios_whats_new.py"
+      - "scripts/test_generate_ios_whats_new.py"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
       - "scripts/test_generate_ios_strings.py"
       - "scripts/test_ios_parity_contract.py"
       - "scripts/test_ios_theme_parity.py"
@@ -76,6 +84,21 @@ jobs:
         run: |
           python3 -m pip install --quiet pytest
           python3 -m pytest scripts/test_generate_ios_strings.py -q
+
+  # BITB-444: the What's New sheet bundles release-notes/<version>/ (11 languages); fail when the
+  # newest release lacks a language or the generator breaks.
+  whats-new:
+    name: iOS What's New notes are complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Generator and bundled notes tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_generate_ios_whats_new.py -q
 
   # BITB-429 P2: the request bodies the app sends must use field names the OpenAPI contract has.
   openapi-contract:
@@ -149,6 +172,10 @@ jobs:
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      # BITB-444: bundle the newest release-notes/<version>/ as Resources/whats_new.json.
+      - name: Generate What's New notes
+        run: python3 scripts/generate_ios_whats_new.py
 
       - name: Generate Xcode project
         working-directory: ios
