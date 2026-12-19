@@ -32,7 +32,7 @@ Found by the owner on the P4a build (BITB-437), on a small iPhone.
 
 ## Acceptance criteria
 
-- [ ] Trailer hidden at display time, tested with the variants and all 11 languages' book names.
-- [ ] Header buttons live in one trailing item; item list pinned by a test.
+- [x] Trailer hidden at display time, tested with the variants and all 11 languages' book names.
+- [x] Header buttons live in one trailing item; item list pinned by a test.
 - [ ] macOS CI green.
 - [ ] Owner step: check the header on the small iPhone (all five buttons work, title visible) and an answer with no trailer text.

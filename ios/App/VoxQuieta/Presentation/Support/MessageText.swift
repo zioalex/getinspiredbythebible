@@ -21,8 +21,17 @@ enum MessageText {
         }
     }
 
+    /// The assistant text as displayed: the machine trailer (`<!-- VERSES: ... -->`,
+    /// `<!-- FOLLOWUPS: ... -->`, also half-received while streaming) removed, BITB-446. Citation
+    /// spans are matched from the start of the text by literal text, so stripping a trailing
+    /// section keeps earlier citations valid; a span that only occurred in the trailer simply
+    /// finds no match in `CitationRenderer` and degrades to plain text.
+    static func displayText(_ content: String) -> String {
+        return AnswerTrailer.strip(content)
+    }
+
     static func render(content: String, citations: [CitationSpan]) -> Rendered {
-        let segments = CitationRenderer.segments(for: content, citations: citations)
+        let segments = CitationRenderer.segments(for: displayText(content), citations: citations)
         return render(segments: segments)
     }
 

@@ -201,9 +201,13 @@ The iPhone app follows the Android app visually; Android is the reference.
   at random from the 100 prompts (`chat.prompt.1` to `chat.prompt.100`, Android `prompt_suggestion_*`, all 11
   languages) by `StarterPrompts.choose` with an injectable random generator. Tapping a chip sends it through
   `ChatViewModel.sendPrompt`.
-- **Header**: history, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
+- **Header** (BITB-446): all trailing buttons sit in ONE `ToolbarItem` (`HeaderButtons.trailing`, order pinned by a test),
+  so the system cannot fold them into an inert "..." overflow on a narrow iPhone. History, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
   compact language sheet (same selection logic as Settings), and new chat. Settings is the gear in the history
   sheet's toolbar. Android's book icon is the Bible-version picker, and the iPhone header has it too: a sheet with the same choices as Settings. The related-verses button appears only once there are related verses, like Android.
+- **Answer trailer hidden at display time** (BITB-446): `MessageText.displayText` strips `<!-- VERSES: ... -->` /
+  `<!-- FOLLOWUPS: ... -->` (also half-received) from what a bubble shows, copies and VoiceOver reads; the stored
+  message text stays raw. Plain substring search, no regex.
 - **Quote colouring** (`VoxQuietaCore/QuoteScanner.swift`): text inside quotation marks becomes serif italic on an
   amber tint, using the same mark pairs and the same three-character minimum as Android's quote highlighter. It is a
   plain character scanner, never a regular expression, so `scripts/check_ios_no_verse_regex.sh` stays green. Server
