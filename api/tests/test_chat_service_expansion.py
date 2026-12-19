@@ -232,3 +232,33 @@ class TestQueryExpansionFeatureFlag:
 
         # _expand_query should have been called
         service._expand_query.assert_called_once()
+
+
+class TestBuildExpansionEmbeddingsReturnsText:
+    """BITB-403: the expansion text is returned alongside the embeddings so its
+    content words can join the hybrid keyword query."""
+
+    @pytest.mark.asyncio
+    async def test_returns_embeddings_and_text(self):
+        service, _, embedding = _make_chat_service()
+        embedding.embed.return_value = MagicMock(embedding=[0.5, 0.5])
+        with patch.object(service, "_expand_query", AsyncMock(return_value="hope endurance")):
+            extra, text = await service._build_expansion_embeddings("suffering", "en")
+        assert extra == [[0.5, 0.5]]
+        assert text == "hope endurance"
+
+    @pytest.mark.asyncio
+    async def test_unchanged_query_returns_nothing(self):
+        service, _, _ = _make_chat_service()
+        with patch.object(service, "_expand_query", AsyncMock(return_value="suffering")):
+            assert await service._build_expansion_embeddings("suffering", "en") == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_open_breaker_keeps_text_for_keyword_search(self):
+        from chat.service import EmbeddingCircuitOpenError
+
+        service, _, embedding = _make_chat_service()
+        embedding.embed.side_effect = EmbeddingCircuitOpenError("open")
+        with patch.object(service, "_expand_query", AsyncMock(return_value="hope endurance")):
+            result = await service._build_expansion_embeddings("suffering", "en")
+        assert result == (None, "hope endurance")
