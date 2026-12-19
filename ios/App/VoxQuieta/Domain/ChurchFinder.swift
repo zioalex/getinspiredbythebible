@@ -32,7 +32,8 @@ struct ChurchPrompt: Equatable {
         showsInlineCard = false
     }
 
-    /// "Find a Church" was tapped (banner, card or the menu entry).
+    /// "Find a Church" was tapped: the banner, the inline card or the Settings entry (Android's drawer
+    /// item calls the same `openChurchFinder`). The banner turns into the inline card.
     mutating func open() {
         showsBanner = false
         showsInlineCard = true

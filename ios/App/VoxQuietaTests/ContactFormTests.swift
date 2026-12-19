@@ -193,7 +193,7 @@ final class ContactFormTests: XCTestCase {
         let model = makeModel(api)
         model.draft = draft()
         let first = Task { await model.submit() }
-        while model.state != .submitting {
+        while model.state != .submitting || gate == nil {
             await Task.yield()
         }
         XCTAssertFalse(model.canSubmit)

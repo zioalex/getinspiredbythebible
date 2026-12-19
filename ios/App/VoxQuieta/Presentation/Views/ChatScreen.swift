@@ -118,6 +118,15 @@ struct ChatScreen: View {
                             environment.firstLaunch.requestTourReplay()
                         },
                         supportAPI: environment.supportAPI,
+                        onFindChurch: {
+                            // Same path as the banner (Android drawer item): close the menu, then open
+                            // the finder after the dismissal so two sheets never swap at once.
+                            showHistory = false
+                            Task {
+                                try? await Task.sleep(nanoseconds: 500_000_000)
+                                openChurchFinder()
+                            }
+                        },
                         diagnostics: environment.diagnostics
                     )
                 }

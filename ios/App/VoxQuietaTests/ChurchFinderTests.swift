@@ -70,6 +70,21 @@ final class ChurchFinderTests: XCTestCase {
         XCTAssertTrue(prompt.showsInlineCard)
     }
 
+    func testTheSettingsEntryUsesTheSameOpenPathAsTheBanner() async throws {
+        let model = ChatViewModel(
+            api: FakeChatAPI(),
+            store: try TestSupport.makeStore(),
+            preferences: TestSupport.makePreferences(max: 10),
+            finalizeRetryDelay: 0
+        )
+        // Before any exchange: the Settings row opens the finder and the inline card shows.
+        model.openChurchFinder()
+        XCTAssertTrue(model.churchPrompt.showsInlineCard)
+        XCTAssertFalse(model.churchPrompt.showsBanner)
+        model.dismissChurchFinder()
+        XCTAssertEqual(model.churchPrompt, ChurchPrompt())
+    }
+
     func testANewChatClearsThePrompt() {
         var prompt = ChurchPrompt()
         prompt.recordInteraction(count: 5)
@@ -248,7 +263,7 @@ final class ChurchFinderTests: XCTestCase {
         let model = ChurchFinderViewModel(api: api, diagnostics: SupportTestSupport.makeLog())
         model.location = "Rome"
         let first = Task { await model.search() }
-        while model.state != .loading {
+        while model.state != .loading || gate == nil {
             await Task.yield()
         }
         XCTAssertFalse(model.canSearch)

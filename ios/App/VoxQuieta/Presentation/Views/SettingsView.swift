@@ -11,13 +11,15 @@ struct SettingsView: View {
     let onShowTour: (() -> Void)?
     /// Church search and the contact form (BITB-439); nil hides those rows (no network client).
     let supportAPI: (any SupportAPI)?
+    /// Opens the church finder through the chat's own path (`ChatViewModel.openChurchFinder`), as
+    /// Android's drawer item does; nil hides the row.
+    let onFindChurch: (() -> Void)?
     let diagnostics: DiagnosticLog
     @State private var sheet: SupportSheet?
     @Environment(\.dismiss) private var dismiss
 
-    /// The three sheets Settings can open (BITB-439).
+    /// The sheets Settings opens itself (the church finder opens from the chat screen) (BITB-439).
     private enum SupportSheet: String, Identifiable {
-        case church
         case contact
         case diagnostic
 
@@ -30,6 +32,7 @@ struct SettingsView: View {
         frontendURL: URL?,
         onShowTour: (() -> Void)? = nil,
         supportAPI: (any SupportAPI)? = nil,
+        onFindChurch: (() -> Void)? = nil,
         diagnostics: DiagnosticLog = DiagnosticLog.shared
     ) {
         _model = State(initialValue: model)
@@ -37,6 +40,7 @@ struct SettingsView: View {
         self.frontendURL = frontendURL
         self.onShowTour = onShowTour
         self.supportAPI = supportAPI
+        self.onFindChurch = onFindChurch
         self.diagnostics = diagnostics
     }
 
@@ -132,12 +136,14 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.surface)
                 Section {
-                    if supportAPI != nil {
-                        Button(L10n.churchEntry) { sheet = .church }
+                    if let onFindChurch = onFindChurch {
+                        Button(L10n.churchEntry) { onFindChurch() }
                             .frame(minHeight: 44)
                     }
-                    Button(L10n.diagnosticTitle) { sheet = .diagnostic }
-                        .frame(minHeight: 44)
+                    if supportAPI != nil {
+                        Button(L10n.diagnosticOpen) { sheet = .diagnostic }
+                            .frame(minHeight: 44)
+                    }
                 } header: {
                     Text(L10n.supportSection).foregroundStyle(Theme.primary)
                 }
@@ -172,22 +178,21 @@ struct SettingsView: View {
     @ViewBuilder
     private func supportSheet(_ which: SupportSheet) -> some View {
         switch which {
-        case .church:
-            if let api = supportAPI {
-                ChurchFinderSheet(model: ChurchFinderViewModel(api: api, diagnostics: diagnostics))
-            }
         case .contact:
             if let api = supportAPI {
                 ContactFormSheet(model: ContactViewModel(api: api, diagnostics: diagnostics))
             }
         case .diagnostic:
-            DiagnosticReportSheet(
-                model: DiagnosticReportViewModel(
-                    info: DiagnosticDeviceInfo.current(languageCode: preferences.languageCode),
-                    log: diagnostics,
-                    copyToClipboard: { UIPasteboard.general.string = $0 }
+            if let api = supportAPI {
+                DiagnosticReportSheet(
+                    model: DiagnosticReportViewModel(
+                        api: api,
+                        info: DiagnosticDeviceInfo.current(languageCode: preferences.languageCode),
+                        log: diagnostics,
+                        copyToClipboard: { UIPasteboard.general.string = $0 }
+                    )
                 )
-            )
+            }
         }
     }
 }
