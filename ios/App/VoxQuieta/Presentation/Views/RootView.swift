@@ -14,6 +14,7 @@ struct RootView: View {
                 ConfigErrorView(missing: environment.config.missingSettings)
             }
         }
+        .tint(Theme.primary)
         .preferredColorScheme(environment.preferences.theme.colorScheme)
         .environment(\.locale, Locale(identifier: languageCode))
         .environment(\.layoutDirection, LanguageSupport.isRightToLeft(languageCode) ? .rightToLeft : .leftToRight)

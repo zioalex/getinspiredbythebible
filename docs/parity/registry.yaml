@@ -836,9 +836,15 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/preferences/ThemePreferences.kt
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Light/dark theme" — the web gap is not an iOS blocker (Android is the ref).
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Theme/Theme.swift
+          - scripts/test_ios_theme_parity.py
+          - ios/App/VoxQuietaTests/ThemeTests.swift
+        story: BITB-437
+        note: >-
+          Android's light and dark palettes as dynamic colours; scripts/test_ios_theme_parity.py pins every shared hex
+          value against Theme.kt. The in-app system/light/dark setting is honoured. Web gap is not an iOS blocker.
 
   - id: settings-legal-links
     title: Settings with Privacy / Terms / About links
@@ -906,8 +912,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/screens/SplashScreen.kt
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/project.yml
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchBackground.colorset/Contents.json
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchLogo.imageset/Contents.json
+        story: BITB-437
+        note: >-
+          System launch screen (UILaunchScreen) in Android's splash colours with the open-Bible logo; no animated
+          in-app splash.
 
   - id: crisis-resources-card
     title: Crisis resources card on self-harm turns
