@@ -217,6 +217,35 @@ class MessageEntityMapperTest {
     }
 
     @Test
+    fun `empty crisis card round-trips and persists the empty international url`() {
+        val empty = org.voxquieta.app.domain.models.CrisisResources(kind = "self_harm")
+        val entity = Message(id = "c4", role = Message.Role.ASSISTANT, content = "Hi", crisisResources = empty)
+            .toEntity(conversationId)
+
+        assertTrue(entity.crisisJson!!.contains("\"international_url\":\"\""))
+        assertEquals(empty, entity.toDomain().crisisResources)
+    }
+
+    @Test
+    fun `legacy crisisJson without international_url decodes to the legacy default`() {
+        // Rows written before BITB-433 omitted the default value.
+        val entity = MessageEntity(
+            id = "c5",
+            conversationId = conversationId,
+            role = "assistant",
+            content = "Stored",
+            versesJson = "[]",
+            createdAt = 1L,
+            crisisJson = """{"kind":"self_harm","emergency":{"number":"112"}}""",
+        )
+
+        val card = entity.toDomain().crisisResources!!
+
+        assertEquals("https://findahelpline.com", card.internationalUrl)
+        assertEquals("112", card.emergencyNumber)
+    }
+
+    @Test
     fun `message without a card stores null crisisJson`() {
         val entity = Message(id = "c2", role = Message.Role.ASSISTANT, content = "Hi").toEntity(conversationId)
 

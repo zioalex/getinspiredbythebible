@@ -836,9 +836,15 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/preferences/ThemePreferences.kt
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Light/dark theme" — the web gap is not an iOS blocker (Android is the ref).
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Theme/Theme.swift
+          - scripts/test_ios_theme_parity.py
+          - ios/App/VoxQuietaTests/ThemeTests.swift
+        story: BITB-437
+        note: >-
+          Android's light and dark palettes as dynamic colours; scripts/test_ios_theme_parity.py pins every shared hex
+          value against Theme.kt. The in-app system/light/dark setting is honoured. Web gap is not an iOS blocker.
 
   - id: settings-legal-links
     title: Settings with Privacy / Terms / About links
@@ -906,8 +912,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/screens/SplashScreen.kt
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/project.yml
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchBackground.colorset/Contents.json
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchLogo.imageset/Contents.json
+        story: BITB-437
+        note: >-
+          System launch screen (UILaunchScreen) in Android's splash colours with the open-Bible logo; no animated
+          in-app splash.
 
   - id: crisis-resources-card
     title: Crisis resources card on self-harm turns
@@ -942,14 +955,17 @@ capabilities:
           - ios/VoxQuietaCore/Sources/VoxQuietaCore/CrisisContact.swift
           - ios/App/VoxQuietaTests/CrisisCardTests.swift
           - ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift
+          - frontend/src/lib/crisisResources.ts
+          - frontend/src/app/[locale]/ChatIsland.tsx
+          - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt
         story: BITB-429
         note: >-
           Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event
           renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the
           country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is
-          empty. Card text is checked in all 11 languages. Deliberate iOS behaviour, safer than Android: a missing
-          or malformed crisis_resources payload still shows a card with the 112 fallback hint, where Android and
-          web drop the event and show no helpline (BITB-433 brings them to the same behaviour).
+          empty. Card text is checked in all 11 languages. A missing or malformed crisis_resources payload still
+          shows a card with the 112 fallback hint and a card with no usable international link hides that link.
+          Android and web now match this since BITB-433.
 
   - id: follow-up-suggestions
     title: Suggested follow-up question chips

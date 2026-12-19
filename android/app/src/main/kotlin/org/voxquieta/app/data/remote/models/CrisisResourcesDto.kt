@@ -1,5 +1,7 @@
 package org.voxquieta.app.data.remote.models
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -8,6 +10,7 @@ import kotlinx.serialization.Serializable
  * partially-populated payload still renders instead of being dropped. The same shape is
  * stored in Room (`MessageEntity.crisisJson`).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CrisisResourcesDto(
     @SerialName("kind") val kind: String = "self_harm",
@@ -15,7 +18,10 @@ data class CrisisResourcesDto(
     @SerialName("country_source") val countrySource: String = "none",
     @SerialName("emergency") val emergency: CrisisEmergencyDto? = null,
     @SerialName("lines") val lines: List<CrisisLineDto> = emptyList(),
-    @SerialName("international_url") val internationalUrl: String = "https://findahelpline.com",
+    // BITB-433: the server supplies the real value; "" means "no link" (never a built-in
+    // address). @EncodeDefault because the Room Json uses encodeDefaults=false, so the empty
+    // value must still be written to the stored row.
+    @EncodeDefault @SerialName("international_url") val internationalUrl: String = "",
     @SerialName("available_countries") val availableCountries: List<String> = emptyList(),
 )
 
