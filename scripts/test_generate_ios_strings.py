@@ -267,17 +267,17 @@ MAPPED_TO_ANDROID.update(
         "contact.success.description": "contact_success_description",
         "error.contact.emailInvalid": "error_contact_email_invalid",
         "diagnostic.note": "diagnostic_attachment_note",
-    "diagnostic.open": "action_send_diagnostic_report",
-    "diagnostic.doing.label": "diagnostic_doing_label",
-    "diagnostic.doing.placeholder": "diagnostic_doing_placeholder",
-    "diagnostic.expected.label": "diagnostic_expected_label",
-    "diagnostic.expected.placeholder": "diagnostic_expected_placeholder",
-    "diagnostic.send": "diagnostic_send_email_button",
-    "diagnostic.success.title": "diagnostic_success_title",
-    "diagnostic.success.description": "diagnostic_success_description",
-    "diagnostic.title": "diagnostic_title",
-    "diagnostic.subtitle": "diagnostic_subtitle",
-    "diagnostic.share": "diagnostic_save_locally_link",
+        "diagnostic.open": "action_send_diagnostic_report",
+        "diagnostic.doing.label": "diagnostic_doing_label",
+        "diagnostic.doing.placeholder": "diagnostic_doing_placeholder",
+        "diagnostic.expected.label": "diagnostic_expected_label",
+        "diagnostic.expected.placeholder": "diagnostic_expected_placeholder",
+        "diagnostic.send": "diagnostic_send_email_button",
+        "diagnostic.success.title": "diagnostic_success_title",
+        "diagnostic.success.description": "diagnostic_success_description",
+        "diagnostic.title": "diagnostic_title",
+        "diagnostic.subtitle": "diagnostic_subtitle",
+        "diagnostic.share": "diagnostic_save_locally_link",
     }
 )
 MAPPED_TO_ANDROID.update({f"chat.prompt.{n}": f"prompt_suggestion_{n}" for n in range(1, 101)})
@@ -393,7 +393,9 @@ def test_p4c_strings_are_complete_and_translated(catalog, lang):
     keys = [
         k
         for k in list(MAPPED_TO_ANDROID) + sorted(AUTHORED_KEYS - {"chat.a11y.you"})
-        if k.startswith(("church.", "contact.", "diagnostic.", "error.contact.", "settings.support"))
+        if k.startswith(
+            ("church.", "contact.", "diagnostic.", "error.contact.", "settings.support")
+        )
     ]
     assert len(keys) == 52 + 5  # 52 Android-mapped, 5 authored (diagnostic preview, Copy)
     for key in keys:

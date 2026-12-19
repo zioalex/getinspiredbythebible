@@ -233,7 +233,9 @@ def test_contact_subjects_are_the_contract_enum_in_android_order(spec):
 
 def test_bug_report_message_is_cut_at_the_contract_limit_by_dropping_log_lines(spec):
     """The diagnostic report is a `bug` contact message: its builder budgets against the same limit."""
-    report = (ROOT / "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift").read_text(encoding="utf-8")
+    report = (ROOT / "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift").read_text(
+        encoding="utf-8"
+    )
     assert "limit: Int = ContactRequest.maxMessageLength" in report
     assert "subject: .bug" in (
         ROOT / "ios/App/VoxQuieta/Presentation/ViewModels/DiagnosticReportViewModel.swift"
@@ -244,7 +246,12 @@ def test_bug_report_message_is_cut_at_the_contract_limit_by_dropping_log_lines(s
 
 @pytest.mark.parametrize(
     "literal",
-    ["api/v1/feedback", "api/v1/crisis-resources", "api/v1/church/search", "api/v1/feedback/contact"],
+    [
+        "api/v1/feedback",
+        "api/v1/crisis-resources",
+        "api/v1/church/search",
+        "api/v1/feedback/contact",
+    ],
 )
 def test_endpoint_paths_are_post_operations_in_the_contract(spec, literal):
     assert f'return "{literal}"' in ENDPOINT.read_text(encoding="utf-8")
