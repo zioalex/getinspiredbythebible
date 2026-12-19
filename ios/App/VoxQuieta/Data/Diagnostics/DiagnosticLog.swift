@@ -33,11 +33,57 @@ enum DiagnosticRedactor {
                 flattened.append(scalar)
             }
         }
-        let words = String(flattened).split(separator: " ", omittingEmptySubsequences: true)
-        let cleaned = words.map { redactWord(String($0)) }
+        let words = String(flattened).split(separator: " ", omittingEmptySubsequences: true).map { String($0) }
+        var cleaned: [String] = []
+        var redactNext = false
+        for word in words {
+            if redactNext {
+                // "token: abc": the value is the next word.
+                cleaned.append("[redacted]")
+                redactNext = false
+                continue
+            }
+            if isSensitiveKeyOnly(word) {
+                cleaned.append(word)
+                redactNext = true
+                continue
+            }
+            cleaned.append(redactWord(word))
+        }
         let joined = cleaned.joined(separator: " ")
         if joined.count <= maxMessageLength { return joined }
         return String(joined.prefix(maxMessageLength))
+    }
+
+    /// Words that name a secret or a person's data; a value after them is never kept.
+    private static let sensitiveKeys = ["token", "key", "secret", "password", "email", "authorization", "bearer", "apikey"]
+
+    /// Top-level domains that mark a bare hostname such as "example.org" (no scheme needed).
+    private static let hostSuffixes: Set<String> = [
+        "com", "org", "net", "io", "app", "dev", "info", "edu", "gov", "co", "me", "ai", "ch", "de", "it",
+        "fr", "es", "pt", "uk", "us", "ru", "cn", "in", "jp", "kr", "br", "eu", "xyz", "cloud", "online",
+        "site", "test", "local", "internal",
+    ]
+
+    private static func isSensitive(_ key: String) -> Bool {
+        let lower = key.lowercased()
+        return sensitiveKeys.contains(where: { lower.contains($0) })
+    }
+
+    /// "token:" or "Authorization:" on its own: the next word is the value.
+    private static func isSensitiveKeyOnly(_ word: String) -> Bool {
+        guard word.hasSuffix(":"), word.count > 1 else { return false }
+        return isSensitive(String(word.dropLast()))
+    }
+
+    private static func looksLikeHostname(_ word: String) -> Bool {
+        let trimmedWord = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?()[]\"'"))
+        let labels = trimmedWord.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2, let last = labels.last else { return false }
+        guard hostSuffixes.contains(last.lowercased()) else { return false }
+        return labels.allSatisfy { label in
+            !label.isEmpty && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        }
     }
 
     private static func redactWord(_ word: String) -> String {
@@ -49,6 +95,14 @@ enum DiagnosticRedactor {
             let key = word[word.startIndex..<equals]
             return String(key) + "=[redacted]"
         }
+        // key:value for a sensitive-looking key.
+        if let colon = word.firstIndex(of: ":"), colon != word.startIndex {
+            let key = String(word[word.startIndex..<colon])
+            if isSensitive(key) { return key + ":[redacted]" }
+        }
+        // Anything with a slash is a path or an address.
+        if word.contains("/") { return "[redacted]" }
+        if looksLikeHostname(word) { return "[host]" }
         if word.count >= longestPlainWord { return "[redacted]" }
         return word
     }
