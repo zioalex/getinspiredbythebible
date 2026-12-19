@@ -1073,7 +1073,8 @@ capabilities:
         note: >-
           Typed city or place only, as on Android (no device location, no permission prompt).
           Banner at the third exchange, inline card from the fifth, per session in memory like
-          Android. No "Found N churches" count line: the iOS string pipeline has no plurals yet.
+          Android. No "Found N churches" count line: the iOS string pipeline has no plurals yet
+          (BITB-451). Settings > Support > Search a community opens it through the same chat path.
 
   - id: contact-form
     title: Contact form
@@ -1268,9 +1269,10 @@ capabilities:
           - ios/App/VoxQuietaTests/DiagnosticReportTests.swift
         story: BITB-439
         note: >-
-          In-memory redacted log plus device and app facts, shown in a sheet and shared through the
-          iOS share sheet or copied. Differs from Android on purpose: nothing is uploaded, there is
-          no "Send report with log" through the contact endpoint (owner decision, BITB-439).
+          In-memory redacted log plus device and app facts. "Send report with log" posts a bug
+          report (answers, device facts, log cut to 5000 characters from the old end) through the
+          contact endpoint like Android; "save the log to this device" is the iOS share sheet. iOS
+          adds a preview of the report and a Copy button.
 
   - id: app-install-cta
     title: App install landing page

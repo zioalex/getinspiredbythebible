@@ -98,8 +98,8 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 238 of the 247 keys come from Android (the feedback, crisis and verses text of slices P2 and P3, the 100 welcome-screen starter prompts of BITB-437, the intro, What's New and tour text of BITB-444 and the church finder and contact form text of BITB-439 included);
-the authored ones are `chat.a11y.you`, the VoiceOver label for the user's own messages, and the eight `diagnostic.*` strings of the diagnostic report sheet (Android's report is a send form, so it has no twin). The app carries no
+and the two apps read the same. Today 249 of the 255 keys come from Android (the feedback, crisis and verses text of slices P2 and P3, the 100 welcome-screen starter prompts of BITB-437, the intro, What's New and tour text of BITB-444 and the church finder, contact form and bug report text of BITB-439 included);
+the authored ones are `chat.a11y.you`, the VoiceOver label for the user's own messages, and five `diagnostic.*` strings of the report preview and Copy button (Android has no twin). The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
 
@@ -301,23 +301,28 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   the two-field bug report joined into one message, the 90-day privacy note and the 422-means-bad-email
   error. `POST /api/v1/feedback/contact` sends `email`, `subject` and `message` only (the contract's
   `user_agent` is ignored by the server and never sent). Nothing typed is logged.
-- **Diagnostic report.** Settings > Support > "Diagnostic report" (`DiagnosticReportSheet`) shows what a
-  report holds (app version and build, iOS version, hardware identifier such as `iPhone15,2`, UI
-  language, then the recent log) and offers **Share** (the iOS share sheet through a
-  `UIActivityViewController` wrapper) and **Copy**. **Nothing is uploaded**: the text leaves the
-  phone only when the person shares or pastes it. *Difference from Android*, whose sheet also sends the
-  report through the contact endpoint: the owner chose share-only for iPhone (BITB-439).
+- **Diagnostic report / bug report.** Settings > Support > "Send Diagnostic Report"
+  (`DiagnosticReportSheet`, `DiagnosticReportViewModel`) is Android's sheet: what were you doing, what
+  did you expect, a required email, then **Send report with log**, which posts subject `bug` to
+  `POST /api/v1/feedback/contact`. The message is the two answers, then app version, build, iOS version,
+  hardware identifier such as `iPhone15,2`, UI language and the recent log; when it would pass the
+  5000-character limit the **oldest log lines are dropped** (with an "older log lines omitted" note) and
+  the answers are never cut (`DiagnosticReport.message`). The sheet also shows that same preview, with
+  **"Or save the log to this device"** (the iOS share sheet through a `UIActivityViewController`
+  wrapper) and **Copy**; nothing is sent until Send is pressed.
   `DiagnosticLog` is a 200-line in-memory ring buffer (gone when the app quits, like Android's
   `LogCollector`). `APIClient` appends one line per failed request (`church.search http 500`,
   `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Callers
   pass fixed event names and error codes, never message text, tokens, addresses or anything typed;
-  `DiagnosticRedactor` is the safety net (control characters flattened, emails and URLs masked,
-  `key=value` values and 24+ character words redacted, 160 characters per line). To log something new,
-  call `DiagnosticLog.shared.record(.info, .category, "fixed text")`.
-- **Privacy answers (owner).** The contact form sends an email address and free text that the server
-  keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` still declares no
-  collected data types (as for chat) and App Store Connect's App Privacy answers are BITB-088's:
-  Contact Info > Email Address and User Content > Customer Support apply to the contact form.
+  `DiagnosticRedactor` is the safety net (control characters flattened, emails, URLs, bare hostnames
+  and anything with a slash masked, `key=value` and sensitive `key:value` values redacted, 24+
+  character words redacted, 160 characters per line). To log something new, call
+  `DiagnosticLog.shared.record(.info, .category, "fixed text")`.
+- **Privacy.** The contact form and the bug report send an email address and free text that the
+  server keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` declares Email
+  Address and Customer Support (not linked, no tracking, App Functionality), pinned by
+  `scripts/test_ios_privacy_manifest.py`. The App Store Connect App Privacy answers (BITB-088) must
+  match it.
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
 ## Build and test
