@@ -1,4 +1,5 @@
 import SwiftUI
+import VoxQuietaCore
 
 /// The main screen: message list, input bar, banners, and the sheets for history, settings and
 /// verses. All layout uses leading/trailing and the system safe areas.
@@ -7,7 +8,9 @@ struct ChatScreen: View {
     let environment: AppEnvironment
     @State private var model: ChatViewModel
     @State private var showHistory = false
-    @State private var showSettings = false
+    @State private var showLanguages = false
+    @State private var showTranslations = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
 
@@ -29,10 +32,24 @@ struct ChatScreen: View {
                 MessageList(
                     model: model,
                     languageCode: environment.preferences.languageCode,
-                    onCitationTap: { verseTarget = $0 }
+                    onCitationTap: { verseTarget = $0 },
+                    onPrompt: { model.sendPrompt($0) },
+                    onFollowUp: { model.sendFollowUp($0) }
                 )
                 if let error = model.errorMessage {
                     ErrorBanner(text: error, onDismiss: { model.dismissError() })
+                }
+                if let code = LanguageSuggestion.visibleCode(
+                    suggestion: model.languageSuggestion,
+                    currentLanguage: environment.preferences.languageCode
+                ) {
+                    LanguageSwitchBannerView(
+                        languageName: LanguageSuggestion.displayName(forCode: code),
+                        onSwitch: {
+                            model.acceptLanguageSuggestion { environment.preferences.applyLanguageSelection($0) }
+                        },
+                        onDismiss: { model.dismissLanguageSuggestion() }
+                    )
                 }
                 if model.isSessionLimitReached {
                     BreakBanner(onNewSession: { model.continueSession() })
@@ -40,45 +57,58 @@ struct ChatScreen: View {
                     InputBar(model: model)
                 }
             }
-            .navigationTitle(L10n.appName)
+            .background(Theme.background.ignoresSafeArea())
+            // At accessibility text sizes the title goes first, so the five icons never overflow.
+            .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : L10n.appName)
             .navigationBarTitleDisplayMode(.inline)
+            .vqNavigationBar()
             .toolbar {
+                // Header like Android: history on the left; related verses (with a count, only once
+                // there are some), Bible version, language and new chat on the right. The right
+                // buttons live in ONE trailing item: iOS folds separate trailing items into an
+                // inert "..." overflow on a narrow iPhone (BITB-446). 44 + title + 4 x 40 fits 375pt.
+                // Settings lives in the history sheet's toolbar.
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showHistory = true } label: {
-                        Label(L10n.history, systemImage: "clock.arrow.circlepath")
+                        Image(systemName: "line.3.horizontal")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel(L10n.history)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showVerses = true } label: {
-                        Label(L10n.versesOpen, systemImage: "book")
+                    HStack(spacing: 0) {
+                        ForEach(HeaderButtons.trailing(hasRelatedVerses: !model.versesPanel.allRelated.isEmpty), id: \.self) { button in
+                            headerButton(button)
+                        }
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.startNewChat() } label: {
-                        Label(L10n.newChat, systemImage: "square.and.pencil")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Label(L10n.settings, systemImage: "gearshape")
-                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
         }
+        .vqScreen()
         .background(turnstileHost)
         .sheet(isPresented: $showHistory) {
             ConversationsView(
                 model: ConversationsViewModel(store: environment.store),
                 onSelect: { model.loadConversation(id: $0) },
-                onNewChat: { model.startNewChat() }
+                onNewChat: { model.startNewChat() },
+                makeSettings: {
+                    SettingsView(
+                        model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
+                        preferences: environment.preferences,
+                        frontendURL: environment.config.frontendURL
+                    )
+                }
             )
         }
-        .sheet(isPresented: $showSettings) {
-            SettingsView(
+        .sheet(isPresented: $showTranslations) {
+            TranslationPickerSheet(
                 model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
-                preferences: environment.preferences,
-                frontendURL: environment.config.frontendURL
+                preferences: environment.preferences
             )
+        }
+        .sheet(isPresented: $showLanguages) {
+            LanguagePickerSheet(preferences: environment.preferences)
         }
         .sheet(item: $verseTarget) { target in
             VerseSheet(model: makeVerseModel(target))
@@ -86,6 +116,57 @@ struct ChatScreen: View {
         .sheet(isPresented: $showVerses) {
             VersesPanelView(lists: model.versesPanel, makeSheetModel: { makeVerseModel($0) })
         }
+    }
+
+    @ViewBuilder
+    private func headerButton(_ button: HeaderButton) -> some View {
+        switch button {
+        case .relatedVerses:
+            versesButton
+        case .bibleVersion:
+            Button { showTranslations = true } label: {
+                Image(systemName: "book")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.translationSection)
+            .accessibilityShowsLargeContentViewer()
+        case .language:
+            Button { showLanguages = true } label: {
+                Image(systemName: "globe")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.languageSection)
+            .accessibilityShowsLargeContentViewer()
+        case .newChat:
+            Button { model.startNewChat() } label: {
+                Image(systemName: "plus")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.newChat)
+            .accessibilityShowsLargeContentViewer()
+        }
+    }
+
+    /// The related-verses button with its count badge (hidden at zero).
+    private var versesButton: some View {
+        let count = model.versesPanel.allRelated.count
+        return Button { showVerses = true } label: {
+            Image(systemName: "text.book.closed")
+                .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                .overlay(alignment: .topTrailing) {
+                    if let badge = VersesBadge.text(for: count) {
+                        Text(badge)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Theme.primary, in: Capsule())
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .accessibilityLabel(VersesBadge.accessibilityLabel(base: L10n.versesOpen, count: count))
+        .accessibilityShowsLargeContentViewer()
     }
 
     private func makeVerseModel(_ target: VerseTarget) -> VerseSheetViewModel {
@@ -114,24 +195,31 @@ private struct MessageList: View {
     let model: ChatViewModel
     let languageCode: String
     let onCitationTap: (VerseTarget) -> Void
+    let onPrompt: (String) -> Void
+    let onFollowUp: (String) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if model.messages.isEmpty {
-                        WelcomeView()
+                        WelcomeView(onPrompt: onPrompt)
                     }
-                    ForEach(model.messages) { message in
-                        MessageBubble(
-                            message: message,
-                            onCitationTap: onCitationTap,
-                            feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
-                            languageCode: languageCode,
-                            onCrisisCountry: { code in
-                                model.chooseCrisisCountry(messageId: message.id, code: code)
+                    ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
+                        VStack(alignment: .leading, spacing: 8) {
+                            MessageBubble(
+                                message: message,
+                                onCitationTap: onCitationTap,
+                                feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
+                                languageCode: languageCode,
+                                onCrisisCountry: { code in
+                                    model.chooseCrisisCountry(messageId: message.id, code: code)
+                                }
+                            )
+                            if model.showsFollowUps(at: index) {
+                                FollowUpChipsView(suggestions: model.followUps, onSelect: onFollowUp)
                             }
-                        )
+                        }
                         .id(message.id)
                     }
                 }
@@ -145,6 +233,12 @@ private struct MessageList: View {
             .onChange(of: model.messages.count) { _, _ in
                 scrollToEnd(proxy)
             }
+            .onChange(of: model.followUps) { _, _ in
+                scrollToEnd(proxy)
+            }
+            .onChange(of: model.isStreaming) { _, streaming in
+                if !streaming { scrollToEnd(proxy) }
+            }
         }
     }
 
@@ -155,20 +249,76 @@ private struct MessageList: View {
     }
 }
 
+/// Tan book icon, serif heading and four random starter-question chips (BITB-437). The chips are
+/// picked once each time the welcome screen appears; tapping one sends it as a message.
 @MainActor
 private struct WelcomeView: View {
+    let onPrompt: (String) -> Void
+    @State private var prompts: [String] = []
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Two columns, one at accessibility text sizes where a chip would be too narrow to read.
+    private var columns: [GridItem] {
+        let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: count)
+    }
+
     var body: some View {
         VStack(spacing: 8) {
+            Image(systemName: "book")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .foregroundStyle(Theme.primary.opacity(0.5))
+                .padding(.bottom, 8)
+                .accessibilityHidden(true)
             Text(L10n.welcomeTitle)
-                .font(.title2.weight(.semibold))
-            Text(L10n.welcomeBody)
-                .font(.body)
+                .font(Theme.serif(.title2))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.onBackground)
+                .accessibilityAddTraits(.isHeader)
+            Text(L10n.welcomeBody)
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.onSurfaceVariant)
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(Array(prompts.enumerated()), id: \.offset) { _, prompt in
+                    PromptChip(text: prompt) { onPrompt(prompt) }
+                }
+            }
+            .padding(.top, 24)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 32)
-        .accessibilityElement(children: .combine)
+        .onAppear {
+            if prompts.isEmpty {
+                prompts = StarterPrompts.choose(from: L10n.starterPrompts)
+            }
+        }
+    }
+}
+
+@MainActor
+private struct PromptChip: View {
+    let text: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Theme.onSurface)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Theme.primary.opacity(0.3), lineWidth: 1)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -177,19 +327,19 @@ private struct InputBar: View {
     @Bindable var model: ChatViewModel
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: 4) {
             TextField(L10n.chatPlaceholder, text: $model.inputText, axis: .vertical)
                 .lineLimit(1...5)
                 .font(.body)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.leading, 16)
+                .padding(.vertical, 12)
                 .submitLabel(.send)
                 .onSubmit { sendIfPossible() }
             if model.isStreaming {
                 Button { model.stop() } label: {
                     Image(systemName: "stop.circle.fill")
                         .font(.title)
+                        .foregroundStyle(Theme.primary)
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel(L10n.stop)
@@ -197,15 +347,26 @@ private struct InputBar: View {
                 Button { sendIfPossible() } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
+                        .foregroundStyle(model.canSend ? Theme.primary : Theme.outline)
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .disabled(!model.canSend)
                 .accessibilityLabel(L10n.send)
             }
         }
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(Theme.outline, lineWidth: 1)
+        }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.bar)
+        .background(Theme.background)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Theme.outlineVariant)
+                .frame(height: Theme.hairline)
+        }
     }
 
     private func sendIfPossible() {
@@ -222,7 +383,8 @@ private struct OfflineBanner: View {
             .font(.footnote)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
-            .background(Color.orange.opacity(0.2))
+            .foregroundStyle(Theme.onTertiaryContainer)
+            .background(Theme.tertiaryContainer)
             .accessibilityElement(children: .combine)
     }
 }
@@ -241,7 +403,8 @@ private struct ErrorBanner: View {
                 .font(.footnote)
         }
         .padding(10)
-        .background(Color.red.opacity(0.15))
+        .foregroundStyle(Theme.onErrorContainer)
+        .background(Theme.errorContainer)
     }
 }
 
@@ -256,7 +419,7 @@ private struct BreakBanner: View {
         }
         .frame(maxWidth: .infinity)
         .padding(12)
-        .background(.bar)
+        .background(Theme.background)
         .accessibilityElement(children: .contain)
     }
 }

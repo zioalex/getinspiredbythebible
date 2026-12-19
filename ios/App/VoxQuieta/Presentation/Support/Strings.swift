@@ -32,6 +32,127 @@ enum L10n {
         return String(format: template, limit)
     }
 
+    // Follow-up chips and language-switch banner (BITB-438): Android wording
+    static var followUpsLabel: String { tr(localized: "chat.followUps.label", defaultValue: "Suggested follow-up questions") }
+    static var languageSwitchSwitch: String { tr(localized: "chat.languageSwitch.switch", defaultValue: "Switch") }
+    static var languageSwitchDismiss: String { tr(localized: "chat.languageSwitch.dismiss", defaultValue: "Dismiss language suggestion") }
+
+    static func languageSwitchText(_ languageName: String) -> String {
+        return String(
+            format: tr(localized: "chat.languageSwitch.text", defaultValue: "It looks like you're typing in %@. Switch the app language?"),
+            languageName
+        )
+    }
+
+    // Starter-question chips on the welcome screen (BITB-437): Android prompt_suggestion_1..100, same wording.
+    private static let starterPromptEntries: [(localized: String, defaultValue: String)] = [
+        (localized: "chat.prompt.1", defaultValue: "I'm struggling and need God's comfort"),
+        (localized: "chat.prompt.2", defaultValue: "Help me find the strength to forgive"),
+        (localized: "chat.prompt.3", defaultValue: "I need encouragement and hope today"),
+        (localized: "chat.prompt.4", defaultValue: "What does Scripture say about healing a broken heart?"),
+        (localized: "chat.prompt.5", defaultValue: "I feel anxious and can't stop worrying"),
+        (localized: "chat.prompt.6", defaultValue: "What does the Bible say about fear?"),
+        (localized: "chat.prompt.7", defaultValue: "I'm going through deep grief right now"),
+        (localized: "chat.prompt.8", defaultValue: "Help me trust God when life is hard"),
+        (localized: "chat.prompt.9", defaultValue: "I feel completely alone and lost"),
+        (localized: "chat.prompt.10", defaultValue: "What does God say about my worth?"),
+        (localized: "chat.prompt.11", defaultValue: "I'm struggling with anger and bitterness"),
+        (localized: "chat.prompt.12", defaultValue: "Verses about finding peace in chaos"),
+        (localized: "chat.prompt.13", defaultValue: "I need strength to keep going"),
+        (localized: "chat.prompt.14", defaultValue: "What does the Bible say about hope?"),
+        (localized: "chat.prompt.15", defaultValue: "Help me understand God's purpose for my life"),
+        (localized: "chat.prompt.16", defaultValue: "I'm facing a really hard decision"),
+        (localized: "chat.prompt.17", defaultValue: "What does Scripture say about marriage?"),
+        (localized: "chat.prompt.18", defaultValue: "I feel like God isn't listening to my prayers"),
+        (localized: "chat.prompt.19", defaultValue: "How do I forgive someone who hurt me deeply?"),
+        (localized: "chat.prompt.20", defaultValue: "I'm dealing with depression and darkness"),
+        (localized: "chat.prompt.21", defaultValue: "What does the Bible say about anxiety?"),
+        (localized: "chat.prompt.22", defaultValue: "I need wisdom for a difficult situation"),
+        (localized: "chat.prompt.23", defaultValue: "Help me find joy when I feel empty"),
+        (localized: "chat.prompt.24", defaultValue: "What does God say about loneliness?"),
+        (localized: "chat.prompt.25", defaultValue: "I'm struggling with doubt about my faith"),
+        (localized: "chat.prompt.26", defaultValue: "Verses about courage when I'm afraid"),
+        (localized: "chat.prompt.27", defaultValue: "What does the Bible say about patience?"),
+        (localized: "chat.prompt.28", defaultValue: "I'm grieving the loss of someone I love"),
+        (localized: "chat.prompt.29", defaultValue: "Help me love others the way God loves me"),
+        (localized: "chat.prompt.30", defaultValue: "What does Scripture say about temptation?"),
+        (localized: "chat.prompt.31", defaultValue: "I feel like I've failed God too many times"),
+        (localized: "chat.prompt.32", defaultValue: "Verses about God's grace and mercy"),
+        (localized: "chat.prompt.33", defaultValue: "What does the Bible say about forgiveness?"),
+        (localized: "chat.prompt.34", defaultValue: "I need help being a better parent"),
+        (localized: "chat.prompt.35", defaultValue: "How do I find peace in a broken world?"),
+        (localized: "chat.prompt.36", defaultValue: "What does God say about work and purpose?"),
+        (localized: "chat.prompt.37", defaultValue: "I'm struggling with feelings of shame"),
+        (localized: "chat.prompt.38", defaultValue: "Verses about trusting God's plan"),
+        (localized: "chat.prompt.39", defaultValue: "What does the Bible say about healing?"),
+        (localized: "chat.prompt.40", defaultValue: "I need guidance in my relationships"),
+        (localized: "chat.prompt.41", defaultValue: "How do I grow closer to God each day?"),
+        (localized: "chat.prompt.42", defaultValue: "What does Scripture say about gratitude?"),
+        (localized: "chat.prompt.43", defaultValue: "I'm facing persecution for my beliefs"),
+        (localized: "chat.prompt.44", defaultValue: "Help me understand what prayer really is"),
+        (localized: "chat.prompt.45", defaultValue: "What does the Bible say about death?"),
+        (localized: "chat.prompt.46", defaultValue: "I'm struggling with envy and comparison"),
+        (localized: "chat.prompt.47", defaultValue: "Verses about God's faithfulness"),
+        (localized: "chat.prompt.48", defaultValue: "What does Scripture say about eternal life?"),
+        (localized: "chat.prompt.49", defaultValue: "I feel unworthy of God's love"),
+        (localized: "chat.prompt.50", defaultValue: "How do I deal with a difficult person?"),
+        (localized: "chat.prompt.51", defaultValue: "What does the Bible say about money?"),
+        (localized: "chat.prompt.52", defaultValue: "I need help controlling my tongue"),
+        (localized: "chat.prompt.53", defaultValue: "Verses about God's promises to me"),
+        (localized: "chat.prompt.54", defaultValue: "What does Scripture say about creation?"),
+        (localized: "chat.prompt.55", defaultValue: "I'm struggling with pride in my life"),
+        (localized: "chat.prompt.56", defaultValue: "How do I handle conflict in my family?"),
+        (localized: "chat.prompt.57", defaultValue: "What does the Bible say about identity in Christ?"),
+        (localized: "chat.prompt.58", defaultValue: "I need courage to step out in faith"),
+        (localized: "chat.prompt.59", defaultValue: "Help me find meaning in my suffering"),
+        (localized: "chat.prompt.60", defaultValue: "What does God say about worship?"),
+        (localized: "chat.prompt.61", defaultValue: "I'm dealing with financial stress and fear"),
+        (localized: "chat.prompt.62", defaultValue: "Verses about the power of prayer"),
+        (localized: "chat.prompt.63", defaultValue: "What does the Bible say about wisdom?"),
+        (localized: "chat.prompt.64", defaultValue: "I feel distant from God lately"),
+        (localized: "chat.prompt.65", defaultValue: "How do I resist temptation every day?"),
+        (localized: "chat.prompt.66", defaultValue: "What does Scripture say about justice?"),
+        (localized: "chat.prompt.67", defaultValue: "I'm struggling to believe God is good"),
+        (localized: "chat.prompt.68", defaultValue: "Verses about walking by faith"),
+        (localized: "chat.prompt.69", defaultValue: "What does the Bible say about friendship?"),
+        (localized: "chat.prompt.70", defaultValue: "I need help forgiving myself"),
+        (localized: "chat.prompt.71", defaultValue: "How do I find rest when I'm exhausted?"),
+        (localized: "chat.prompt.72", defaultValue: "What does God say about spiritual growth?"),
+        (localized: "chat.prompt.73", defaultValue: "I'm afraid of what the future holds"),
+        (localized: "chat.prompt.74", defaultValue: "Verses about God's love for me"),
+        (localized: "chat.prompt.75", defaultValue: "What does the Bible say about humility?"),
+        (localized: "chat.prompt.76", defaultValue: "I feel overwhelmed by everything"),
+        (localized: "chat.prompt.77", defaultValue: "How do I deal with disappointment?"),
+        (localized: "chat.prompt.78", defaultValue: "What does Scripture say about renewal?"),
+        (localized: "chat.prompt.79", defaultValue: "I'm struggling with addiction and weakness"),
+        (localized: "chat.prompt.80", defaultValue: "Verses about strength in weakness"),
+        (localized: "chat.prompt.81", defaultValue: "What does the Bible say about compassion?"),
+        (localized: "chat.prompt.82", defaultValue: "I feel hopeless about my situation"),
+        (localized: "chat.prompt.83", defaultValue: "How do I trust God with my children?"),
+        (localized: "chat.prompt.84", defaultValue: "What does Scripture say about the Holy Spirit?"),
+        (localized: "chat.prompt.85", defaultValue: "I need help staying faithful to God"),
+        (localized: "chat.prompt.86", defaultValue: "Verses about new beginnings and fresh starts"),
+        (localized: "chat.prompt.87", defaultValue: "What does the Bible say about sacrifice?"),
+        (localized: "chat.prompt.88", defaultValue: "I'm questioning whether God really cares"),
+        (localized: "chat.prompt.89", defaultValue: "Help me pray when I don't know what to say"),
+        (localized: "chat.prompt.90", defaultValue: "What does Scripture say about perseverance?"),
+        (localized: "chat.prompt.91", defaultValue: "I'm struggling with loneliness in my marriage"),
+        (localized: "chat.prompt.92", defaultValue: "Verses about God's presence with me"),
+        (localized: "chat.prompt.93", defaultValue: "What does the Bible say about serving others?"),
+        (localized: "chat.prompt.94", defaultValue: "I need peace about a situation I can't control"),
+        (localized: "chat.prompt.95", defaultValue: "How do I raise my kids in faith?"),
+        (localized: "chat.prompt.96", defaultValue: "What does Scripture say about redemption?"),
+        (localized: "chat.prompt.97", defaultValue: "I feel stuck and don't know my next step"),
+        (localized: "chat.prompt.98", defaultValue: "Verses about light overcoming darkness"),
+        (localized: "chat.prompt.99", defaultValue: "What does the Bible say about generosity?"),
+        (localized: "chat.prompt.100", defaultValue: "I need to be reminded that God is with me"),
+    ]
+
+    /// All 100 starter prompts in the UI language, in Android's order.
+    static var starterPrompts: [String] {
+        return starterPromptEntries.map { tr(localized: $0.localized, defaultValue: $0.defaultValue) }
+    }
+
     // Feedback (BITB-429 P2): Android feedback_* and action_feedback_* wording
     static var feedbackHelpful: String { tr(localized: "feedback.helpful", defaultValue: "This was helpful") }
     static var feedbackNotHelpful: String { tr(localized: "feedback.notHelpful", defaultValue: "This was not helpful") }

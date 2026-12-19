@@ -20,6 +20,10 @@ final class ChatViewModel {
     private(set) var errorMessage: String?
     private(set) var isSessionLimitReached: Bool
     private(set) var currentConversationId: String?
+    /// The language the server detected in the user's message when it differs from the app's
+    /// (supported code, BITB-438). Cleared by a new chat, a new send, a loaded conversation, Switch
+    /// and Dismiss.
+    private(set) var languageSuggestion: String?
 
     @ObservationIgnored private let api: any ChatAPI
     @ObservationIgnored private let store: any ConversationStoring
@@ -68,6 +72,30 @@ final class ChatViewModel {
         return !trimmed.isEmpty && !isStreaming && !isSessionLimitReached
     }
 
+    /// The follow-up chips for the latest turn (BITB-438): the follow-ups of the last message when
+    /// it is a finished, normal assistant reply. They live on the message, so they are cleared by a
+    /// new send (the last message is then the user's), a new chat, and the session-limit notice,
+    /// and a loaded conversation shows the ones stored with its latest answer.
+    var followUps: [String] {
+        guard let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
+            return []
+        }
+        return last.followUps
+    }
+
+    /// Whether the chips belong under the message at `index` (the view-facing visibility rule).
+    func showsFollowUps(at index: Int) -> Bool {
+        guard messages.indices.contains(index) else { return false }
+        return FollowUpChips.shouldShow(
+            index: index,
+            lastIndex: messages.count - 1,
+            role: messages[index].role,
+            isLoading: isStreaming,
+            isSessionLimitReached: isSessionLimitReached,
+            followUps: followUps
+        )
+    }
+
     // MARK: Actions
 
     /// Starts a send in the background (UI entry point).
@@ -82,6 +110,37 @@ final class ChatViewModel {
             guard queuedGeneration == self.generation else { return }
             await self.perform(text)
         }
+    }
+
+    /// Sends a starter-question chip as a message (BITB-437): the chip's text replaces whatever is
+    /// in the input and goes through the normal send path, which clears the input again.
+    func sendPrompt(_ text: String) {
+        guard !isStreaming, !isSessionLimitReached, !sendPending else { return }
+        inputText = text
+        send()
+    }
+
+    /// Sends a follow-up chip's text as the next message (BITB-438), under the same guards as
+    /// `sendPrompt`: not while streaming, at the session limit, or with a send already pending.
+    func sendFollowUp(_ text: String) {
+        guard FollowUpChips.followUpsEnabled else { return }
+        sendPrompt(text)
+    }
+
+    /// Hides the language-switch banner without changing anything.
+    func dismissLanguageSuggestion() {
+        languageSuggestion = nil
+    }
+
+    /// Switch on the banner (BITB-438): applies the suggested language like the header language
+    /// picker and starts a new chat, as a language change does on Android (BITB-331). Returns true
+    /// when the language was switched.
+    @discardableResult
+    func acceptLanguageSuggestion(applying apply: (String) -> Void) -> Bool {
+        guard let code = languageSuggestion else { return false }
+        apply(code)
+        startNewChat()
+        return true
     }
 
     /// Cancels the in-flight reply; the partial text stays, marked as stopped.
@@ -101,6 +160,7 @@ final class ChatViewModel {
         messages = []
         currentConversationId = nil
         errorMessage = nil
+        languageSuggestion = nil
         isStreaming = false
         inputText = ""
         preferences.resetSession()
@@ -120,6 +180,7 @@ final class ChatViewModel {
         discardFeedbackModels()
         isStreaming = false
         errorMessage = nil
+        languageSuggestion = nil
         currentConversationId = id
         messages = (try? store.messages(conversationId: id)) ?? []
     }
@@ -129,6 +190,7 @@ final class ChatViewModel {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming, !isSessionLimitReached else { return }
         errorMessage = nil
+        languageSuggestion = nil
         inputText = ""
         generation += 1
         let myGeneration = generation
@@ -193,6 +255,10 @@ final class ChatViewModel {
                     messageId = metadata.messageId.isEmpty ? nil : metadata.messageId
                     modelUsed = metadata.model.isEmpty ? nil : metadata.model
                     contextVerses = VerseList.unique(contextVerses + metadata.verses)
+                    languageSuggestion = LanguageSuggestion.visibleCode(
+                        suggestion: metadata.languageSuggestion,
+                        currentLanguage: preferences.languageCode
+                    )
                     updateMessage(assistantId) {
                         $0.serverMessageId = messageId
                         $0.modelUsed = modelUsed

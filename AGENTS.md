@@ -476,13 +476,14 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
 | `openapi-contract` | `scripts/test_ios_parity_contract.py`: iOS feedback and crisis-resources request bodies vs `docs/parity/openapi.json` (Ubuntu, BITB-429 P2) |
 | `string-catalog` | `scripts/generate_ios_strings.py --check` (catalog current, 11 languages, placeholders) + its pytest (Ubuntu, BITB-429) |
+| `theme-parity` | `scripts/test_ios_theme_parity.py`: iOS palette hex values vs Android `Theme.kt`, light and dark (Ubuntu, BITB-437) |
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
 | `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
 
 Path-filtered to `ios/**`, the string generator and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
 BITB-087 slice.
 
-`ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
+`ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
 `check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,

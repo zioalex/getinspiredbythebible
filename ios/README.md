@@ -26,7 +26,8 @@ ios/
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
-    Presentation/           @Observable view models, SwiftUI views, MessageText (citation links)
+    Presentation/           @Observable view models, SwiftUI views, MessageText (citation links, quotes)
+    Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)
     Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
@@ -41,6 +42,8 @@ ios/
       TurnstileCoordinator.swift  POST-only, single-use, 403 retry once, fail open
       TurnstileTokenStore.swift   token holder with injectable sleep (host feeds it tokens)
       CitationRenderer.swift      message + server citation spans -> text/citation segments
+      QuoteScanner.swift          hand-written scanner for quoted text (BITB-437, no regex)
+      StarterPrompts.swift        picks the four welcome-screen chips from the 100 prompts
     Tests/VoxQuietaCoreTests/     XCTest suite
 ```
 
@@ -94,7 +97,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 74 of the 75 keys come from Android (all the feedback, crisis and verses text of slices P2 and P3 included);
+and the two apps read the same. Today 178 of the 179 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -173,7 +176,7 @@ Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the An
   least recently read removed first. A failed request with a cached copy shows it; without one it shows
   the error. Plain files, not SwiftData: the text is disposable. Previous/next chapter and the same
   cache on web and Android are BITB-435.
-- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar book button opens "Related Verses"
+- **Verses panel** (`VersesPanelView`, `VersesPanelLists`): the toolbar verses button (shown once there are related verses) opens "Related Verses"
   with a "Cited" / "All Related (N)" segmented control; a row opens the chapter reader. Deliberate
   difference from Android (no verse parser on iOS): "Cited" is the server's structured `resolved_verses`
   of the conversation's replies, never a scan of the answer text; "All Related" is `scripture_context`
@@ -181,6 +184,57 @@ Both follow Android (`VerseDetailBottomSheet.kt`, `VersesPanel.kt`), with the An
   lists are stored on each finished reply (`StoredMessage.resolvedVersesJSON` / `contextVersesJSON`,
   optional so an existing store migrates) and the panel is re-derived from the loaded messages; a reply
   saved before P3 contributes nothing.
+
+## Look and feel (BITB-437, slice P4a)
+
+The iPhone app follows the Android app visually; Android is the reference.
+
+- **Theme** (`Presentation/Theme/Theme.swift`): `ThemePalette.light` / `.dark` hold Android's `Theme.kt`
+  colours (parchment background, brown accent, amber verse links; the dark palette is copied exactly,
+  including Android's light-blue accent). `Theme.primary` and friends are dynamic colours that follow the
+  light or dark appearance, so the in-app system/light/dark setting (applied with `preferredColorScheme` at
+  the root) keeps working. Welcome heading and quoted scripture use the serif design; the rest is the system
+  font, so Dynamic Type scales everything. The `AccentColor` asset carries the same accent for system controls.
+  `scripts/test_ios_theme_parity.py` reads the hex values from `Theme.swift` and `Theme.kt` and fails on drift
+  (`python3 -m pytest scripts/test_ios_theme_parity.py`); it runs in the `theme-parity` job of `ios-ci.yml`.
+- **Welcome screen**: tan book icon, serif heading, and four starter-question chips in a two-column grid, picked
+  at random from the 100 prompts (`chat.prompt.1` to `chat.prompt.100`, Android `prompt_suggestion_*`, all 11
+  languages) by `StarterPrompts.choose` with an injectable random generator. Tapping a chip sends it through
+  `ChatViewModel.sendPrompt`.
+- **Header** (BITB-446): all trailing buttons sit in ONE `ToolbarItem` (`HeaderButtons.trailing`, order pinned by a test),
+  so the system cannot fold them into an inert "..." overflow on a narrow iPhone. History, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
+  compact language sheet (same selection logic as Settings), and new chat. Settings is the gear in the history
+  sheet's toolbar. Android's book icon is the Bible-version picker, and the iPhone header has it too: a sheet with the same choices as Settings. The related-verses button appears only once there are related verses, like Android.
+- **Answer trailer hidden at display time** (BITB-446): `MessageText.displayText` strips `<!-- VERSES: ... -->` /
+  `<!-- FOLLOWUPS: ... -->` (also half-received) from what a bubble shows, copies and VoiceOver reads; the stored
+  message text stays raw. Plain substring search, no regex.
+- **Quote colouring** (`VoxQuietaCore/QuoteScanner.swift`): text inside quotation marks becomes serif italic on an
+  amber tint, using the same mark pairs and the same three-character minimum as Android's quote highlighter. It is a
+  plain character scanner, never a regular expression, so `scripts/check_ios_no_verse_regex.sh` stays green. Server
+  citation spans remain the only source of verse links.
+- **Known contrast exception**: amber verse links on a white bubble are about 3.2:1, the same as Android; kept for parity on purpose.
+- **Dark-mode quotes**: Android paints quotes with a fixed light amber in both modes; iPhone dark mode deliberately
+  uses the dark palette's amber container pair instead, so quotes stay readable on the dark bubble.
+- **Splash**: `UILaunchScreen` in `project.yml` uses the `LaunchBackground` colour (Android's splash brown) and the
+  `LaunchLogo` image (the Android open-Bible art), both in `Assets.xcassets`.
+
+## Follow-up chips and language-switch banner (BITB-438, slice P4b-1)
+
+- **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
+  under the latest finished answer, never while streaming, at the session limit, or when empty
+  (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
+  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
+  as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
+  `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
+- **Language-switch banner**: the metadata event's `language_suggestion` shows a banner above the input bar when it
+  is a supported language other than the app's (`LanguageSuggestion.visibleCode`; unknown or blank codes show
+  nothing). It names the language in its own script. Switch applies it like the header language sheet
+  (`AppPreferences.applyLanguageSelection`) and starts a new chat; Dismiss hides it. A new send, new chat or loaded
+  conversation clears it.
+- Strings are Android's (`chat_follow_ups_label`, `language_switch_banner_*`), mapped in
+  `scripts/test_generate_ios_strings.py`; nothing authored for iOS.
+- Tests: `App/VoxQuietaTests/ChatExtrasTests.swift`.
 
 ## Build and test
 
@@ -212,7 +266,7 @@ with empty config placeholders) for every change under `ios/`.
 
 `.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
 Connect API key, no certificate repository) and uploads it to TestFlight with plain `xcodebuild`.
-It runs only on manual dispatch, on `macos-15-intel`, and never prints a secret or variable value.
+It runs on manual dispatch and, since BITB-436, automatically on every push to `main` that changes the app itself (see *Automatic uploads* below), on `macos-15-intel`, and never prints a secret or variable value.
 The helper `scripts/ios_testflight.py` (tested by `scripts/test_ios_testflight.py`) validates the
 inputs, writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
 an `always()` step) and the ExportOptions plist, and computes the build number.
@@ -230,6 +284,8 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
 **Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/` (test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**

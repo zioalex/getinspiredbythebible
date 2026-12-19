@@ -424,11 +424,14 @@
         "ios/App/VoxQuieta/Presentation/Support/CrisisCardModel.swift",
         "ios/VoxQuietaCore/Sources/VoxQuietaCore/CrisisContact.swift",
         "ios/App/VoxQuietaTests/CrisisCardTests.swift",
-        "ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift"
+        "ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift",
+        "frontend/src/lib/crisisResources.ts",
+        "frontend/src/app/[locale]/ChatIsland.tsx",
+        "android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt"
       ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
-      "note": "Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages. Deliberate iOS behaviour, safer than Android: a missing or malformed crisis_resources payload still shows a card with the 112 fallback hint, where Android and web drop the event and show no helpline (BITB-433 brings them to the same behaviour).",
+      "note": "Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages. A missing or malformed crisis_resources payload still shows a card with the 112 fallback hint and a card with no usable international link hides that link. Android and web now match this since BITB-433.",
       "status": "synced",
       "story": "BITB-429",
       "to": "client:ios"
@@ -548,10 +551,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift",
+        "ios/App/VoxQuietaTests/ChatExtrasTests.swift"
+      ],
       "from": "capability:follow-up-suggestions",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Chips under the latest finished answer, same visibility rule as Android's shouldShowFollowUps; tap sends the text. Gate: FollowUpChips.followUpsEnabled.",
+      "status": "synced",
+      "story": "BITB-438",
       "to": "client:ios"
     },
     {
@@ -730,10 +739,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift",
+        "ios/App/VoxQuietaTests/ChatExtrasTests.swift"
+      ],
       "from": "capability:language-mismatch-banner",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Banner above the input bar with Switch (applies the language and starts a new chat, BITB-331) and Dismiss; shown only for a supported language that differs from the app's.",
+      "status": "synced",
+      "story": "BITB-438",
       "to": "client:ios"
     },
     {
@@ -1092,10 +1107,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/project.yml",
+        "ios/App/VoxQuieta/Assets.xcassets/LaunchBackground.colorset/Contents.json",
+        "ios/App/VoxQuieta/Assets.xcassets/LaunchLogo.imageset/Contents.json"
+      ],
       "from": "capability:splash",
       "kind": "parity",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "System launch screen (UILaunchScreen) in Android's splash colours with the open-Bible logo; no animated in-app splash.",
+      "status": "synced",
+      "story": "BITB-437",
       "to": "client:ios"
     },
     {
@@ -1124,11 +1145,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Theme/Theme.swift",
+        "scripts/test_ios_theme_parity.py",
+        "ios/App/VoxQuietaTests/ThemeTests.swift"
+      ],
       "from": "capability:theme-toggle",
       "kind": "parity",
-      "note": "Tier 1 \"Light/dark theme\" — the web gap is not an iOS blocker (Android is the ref).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Android's light and dark palettes as dynamic colours; scripts/test_ios_theme_parity.py pins every shared hex value against Theme.kt. The in-app system/light/dark setting is honoured. Web gap is not an iOS blocker.",
+      "status": "synced",
+      "story": "BITB-437",
       "to": "client:ios"
     },
     {
@@ -2018,10 +2044,10 @@
   "status_counts": {
     "absent": 4,
     "drifted": 1,
-    "n/a": 44,
-    "obligated": 12,
+    "n/a": 42,
+    "obligated": 10,
     "partial": 2,
-    "synced": 81
+    "synced": 85
   },
   "strings_catalog": {
     "android_locales": [

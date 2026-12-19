@@ -50,18 +50,22 @@ struct VersesPanelView: View {
                             VerseRow(verse: verse)
                         }
                         .buttonStyle(.plain)
+                        .listRowBackground(Theme.surface)
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
             .navigationTitle(L10n.versesTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .vqNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.done) { dismiss() }
                 }
             }
         }
+        .vqScreen()
         .presentationDetents([.medium, .large])
         .sheet(item: $selected) { target in
             VerseSheet(model: makeSheetModel(target))

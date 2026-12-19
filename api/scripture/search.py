@@ -5,10 +5,12 @@ Scripture Search Service - Combines semantic search with scripture data.
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import settings
 from providers import EmbeddingProvider
 from utils.book_names import get_localized_book_name
 from utils.logging_config import get_logger
 
+from .keyword_query import KeywordQuery, build_keyword_query
 from .repository import ScriptureRepository
 
 logger = get_logger(__name__)
@@ -187,6 +189,19 @@ class ScriptureSearchService:
 
         return SearchResults(query=query, verses=verses, passages=passages)
 
+    @staticmethod
+    def _keyword_query(
+        query: str, language: str | None, keyword_terms: str | None
+    ) -> KeywordQuery | None:
+        """Content-word keyword query for hybrid search (BITB-403).
+
+        ``None`` (the legacy ``plainto_tsquery`` over the raw message) when the
+        ``hybrid_keyword_or_query_enabled`` flag is off or only stop-words remain.
+        """
+        if not settings.hybrid_keyword_or_query_enabled:
+            return None
+        return build_keyword_query(query, language, keyword_terms or ())
+
     async def search_hybrid(
         self,
         query: str,
@@ -198,6 +213,8 @@ class ScriptureSearchService:
         keyword_weight: float = 0.3,
         extra_embeddings: list[list[float]] | None = None,
         query_embedding: list[float] | None = None,
+        language: str | None = None,
+        keyword_terms: str | None = None,
     ) -> SearchResults:
         """
         Hybrid search combining semantic similarity and keyword matching.
@@ -210,6 +227,8 @@ class ScriptureSearchService:
             translation: Optional translation code to filter by
             semantic_weight: Weight for semantic score (0.0-1.0)
             keyword_weight: Weight for keyword score (0.0-1.0)
+            language: ISO code of the query language (stop-words, tokenisation; BITB-403)
+            keyword_terms: Query-expansion text whose content words join the keyword query
 
         Returns:
             SearchResults with matching verses and passages
@@ -219,6 +238,8 @@ class ScriptureSearchService:
         if query_embedding is None:
             embedding_response = await self.embedding_provider.embed(query)
             query_embedding = embedding_response.embedding
+
+        keyword_query = self._keyword_query(query, language, keyword_terms)
 
         # Hybrid search verses (multi-embedding when query expansion supplies extras)
         verse_results = await self.repo.search_verses_hybrid(
@@ -230,6 +251,7 @@ class ScriptureSearchService:
             limit=max_verses,
             translation=translation,
             extra_embeddings=extra_embeddings,
+            keyword_query=keyword_query,
         )
 
         logger.info(
@@ -264,6 +286,7 @@ class ScriptureSearchService:
             keyword_weight=keyword_weight,
             similarity_threshold=similarity_threshold,
             limit=max_passages,
+            keyword_query=keyword_query,
         )
 
         passages = [
@@ -374,6 +397,8 @@ class ScriptureSearchService:
         topic_boost_factor: float = 0.2,
         extra_embeddings: list[list[float]] | None = None,
         query_embedding: list[float] | None = None,
+        language: str | None = None,
+        keyword_terms: str | None = None,
     ) -> SearchResults:
         """
         Hybrid search with topic-based boosting.
@@ -381,6 +406,8 @@ class ScriptureSearchService:
         if query_embedding is None:
             embedding_response = await self.embedding_provider.embed(query)
             query_embedding = embedding_response.embedding
+
+        keyword_query = self._keyword_query(query, language, keyword_terms)
 
         verse_results = await self.repo.search_verses_hybrid_boosted(
             query_text=query,
@@ -393,6 +420,7 @@ class ScriptureSearchService:
             limit=max_verses,
             translation=translation,
             extra_embeddings=extra_embeddings,
+            keyword_query=keyword_query,
         )
 
         logger.info(
@@ -429,6 +457,7 @@ class ScriptureSearchService:
             keyword_weight=keyword_weight,
             similarity_threshold=similarity_threshold,
             limit=max_passages,
+            keyword_query=keyword_query,
         )
 
         passages = [

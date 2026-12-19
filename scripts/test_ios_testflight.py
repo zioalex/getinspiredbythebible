@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import fnmatch
 import importlib.util
 import json
 import os
@@ -205,7 +206,13 @@ def test_export_options_rejects_bad_team(tmp_path, capsys):
 
 @pytest.mark.parametrize(
     "run_no,attempt,expected",
-    [("1", "1", 11), ("41", "1", 411), ("41", "2", 412), ("42", "1", 421), ("100", "9", 1009)],
+    [
+        ("1", "1", 11),
+        ("41", "1", 411),
+        ("41", "2", 412),
+        ("42", "1", 421),
+        ("100", "9", 1009),
+    ],
 )
 def test_build_number(run_no, attempt, expected, capsys):
     env = {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}
@@ -237,7 +244,9 @@ def test_build_number_monotonic_across_attempts_and_runs():
 )
 def test_build_number_rejects_bad_input(run_no, attempt, capsys):
     code, _, err = run(
-        ["build-number"], {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}, capsys
+        ["build-number"],
+        {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt},
+        capsys,
     )
     assert code == 1 and "GITHUB_RUN" in err
 
@@ -290,12 +299,45 @@ def _steps(workflow):
     return workflow["jobs"]["testflight"]["steps"]
 
 
-def test_workflow_dispatch_only(workflow):
+def test_triggers_are_manual_dispatch_and_push_to_main_only(workflow):
     triggers = _on(workflow)
-    assert set(triggers) == {"workflow_dispatch"}
+    assert set(triggers) == {"workflow_dispatch", "push"}
     dry = triggers["workflow_dispatch"]["inputs"]["dry_run"]
     assert dry["type"] == "boolean" and dry["default"] is False
-    assert "pull_request_target" not in WORKFLOW.read_text()
+    assert triggers["push"]["branches"] == ["main"]
+    assert "tags" not in triggers["push"]
+    text = WORKFLOW.read_text()
+    assert "pull_request" not in text  # also rules out pull_request_target
+
+
+def test_push_paths_cover_the_app_and_exclude_tests_docs_and_this_workflow(workflow):
+    paths = _on(workflow)["push"]["paths"]
+    positive = [p for p in paths if not p.startswith("!")]
+    negative = [p[1:] for p in paths if p.startswith("!")]
+    assert set(positive) == {
+        "ios/App/**",
+        "ios/VoxQuietaCore/**",
+        "ios/project.yml",
+        "ios/Config/**",
+        "ios/Localization/**",
+    }
+    assert set(negative) == {"ios/App/VoxQuietaTests/**", "ios/VoxQuietaCore/Tests/**"}
+    # A change to the README, the helper script or this workflow must not upload a build.
+    for not_triggering in ("ios/README.md", ".github/workflows/ios-testflight.yml"):
+        assert not any(fnmatch.fnmatch(not_triggering, p) for p in positive)
+    # Every positive pattern is a real location in the repository.
+    for pattern in positive:
+        assert (ROOT / pattern.replace("**", "").rstrip("/")).exists(), pattern
+
+
+def test_an_automatic_run_never_is_a_dry_run_and_can_be_skipped(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert "github.event_name == 'workflow_dispatch'" in job["if"]
+    assert "[skip testflight]" in job["if"]
+    export = next(s for s in _steps(workflow) if s["name"] == "Write export options")
+    expression = export["env"]["DRY_RUN"]
+    # inputs.dry_run is empty on a push, so the expression must still yield exactly true/false.
+    assert expression == "${{ inputs.dry_run == true && 'true' || 'false' }}"
 
 
 def test_workflow_permissions_concurrency_runner(workflow):
@@ -479,7 +521,7 @@ def _destination_wiring_ok(run_text):
 def test_destination_comes_from_helper(workflow):
     step = next(s for s in _steps(workflow) if s["name"] == "Write export options")
     assert _destination_wiring_ok(step["run"])
-    assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run }}"
+    assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run == true && 'true' || 'false' }}"
     assert not re.search(r"--destination\s+[\"']?(upload|export)\b", WORKFLOW.read_text())
 
 
@@ -488,7 +530,10 @@ def test_destination_comes_from_helper(workflow):
     [
         ('--destination "$DESTINATION"', "--destination upload"),
         ('--destination "$DESTINATION"', '--destination "export"'),
-        ('DESTINATION="$(python3 scripts/ios_testflight.py destination)"', "DESTINATION=upload"),
+        (
+            'DESTINATION="$(python3 scripts/ios_testflight.py destination)"',
+            "DESTINATION=upload",
+        ),
     ],
 )
 def test_destination_wiring_mutants_are_caught(workflow, old, new):
@@ -623,7 +668,8 @@ def _fake_apps(root, names):
 
 def test_pick_xcode_highest_numeric_not_lexical(tmp_path):
     _fake_apps(
-        tmp_path, ["Xcode_16.4.app", "Xcode_16.10.app", "Xcode_15.4.app", "Xcode_26.0_beta.app"]
+        tmp_path,
+        ["Xcode_16.4.app", "Xcode_16.10.app", "Xcode_15.4.app", "Xcode_26.0_beta.app"],
     )
     (tmp_path / "Xcode.app").mkdir()
     assert mod.pick_xcode(tmp_path).name == "Xcode_16.10.app"
