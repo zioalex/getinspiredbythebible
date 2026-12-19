@@ -59,6 +59,14 @@ final class SupportStringsTests: XCTestCase {
         ("contactSuccessDescription", { L10n.contactSuccessDescription }),
         ("errorContactEmailInvalid", { L10n.errorContactEmailInvalid }),
         ("diagnosticNote", { L10n.diagnosticNote }),
+        ("diagnosticOpen", { L10n.diagnosticOpen }),
+        ("diagnosticDoingLabel", { L10n.diagnosticDoingLabel }),
+        ("diagnosticDoingPlaceholder", { L10n.diagnosticDoingPlaceholder }),
+        ("diagnosticExpectedLabel", { L10n.diagnosticExpectedLabel }),
+        ("diagnosticExpectedPlaceholder", { L10n.diagnosticExpectedPlaceholder }),
+        ("diagnosticSend", { L10n.diagnosticSend }),
+        ("diagnosticSuccessTitle", { L10n.diagnosticSuccessTitle }),
+        ("diagnosticSuccessDescription", { L10n.diagnosticSuccessDescription }),
         ("diagnosticTitle", { L10n.diagnosticTitle }),
         ("diagnosticSubtitle", { L10n.diagnosticSubtitle }),
         ("diagnosticDeviceSection", { L10n.diagnosticDeviceSection }),
@@ -80,7 +88,7 @@ final class SupportStringsTests: XCTestCase {
     func testEveryStringIsTranslatedInAllElevenLanguages() {
         LocalizedBundle.shared.select("en")
         let english = strings.map { $0.text() }
-        XCTAssertEqual(strings.count, 49)
+        XCTAssertEqual(strings.count, 57)
         for code in LanguageSupport.supportedCodes {
             LocalizedBundle.shared.select(code)
             for (index, entry) in strings.enumerated() {

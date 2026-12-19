@@ -12781,6 +12781,290 @@
         }
       }
     },
+    "diagnostic.doing.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ماذا كنت تفعل؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was hast du gerade gemacht?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What were you doing?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué estabas haciendo?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que faisiez-vous ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप क्या कर रहे थे?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa stavi facendo?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무엇을 하고 계셨나요?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que estava a fazer?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что вы делали?"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您当时在做什么?"
+          }
+        }
+      }
+    },
+    "diagnostic.doing.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثلاً: نقرت على آية فأصبحت الشاشة فارغة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "z. B. Ich habe auf einen Vers getippt und der Bildschirm wurde leer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. I tapped a verse chip and the screen went blank"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej. Toqué un versículo y la pantalla quedó en blanco"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ex. J'ai appuyé sur un verset et l'écran est devenu blanc"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उदा. मैंने एक पद पर टैप किया और स्क्रीन खाली हो गई"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "es. Ho toccato un versetto e lo schermo è diventato bianco"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 구절을 탭했더니 화면이 비어 버렸어요"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ex. Toquei num versículo e o ecrã ficou em branco"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., нажал на стих, и экран стал пустым"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如:我点击了一节经文,屏幕变成了空白"
+          }
+        }
+      }
+    },
+    "diagnostic.expected.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ماذا كنت تتوقع أن يحدث؟"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was hattest du erwartet?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What did you expect to happen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué esperabas que ocurriera?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À quoi vous attendiez-vous ?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपने क्या होने की उम्मीद की थी?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa ti aspettavi che succedesse?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무엇이 일어나길 기대하셨나요?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que esperava que acontecesse?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что вы ожидали?"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您期望发生什么?"
+          }
+        }
+      }
+    },
+    "diagnostic.expected.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثلاً: كان من المفترض أن تُفتح الآية في لوحة سفلية"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "z. B. Der Vers sollte sich in einem Bereich öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. The verse text should have opened in a bottom sheet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "p. ej. El versículo debería haberse abierto en un panel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ex. Le verset aurait dû s'ouvrir dans un panneau"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उदा. पद को एक पैनल में खुलना चाहिए था"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "es. Il versetto avrebbe dovuto aprirsi in una scheda"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예: 구절이 패널에서 열려야 했어요"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ex. O versículo devia ter aberto num painel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "напр., стих должен был открыться в панели"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如:经文应在底部面板中打开"
+          }
+        }
+      }
+    },
     "diagnostic.logEmpty": {
       "extractionState": "manual",
       "localizations": {
@@ -12994,73 +13278,215 @@
         }
       }
     },
+    "diagnostic.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال تقرير تشخيصي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnosebericht senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Diagnostic Report"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar informe de diagnóstico"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer un rapport de diagnostic"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निदान रिपोर्ट भेजें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia rapporto di diagnostica"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진단 보고서 보내기"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar relatório de diagnóstico"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить диагностический отчёт"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送诊断报告"
+          }
+        }
+      }
+    },
+    "diagnostic.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال البريد الإلكتروني مع السجل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail mit Protokoll senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send report with log"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar correo con el registro"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer l'e-mail avec le journal"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लॉग के साथ ईमेल भेजें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia email con il log"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그와 함께 이메일 보내기"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar e-mail com o registo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить письмо с журналом"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送带日志的邮件"
+          }
+        }
+      }
+    },
     "diagnostic.share": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مشاركة التقرير"
+            "value": "أو حفظ السجل على هذا الجهاز"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bericht teilen"
+            "value": "Oder Protokoll auf diesem Gerät speichern"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share report"
+            "value": "Or save the log to this device"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartir informe"
+            "value": "O guardar el registro en este dispositivo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partager le rapport"
+            "value": "Ou enregistrer le journal sur cet appareil"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "रिपोर्ट साझा करें"
+            "value": "या इस डिवाइस पर लॉग सहेजें"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Condividi il rapporto"
+            "value": "Oppure salva il log su questo dispositivo"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "보고서 공유"
+            "value": "또는 이 기기에 로그 저장"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartilhar relatório"
+            "value": "Ou guardar o registo neste dispositivo"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поделиться отчётом"
+            "value": "Или сохранить журнал на этом устройстве"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "分享报告"
+            "value": "或将日志保存到此设备"
           }
         }
       }
@@ -13071,67 +13497,209 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هذا كل ما يحتويه التقرير. لا يغادر شيء هاتفك ما لم تشاركه أنت."
+            "value": "ساعدنا في فهم ما حدث. ستُرفق إجاباتك وسجل التطبيق برسالة بريد إلكتروني."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das ist alles, was ein Bericht enthält. Nichts verlässt dein Telefon, solange du es nicht teilst."
+            "value": "Hilf uns herauszufinden, was schiefgelaufen ist. Deine Antworten und das App-Protokoll werden an eine E-Mail angehängt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is everything a report contains. Nothing leaves your phone unless you share it."
+            "value": "Help us fix what went wrong. Your answers and the app log will be included in the report we send."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esto es todo lo que contiene un informe. Nada sale de tu teléfono a menos que lo compartas."
+            "value": "Ayúdanos a corregir lo que falló. Tus respuestas y el registro de la app se adjuntarán a un correo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voici tout ce que contient un rapport. Rien ne quitte votre téléphone sans que vous le partagiez."
+            "value": "Aidez-nous à comprendre ce qui s'est mal passé. Vos réponses et le journal de l'application seront joints à un e-mail."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "रिपोर्ट में यही सब कुछ शामिल है। जब तक आप साझा नहीं करते, कुछ भी आपके फ़ोन से बाहर नहीं जाता।"
+            "value": "हमें यह समझने में मदद करें कि क्या गलत हुआ। आपके उत्तर और ऐप लॉग एक ईमेल में संलग्न किए जाएँगे।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ecco tutto ciò che contiene un rapporto. Nulla lascia il tuo telefono se non lo condividi tu."
+            "value": "Aiutaci a capire cosa è andato storto. Le tue risposte e il log dell'app saranno allegati a un'email."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "보고서에 담기는 내용은 이것이 전부입니다. 직접 공유하지 않는 한 아무것도 휴대폰 밖으로 나가지 않습니다."
+            "value": "무엇이 잘못되었는지 파악하는 데 도움을 주세요. 답변과 앱 로그가 이메일에 첨부됩니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Isto é tudo o que um relatório contém. Nada sai do seu telefone a menos que você o compartilhe."
+            "value": "Ajude-nos a entender o que correu mal. As suas respostas e o registo da app serão anexados a um e-mail."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Это всё, что содержит отчёт. Ничто не покидает ваш телефон, пока вы сами не поделитесь отчётом."
+            "value": "Помогите нам разобраться, что пошло не так. Ваши ответы и журнал приложения будут прикреплены к письму."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "报告包含的全部内容都在这里。除非您分享，否则任何内容都不会离开您的手机。"
+            "value": "帮助我们找出问题所在。您的回答和应用日志将作为附件添加到邮件中。"
+          }
+        }
+      }
+    },
+    "diagnostic.success.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شكرًا — تلقّينا تقريرك وسنراجعه قريبًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danke — wir haben deinen Bericht erhalten und werden ihn bald prüfen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanks — we received your report and will review it soon."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gracias — hemos recibido tu informe y lo revisaremos pronto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merci — nous avons reçu votre rapport et nous l'examinerons sous peu."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "धन्यवाद — हमें आपकी रिपोर्ट मिल गई है और हम जल्द ही इसकी समीक्षा करेंगे।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grazie — abbiamo ricevuto la tua segnalazione e la esamineremo a breve."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "감사합니다 — 보고서를 받았으며 곧 검토하겠습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obrigado — recebemos o seu relatório e iremos analisá-lo em breve."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спасибо — мы получили ваш отчёт и скоро его рассмотрим."
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "感谢您 — 我们已收到您的报告，将尽快审阅。"
+          }
+        }
+      }
+    },
+    "diagnostic.success.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إرسال تقرير الخطأ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlerbericht gesendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bug report sent"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informe enviado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapport envoyé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बग रिपोर्ट भेज दी गई"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segnalazione inviata"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버그 보고서를 보냈습니다"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatório enviado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отчёт отправлен"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错误报告已发送"
           }
         }
       }
@@ -13142,67 +13710,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تقرير التشخيص"
+            "value": "الإبلاغ عن خطأ"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnosebericht"
+            "value": "Fehler melden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnostic report"
+            "value": "Send a bug report"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Informe de diagnóstico"
+            "value": "Reportar un error"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rapport de diagnostic"
+            "value": "Signaler un bug"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "डायग्नोस्टिक रिपोर्ट"
+            "value": "बग रिपोर्ट करें"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rapporto diagnostico"
+            "value": "Segnala un bug"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "진단 보고서"
+            "value": "버그 보고"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relatório de diagnóstico"
+            "value": "Reportar um erro"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Диагностический отчёт"
+            "value": "Сообщить об ошибке"
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "诊断报告"
+            "value": "报告问题"
           }
         }
       }

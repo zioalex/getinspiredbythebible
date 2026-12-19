@@ -1,5 +1,5 @@
 {
-  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report sheet (BITB-439). They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
+  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
   "chat.a11y.you": {
     "it": "Tu",
     "de": "Du",
@@ -11,30 +11,6 @@
     "zh": "您",
     "hi": "आप",
     "ko": "나"
-  },
-  "diagnostic.title": {
-    "it": "Rapporto diagnostico",
-    "de": "Diagnosebericht",
-    "es": "Informe de diagnóstico",
-    "fr": "Rapport de diagnostic",
-    "pt": "Relatório de diagnóstico",
-    "ar": "تقرير التشخيص",
-    "ru": "Диагностический отчёт",
-    "zh": "诊断报告",
-    "hi": "डायग्नोस्टिक रिपोर्ट",
-    "ko": "진단 보고서"
-  },
-  "diagnostic.subtitle": {
-    "it": "Ecco tutto ciò che contiene un rapporto. Nulla lascia il tuo telefono se non lo condividi tu.",
-    "de": "Das ist alles, was ein Bericht enthält. Nichts verlässt dein Telefon, solange du es nicht teilst.",
-    "es": "Esto es todo lo que contiene un informe. Nada sale de tu teléfono a menos que lo compartas.",
-    "fr": "Voici tout ce que contient un rapport. Rien ne quitte votre téléphone sans que vous le partagiez.",
-    "pt": "Isto é tudo o que um relatório contém. Nada sai do seu telefone a menos que você o compartilhe.",
-    "ar": "هذا كل ما يحتويه التقرير. لا يغادر شيء هاتفك ما لم تشاركه أنت.",
-    "ru": "Это всё, что содержит отчёт. Ничто не покидает ваш телефон, пока вы сами не поделитесь отчётом.",
-    "zh": "报告包含的全部内容都在这里。除非您分享，否则任何内容都不会离开您的手机。",
-    "hi": "रिपोर्ट में यही सब कुछ शामिल है। जब तक आप साझा नहीं करते, कुछ भी आपके फ़ोन से बाहर नहीं जाता।",
-    "ko": "보고서에 담기는 내용은 이것이 전부입니다. 직접 공유하지 않는 한 아무것도 휴대폰 밖으로 나가지 않습니다."
   },
   "diagnostic.deviceSection": {
     "it": "Dispositivo e app",
@@ -71,18 +47,6 @@
     "zh": "暂无日志记录。",
     "hi": "अभी तक कोई लॉग प्रविष्टि नहीं है।",
     "ko": "아직 로그 항목이 없습니다."
-  },
-  "diagnostic.share": {
-    "it": "Condividi il rapporto",
-    "de": "Bericht teilen",
-    "es": "Compartir informe",
-    "fr": "Partager le rapport",
-    "pt": "Compartilhar relatório",
-    "ar": "مشاركة التقرير",
-    "ru": "Поделиться отчётом",
-    "zh": "分享报告",
-    "hi": "रिपोर्ट साझा करें",
-    "ko": "보고서 공유"
   },
   "diagnostic.copy": {
     "it": "Copia",

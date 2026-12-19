@@ -323,14 +323,22 @@ enum L10n {
     static var contactSuccessDescription: String { tr(localized: "contact.success.description", defaultValue: "Thank you for reaching out. We'll review your message soon.") }
     static var errorContactEmailInvalid: String { tr(localized: "error.contact.emailInvalid", defaultValue: "Please enter a valid email so we can reply.") }
 
-    // Diagnostic report (BITB-439): the note is Android's; the rest is iOS wording (share sheet, no upload)
+    // Diagnostic report (BITB-439): Android's bug-report wording; only the preview sections and Copy are iOS wording
     static var diagnosticNote: String { tr(localized: "diagnostic.note", defaultValue: "A debug log (no personal data) and basic device info will be included.") }
-    static var diagnosticTitle: String { tr(localized: "diagnostic.title", defaultValue: "Diagnostic report") }
-    static var diagnosticSubtitle: String { tr(localized: "diagnostic.subtitle", defaultValue: "This is everything a report contains. Nothing leaves your phone unless you share it.") }
+    static var diagnosticOpen: String { tr(localized: "diagnostic.open", defaultValue: "Send Diagnostic Report") }
+    static var diagnosticDoingLabel: String { tr(localized: "diagnostic.doing.label", defaultValue: "What were you doing?") }
+    static var diagnosticDoingPlaceholder: String { tr(localized: "diagnostic.doing.placeholder", defaultValue: "e.g. I tapped a verse chip and the screen went blank") }
+    static var diagnosticExpectedLabel: String { tr(localized: "diagnostic.expected.label", defaultValue: "What did you expect to happen?") }
+    static var diagnosticExpectedPlaceholder: String { tr(localized: "diagnostic.expected.placeholder", defaultValue: "e.g. The verse text should have opened in a bottom sheet") }
+    static var diagnosticSend: String { tr(localized: "diagnostic.send", defaultValue: "Send report with log") }
+    static var diagnosticSuccessTitle: String { tr(localized: "diagnostic.success.title", defaultValue: "Bug report sent") }
+    static var diagnosticSuccessDescription: String { tr(localized: "diagnostic.success.description", defaultValue: "Thanks — we received your report and will review it soon.") }
+    static var diagnosticTitle: String { tr(localized: "diagnostic.title", defaultValue: "Send a bug report") }
+    static var diagnosticSubtitle: String { tr(localized: "diagnostic.subtitle", defaultValue: "Help us fix what went wrong. Your answers and the app log will be included in the report we send.") }
     static var diagnosticDeviceSection: String { tr(localized: "diagnostic.deviceSection", defaultValue: "Device and app") }
     static var diagnosticLogSection: String { tr(localized: "diagnostic.logSection", defaultValue: "Recent app log") }
     static var diagnosticLogEmpty: String { tr(localized: "diagnostic.logEmpty", defaultValue: "No log entries yet.") }
-    static var diagnosticShare: String { tr(localized: "diagnostic.share", defaultValue: "Share report") }
+    static var diagnosticShare: String { tr(localized: "diagnostic.share", defaultValue: "Or save the log to this device") }
     static var diagnosticCopy: String { tr(localized: "diagnostic.copy", defaultValue: "Copy") }
     static var diagnosticCopied: String { tr(localized: "diagnostic.copied", defaultValue: "Copied to the clipboard") }
 }
