@@ -121,13 +121,18 @@ class RealRegistryIntegrationTest(unittest.TestCase):
             else:
                 self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
-    def test_tier2_rows_defer_ios_by_decision(self):
+    def test_tier2_rows_defer_or_ship_ios(self):
+        """Each Tier 2 row is either deferred by decision or synced with evidence (BITB-429)."""
         registry = load_real_registry()
         tier2 = [c for c in registry["capabilities"] if c.get("tier") == 2]
         self.assertGreaterEqual(len(tier2), 8)
         for cap in tier2:
-            self.assertEqual(cap["parity"]["ios"]["status"], "n/a", cap["id"])
-            self.assertIn("deferred", cap["parity"]["ios"]["note"])
+            ios = cap["parity"]["ios"]
+            self.assertIn(ios["status"], {"n/a", "synced"}, cap["id"])
+            if ios["status"] == "n/a":
+                self.assertIn("deferred", ios["note"], cap["id"])
+            else:
+                self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
 
 class StringsCrossCheckTest(unittest.TestCase):

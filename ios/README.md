@@ -97,7 +97,7 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 174 of the 175 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
+and the two apps read the same. Today 178 of the 179 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 included);
 the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
@@ -218,6 +218,24 @@ The iPhone app follows the Android app visually; Android is the reference.
 - **Splash**: `UILaunchScreen` in `project.yml` uses the `LaunchBackground` colour (Android's splash brown) and the
   `LaunchLogo` image (the Android open-Bible art), both in `Assets.xcassets`.
 
+## Follow-up chips and language-switch banner (BITB-438, slice P4b-1)
+
+- **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
+  under the latest finished answer, never while streaming, at the session limit, or when empty
+  (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
+  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
+  as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
+  `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
+- **Language-switch banner**: the metadata event's `language_suggestion` shows a banner above the input bar when it
+  is a supported language other than the app's (`LanguageSuggestion.visibleCode`; unknown or blank codes show
+  nothing). It names the language in its own script. Switch applies it like the header language sheet
+  (`AppPreferences.applyLanguageSelection`) and starts a new chat; Dismiss hides it. A new send, new chat or loaded
+  conversation clears it.
+- Strings are Android's (`chat_follow_ups_label`, `language_switch_banner_*`), mapped in
+  `scripts/test_generate_ios_strings.py`; nothing authored for iOS.
+- Tests: `App/VoxQuietaTests/ChatExtrasTests.swift`.
+
 ## Build and test
 
 ```bash
@@ -248,7 +266,7 @@ with empty config placeholders) for every change under `ios/`.
 
 `.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
 Connect API key, no certificate repository) and uploads it to TestFlight with plain `xcodebuild`.
-It runs only on manual dispatch, on `macos-15-intel`, and never prints a secret or variable value.
+It runs on manual dispatch and, since BITB-436, automatically on every push to `main` that changes the app itself (see *Automatic uploads* below), on `macos-15-intel`, and never prints a secret or variable value.
 The helper `scripts/ios_testflight.py` (tested by `scripts/test_ios_testflight.py`) validates the
 inputs, writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
 an `always()` step) and the ExportOptions plist, and computes the build number.
@@ -266,6 +284,8 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
 **Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/` (test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
