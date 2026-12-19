@@ -592,6 +592,7 @@ class ContentSafetyService:
                     is_help_seeking=llama_guard_result.is_help_seeking,
                     compassionate_response_needed=llama_guard_result.compassionate_response_needed,
                     check_duration_ms=total_ms,
+                    violated_categories=llama_guard_result.violated_categories,
                 )
 
             # For keyword_only and hybrid modes:
