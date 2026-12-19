@@ -158,6 +158,8 @@ final class ChurchFinderTests: XCTestCase {
         XCTAssertNil(ChurchLinks.websiteURL("javascript:alert(1)"))
         XCTAssertNil(ChurchLinks.websiteURL("javascript://x"))
         XCTAssertNil(ChurchLinks.websiteURL("tel://123"))
+        XCTAssertNil(ChurchLinks.websiteURL("tel:123"))
+        XCTAssertEqual(ChurchLinks.websiteURL("example.test:8080/x")?.absoluteString, "https://example.test:8080/x")
         XCTAssertNil(ChurchLinks.websiteURL("two words"))
         XCTAssertNil(ChurchLinks.websiteURL("  "))
         XCTAssertNil(ChurchLinks.websiteURL(nil))

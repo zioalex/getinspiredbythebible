@@ -53,6 +53,12 @@ enum ChurchLinks {
         if text.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }) {
             return nil
         }
+        // Without "://" a colon must start a port ("example.test:8080"); anything else such as
+        // "javascript:alert(1)" or "tel:123" is a scheme, not a website.
+        if !text.contains("://"), let colon = text.firstIndex(of: ":") {
+            let afterColon = text[text.index(after: colon)...]
+            if let first = afterColon.first, !first.isNumber { return nil }
+        }
         let candidate = text.contains("://") ? text : "https://" + text
         guard let url = URL(string: candidate), let scheme = url.scheme?.lowercased() else { return nil }
         guard scheme == "http" || scheme == "https" else { return nil }
