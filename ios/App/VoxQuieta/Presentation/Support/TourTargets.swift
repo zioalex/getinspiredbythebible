@@ -26,6 +26,12 @@ final class TourTargets {
         if frames[target] == frame { return }
         frames[target] = frame
     }
+
+    /// Forgets a target whose view is gone for good (the input bar replaced by the break banner).
+    func clear(_ target: TourTarget) {
+        if frames[target] == nil { return }
+        frames[target] = nil
+    }
 }
 
 extension View {

@@ -71,6 +71,7 @@ struct SpotlightTourOverlay: View {
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { skip() }
         .task(id: flow.index) {
             // Move VoiceOver onto the new step's title once the card has been laid out.
             titleFocused = false
@@ -174,7 +175,7 @@ struct SpotlightTourOverlay: View {
 }
 
 private struct TourCardHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
+    static let defaultValue: CGFloat = 0
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())

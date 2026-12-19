@@ -56,6 +56,7 @@ struct ChatScreen: View {
                 }
                 if model.isSessionLimitReached {
                     BreakBanner(onNewSession: { model.continueSession() })
+                        .onAppear { tourTargets.clear(.input) }
                 } else {
                     InputBar(model: model)
                         .tourTarget(.input, in: tourTargets)
