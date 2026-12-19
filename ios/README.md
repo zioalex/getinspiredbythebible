@@ -23,6 +23,7 @@ ios/
     Config/                 AppConfig: reads the VQ_* Info.plist keys, reports missing settings
     Domain/                 ChatMessage, ConversationSummary, VerseTarget, Feedback (rating, reason)
     Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
+    Data/Diagnostics/       DiagnosticLog (bounded, redacted in-memory event log), DiagnosticReport (BITB-439)
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
     Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
@@ -97,8 +98,8 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 197 of the 198 keys come from Android (the feedback, crisis and verses text of slices P2 and P3 and the 100 welcome-screen starter prompts of BITB-437 and the intro, What's New and tour text of BITB-444 included);
-the only authored one is `chat.a11y.you`, the VoiceOver label for the user's own messages. The app carries no
+and the two apps read the same. Today 238 of the 247 keys come from Android (the feedback, crisis and verses text of slices P2 and P3, the 100 welcome-screen starter prompts of BITB-437, the intro, What's New and tour text of BITB-444 and the church finder and contact form text of BITB-439 included);
+the authored ones are `chat.a11y.you`, the VoiceOver label for the user's own messages, and the eight `diagnostic.*` strings of the diagnostic report sheet (Android's report is a send form, so it has no twin). The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
 
@@ -274,6 +275,50 @@ its `about_intro_*`, `whats_new_*` and `tour_*` strings.
   it (Android has the same entry), also on a non-empty chat.
 - **Not verified by a compiler or on a device** when written (no Swift toolchain): the macOS CI job is
   the compile gate, and the toolbar buttons' global frames (the cutout position) need a look on a phone.
+
+## Church finder, contact form and diagnostic report (BITB-439, slice P4c)
+
+Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFormBottomSheet`,
+`DiagnosticReportBottomSheet`, `LogCollector`); the wire shapes are checked against
+`docs/parity/openapi.json` by `scripts/test_ios_parity_contract.py`.
+
+- **Church finder.** The person types a city or place; there is **no device location, no Core
+  Location and no permission prompt** (Android and the web work the same way), so the app has no new
+  Info.plist usage string. `POST /api/v1/church/search` (`ChurchSearchRequest`, location cut at the
+  server's 200 characters) goes through the same Turnstile coordinator as chat. The sheet
+  (`ChurchFinderSheet`, `ChurchFinderViewModel`) has Android's states: idle prompt, loading, error with
+  Retry, "No churches found" and the result list (name, city/state/country, address, Website and Email
+  buttons; only http(s) websites and valid addresses open, `ChurchLinks`). The prompt rule
+  (`ChurchPrompt`, pure and tested) is Android's exactly: the banner above the input appears at the
+  third finished exchange and goes at the next one, the inline card in the message list from the fifth,
+  Find a Church turns the banner into the card, and a new chat clears both. Like Android, dismissal is
+  per session and in memory (it is not stored across launches). The entry in Settings (Support >
+  "Search a community") is the iPhone counterpart of Android's drawer item.
+  *Difference:* no "Found N churches" count line (Android uses a plural string; the iOS string
+  generator has no plural support yet).
+- **Contact form.** Settings > Contact > "Get in Touch" (`ContactFormSheet`, `ContactViewModel`).
+  Android's subjects, order, required email (`EmailValidator`, a regex-free port of Android's check),
+  the two-field bug report joined into one message, the 90-day privacy note and the 422-means-bad-email
+  error. `POST /api/v1/feedback/contact` sends `email`, `subject` and `message` only (the contract's
+  `user_agent` is ignored by the server and never sent). Nothing typed is logged.
+- **Diagnostic report.** Settings > Support > "Diagnostic report" (`DiagnosticReportSheet`) shows what a
+  report holds (app version and build, iOS version, hardware identifier such as `iPhone15,2`, UI
+  language, then the recent log) and offers **Share** (the iOS share sheet through a
+  `UIActivityViewController` wrapper) and **Copy**. **Nothing is uploaded**: the text leaves the
+  phone only when the person shares or pastes it. *Difference from Android*, whose sheet also sends the
+  report through the contact endpoint: the owner chose share-only for iPhone (BITB-439).
+  `DiagnosticLog` is a 200-line in-memory ring buffer (gone when the app quits, like Android's
+  `LogCollector`). `APIClient` appends one line per failed request (`church.search http 500`,
+  `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Callers
+  pass fixed event names and error codes, never message text, tokens, addresses or anything typed;
+  `DiagnosticRedactor` is the safety net (control characters flattened, emails and URLs masked,
+  `key=value` values and 24+ character words redacted, 160 characters per line). To log something new,
+  call `DiagnosticLog.shared.record(.info, .category, "fixed text")`.
+- **Privacy answers (owner).** The contact form sends an email address and free text that the server
+  keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` still declares no
+  collected data types (as for chat) and App Store Connect's App Privacy answers are BITB-088's:
+  Contact Info > Email Address and User Content > Customer Support apply to the contact form.
+- **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
 ## Build and test
 
