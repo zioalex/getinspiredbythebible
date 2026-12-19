@@ -43,6 +43,12 @@ enum DiagnosticRedactor {
                 redactNext = false
                 continue
             }
+            // "Bearer abc" and "key = abc": the word after a standalone marker is the secret.
+            if word.lowercased() == "bearer" || word == "=" {
+                cleaned.append(word)
+                redactNext = true
+                continue
+            }
             if isSensitiveKeyOnly(word) {
                 cleaned.append(word)
                 redactNext = true
@@ -77,9 +83,20 @@ enum DiagnosticRedactor {
     }
 
     private static func looksLikeHostname(_ word: String) -> Bool {
-        let trimmedWord = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?()[]\"'"))
+        var trimmedWord = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?()[]\"'"))
+        // "example.org:8080": the port does not change what it is.
+        if let colon = trimmedWord.lastIndex(of: ":") {
+            let port = trimmedWord[trimmedWord.index(after: colon)...]
+            if !port.isEmpty, port.allSatisfy({ $0.isASCII && $0.isNumber }) {
+                trimmedWord = String(trimmedWord[trimmedWord.startIndex..<colon])
+            }
+        }
         let labels = trimmedWord.split(separator: ".", omittingEmptySubsequences: false)
         guard labels.count >= 2, let last = labels.last else { return false }
+        // A dotted quad such as "192.0.2.10" is an address, whatever the "suffix".
+        if labels.count == 4, labels.allSatisfy({ !$0.isEmpty && $0.count <= 3 && $0.allSatisfy { $0.isASCII && $0.isNumber } }) {
+            return true
+        }
         guard hostSuffixes.contains(last.lowercased()) else { return false }
         return labels.allSatisfy { label in
             !label.isEmpty && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }

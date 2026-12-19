@@ -109,6 +109,28 @@ final class DiagnosticReportTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor.sanitize("status:500"), "status:500")
     }
 
+    func testAPortAfterAHostnameDoesNotHideIt() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("connect api.example.org:8443 failed"), "connect [host] failed")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("status:500"), "status:500")
+    }
+
+    func testDottedQuadsAreMaskedButVersionNumbersStay() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("peer 192.0.2.10 reset"), "peer [host] reset")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("peer 192.0.2.10:8080 reset"), "peer [host] reset")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("iOS 17.5 build 1.2.3"), "iOS 17.5 build 1.2.3")
+    }
+
+    func testTheWordAfterABearerMarkerIsMasked() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("sent Bearer abc123 ok"), "sent Bearer [redacted] ok")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("sent bearer abc123"), "sent bearer [redacted]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("BEARER xyz"), "BEARER [redacted]")
+    }
+
+    func testTheWordAfterAStandaloneEqualsSignIsMasked() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("secret = abc123 next"), "secret = [redacted] next")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("a = b"), "a = [redacted]")
+    }
+
     func testALongMessageIsCut() {
         let words = Array(repeating: "word", count: 100).joined(separator: " ")
         XCTAssertEqual(DiagnosticRedactor.sanitize(words).count, DiagnosticRedactor.maxMessageLength)
@@ -313,7 +335,7 @@ final class DiagnosticReportTests: XCTestCase {
         XCTAssertEqual(model.state, .success)
     }
 
-    func testALongLogIsCutFromTheOldEndAndTheAnswersStayWhole() {
+    func testALongLogIsCutFromTheOldEndAndShortAnswersStayWhole() {
         let lines = (0..<400).map { "line \($0) " + String(repeating: "x", count: 40) }
         let doing = String(repeating: "d", count: 300)
         let expected = String(repeating: "e", count: 300)
@@ -333,6 +355,34 @@ final class DiagnosticReportTests: XCTestCase {
         // And it is exactly what the request keeps (the request clips at the same limit).
         let request = ContactRequest(subject: .bug, message: message, email: "a@b.co")
         XCTAssertEqual(request.message, message)
+    }
+
+    func testEachAnswerIsCappedAndTheLogShrinksToFit() {
+        let lines = (0..<50).map { "line \($0) " + String(repeating: "x", count: 40) }
+        let big = String(repeating: "d", count: DiagnosticReport.maxAnswerLength + 500)
+        let message = DiagnosticReport.message(
+            doing: big,
+            expected: big,
+            info: info,
+            lines: lines,
+            generatedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        XCTAssertLessThanOrEqual(message.unicodeScalars.count, ContactRequest.maxMessageLength)
+        XCTAssertTrue(message.contains(String(repeating: "d", count: DiagnosticReport.maxAnswerLength)))
+        XCTAssertFalse(message.contains(String(repeating: "d", count: DiagnosticReport.maxAnswerLength + 1)))
+        XCTAssertTrue(message.contains("line 49 "), "the newest line still fits next to two full answers")
+        XCTAssertTrue(message.contains("Diagnostic log:"))
+    }
+
+    func testTheFormFieldsAreHeldToTheirLimits() {
+        let model = DiagnosticReportViewModel(api: FakeSupportAPI(), info: info, log: SupportTestSupport.makeLog(), copyToClipboard: { _ in })
+        model.doing = String(repeating: "a", count: 2600)
+        model.expected = String(repeating: "b", count: 2001)
+        model.email = String(repeating: "c", count: 300)
+        model.enforceLimits()
+        XCTAssertEqual(model.doing.unicodeScalars.count, DiagnosticReport.maxAnswerLength)
+        XCTAssertEqual(model.expected.unicodeScalars.count, DiagnosticReport.maxAnswerLength)
+        XCTAssertEqual(model.email.unicodeScalars.count, DiagnosticReport.maxEmailLength)
     }
 
     func testAShortLogIsSentWhole() {
