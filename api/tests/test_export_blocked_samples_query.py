@@ -52,3 +52,15 @@ def test_query_excludes_expired_rows_with_all_filters():
     assert "blocked_message_samples.expires_at > now()" in sql
     assert "blocked_message_samples.stage =" in sql
     assert "LIMIT" in sql
+
+
+def test_export_includes_provenance_columns_and_stringifies_uuid():
+    """BITB-399: the four provenance columns are exported; a UUID message_id is a string."""
+    import json
+    import uuid
+
+    for col in ("decided_by", "reason", "violated_categories", "message_id"):
+        assert col in exporter.FIELDS
+    mid = uuid.uuid4()
+    assert exporter.to_json_safe(mid) == str(mid)
+    json.dumps({k: exporter.to_json_safe(v) for k, v in {"message_id": mid}.items()})
