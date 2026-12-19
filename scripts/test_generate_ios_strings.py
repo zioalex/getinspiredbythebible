@@ -199,6 +199,29 @@ MAPPED_TO_ANDROID = {
     "chat.languageSwitch.dismiss": "language_switch_banner_dismiss",
 }
 # BITB-437: the 100 welcome-screen starter prompts are Android prompt_suggestion_1..100.
+MAPPED_TO_ANDROID.update(
+    {
+        "about.intro.title": "about_intro_title",
+        "about.intro.body": "about_intro_body",
+        "about.intro.readMore": "about_intro_primary_cta",
+        "about.intro.continue": "about_intro_secondary_cta",
+        "whatsNew.title": "whats_new_title",
+        "whatsNew.dismiss": "whats_new_dismiss",
+        "whatsNew.seeAll": "whats_new_see_all",
+        "tour.next": "tour_next",
+        "tour.skip": "tour_skip",
+        "tour.stepIndicator": "tour_step_indicator",
+        "tour.step1.title": "tour_step_1_title",
+        "tour.step1.body": "tour_step_1_drawer",
+        "tour.step2.title": "tour_step_2_title",
+        "tour.step2.body": "tour_step_2_translation",
+        "tour.step3.title": "tour_step_3_title",
+        "tour.step3.body": "tour_step_3_language",
+        "tour.step4.title": "tour_step_4_title",
+        "tour.step4.body": "tour_step_4_input",
+        "settings.showTour": "settings_show_app_tour",
+    }
+)
 MAPPED_TO_ANDROID.update({f"chat.prompt.{n}": f"prompt_suggestion_{n}" for n in range(1, 101)})
 
 
@@ -234,6 +257,18 @@ def test_p3_strings_have_a_translation_and_the_count_placeholder(catalog, lang):
         text = value(catalog, key, lang)
         assert text.strip(), f"{key} [{lang}]"
         expected = ["%lld"] if key == "verses.filter.allRelated" else []
+        assert gen.placeholders(text) == expected, f"{key} [{lang}]"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_first_launch_overlay_strings_are_complete(catalog, lang):
+    """About intro, What's New and tour text (BITB-444): Android wording, every language."""
+    keys = [k for k in MAPPED_TO_ANDROID if k.startswith(("about.intro.", "whatsNew.", "tour."))]
+    assert len(keys) == 18
+    for key in keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        expected = ["%lld", "%lld"] if key == "tour.stepIndicator" else []
         assert gen.placeholders(text) == expected, f"{key} [{lang}]"
 
 

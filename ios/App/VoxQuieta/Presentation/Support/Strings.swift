@@ -228,6 +228,35 @@ enum L10n {
         return String(format: tr(localized: "verses.filter.allRelated", defaultValue: "All Related (%lld)"), count)
     }
 
+    // First-launch overlays (BITB-444): Android about_intro_*, whats_new_*, tour_* wording
+    static var aboutIntroTitle: String { tr(localized: "about.intro.title", defaultValue: "Why Vox Quieta") }
+    static var aboutIntroBody: String {
+        tr(
+            localized: "about.intro.body",
+            defaultValue: "Depression and mental health struggles affect so many people. Vox Quieta was built to be simple, accessible, and deeply rooted in Scripture \u{2014} a gentle companion for moments of struggle, not a replacement for therapy or pastoral care."
+        )
+    }
+    static var aboutIntroReadMore: String { tr(localized: "about.intro.readMore", defaultValue: "Read more") }
+    static var aboutIntroContinue: String { tr(localized: "about.intro.continue", defaultValue: "Continue") }
+    static var whatsNewTitle: String { tr(localized: "whatsNew.title", defaultValue: "What's New") }
+    static var whatsNewDismiss: String { tr(localized: "whatsNew.dismiss", defaultValue: "Got it") }
+    static var whatsNewSeeAll: String { tr(localized: "whatsNew.seeAll", defaultValue: "See all") }
+    static var tourNext: String { tr(localized: "tour.next", defaultValue: "Next") }
+    static var tourSkip: String { tr(localized: "tour.skip", defaultValue: "Skip") }
+    static var tourStep1Title: String { tr(localized: "tour.step1.title", defaultValue: "Your menu") }
+    static var tourStep1Body: String { tr(localized: "tour.step1.body", defaultValue: "Your chat history, settings & new chats live here.") }
+    static var tourStep2Title: String { tr(localized: "tour.step2.title", defaultValue: "Bible version") }
+    static var tourStep2Body: String { tr(localized: "tour.step2.body", defaultValue: "Switch Bible versions.") }
+    static var tourStep3Title: String { tr(localized: "tour.step3.title", defaultValue: "Language") }
+    static var tourStep3Body: String { tr(localized: "tour.step3.body", defaultValue: "Change the app language.") }
+    static var tourStep4Title: String { tr(localized: "tour.step4.title", defaultValue: "Ask anything") }
+    static var tourStep4Body: String { tr(localized: "tour.step4.body", defaultValue: "Start a conversation.") }
+    static var showTourAgain: String { tr(localized: "settings.showTour", defaultValue: "Show app tour again") }
+
+    static func tourStepIndicator(_ step: Int, of total: Int) -> String {
+        return String(format: tr(localized: "tour.stepIndicator", defaultValue: "Step %lld of %lld"), step, total)
+    }
+
     // Conversations
     static var conversationsTitle: String { tr(localized: "conversations.title", defaultValue: "Conversations") }
     static var conversationsEmpty: String { tr(localized: "conversations.empty", defaultValue: "Start your first conversation") }
