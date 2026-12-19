@@ -23,7 +23,7 @@ Slice P4b-1 of BITB-429 (P4b was split in two; the first-launch overlays are BIT
 
 ## Acceptance criteria
 
-- [ ] Visibility rule and banner rule are pure functions with tests (all 11 languages for the banner text).
-- [ ] Chip tap sends; Switch changes language and starts a new chat; Dismiss hides the banner.
+- [x] Visibility rule and banner rule are pure functions with tests (all 11 languages for the banner text).
+- [x] Chip tap sends; Switch changes language and starts a new chat; Dismiss hides the banner.
 - [ ] No regex; macOS CI green.
 - [ ] Owner step: try both on the phone (a reply with chips; typing in another language than the app's).

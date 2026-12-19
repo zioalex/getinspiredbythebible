@@ -33,10 +33,23 @@ struct ChatScreen: View {
                     model: model,
                     languageCode: environment.preferences.languageCode,
                     onCitationTap: { verseTarget = $0 },
-                    onPrompt: { model.sendPrompt($0) }
+                    onPrompt: { model.sendPrompt($0) },
+                    onFollowUp: { model.sendFollowUp($0) }
                 )
                 if let error = model.errorMessage {
                     ErrorBanner(text: error, onDismiss: { model.dismissError() })
+                }
+                if let code = LanguageSuggestion.visibleCode(
+                    suggestion: model.languageSuggestion,
+                    currentLanguage: environment.preferences.languageCode
+                ) {
+                    LanguageSwitchBannerView(
+                        languageName: LanguageSuggestion.displayName(forCode: code),
+                        onSwitch: {
+                            model.acceptLanguageSuggestion { environment.preferences.applyLanguageSelection($0) }
+                        },
+                        onDismiss: { model.dismissLanguageSuggestion() }
+                    )
                 }
                 if model.isSessionLimitReached {
                     BreakBanner(onNewSession: { model.continueSession() })
@@ -169,6 +182,7 @@ private struct MessageList: View {
     let languageCode: String
     let onCitationTap: (VerseTarget) -> Void
     let onPrompt: (String) -> Void
+    let onFollowUp: (String) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -177,16 +191,21 @@ private struct MessageList: View {
                     if model.messages.isEmpty {
                         WelcomeView(onPrompt: onPrompt)
                     }
-                    ForEach(model.messages) { message in
-                        MessageBubble(
-                            message: message,
-                            onCitationTap: onCitationTap,
-                            feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
-                            languageCode: languageCode,
-                            onCrisisCountry: { code in
-                                model.chooseCrisisCountry(messageId: message.id, code: code)
+                    ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
+                        VStack(alignment: .leading, spacing: 8) {
+                            MessageBubble(
+                                message: message,
+                                onCitationTap: onCitationTap,
+                                feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
+                                languageCode: languageCode,
+                                onCrisisCountry: { code in
+                                    model.chooseCrisisCountry(messageId: message.id, code: code)
+                                }
+                            )
+                            if model.showsFollowUps(at: index) {
+                                FollowUpChipsView(suggestions: model.followUps, onSelect: onFollowUp)
                             }
-                        )
+                        }
                         .id(message.id)
                     }
                 }
