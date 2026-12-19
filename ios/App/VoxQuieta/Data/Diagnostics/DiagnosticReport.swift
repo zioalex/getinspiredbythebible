@@ -71,12 +71,19 @@ enum DiagnosticReport {
         return out.joined(separator: "\n")
     }
 
+    /// Each answer is capped (Android has no cap, but the server takes 5000 characters in all):
+    /// two answers at the cap plus the header still fit, and the log shrinks to what is left.
+    static let maxAnswerLength = 2000
+    /// The longest address the form accepts (RFC 5321).
+    static let maxEmailLength = 254
+
     /// Room kept for the "older lines omitted" note when the log has to be cut.
     private static let omissionNoteReserve = 48
 
     /// The message sent through the contact endpoint (subject "bug"): the person's two answers
     /// first, then the report. The server accepts `limit` characters, so when the whole thing is
-    /// too long the OLDEST log lines are dropped; the answers are never cut here.
+    /// too long the OLDEST log lines are dropped. Each answer is held to `maxAnswerLength` (the form
+    /// stops typing there; this clip is the safety net) so the log part is what shrinks.
     static func message(
         doing: String,
         expected: String,
@@ -85,8 +92,10 @@ enum DiagnosticReport {
         generatedAt: Date,
         limit: Int = ContactRequest.maxMessageLength
     ) -> String {
-        let answers = "What were you doing?\n\(SupportText.trimmed(doing))\n\n"
-            + "What did you expect to happen?\n\(SupportText.trimmed(expected))\n\n---\n"
+        let doingText = SupportText.clip(SupportText.trimmed(doing), maxAnswerLength)
+        let expectedText = SupportText.clip(SupportText.trimmed(expected), maxAnswerLength)
+        let answers = "What were you doing?\n\(doingText)\n\n"
+            + "What did you expect to happen?\n\(expectedText)\n\n---\n"
         let budget = limit - answers.unicodeScalars.count
         let header = headerLines(info: info, generatedAt: generatedAt).joined(separator: "\n")
         let headerCost = header.unicodeScalars.count

@@ -53,6 +53,9 @@ struct DiagnosticReportSheet: View {
                 .presentationDetents([.medium, .large])
         }
         .onAppear { model.refresh() }
+        .onChange(of: model.doing) { _, _ in model.enforceLimits() }
+        .onChange(of: model.expected) { _, _ in model.enforceLimits() }
+        .onChange(of: model.email) { _, _ in model.enforceLimits() }
         .onDisappear { model.reset() }
     }
 

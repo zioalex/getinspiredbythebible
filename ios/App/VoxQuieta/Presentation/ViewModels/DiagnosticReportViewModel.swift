@@ -72,6 +72,19 @@ final class DiagnosticReportViewModel {
         return state == .submitting
     }
 
+    /// Holds the three fields to their limits; the sheet calls it whenever one changes.
+    func enforceLimits() {
+        if doing.unicodeScalars.count > DiagnosticReport.maxAnswerLength {
+            doing = SupportText.clip(doing, DiagnosticReport.maxAnswerLength)
+        }
+        if expected.unicodeScalars.count > DiagnosticReport.maxAnswerLength {
+            expected = SupportText.clip(expected, DiagnosticReport.maxAnswerLength)
+        }
+        if email.unicodeScalars.count > DiagnosticReport.maxEmailLength {
+            email = SupportText.clip(email, DiagnosticReport.maxEmailLength)
+        }
+    }
+
     var emailProblem: ContactDraft.EmailProblem? {
         if SupportText.trimmed(email).isEmpty { return .required }
         return EmailValidator.isValid(email) ? nil : .invalid
@@ -108,6 +121,7 @@ final class DiagnosticReportViewModel {
         if isSubmitting { return }
         touched = true
         guard isValid else { return }
+        enforceLimits()
         refresh()
         let message = DiagnosticReport.message(
             doing: doing,
