@@ -1,4 +1,5 @@
 import XCTest
+import VoxQuietaCore
 @testable import VoxQuieta
 
 /// The diagnostic log and report (BITB-439): a bounded in-memory ring buffer that redacts before it
