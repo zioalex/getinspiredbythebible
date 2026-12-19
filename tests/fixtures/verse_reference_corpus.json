@@ -502,6 +502,124 @@
       "origin": "BITB-189 negative control — a closing bracket followed by a non-book word ('Johnny') and digits is not a reference.",
       "skip": [],
       "skipReason": ""
+    },
+    {
+      "id": "bold_john_en",
+      "input": "**John 3:16**",
+      "language": "en",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped reference (LLM markdown).",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_luke_pt",
+      "input": "**Lucas 1:1**",
+      "language": "pt",
+      "expected": { "book": "luke", "chapter": 1, "verseStart": 1, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped Portuguese reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_numbered_book_en",
+      "input": "**1 John 1:9**",
+      "language": "en",
+      "expected": { "book": "1 john", "chapter": 1, "verseStart": 9, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped numbered book must not fall back to 'John'.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_range_en",
+      "input": "**John 3:16-18**",
+      "language": "en",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": 18 },
+      "origin": "BITB-267 — bold-wrapped range.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_german_comma",
+      "input": "**Johannes 3,16**",
+      "language": "de",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped German comma separator.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_john_zh",
+      "input": "**约翰福音3:16**",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped CJK reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_john_ko",
+      "input": "**요한복음 3:16**",
+      "language": "ko",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped Korean reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_john_ar",
+      "input": "**يوحنا 3:16**",
+      "language": "ar",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped Arabic reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_john_hi",
+      "input": "**यूहन्ना 3:16**",
+      "language": "hi",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold-wrapped Devanagari reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bold_italic_john_en",
+      "input": "***John 3:16***",
+      "language": "en",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — bold+italic wrapped reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "em_dash_john_en",
+      "input": "—John 3:16",
+      "language": "en",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — em dash directly before a book name.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "inverted_question_juan_es",
+      "input": "¿Juan 3:16?",
+      "language": "es",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-267 — Spanish inverted question mark before a book name.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "letter_glued_abc_john",
+      "input": "abcJohn 3:16",
+      "language": "en",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-267 negative control — a letter-glued start is not a reference.",
+      "skip": [],
+      "skipReason": ""
     }
   ]
 }

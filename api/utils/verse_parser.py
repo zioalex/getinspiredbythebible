@@ -317,6 +317,10 @@ _BOUNDARY_CLOSERS = (
     r")\]\"'\u300b\u300d\u300f\uff09\u3011\uff3d\uff02\uff07"
     r"\u201c\u201d\u2018\u2019\u00ab\u00bb\u2039\u203a\u201e"
 )
+# BITB-267: non-letter openers after which a book name may start immediately —
+# markdown emphasis `*` (so bold `**John 3:16**` parses), hyphen / en dash / em dash
+# (`—John 3:16`) and the Spanish inverted marks `¿` `¡`. Letters, digits and `_` stay out.
+_BOUNDARY_OPENERS = r"*\-\u2013\u2014\u00bf\u00a1"
 
 
 def _build_verse_pattern() -> str:
@@ -346,9 +350,10 @@ def _build_verse_pattern() -> str:
     # BITB-189: also a closing bracket/quote (_BOUNDARY_CLOSERS) so a citation glued
     # to a quote, e.g. 「神爱世人」约翰福音3:16, parses. Still a whitelist (not \w):
     # letter-glued starts like "abcJohn" or "3John" stay rejected.
+    # BITB-267: also _BOUNDARY_OPENERS (`*`, dashes, `¿` `¡`).
     # The optional closing bracket class [\u300b\u300d\u300f] after the book name
     # handles 《约翰福音》3:16 and 「요한복음」3:16 / 『시편』23:1.
-    return rf"(?:^|(?<=\s)|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
+    return rf"(?:^|(?<=\s)|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
 
 
 # Compiled regex cached at module load time — avoids rebuilding the ~710-term
@@ -500,7 +505,9 @@ _QUOTE_PATTERNS: list[re.Pattern] = [
 # Characters allowed to sit between a quotation and its adjacent reference
 # (e.g. `… ." (John 3:16)` or `John 3:16: "…`). Any other character (a letter)
 # means the quote and reference belong to different clauses.
-_ADJACENCY_SEPARATORS = set(" \t\n ()[]—–-,.:;")
+# BITB-267: `*` too, so markdown bold around the reference (`**John 3:16**: "…"`,
+# `"…" (**John 3:16**)`) does not break the quote/reference adjacency.
+_ADJACENCY_SEPARATORS = set(" \t\n ()[]—–-,.:;*")
 # CJK / fullwidth bracket, comma and colon punctuation that can sit between a
 # quotation and its reference (e.g. `「…」（约翰福音 3:16）`). Sentence terminators
 # (`。…`) are deliberately excluded so a cross-sentence quote is never bound.
