@@ -19,7 +19,7 @@ struct MessageBubble: View {
     /// The text shown, copied and read aloud: assistant text without the machine trailer
     /// (`<!-- VERSES: ... -->`, also a half-received one). The stored content stays raw (BITB-446).
     private var displayContent: String {
-        return isUser ? message.content : MessageText.displayText(message.content, isStreaming: message.isStreaming)
+        return isUser ? message.content : MessageText.plainText(message.content, isStreaming: message.isStreaming)
     }
 
     var body: some View {

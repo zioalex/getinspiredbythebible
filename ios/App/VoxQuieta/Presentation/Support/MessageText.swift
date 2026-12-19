@@ -31,6 +31,12 @@ enum MessageText {
         return AnswerTrailer.strip(content, trimDanglingOpener: isStreaming)
     }
 
+    /// The answer as copied, read aloud and spoken by VoiceOver: trailer removed and `**bold**`
+    /// markers removed (BITB-448). Never used for citation matching, see `render(segments:)`.
+    static func plainText(_ content: String, isStreaming: Bool = false) -> String {
+        return InlineBold.strip(displayText(content, isStreaming: isStreaming))
+    }
+
     static func render(content: String, citations: [CitationSpan], isStreaming: Bool = false) -> Rendered {
         let segments = CitationRenderer.segments(for: displayText(content, isStreaming: isStreaming), citations: citations)
         return render(segments: segments)
@@ -39,9 +45,17 @@ enum MessageText {
     /// Citation segments become amber underlined links (the amber comes from the tint the bubble
     /// applies to link runs). Text inside quotation marks, found by `QuoteScanner` over the whole
     /// plain message, becomes serif italic on an amber tint, also across a citation boundary.
+    ///
+    /// `**bold**` (BITB-448): citations are matched on the text WITH its markers, because the
+    /// server's `text` + `occurrence` count literal matches in the original answer and a marker
+    /// never changes how often a reference string occurs. The markers are removed only here, when
+    /// the styled runs are built: marker ranges become cut points, are dropped, and the text
+    /// between a pair gets bold on top of whatever the run already has (link underline, quote
+    /// look). A citation span whose own text contains a marker simply loses those two characters.
     static func render(segments: [MessageSegment]) -> Rendered {
         let plain = segments.map { $0.displayText }.joined()
         let quoteRanges = QuoteScanner.quotedRanges(in: plain)
+        let emphasis = InlineBold.scan(plain)
         let units = Array(plain.utf16)
 
         // Every place the styling can change, in UTF-16 offsets: segment edges and quote edges.
@@ -57,6 +71,10 @@ enum MessageText {
             cuts.insert(range.lowerBound)
             cuts.insert(range.upperBound)
         }
+        for range in emphasis.markers + emphasis.bold {
+            cuts.insert(range.lowerBound)
+            cuts.insert(range.upperBound)
+        }
         let ordered = cuts.sorted()
 
         var result = AttributedString()
@@ -66,6 +84,8 @@ enum MessageText {
             let from = ordered[position]
             let to = ordered[position + 1]
             if from >= to { continue }
+            // Marker characters are not shown.
+            if emphasis.markers.contains(where: { $0.lowerBound <= from && to <= $0.upperBound }) { continue }
             while segmentIndex + 1 < segments.count && segmentStarts[segmentIndex + 1] <= from {
                 segmentIndex += 1
             }
@@ -81,17 +101,22 @@ enum MessageText {
                     title: text
                 )
             }
+            let isBold = emphasis.bold.contains(where: { $0.lowerBound <= from && to <= $0.upperBound })
             if quoteRanges.contains(where: { $0.lowerBound <= from && to <= $0.upperBound }) {
-                piece.swiftUI.font = Theme.quoteFont()
+                piece.swiftUI.font = isBold ? Theme.quoteFont().bold() : Theme.quoteFont()
                 // A link run keeps the link colour (the bubble's amber tint); quote text colour is for plain runs.
                 if piece.link == nil {
                     piece.swiftUI.foregroundColor = Theme.quoteText
                 }
                 piece.swiftUI.backgroundColor = Theme.quoteBackground
             }
+            if isBold {
+                // Also set on quote runs (whose font is already bold): harmless, and it marks the run for tests.
+                piece.inlinePresentationIntent = .stronglyEmphasized
+            }
             result.append(piece)
         }
-        let passages = quoteRanges.map { String(decoding: units[$0], as: UTF16.self) }
+        let passages = quoteRanges.map { InlineBold.strip(String(decoding: units[$0], as: UTF16.self)) }
         return Rendered(attributed: result, targets: targets, quotedPassages: passages)
     }
 
