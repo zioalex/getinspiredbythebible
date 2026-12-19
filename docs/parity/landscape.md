@@ -106,10 +106,10 @@ flowchart LR
 | **Read the answer aloud (Listen button)**<br/>`read-aloud` | ⚪ n/a | 🟡 partial (BITB-251) | 🟡 partial (BITB-252) | 🔵 obligated (BITB-119) |
 | **UI language picker across 11 locales**<br/>`ui-language-picker` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Bible translation picker**<br/>`translation-picker` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Light/dark theme toggle**<br/>`theme-toggle` | ⚪ n/a | ⚫ absent | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Light/dark theme toggle**<br/>`theme-toggle` | ⚪ n/a | ⚫ absent | 🟢 synced | 🟢 synced (BITB-437) |
 | **Settings with Privacy / Terms / About links**<br/>`settings-legal-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Offline / no-network handling**<br/>`offline-handling` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-437) |
 | **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-429) |
 | **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Recover chips and verse references when a chat stream ends early (BITB-320)**<br/>`chat-stream-recovery` | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🔵 obligated (BITB-087) |
@@ -163,11 +163,11 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 81 |
+| 🟢 synced | 83 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 2 |
 | ⚫ absent | 4 |
-| 🔵 obligated | 12 |
+| 🔵 obligated | 10 |
 | ⚪ n/a | 44 |
 
 ---
