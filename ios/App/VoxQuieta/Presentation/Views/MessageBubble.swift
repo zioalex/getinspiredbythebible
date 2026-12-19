@@ -19,7 +19,7 @@ struct MessageBubble: View {
     /// The text shown, copied and read aloud: assistant text without the machine trailer
     /// (`<!-- VERSES: ... -->`, also a half-received one). The stored content stays raw (BITB-446).
     private var displayContent: String {
-        return isUser ? message.content : MessageText.displayText(message.content)
+        return isUser ? message.content : MessageText.displayText(message.content, isStreaming: message.isStreaming)
     }
 
     var body: some View {
@@ -104,12 +104,12 @@ struct MessageBubble: View {
                 .textSelection(.enabled)
         } else if message.citations.isEmpty {
             // No verse links: still rendered, so quoted passages are coloured, and selectable.
-            Text(MessageText.render(content: message.content, citations: []).attributed)
+            Text(MessageText.render(content: message.content, citations: [], isStreaming: message.isStreaming).attributed)
                 .font(.body)
                 .textSelection(.enabled)
         } else {
             // Verse links take the amber tint.
-            let rendered = MessageText.render(content: message.content, citations: message.citations)
+            let rendered = MessageText.render(content: message.content, citations: message.citations, isStreaming: message.isStreaming)
             Text(rendered.attributed)
                 .font(.body)
                 .tint(Theme.tertiary)

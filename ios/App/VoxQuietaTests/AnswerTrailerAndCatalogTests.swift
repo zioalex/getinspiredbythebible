@@ -11,7 +11,22 @@ final class AnswerTrailerTests: XCTestCase {
 
     func testUnterminatedCommentIsRemovedToTheEnd() {
         XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- FOLLOWUPS: a|b and then more"), "Peace.")
-        XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- anything at all"), "Peace.")
+        XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- VERS"), "Peace.")
+        XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- verses: Jean 3:1"), "Peace.")
+        XCTAssertEqual(AnswerTrailer.strip("Peace. <!--"), "Peace.")
+        XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- FOLLOWUPS: a|b"), "Peace.")
+    }
+
+    func testUnterminatedCommentThatCannotBeATrailerIsKept() {
+        XCTAssertEqual(AnswerTrailer.strip("Peace. <!-- anything at all"), "Peace. <!-- anything at all")
+        XCTAssertEqual(AnswerTrailer.strip("Use <!-- like this --> in HTML"), "Use <!-- like this --> in HTML")
+        XCTAssertEqual(AnswerTrailer.strip("A <!-- versesfoo"), "A <!-- versesfoo")
+    }
+
+    func testDanglingOpenerIsKeptWhenNotStreaming() {
+        XCTAssertEqual(AnswerTrailer.strip("a <", trimDanglingOpener: false), "a <")
+        XCTAssertEqual(MessageText.displayText("a <"), "a <")
+        XCTAssertEqual(MessageText.displayText("a <", isStreaming: true), "a")
     }
 
     func testDanglingOpenerFragmentsAreRemoved() {
@@ -108,7 +123,7 @@ final class AnswerTrailerDisplayTests: XCTestCase {
     func testHalfReceivedTrailerWhileStreamingIsHidden() {
         XCTAssertEqual(MessageText.displayText("Peace.\n\n<!-- VERS"), "Peace.")
         XCTAssertEqual(MessageText.displayText("Peace.\n\n<!-- VERSES: Jean 3:1"), "Peace.")
-        XCTAssertEqual(MessageText.displayText("Peace.\n\n<!"), "Peace.")
+        XCTAssertEqual(MessageText.displayText("Peace.\n\n<!", isStreaming: true), "Peace.")
     }
 
     func testNoTrailerIsUnchangedAndOrdinaryCommentIsKept() {

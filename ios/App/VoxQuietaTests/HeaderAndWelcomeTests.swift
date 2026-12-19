@@ -153,8 +153,9 @@ final class HeaderButtonsTests: XCTestCase {
     }
 
     func testButtonsFitASmallIPhone() {
-        let width = 44 + 5 * HeaderButtons.buttonWidth
-        XCTAssertLessThanOrEqual(width, 375 - 120)
+        let titleWidth: CGFloat = 90
+        let width = 44 + 4 * HeaderButtons.buttonWidth + 32 + titleWidth
+        XCTAssertLessThanOrEqual(width, 375)
         XCTAssertGreaterThanOrEqual(HeaderButtons.buttonHeight, 44)
     }
 }

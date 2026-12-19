@@ -68,6 +68,7 @@ struct ChatScreen: View {
                             headerButton(button)
                         }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
         }
@@ -115,18 +116,21 @@ struct ChatScreen: View {
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
             }
             .accessibilityLabel(L10n.translationSection)
+            .accessibilityShowsLargeContentViewer()
         case .language:
             Button { showLanguages = true } label: {
                 Image(systemName: "globe")
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
             }
             .accessibilityLabel(L10n.languageSection)
+            .accessibilityShowsLargeContentViewer()
         case .newChat:
             Button { model.startNewChat() } label: {
                 Image(systemName: "plus")
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
             }
             .accessibilityLabel(L10n.newChat)
+            .accessibilityShowsLargeContentViewer()
         }
     }
 
@@ -149,6 +153,7 @@ struct ChatScreen: View {
                 }
         }
         .accessibilityLabel(VersesBadge.accessibilityLabel(base: L10n.versesOpen, count: count))
+        .accessibilityShowsLargeContentViewer()
     }
 
     private func makeVerseModel(_ target: VerseTarget) -> VerseSheetViewModel {

@@ -26,12 +26,13 @@ enum MessageText {
     /// spans are matched from the start of the text by literal text, so stripping a trailing
     /// section keeps earlier citations valid; a span that only occurred in the trailer simply
     /// finds no match in `CitationRenderer` and degrades to plain text.
-    static func displayText(_ content: String) -> String {
-        return AnswerTrailer.strip(content)
+    /// `isStreaming` also hides a dangling `<`, `<!`, `<!-` at the end; a finished answer keeps it.
+    static func displayText(_ content: String, isStreaming: Bool = false) -> String {
+        return AnswerTrailer.strip(content, trimDanglingOpener: isStreaming)
     }
 
-    static func render(content: String, citations: [CitationSpan]) -> Rendered {
-        let segments = CitationRenderer.segments(for: displayText(content), citations: citations)
+    static func render(content: String, citations: [CitationSpan], isStreaming: Bool = false) -> Rendered {
+        let segments = CitationRenderer.segments(for: displayText(content, isStreaming: isStreaming), citations: citations)
         return render(segments: segments)
     }
 
