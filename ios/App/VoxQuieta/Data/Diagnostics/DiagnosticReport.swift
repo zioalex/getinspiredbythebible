@@ -38,15 +38,19 @@ struct DiagnosticDeviceInfo: Equatable {
     }
 }
 
-/// The text a report shares: device facts and the recent log, in English (for the maintainers),
-/// like Android's bug report body.
+/// The text a report shares or sends: device facts and the recent log, in English (for the
+/// maintainers), like Android's bug report body.
 enum DiagnosticReport {
-    static func text(info: DiagnosticDeviceInfo, lines: [String], generatedAt: Date) -> String {
+    private static func timestamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
-        var out = [
+        return formatter.string(from: date)
+    }
+
+    private static func headerLines(info: DiagnosticDeviceInfo, generatedAt: Date) -> [String] {
+        return [
             "Vox Quieta diagnostic report",
-            "Generated: \(formatter.string(from: generatedAt))",
+            "Generated: \(timestamp(generatedAt))",
             "App version: \(info.appVersion) (\(info.build))",
             "iOS: \(info.systemVersion)",
             "Device: \(info.deviceModel)",
@@ -54,11 +58,59 @@ enum DiagnosticReport {
             "",
             "Diagnostic log:",
         ]
+    }
+
+    /// The report as shared through the share sheet or copied: no answers, the whole log.
+    static func text(info: DiagnosticDeviceInfo, lines: [String], generatedAt: Date) -> String {
+        var out = headerLines(info: info, generatedAt: generatedAt)
         if lines.isEmpty {
             out.append("(no log entries captured)")
         } else {
             out.append(contentsOf: lines)
         }
         return out.joined(separator: "\n")
+    }
+
+    /// Room kept for the "older lines omitted" note when the log has to be cut.
+    private static let omissionNoteReserve = 48
+
+    /// The message sent through the contact endpoint (subject "bug"): the person's two answers
+    /// first, then the report. The server accepts `limit` characters, so when the whole thing is
+    /// too long the OLDEST log lines are dropped; the answers are never cut here.
+    static func message(
+        doing: String,
+        expected: String,
+        info: DiagnosticDeviceInfo,
+        lines: [String],
+        generatedAt: Date,
+        limit: Int = ContactRequest.maxMessageLength
+    ) -> String {
+        let answers = "What were you doing?\n\(SupportText.trimmed(doing))\n\n"
+            + "What did you expect to happen?\n\(SupportText.trimmed(expected))\n\n---\n"
+        let budget = limit - answers.unicodeScalars.count
+        let header = headerLines(info: info, generatedAt: generatedAt).joined(separator: "\n")
+        let headerCost = header.unicodeScalars.count
+        guard budget >= headerCost else { return answers }
+        if lines.isEmpty {
+            let empty = header + "\n(no log entries captured)"
+            return empty.unicodeScalars.count <= budget ? answers + empty : answers + header
+        }
+        var used = headerCost + omissionNoteReserve
+        var kept: [String] = []
+        for line in lines.reversed() {
+            let cost = 1 + line.unicodeScalars.count
+            if used + cost > budget { break }
+            kept.append(line)
+            used += cost
+        }
+        kept.reverse()
+        var out = header
+        if kept.count < lines.count {
+            out += "\n(\(lines.count - kept.count) older log lines omitted)"
+        }
+        for line in kept {
+            out += "\n" + line
+        }
+        return answers + out
     }
 }

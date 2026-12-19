@@ -86,6 +86,29 @@ final class DiagnosticReportTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor.sanitize("church.search http 500"), "church.search http 500")
     }
 
+    func testBareHostnamesAndPathsAreMasked() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("connect to api.example.org failed"), "connect to [host] failed")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("host my-server.example.com."), "host [host]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("GET api/v1/church/search"), "GET [redacted]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("file /var/mobile/x"), "file [redacted]")
+        // Event names are not hostnames.
+        XCTAssertEqual(DiagnosticRedactor.sanitize("church.search http 500"), "church.search http 500")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("scripture.chapter failed"), "scripture.chapter failed")
+    }
+
+    func testSensitiveKeyValuePairsWithAColonAreMasked() {
+        XCTAssertEqual(DiagnosticRedactor.sanitize("token:abc123 ok"), "token:[redacted] ok")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("Password:hunter2"), "Password:[redacted]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("email:someone"), "email:[redacted]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("authorization:xyz"), "authorization:[redacted]")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("secret:s apikey:k"), "secret:[redacted] apikey:[redacted]")
+        // A key and its value in two words.
+        XCTAssertEqual(DiagnosticRedactor.sanitize("token: abc123 next"), "token: [redacted] next")
+        // Harmless colons stay.
+        XCTAssertEqual(DiagnosticRedactor.sanitize("search failed: URLError -1001"), "search failed: URLError -1001")
+        XCTAssertEqual(DiagnosticRedactor.sanitize("status:500"), "status:500")
+    }
+
     func testALongMessageIsCut() {
         let words = Array(repeating: "word", count: 100).joined(separator: " ")
         XCTAssertEqual(DiagnosticRedactor.sanitize(words).count, DiagnosticRedactor.maxMessageLength)
@@ -156,6 +179,7 @@ final class DiagnosticReportTests: XCTestCase {
         log.record(.info, .app, "launch")
         var copied: [String] = []
         let model = DiagnosticReportViewModel(
+            api: FakeSupportAPI(),
             info: info,
             log: log,
             now: { Date(timeIntervalSince1970: 1_800_000_000) },
@@ -174,6 +198,171 @@ final class DiagnosticReportTests: XCTestCase {
         XCTAssertEqual(copied, [model.reportText])
         XCTAssertTrue(copied[0].contains("chat.stream http 500"))
         XCTAssertTrue(copied[0].hasPrefix("Vox Quieta diagnostic report"))
+    }
+
+    // MARK: Send report with log (Android sendDiagnosticEmail)
+
+    private func makeSendModel(_ api: FakeSupportAPI, log: DiagnosticLog = SupportTestSupport.makeLog()) -> DiagnosticReportViewModel {
+        let model = DiagnosticReportViewModel(
+            api: api,
+            info: info,
+            log: log,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) },
+            copyToClipboard: { _ in }
+        )
+        model.doing = "I tapped a verse"
+        model.expected = "It should open"
+        model.email = "me@example.test"
+        return model
+    }
+
+    func testAnIncompleteReportSendsNothingAndShowsTheErrors() async {
+        let api = FakeSupportAPI()
+        let model = makeSendModel(api)
+        model.doing = "  "
+        model.email = ""
+        XCTAssertFalse(model.canSubmit)
+        await model.submit()
+        XCTAssertTrue(api.contactRequests.isEmpty)
+        XCTAssertTrue(model.touched)
+        XCTAssertTrue(model.doingMissing)
+        XCTAssertEqual(model.emailErrorText, L10n.contactEmailRequired)
+        model.email = "nope"
+        XCTAssertEqual(model.emailErrorText, L10n.contactEmailInvalid)
+    }
+
+    func testTheReportIsSentAsABugWithTheAnswersTheDeviceFactsAndTheLog() async {
+        let api = FakeSupportAPI()
+        let log = SupportTestSupport.makeLog()
+        log.record(.warning, .network, "chat.stream http 500")
+        let model = makeSendModel(api, log: log)
+        XCTAssertTrue(model.canSubmit)
+        await model.submit()
+        XCTAssertEqual(model.state, .success)
+        XCTAssertEqual(api.contactRequests.count, 1)
+        let request = api.contactRequests[0]
+        XCTAssertEqual(request.subject, "bug")
+        XCTAssertEqual(request.email, "me@example.test")
+        XCTAssertTrue(request.message.hasPrefix("What were you doing?\nI tapped a verse\n\nWhat did you expect to happen?\nIt should open\n\n---\n"))
+        XCTAssertTrue(request.message.contains("App version: 1.2.3 (61)"))
+        XCTAssertTrue(request.message.contains("Device: iPhone15,2"))
+        XCTAssertTrue(request.message.contains("chat.stream http 500"))
+    }
+
+    func testTheSentBodyHoldsNothingTypedElsewhereInTheApp() async {
+        let api = FakeSupportAPI()
+        api.churchResult = .failure(URLError(.timedOut))
+        let log = SupportTestSupport.makeLog()
+        let church = ChurchFinderViewModel(api: api, diagnostics: log)
+        church.location = "Secretville"
+        await church.search()
+        let contact = ContactViewModel(api: api, diagnostics: log)
+        contact.draft.message = "private worry text"
+        contact.draft.email = "contact.person@example.test"
+        api.contactResult = .failure(URLError(.timedOut))
+        await contact.submit()
+
+        let report = makeSendModel(api, log: log)
+        await report.submit()
+        let body = api.contactRequests.last?.message ?? ""
+        XCTAssertFalse(body.contains("Secretville"))
+        XCTAssertFalse(body.contains("private worry"))
+        XCTAssertFalse(body.contains("contact.person"))
+        XCTAssertTrue(body.contains("I tapped a verse"))
+    }
+
+    func testAnEmailTheServerRejectsReadsAsAnEmailProblem() async {
+        let api = FakeSupportAPI()
+        api.contactResult = .failure(APIError.http(status: 422, body: "{}"))
+        let model = makeSendModel(api)
+        await model.submit()
+        XCTAssertEqual(model.state, .failed(L10n.errorContactEmailInvalid))
+    }
+
+    func testOfflineFailsWithTheOfflineTextAndCanBeRetried() async {
+        let api = FakeSupportAPI()
+        api.contactResult = .failure(URLError(.notConnectedToInternet))
+        let model = makeSendModel(api)
+        await model.submit()
+        XCTAssertEqual(model.state, .failed(L10n.errorOffline))
+        XCTAssertTrue(model.canSubmit)
+        api.contactResult = .success(())
+        await model.submit()
+        XCTAssertEqual(model.state, .success)
+        XCTAssertEqual(api.contactRequests.count, 2)
+    }
+
+    func testASecondSendWhileOneIsRunningIsIgnored() async {
+        let api = FakeSupportAPI()
+        var gate: CheckedContinuation<Void, Never>?
+        api.contactWait = {
+            await withCheckedContinuation { continuation in
+                gate = continuation
+            }
+        }
+        let model = makeSendModel(api)
+        let first = Task { await model.submit() }
+        while model.state != .submitting || gate == nil {
+            await Task.yield()
+        }
+        XCTAssertFalse(model.canSubmit)
+        await model.submit()
+        XCTAssertEqual(api.contactRequests.count, 1)
+        gate?.resume()
+        await first.value
+        XCTAssertEqual(model.state, .success)
+    }
+
+    func testALongLogIsCutFromTheOldEndAndTheAnswersStayWhole() {
+        let lines = (0..<400).map { "line \($0) " + String(repeating: "x", count: 40) }
+        let doing = String(repeating: "d", count: 300)
+        let expected = String(repeating: "e", count: 300)
+        let message = DiagnosticReport.message(
+            doing: doing,
+            expected: expected,
+            info: info,
+            lines: lines,
+            generatedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        XCTAssertLessThanOrEqual(message.unicodeScalars.count, ContactRequest.maxMessageLength)
+        XCTAssertTrue(message.contains(doing))
+        XCTAssertTrue(message.contains(expected))
+        XCTAssertTrue(message.contains("line 399 "), "the newest line is kept")
+        XCTAssertFalse(message.contains("line 0 "), "the oldest line is dropped")
+        XCTAssertTrue(message.contains("older log lines omitted"))
+        // And it is exactly what the request keeps (the request clips at the same limit).
+        let request = ContactRequest(subject: .bug, message: message, email: "a@b.co")
+        XCTAssertEqual(request.message, message)
+    }
+
+    func testAShortLogIsSentWhole() {
+        let message = DiagnosticReport.message(
+            doing: "a",
+            expected: "b",
+            info: info,
+            lines: ["one", "two"],
+            generatedAt: Date(timeIntervalSince1970: 1_800_000_000)
+        )
+        XCTAssertTrue(message.hasSuffix("Diagnostic log:\none\ntwo"))
+        XCTAssertFalse(message.contains("omitted"))
+    }
+
+    func testAnEmptyLogSaysSoInTheSentMessage() {
+        let message = DiagnosticReport.message(
+            doing: "a", expected: "b", info: info, lines: [], generatedAt: Date(timeIntervalSince1970: 0)
+        )
+        XCTAssertTrue(message.hasSuffix("(no log entries captured)"))
+    }
+
+    func testResetClearsTheForm() async {
+        let api = FakeSupportAPI()
+        let model = makeSendModel(api)
+        await model.submit()
+        model.reset()
+        XCTAssertEqual(model.state, .idle)
+        XCTAssertEqual(model.doing, "")
+        XCTAssertEqual(model.email, "")
+        XCTAssertFalse(model.touched)
     }
 
     // MARK: Request logging (APIClient)

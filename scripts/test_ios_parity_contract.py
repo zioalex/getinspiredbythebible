@@ -231,6 +231,17 @@ def test_contact_subjects_are_the_contract_enum_in_android_order(spec):
     assert values == ["spiritual", "feedback", "bug", "feature", "other"]
 
 
+def test_bug_report_message_is_cut_at_the_contract_limit_by_dropping_log_lines(spec):
+    """The diagnostic report is a `bug` contact message: its builder budgets against the same limit."""
+    report = (ROOT / "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift").read_text(encoding="utf-8")
+    assert "limit: Int = ContactRequest.maxMessageLength" in report
+    assert "subject: .bug" in (
+        ROOT / "ios/App/VoxQuieta/Presentation/ViewModels/DiagnosticReportViewModel.swift"
+    ).read_text(encoding="utf-8")
+    assert "bug" in schema(spec, "ContactRequest")["properties"]["subject"]["enum"]
+    assert schema(spec, "ContactRequest")["properties"]["message"]["maxLength"] == 5000
+
+
 @pytest.mark.parametrize(
     "literal",
     ["api/v1/feedback", "api/v1/crisis-resources", "api/v1/church/search", "api/v1/feedback/contact"],
