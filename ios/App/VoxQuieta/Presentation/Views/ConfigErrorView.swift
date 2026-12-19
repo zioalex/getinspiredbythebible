@@ -29,5 +29,6 @@ struct ConfigErrorView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+        .vqScreen()
     }
 }

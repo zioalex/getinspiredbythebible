@@ -23,7 +23,9 @@ struct VerseSheet: View {
                         Button(L10n.done) { dismiss() }
                     }
                 }
+                .vqNavigationBar()
         }
+        .vqScreen()
         .presentationDetents([.medium, .large])
         .task { await model.load() }
     }
@@ -65,11 +67,11 @@ private struct ChapterReaderView: View {
                     header
                     if let quote = chapter.quote {
                         Text(quote)
-                            .font(.body.italic())
+                            .font(Theme.quoteFont())
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
-                            .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(Theme.primaryContainer, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(chapter.verses, id: \.verse) { verse in
@@ -106,7 +108,7 @@ private struct ChapterReaderView: View {
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color.secondary.opacity(0.18), in: Capsule())
+                    .background(Theme.surfaceVariant, in: Capsule())
             }
         }
     }
@@ -127,14 +129,14 @@ private struct ChapterVerseRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(String(verse.verse))
                 .font(.footnote.weight(isHighlighted ? .bold : .regular))
-                .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isHighlighted ? Theme.primary : Color.secondary)
             Text(verse.text)
                 .font(.body.weight(isHighlighted ? .semibold : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(6)
         .background(
-            isHighlighted ? Color.accentColor.opacity(0.15) : Color.clear,
+            isHighlighted ? Theme.primaryContainer : Color.clear,
             in: RoundedRectangle(cornerRadius: 6, style: .continuous)
         )
         .accessibilityElement(children: .combine)
