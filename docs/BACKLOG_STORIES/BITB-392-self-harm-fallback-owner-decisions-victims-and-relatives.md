@@ -3,7 +3,7 @@ id: BITB-392
 status: todo
 priority: P2
 kind: spike
-milestone: R2
+milestone: R3
 size: S
 created: 2026-12-08
 prs: []
