@@ -31,7 +31,7 @@ enum MessageText {
         return AnswerTrailer.strip(content, trimDanglingOpener: isStreaming)
     }
 
-    /// The answer as copied, read aloud and spoken by VoiceOver: trailer removed and `**bold**`
+    /// The answer as spoken by VoiceOver and used for the emptiness checks: trailer removed and `**bold**`
     /// markers removed (BITB-448). Never used for citation matching, see `render(segments:)`.
     static func plainText(_ content: String, isStreaming: Bool = false) -> String {
         return InlineBold.strip(displayText(content, isStreaming: isStreaming))

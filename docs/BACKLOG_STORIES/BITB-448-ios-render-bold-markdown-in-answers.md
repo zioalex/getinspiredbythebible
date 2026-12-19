@@ -7,7 +7,7 @@ milestone: R2
 size: S
 created: 2026-12-19
 prs: []
-follow_ups: []
+follow_ups: [BITB-449]
 depends_on: [BITB-437]
 ---
 
@@ -23,7 +23,7 @@ asterisks) is BITB-267, a separate PR.
 
 ## Requirements
 
-- `**bold**` renders bold and the markers are not shown, in the bubble, in copy/read-aloud and in
+- `**bold**` renders bold and the markers are not shown, in the bubble, in the VoiceOver label and in
   the VoiceOver label.
 - Citation links survive inside or next to bold (bold + amber underline); quote styling still
   works; `Rendered.targets` indices are unchanged.
@@ -37,7 +37,7 @@ asterisks) is BITB-267, a separate PR.
 - [x] `InlineBold` scan/strip in VoxQuietaCore with tests (plain, spaces, unpaired, bullets,
       in-word, empty/long runs, CJK/Arabic/Devanagari/Korean/Cyrillic, surrogate pairs)
 - [x] `MessageText.render` removes markers and bolds, links and quote look preserved
-- [x] `MessageText.plainText` used for copy, read-aloud and accessibility text
+- [x] `MessageText.plainText` used for the VoiceOver label and the emptiness checks (copy by text selection uses the rendered text; the app has no copy or read-aloud button)
 - [x] App tests: bold around a citation, `** luca 1:1 **`, bold across a quote, repeated
       occurrences, a bold citation in all 11 languages, no `**` left after rendering
 - [ ] Owner step: on a TestFlight build ask a question and check bold verse references show bold
@@ -47,4 +47,4 @@ asterisks) is BITB-267, a separate PR.
 
 Android renders answers with a full markdown renderer (MarkdownText), so other markdown the iPhone still shows literally; deliberately not built
 here (single `*italic*`, `#` headings, `-`/`*` list formatting, links). To be triaged as a story if
-the owner wants parity; the iPhone shows these as plain text, unchanged.
+the owner wants parity; the iPhone shows these as plain text, unchanged. Filed as BITB-449.
