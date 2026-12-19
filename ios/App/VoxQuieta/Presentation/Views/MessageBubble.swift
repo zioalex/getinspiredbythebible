@@ -16,10 +16,10 @@ struct MessageBubble: View {
         return message.role == .user
     }
 
-    /// The text shown, copied and read aloud: assistant text without the machine trailer
+    /// The text used for VoiceOver and the emptiness checks: assistant text without the machine trailer and the `**bold**` markers (BITB-448)
     /// (`<!-- VERSES: ... -->`, also a half-received one). The stored content stays raw (BITB-446).
     private var displayContent: String {
-        return isUser ? message.content : MessageText.displayText(message.content, isStreaming: message.isStreaming)
+        return isUser ? message.content : MessageText.plainText(message.content, isStreaming: message.isStreaming)
     }
 
     var body: some View {
