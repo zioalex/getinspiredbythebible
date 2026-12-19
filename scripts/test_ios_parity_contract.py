@@ -8,6 +8,9 @@ Swift cannot run in the authoring sandbox, so this Linux test reads the iOS sour
   the ``FeedbackRequest`` schema, the required ones are all sent, the iOS body covers the whole
   schema (the BITB-398 fields included), the rating and reason values and the length limits match.
 * ``CrisisResourcesRequest`` (``POST /api/v1/crisis-resources``): same key checks.
+* ``ChurchSearchRequest`` / ``Church`` / ``ChurchSearchResponse`` (``POST /api/v1/church/search``) and
+  ``ContactRequest`` (``POST /api/v1/feedback/contact``), BITB-439 slice P4c: keys, required fields,
+  subject values and length limits against the contract.
 * ``ChatRequest`` and ``ConversationMessage`` (the chat history items) use contract field names.
 * The two paths exist as POST operations.
 
@@ -30,6 +33,8 @@ MODELS = ROOT / "ios/App/VoxQuieta/Data/Remote/APIModels.swift"
 ENDPOINT = ROOT / "ios/App/VoxQuieta/Data/Remote/APIEndpoint.swift"
 CHAT_REQUEST = ROOT / "ios/VoxQuietaCore/Sources/VoxQuietaCore/ChatRequest.swift"
 FEEDBACK_SWIFT = ROOT / "ios/App/VoxQuieta/Domain/Feedback.swift"
+SUPPORT_MODELS = ROOT / "ios/App/VoxQuieta/Data/Remote/SupportModels.swift"
+CONTACT_SWIFT = ROOT / "ios/App/VoxQuieta/Domain/Contact.swift"
 
 
 @pytest.fixture(scope="module")
@@ -178,9 +183,57 @@ def test_conversation_message_keys_are_in_the_openapi_schema(spec):
 # ------------------------------------------------------------------ paths
 
 
+# ------------------------------------------------------------------ church search (BITB-439)
+
+
+def test_church_search_request_keys_and_limit_match_the_contract(spec):
+    source = SUPPORT_MODELS.read_text(encoding="utf-8")
+    body = struct_body(source, "ChurchSearchRequest")
+    keys = wire_keys(body)
+    contract = schema(spec, "ChurchSearchRequest")
+    assert keys == set(contract["properties"]) == {"location"}
+    assert set(contract["required"]) <= keys
+    limit = int(re.search(r"static let maxLocationLength = (\d+)", body).group(1))
+    assert limit == property_max_length(contract["properties"]["location"]) == 200
+
+
+def test_church_and_response_keys_are_in_the_contract(spec):
+    source = SUPPORT_MODELS.read_text(encoding="utf-8")
+    church = schema(spec, "Church")
+    assert wire_keys(struct_body(source, "Church")) == set(church["properties"])
+    assert church["required"] == ["name"]
+    response = schema(spec, "ChurchSearchResponse")
+    assert wire_keys(struct_body(source, "ChurchSearchResponse")) == set(response["properties"])
+    assert set(response["required"]) == {"churches", "total", "location"}
+
+
+# ------------------------------------------------------------------ contact (BITB-439)
+
+
+def test_contact_request_keys_cover_the_required_fields_and_stay_inside_the_contract(spec):
+    body = struct_body(SUPPORT_MODELS.read_text(encoding="utf-8"), "ContactRequest")
+    keys = wire_keys(body)
+    contract = schema(spec, "ContactRequest")
+    assert keys <= set(contract["properties"]), sorted(keys - set(contract["properties"]))
+    assert set(contract["required"]) <= keys, "a required field is never sent"
+    # user_agent is ignored and never stored (BITB-329) and session_id is optional: not sent.
+    assert not {"user_agent", "session_id"} & keys
+    limit = int(re.search(r"static let maxMessageLength = (\d+)", body).group(1))
+    assert limit == contract["properties"]["message"]["maxLength"] == 5000
+
+
+def test_contact_subjects_are_the_contract_enum_in_android_order(spec):
+    source = CONTACT_SWIFT.read_text(encoding="utf-8")
+    body = re.search(r"enum ContactSubject[^{]*\{(.*?)\n    var id", source, re.DOTALL)
+    assert body
+    values = re.findall(r"^    case (\w+)$", body.group(1), re.MULTILINE)
+    assert set(values) == set(schema(spec, "ContactRequest")["properties"]["subject"]["enum"])
+    assert values == ["spiritual", "feedback", "bug", "feature", "other"]
+
+
 @pytest.mark.parametrize(
     "literal",
-    ["api/v1/feedback", "api/v1/crisis-resources"],
+    ["api/v1/feedback", "api/v1/crisis-resources", "api/v1/church/search", "api/v1/feedback/contact"],
 )
 def test_endpoint_paths_are_post_operations_in_the_contract(spec, literal):
     assert f'return "{literal}"' in ENDPOINT.read_text(encoding="utf-8")
