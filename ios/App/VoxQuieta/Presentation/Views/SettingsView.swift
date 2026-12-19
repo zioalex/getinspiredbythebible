@@ -6,12 +6,15 @@ struct SettingsView: View {
     @State private var model: SettingsViewModel
     let preferences: AppPreferences
     let frontendURL: URL?
+    /// Replays the first-launch tour (Android "Show app tour again"); nil hides the row.
+    let onShowTour: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
-    init(model: SettingsViewModel, preferences: AppPreferences, frontendURL: URL?) {
+    init(model: SettingsViewModel, preferences: AppPreferences, frontendURL: URL?, onShowTour: (() -> Void)? = nil) {
         _model = State(initialValue: model)
         self.preferences = preferences
         self.frontendURL = frontendURL
+        self.onShowTour = onShowTour
     }
 
     private var translationBinding: Binding<String> {
@@ -96,6 +99,9 @@ struct SettingsView: View {
                     }
                     if let url = link(.about) {
                         Link(L10n.aboutLink, destination: url)
+                    }
+                    if let onShowTour = onShowTour {
+                        Button(L10n.showTourAgain) { onShowTour() }
                     }
                     LabeledContent(L10n.version, value: appVersion)
                 } header: {

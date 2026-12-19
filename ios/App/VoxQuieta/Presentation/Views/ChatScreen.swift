@@ -13,6 +13,9 @@ struct ChatScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
+    /// Frames of the spotlight tour's targets, and the running tour (nil while it is not shown).
+    @State private var tourTargets = TourTargets()
+    @State private var tour: TourFlow?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -55,6 +58,7 @@ struct ChatScreen: View {
                     BreakBanner(onNewSession: { model.continueSession() })
                 } else {
                     InputBar(model: model)
+                        .tourTarget(.input, in: tourTargets)
                 }
             }
             .background(Theme.background.ignoresSafeArea())
@@ -72,6 +76,7 @@ struct ChatScreen: View {
                     Button { showHistory = true } label: {
                         Image(systemName: "line.3.horizontal")
                             .frame(minWidth: 44, minHeight: 44)
+                            .tourTarget(.history, in: tourTargets)
                     }
                     .accessibilityLabel(L10n.history)
                 }
@@ -96,7 +101,12 @@ struct ChatScreen: View {
                     SettingsView(
                         model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
                         preferences: environment.preferences,
-                        frontendURL: environment.config.frontendURL
+                        frontendURL: environment.config.frontendURL,
+                        onShowTour: {
+                            // Closes Settings and the history sheet, then the tour starts again.
+                            showHistory = false
+                            environment.firstLaunch.requestTourReplay()
+                        }
                     )
                 }
             )
@@ -116,6 +126,115 @@ struct ChatScreen: View {
         .sheet(isPresented: $showVerses) {
             VersesPanelView(lists: model.versesPanel, makeSheetModel: { makeVerseModel($0) })
         }
+        .sheet(isPresented: aboutIntroBinding) {
+            AboutIntroSheet(
+                onContinue: { environment.firstLaunch.dismissAboutIntro() },
+                aboutURL: webURL(.about)
+            )
+        }
+        .sheet(isPresented: whatsNewBinding) {
+            if let entry = environment.firstLaunch.whatsNew {
+                WhatsNewSheet(
+                    entry: entry,
+                    languageCode: environment.preferences.languageCode,
+                    onDismiss: { environment.firstLaunch.dismissWhatsNew() },
+                    seeAllURL: webURL(.changelog)
+                )
+            }
+        }
+        .overlay {
+            if tour != nil {
+                SpotlightTourOverlay(
+                    flow: Binding(get: { tour ?? TourFlow() }, set: { tour = $0 }),
+                    targets: tourTargets,
+                    onFinish: {
+                        environment.firstLaunch.tourFinished()
+                        tour = nil
+                    }
+                )
+            }
+        }
+        .task(id: tourTrigger) { await startTourWhenReady() }
+    }
+
+    // MARK: First-launch overlays (BITB-444)
+
+    private func webURL(_ page: LegalPage) -> URL? {
+        return LegalLinks.url(for: page, languageCode: environment.preferences.languageCode, base: environment.config.frontendURL)
+    }
+
+    /// A swipe-down counts like Continue: the intro is marked seen when it closes either way.
+    private var aboutIntroBinding: Binding<Bool> {
+        return Binding(
+            get: { environment.firstLaunch.showAboutIntro },
+            set: { if !$0 { environment.firstLaunch.dismissAboutIntro() } }
+        )
+    }
+
+    private var whatsNewBinding: Binding<Bool> {
+        return Binding(
+            get: { environment.firstLaunch.showWhatsNew },
+            set: { if !$0 { environment.firstLaunch.dismissWhatsNew() } }
+        )
+    }
+
+    /// Everything the tour's start rule reads; a change restarts `startTourWhenReady`.
+    private struct TourTrigger: Equatable, Sendable {
+        let tourSeen: Bool
+        let replay: Bool
+        let modal: Bool
+        let chatEmpty: Bool
+        let historyKnown: Bool
+        let inputKnown: Bool
+        let running: Bool
+    }
+
+    private var tourTrigger: TourTrigger {
+        return TourTrigger(
+            tourSeen: environment.preferences.tourSeen,
+            replay: environment.firstLaunch.tourReplayRequested,
+            modal: environment.firstLaunch.isModalShowing,
+            chatEmpty: model.messages.isEmpty,
+            historyKnown: tourTargets.isKnown(.history),
+            inputKnown: tourTargets.isKnown(.input),
+            running: tour != nil
+        )
+    }
+
+    private func tourMayStart(waitElapsed: Bool) -> Bool {
+        let trigger = tourTrigger
+        return TourGate.shouldStart(
+            tourSeen: trigger.tourSeen,
+            replayRequested: trigger.replay,
+            modalShowing: trigger.modal,
+            chatIsEmpty: trigger.chatEmpty,
+            historyFrameKnown: trigger.historyKnown,
+            inputFrameKnown: trigger.inputKnown,
+            waitElapsed: waitElapsed
+        )
+    }
+
+    /// Starts the tour once nothing else is on screen and the two anchor frames are known, or after
+    /// a short bounded wait (then a target with an unknown frame shows its card without a cutout).
+    /// The task is cancelled and re-run whenever an input changes.
+    private func startTourWhenReady() async {
+        if tour != nil { return }
+        let trigger = tourTrigger
+        guard TourGate.canWaitForFrames(
+            tourSeen: trigger.tourSeen,
+            replayRequested: trigger.replay,
+            modalShowing: trigger.modal,
+            chatIsEmpty: trigger.chatEmpty
+        ) else { return }
+        // Let a dismissing sheet finish and the toolbar settle; the frames may arrive meanwhile.
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        if Task.isCancelled { return }
+        if !tourMayStart(waitElapsed: false) {
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            if Task.isCancelled { return }
+            if !tourMayStart(waitElapsed: true) { return }
+        }
+        tour = TourFlow()
     }
 
     @ViewBuilder
@@ -127,6 +246,7 @@ struct ChatScreen: View {
             Button { showTranslations = true } label: {
                 Image(systemName: "book")
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                    .tourTarget(.bibleVersion, in: tourTargets)
             }
             .accessibilityLabel(L10n.translationSection)
             .accessibilityShowsLargeContentViewer()
@@ -134,6 +254,7 @@ struct ChatScreen: View {
             Button { showLanguages = true } label: {
                 Image(systemName: "globe")
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                    .tourTarget(.language, in: tourTargets)
             }
             .accessibilityLabel(L10n.languageSection)
             .accessibilityShowsLargeContentViewer()

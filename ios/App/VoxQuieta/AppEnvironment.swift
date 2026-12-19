@@ -15,6 +15,8 @@ final class AppEnvironment {
     /// Chapters the reader has shown, kept for offline reading (BITB-429 P3).
     let chapterCache: any ChapterCaching
     let turnstileController: TurnstileWebController?
+    /// Which first-launch sheet shows this launch and the tour replay request (BITB-444).
+    let firstLaunch: FirstLaunchCoordinator
     private let container: ModelContainer?
 
     init(config: AppConfig = AppConfig.load(), defaults: UserDefaults = .standard) {
@@ -26,6 +28,7 @@ final class AppEnvironment {
         self.preferences = preferences
         self.network = network
         self.chapterCache = ChapterCache(directory: ChapterCache.defaultDirectory())
+        self.firstLaunch = FirstLaunchCoordinator(preferences: preferences, whatsNew: WhatsNew.loadBundled())
 
         // Disk store first; an unreadable store falls back to memory so the app still opens.
         let openedContainer = (try? SwiftDataConversationStore.makeContainer(inMemory: false))
