@@ -10,7 +10,8 @@ from chat.service import ChatRequest
 from providers import LLMResponse
 from scripture.search import SearchResults, VerseResult
 from tests.test_chat_coverage import _make_chat_service
-from utils.verse_parser import extract_all_references, extract_citation_spans
+from utils import translation_registry as _tr
+from utils.verse_parser import extract_all_references, extract_citation_spans, extract_inline_quotes
 
 # (language, reference as the model writes it, expected canonical book, chapter, verse)
 CASES = [
@@ -105,16 +106,19 @@ async def test_chat_grounds_bold_wrapped_reference(
     _empty = SearchResults(query="t", verses=[], passages=[])
     service.search_service.search = AsyncMock(return_value=_empty)
     service.search_service.search_hybrid = AsyncMock(return_value=_empty)
-    service.search_service.get_verse = AsyncMock(
-        return_value=VerseResult(
+    texts = {"kjv": KJV, "web": WEB}
+
+    async def _get_verse(book, chapter, verse, translation="kjv", *a, **kw):
+        return VerseResult(
             reference="John 3:16",
-            text=canonical,
+            text=texts[translation],
             book="John",
             chapter=3,
             verse=16,
             translation=translation,
         )
-    )
+
+    service.search_service.get_verse = AsyncMock(side_effect=_get_verse)
     service.search_service.get_verse_range = AsyncMock(return_value=[])
     llm.chat = AsyncMock(
         return_value=LLMResponse(
@@ -127,7 +131,80 @@ async def test_chat_grounds_bold_wrapped_reference(
         response = await service.chat(ChatRequest(message="comfort me"))
 
     assert service.search_service.get_verse.await_count >= 1
-    assert canonical in response.message
+    for call in service.search_service.get_verse.await_args_list:
+        bound = dict(zip(("book", "chapter", "verse", "translation"), call.args))
+        bound.update(call.kwargs)
+        assert bound["translation"] == translation
+    other = WEB if canonical == KJV else KJV
+    assert canonical in response.message and other not in response.message
     assert "planet so much" not in response.message
     spans = [s for s in extract_citation_spans(response.message) if s.text == "John 3:16"]
     assert spans and "*" not in spans[0].text
+
+
+# --- hyphen opener and numbered books (verifier findings) -----------------------------------
+
+_REGISTRY = {
+    "en": None,
+    "it": _tr.ENGLISH_TO_ITALIAN,
+    "de": _tr.ENGLISH_TO_GERMAN,
+    "es": _tr.ENGLISH_TO_SPANISH,
+    "fr": _tr.ENGLISH_TO_FRENCH,
+    "pt": _tr.ENGLISH_TO_PORTUGUESE,
+    "ar": _tr.ENGLISH_TO_ARABIC,
+    "ru": _tr.ENGLISH_TO_RUSSIAN,
+    "zh": _tr.ENGLISH_TO_CHINESE,
+    "hi": _tr.ENGLISH_TO_HINDI,
+    "ko": _tr.ENGLISH_TO_KOREAN,
+}
+
+
+def _name(lang: str, english: str) -> str:
+    table = _REGISTRY[lang]
+    return english if table is None else table[english]
+
+
+@pytest.mark.parametrize("lang", list(_REGISTRY))
+def test_hyphen_after_numbered_prefix_digit_is_not_an_opener(lang):
+    john = _name(lang, "John")
+    text = f"1-{john} 1:9"
+    assert extract_all_references(text) == []
+    assert extract_citation_spans(text) == []
+
+
+@pytest.mark.parametrize("lang", list(_REGISTRY))
+def test_numbered_book_after_range_dash_still_detected(lang):
+    one_john = _name(lang, "1 John")
+    for prefix in ("5-", "2—"):
+        text = f"{prefix}{one_john} 1:9"
+        spans = extract_citation_spans(text)
+        assert len(spans) == 1 and spans[0].book == "1 John", (text, spans)
+        assert spans[0].text.endswith("1:9") and "-" not in spans[0].text[:1]
+
+
+def test_numbered_range_dash_examples():
+    assert [s.text for s in extract_citation_spans("5-1 John 1:9")] == ["1 John 1:9"]
+    assert [s.text for s in extract_citation_spans("2—3 John 1:2")] == ["3 John 1:2"]
+    assert [s.text for s in extract_citation_spans("-John 3:16")] == ["John 3:16"]
+
+
+QUOTE = "Be still and know that I am God"
+
+
+def test_quote_on_a_different_bullet_is_not_bound_to_the_reference():
+    assert extract_inline_quotes(f'* John 3:16\n* "{QUOTE}"') == []
+    assert extract_inline_quotes(f'- John 3:16\n- "{QUOTE}"') == []
+    assert extract_inline_quotes(f'"{QUOTE}"\n* John 3:16') == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'**Psalm 46:10**: *"{QUOTE}"*',
+        f'*"{QUOTE}"* — *Psalm 46:10*',
+        f'**Psalm 46:10**:\n"{QUOTE}"',
+    ],
+)
+def test_bold_and_italic_quote_pairing_kept(text):
+    quotes = extract_inline_quotes(text)
+    assert [(q.reference.book, q.quoted_text) for q in quotes] == [("Psalms", QUOTE)]

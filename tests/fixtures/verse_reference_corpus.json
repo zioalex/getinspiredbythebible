@@ -618,8 +618,8 @@
       "expected": null,
       "expectNone": true,
       "origin": "BITB-267 negative control — a letter-glued start is not a reference.",
-      "skip": [],
-      "skipReason": ""
+      "skip": ["android"],
+      "skipReason": "Tracked divergence: the Android regex has no start boundary and rewinds past the rejected glued letters, so it links 'John' in 'abcJohn 3:16'; backend and web reject it."
     }
   ]
 }

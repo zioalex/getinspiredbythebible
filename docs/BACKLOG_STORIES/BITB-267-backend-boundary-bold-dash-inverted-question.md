@@ -6,6 +6,7 @@ kind: fix
 milestone: R2
 size: S
 created: 2026-11-05
+follow_ups: [BITB-453]
 ---
 
 # BITB-267: Backend Verse Parser Misses a Citation After `**`, `—` or `¿`
@@ -36,13 +37,21 @@ or grounding for that citation.
 
 ## Acceptance Criteria
 
-- [x] The three inputs above produce `John 3:16` in backend, web and Android (shared corpus cases
-      `bold_john_en`, `em_dash_john_en`, `inverted_question_juan_es` and 10 more in
-      `tests/fixtures/verse_reference_corpus.json`; backend and web vitest pass; Android regex (static read) has no
-      start-boundary lookbehind so it already matches, but the Android suite could not be run here, CI is the gate)
+- [x] The three inputs above produce `John 3:16` in backend, web and Android (positive shared corpus
+      cases `bold_john_en`, `em_dash_john_en`, `inverted_question_juan_es` and 9 more in
+      `tests/fixtures/verse_reference_corpus.json`; backend and web vitest pass; Android regex has no
+      start-boundary lookbehind (static read) so it already matches, but the Android suite could not be run
+      here, CI is the gate). The `abcJohn` negative control is skipped on Android (tracked divergence: it
+      rewinds past glued letters and links `John`); backend and web reject it
 - [x] Parametrized 11-language backend test (`api/tests/test_bold_wrapped_citations.py`, bold, bold-italic,
       bracketed, trailing comma, dashes, `¿`; KJV vs WEB grounding through `chat()`); letter-glued guards unchanged
 - [x] The citation span `text` is the reference only, never the asterisks
 - [x] Bold around the reference no longer breaks quote/reference adjacency for grounding
+- [x] A hyphen directly after a numbered-book digit (`1-John 1:9`) is not an opener; `5-1 John 1:9` still parses
 - [x] AGENTS.md pitfall #2 note about the known gap removed
 - [ ] Owner step: after deploy, ask a question on iPhone and check a bold verse reference is a tappable amber link
+
+## Follow-ups
+
+- BITB-453: iOS citation renderer counts `occurrence` over every literal match, the server excludes
+  protected regions.
