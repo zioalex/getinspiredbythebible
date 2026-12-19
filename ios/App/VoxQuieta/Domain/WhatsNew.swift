@@ -71,7 +71,7 @@ enum WhatsNew {
     /// Line parsing only, no regular expressions.
     static func lines(from markdown: String) -> [WhatsNewLine] {
         var result: [WhatsNewLine] = []
-        for raw in markdown.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+        for raw in markdown.split(whereSeparator: \.isNewline) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
             if line.hasPrefix("- ") || line.hasPrefix("* ") {
