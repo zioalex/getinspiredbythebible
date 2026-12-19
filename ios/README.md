@@ -307,22 +307,26 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   `POST /api/v1/feedback/contact`. The message is the two answers, then app version, build, iOS version,
   hardware identifier such as `iPhone15,2`, UI language and the recent log; when it would pass the
   5000-character limit the **oldest log lines are dropped** (with an "older log lines omitted" note) and
-  the answers are never cut (`DiagnosticReport.message`). The sheet also shows that same preview, with
+  each answer is capped at 2000 characters and the email at 254, so two full answers and the header
+  still fit and only the log shrinks (`DiagnosticReport.message`). The sheet also shows that same preview, with
   **"Or save the log to this device"** (the iOS share sheet through a `UIActivityViewController`
   wrapper) and **Copy**; nothing is sent until Send is pressed.
   `DiagnosticLog` is a 200-line in-memory ring buffer (gone when the app quits, like Android's
   `LogCollector`). `APIClient` appends one line per failed request (`church.search http 500`,
   `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Callers
   pass fixed event names and error codes, never message text, tokens, addresses or anything typed;
-  `DiagnosticRedactor` is the safety net (control characters flattened, emails, URLs, bare hostnames
-  and anything with a slash masked, `key=value` and sensitive `key:value` values redacted, 24+
+  `DiagnosticRedactor` is a best-effort safety net, not a guarantee (control characters flattened,
+  emails, URLs, bare hostnames with or without a port, dotted-quad addresses and anything with a slash
+  masked, `key=value`, sensitive `key:value` and the word after `Bearer` or a lone `=` redacted, 24+
   character words redacted, 160 characters per line). To log something new, call
   `DiagnosticLog.shared.record(.info, .category, "fixed text")`.
 - **Privacy.** The contact form and the bug report send an email address and free text that the
-  server keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` declares Email
-  Address and Customer Support (not linked, no tracking, App Functionality), pinned by
-  `scripts/test_ios_privacy_manifest.py`. The App Store Connect App Privacy answers (BITB-088) must
-  match it.
+  server keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` declares, conservatively
+  (over- rather than under-declared), Email Address, Customer Support and Other Diagnostic Data (the
+  bug report uploads the device model, iOS version and app log): all linked, none used for tracking,
+  purpose App Functionality; pinned by `scripts/test_ios_privacy_manifest.py`. **The owner must
+  confirm these categories in the App Store Connect App Privacy answers (BITB-088)**, including
+  whether a typed church place counts as Coarse Location.
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
 ## Build and test

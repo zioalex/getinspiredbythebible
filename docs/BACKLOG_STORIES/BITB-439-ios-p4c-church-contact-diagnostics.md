@@ -42,8 +42,8 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
   as a bad email). `POST /api/v1/feedback/contact` with `email`, `subject`, `message` only.
 - Diagnostic report (Settings > Support > Send Diagnostic Report): both answers and a valid email
   required; Send posts subject `bug` to the contact endpoint with the answers first, then device and
-  app facts and the recent log, cut to the 5000-character limit by dropping the OLDEST log lines (the
-  answers are never cut). A preview shows what a report contains; the share sheet and Copy are the
+  app facts and the recent log, cut to the 5000-character limit by dropping the OLDEST log lines (each answer is capped at 2000
+  characters and the email at 254, so the answers always fit and only the log shrinks). A preview shows what a report contains; the share sheet and Copy are the
   secondary actions. `DiagnosticLog` is a bounded in-memory ring buffer with redaction; failed requests
   and church or contact outcomes append content-free lines.
 
@@ -69,11 +69,12 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
 - [ ] macOS CI green (the Swift was written without a compiler; CI is the first compile).
 - [ ] Owner step: try church search, the contact form and the diagnostic share on a TestFlight build
   (Arabic layout, large text, VoiceOver, offline error).
-- [x] `PrivacyInfo.xcprivacy` declares Email Address and Customer Support as collected, not linked,
-  no tracking, purpose App Functionality (pinned by `scripts/test_ios_privacy_manifest.py`).
-- [ ] Owner step: App Store Connect App Privacy answers (BITB-088) must match the manifest: the contact
-  form and the bug report send an email address and free text kept for 90 days (Contact Info > Email
-  Address, User Content > Customer Support); a church search sends a typed place.
+- [x] `PrivacyInfo.xcprivacy` declares, conservatively, Email Address, Customer Support and Other
+  Diagnostic Data (the bug report uploads device model, iOS version and the app log) as collected and
+  linked, no tracking, purpose App Functionality (pinned by `scripts/test_ios_privacy_manifest.py`).
+- [ ] Owner step: confirm these categories in the App Store Connect App Privacy answers (BITB-088) and
+  decide whether a typed church place counts as Coarse Location. The contact form and the bug report
+  send an email address and free text kept for 90 days; a church search sends a typed place.
 
 ## Decisions and differences from Android
 
