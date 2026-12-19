@@ -1,11 +1,12 @@
 ---
 id: BITB-351
-status: todo
+status: done
 priority: P3
 kind: nfr
 milestone: R2
 size: XS
 created: 2026-11-19
+prs: [1403]
 ---
 
 # BITB-351: Public Church-Finder 502 Discloses the Upstream HTTP Status Code
@@ -50,9 +51,9 @@ It matters for two reasons:
 
 ## Acceptance criteria
 
-- [ ] No public response under `api/routes/` interpolates an exception or upstream status into its detail
-- [ ] The upstream status code is still recoverable from logs
-- [ ] BITB-349's widened guard can be enabled without an exemption for `church.py`
+- [x] No public response under `api/routes/` interpolates an exception or upstream status into its detail
+- [x] The upstream status code is still recoverable from logs
+- [x] BITB-349's widened guard can be enabled without an exemption for `church.py`
 
 ## Related
 
