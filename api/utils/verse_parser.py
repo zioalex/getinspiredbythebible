@@ -317,6 +317,13 @@ _BOUNDARY_CLOSERS = (
     r")\]\"'\u300b\u300d\u300f\uff09\u3011\uff3d\uff02\uff07"
     r"\u201c\u201d\u2018\u2019\u00ab\u00bb\u2039\u203a\u201e"
 )
+# BITB-267: non-letter openers after which a book name may start immediately —
+# markdown emphasis `*` (so bold `**John 3:16**` parses), hyphen / en dash / em dash
+# (`—John 3:16`) and the Spanish inverted marks `¿` `¡`. Letters, digits and `_` stay out.
+_BOUNDARY_OPENERS = r"*\u2013\u2014\u00bf\u00a1"
+# A hyphen opens a reference too, but not straight after a digit 1-3: `1-John 1:9` is a
+# numbered-book prefix glued to the name, not "John" after a dash (`5-1 John` still works).
+_HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
 
 
 def _build_verse_pattern() -> str:
@@ -346,9 +353,10 @@ def _build_verse_pattern() -> str:
     # BITB-189: also a closing bracket/quote (_BOUNDARY_CLOSERS) so a citation glued
     # to a quote, e.g. 「神爱世人」约翰福音3:16, parses. Still a whitelist (not \w):
     # letter-glued starts like "abcJohn" or "3John" stay rejected.
+    # BITB-267: also _BOUNDARY_OPENERS (`*`, dashes, `¿` `¡`).
     # The optional closing bracket class [\u300b\u300d\u300f] after the book name
     # handles 《约翰福音》3:16 and 「요한복음」3:16 / 『시편』23:1.
-    return rf"(?:^|(?<=\s)|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
+    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
 
 
 # Compiled regex cached at module load time — avoids rebuilding the ~710-term
@@ -500,7 +508,9 @@ _QUOTE_PATTERNS: list[re.Pattern] = [
 # Characters allowed to sit between a quotation and its adjacent reference
 # (e.g. `… ." (John 3:16)` or `John 3:16: "…`). Any other character (a letter)
 # means the quote and reference belong to different clauses.
-_ADJACENCY_SEPARATORS = set(" \t\n ()[]—–-,.:;")
+# BITB-267: `*` too, so markdown bold around the reference (`**John 3:16**: "…"`,
+# `"…" (**John 3:16**)`) does not break the quote/reference adjacency.
+_ADJACENCY_SEPARATORS = set(" \t\n ()[]—–-,.:;*")
 # CJK / fullwidth bracket, comma and colon punctuation that can sit between a
 # quotation and its reference (e.g. `「…」（约翰福音 3:16）`). Sentence terminators
 # (`。…`) are deliberately excluded so a cross-sentence quote is never bound.
@@ -521,10 +531,19 @@ _QUOTE_INTRO_GAP = re.compile(r"^[\w\s,;，、；]{0,30}[:,：，、]\s*$")
 _QUOTE_TRAIL_GAP = re.compile(r"^[\s,，、]{0,3}[\w\s]{0,20} $")
 
 
+# BITB-267: a line break followed by a list bullet (`-` / `*` + space) starts a new item, so a
+# quote and a reference on different bullets are never adjacent (`* John 3:16\n* "…"`).
+_BULLET_BREAK = re.compile(r"\n[ \t]*[-*][ \t]")
+
+
+def _separators_only(gap: str) -> bool:
+    return all(ch in _ADJACENCY_SEPARATORS for ch in gap) and not _BULLET_BREAK.search(gap)
+
+
 def _gap_is_adjacent(gap: str) -> bool:
     """True when only separators / a short quote-introducing connector separate a
     reference from a quotation."""
-    return all(ch in _ADJACENCY_SEPARATORS for ch in gap) or bool(_QUOTE_INTRO_GAP.match(gap))
+    return _separators_only(gap) or bool(_QUOTE_INTRO_GAP.match(gap))
 
 
 def _find_adjacent_reference(
@@ -542,7 +561,7 @@ def _find_adjacent_reference(
     )
     if m:
         gap = after[: m.start()]
-        if all(ch in _ADJACENCY_SEPARATORS for ch in gap) or bool(_QUOTE_TRAIL_GAP.match(gap)):
+        if _separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap)):
             ref = _match_to_verse_reference(m)
             if ref:
                 return ref, (close_end + m.start(), close_end + m.end())
