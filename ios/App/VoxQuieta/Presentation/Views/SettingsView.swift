@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
+/// Language, translation and theme pickers plus the Privacy / Terms / About links. No donate entry.
 @MainActor
 struct SettingsView: View {
     @State private var model: SettingsViewModel
@@ -28,6 +28,14 @@ struct SettingsView: View {
         )
     }
 
+    /// "" means "follow the device language"; otherwise one of the 11 language codes.
+    private var languageBinding: Binding<String> {
+        return Binding(
+            get: { preferences.languageSelection },
+            set: { preferences.applyLanguageSelection($0) }
+        )
+    }
+
     private func link(_ page: LegalPage) -> URL? {
         return LegalLinks.url(for: page, languageCode: preferences.languageCode, base: frontendURL)
     }
@@ -39,16 +47,21 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(L10n.translationSection) {
-                    Picker(L10n.translationSection, selection: translationBinding) {
-                        Text(L10n.translationDefault).tag("")
-                        if !preferences.preferredTranslation.isEmpty
-                            && !model.translations.contains(where: { $0.code == preferences.preferredTranslation }) {
-                            // The saved choice is not in the (filtered or not yet loaded) list.
-                            Text(preferences.preferredTranslation).tag(preferences.preferredTranslation)
+                Section {
+                    Picker(L10n.languageSection, selection: languageBinding) {
+                        Text(L10n.languageDevice).tag("")
+                        ForEach(LanguageSupport.supportedCodes, id: \.self) { code in
+                            Text(verbatim: LanguageSupport.nativeName(for: code)).tag(code)
                         }
-                        ForEach(model.translations) { translation in
-                            Text(translation.name).tag(translation.code)
+                    }
+                } header: {
+                    Text(L10n.languageSection).foregroundStyle(Theme.primary)
+                }
+                .listRowBackground(Theme.surface)
+                Section {
+                    Picker(L10n.translationSection, selection: translationBinding) {
+                        ForEach(TranslationChoices.options(saved: preferences.preferredTranslation, translations: model.translations), id: \.code) { choice in
+                            Text(choice.name ?? L10n.translationDefault).tag(choice.code)
                         }
                     }
                     if model.isLoading {
@@ -57,18 +70,24 @@ struct SettingsView: View {
                     if model.loadFailed {
                         Text(L10n.translationsLoadFailed)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.onSurfaceVariant)
                     }
+                } header: {
+                    Text(L10n.translationSection).foregroundStyle(Theme.primary)
                 }
-                Section(L10n.themeSection) {
+                .listRowBackground(Theme.surface)
+                Section {
                     Picker(L10n.themeSection, selection: themeBinding) {
                         ForEach(ThemeMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
+                } header: {
+                    Text(L10n.themeSection).foregroundStyle(Theme.primary)
                 }
-                Section(L10n.aboutSection) {
+                .listRowBackground(Theme.surface)
+                Section {
                     if let url = link(.privacy) {
                         Link(L10n.privacy, destination: url)
                     }
@@ -79,10 +98,15 @@ struct SettingsView: View {
                         Link(L10n.aboutLink, destination: url)
                     }
                     LabeledContent(L10n.version, value: appVersion)
+                } header: {
+                    Text(L10n.aboutSection).foregroundStyle(Theme.primary)
                 }
+                .listRowBackground(Theme.surface)
             }
+            .vqList()
             .navigationTitle(L10n.settingsTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .vqNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.done) { dismiss() }
@@ -90,5 +114,6 @@ struct SettingsView: View {
             }
             .task { await model.load() }
         }
+        .vqScreen()
     }
 }

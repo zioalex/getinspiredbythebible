@@ -5,44 +5,70 @@ import SwiftUI
 struct MessageBubble: View {
     let message: ChatMessage
     let onCitationTap: (VerseTarget) -> Void
+    /// Rating controls for this message; nil when the thumbs do not apply (user messages, notices,
+    /// replies with no server id).
+    var feedback: FeedbackViewModel?
+    /// The language the card's country names are shown in.
+    var languageCode: String = "en"
+    var onCrisisCountry: (String) -> Void = { _ in }
 
     private var isUser: Bool {
         return message.role == .user
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if isUser {
-                Spacer(minLength: 40)
+        VStack(alignment: .leading, spacing: 8) {
+            // The crisis card sits above the answer, full width.
+            if !isUser, let crisis = message.crisis {
+                CrisisCardView(resources: crisis, languageCode: languageCode, onCountrySelected: onCrisisCountry)
             }
-            bubble
-            if !isUser {
-                Spacer(minLength: 40)
+            if showsBubble {
+                HStack(alignment: .top, spacing: 0) {
+                    if isUser {
+                        Spacer(minLength: 40)
+                    }
+                    bubble
+                    if !isUser {
+                        Spacer(minLength: 40)
+                    }
+                }
+            }
+            if let feedback = feedback {
+                FeedbackControlsView(model: feedback)
             }
         }
+    }
+
+    /// A reply that is only a crisis card (no text yet, or none at all) shows no empty bubble.
+    private var showsBubble: Bool {
+        if message.crisis != nil && !message.isStreaming && message.content.isEmpty {
+            return false
+        }
+        return true
     }
 
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 6) {
             if message.isStreaming && message.content.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L10n.thinking)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
+                ProgressView()
             } else {
                 content
             }
             if message.isInterrupted && message.kind == .normal {
                 Text(L10n.responseStopped)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.onSurfaceVariant)
             }
         }
         .padding(12)
-        .background(background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .foregroundStyle(textColor)
+        .background(background, in: RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
+        .overlay {
+            if showsOutline {
+                RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous)
+                    .strokeBorder(Theme.outlineVariant, lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: hasCitationLinks ? .contain : .combine)
         .accessibilityLabel(accessibilityText)
     }
@@ -66,14 +92,21 @@ struct MessageBubble: View {
 
     @ViewBuilder
     private var content: some View {
-        if isUser || message.citations.isEmpty {
+        if isUser {
             Text(message.content)
                 .font(.body)
                 .textSelection(.enabled)
+        } else if message.citations.isEmpty {
+            // No verse links: still rendered, so quoted passages are coloured, and selectable.
+            Text(MessageText.render(content: message.content, citations: []).attributed)
+                .font(.body)
+                .textSelection(.enabled)
         } else {
+            // Verse links take the amber tint.
             let rendered = MessageText.render(content: message.content, citations: message.citations)
             Text(rendered.attributed)
                 .font(.body)
+                .tint(Theme.tertiary)
                 .environment(\.openURL, OpenURLAction { url in
                     if let target = rendered.target(for: url) {
                         onCitationTap(target)
@@ -81,17 +114,31 @@ struct MessageBubble: View {
                     }
                     return .discarded
                 })
-                .accessibilityHint(L10n.verseLinkHint)
         }
     }
 
     private var background: Color {
         if message.kind == .error {
-            return Color.red.opacity(0.15)
+            return Theme.errorContainer
         }
         if message.kind == .notice {
-            return Color.orange.opacity(0.15)
+            return Theme.tertiaryContainer
         }
-        return isUser ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground)
+        return isUser ? Theme.primaryContainer : Theme.surface
+    }
+
+    private var textColor: Color {
+        if message.kind == .error {
+            return Theme.onErrorContainer
+        }
+        if message.kind == .notice {
+            return Theme.onTertiaryContainer
+        }
+        return isUser ? Theme.onPrimaryContainer : Theme.onSurface
+    }
+
+    /// Assistant replies sit on a white surface with a thin outline; the other bubbles are tinted fills.
+    private var showsOutline: Bool {
+        return !isUser && message.kind == .normal
     }
 }

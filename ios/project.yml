@@ -40,7 +40,13 @@ targets:
         CFBundleDisplayName: Vox Quieta
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        UILaunchScreen: {}
+        # BITB-437: Android's splash colours (dark warm brown with the open-Bible logo), from the asset catalog.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
+        # BITB-429 slice P1: the 11 UI languages, so iOS lists them in the app's own Settings
+        # screen and follows the device language.
+        CFBundleLocalizations: [en, it, de, es, fr, pt, ar, ru, zh, hi, ko]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
@@ -57,6 +63,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         # BITB-087 slice 4: App Store Connect rejects a build without an app icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # BITB-437: the brown accent (light) and light-blue accent (dark) of Android's theme.
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: "NO"
         ENABLE_PREVIEWS: "YES"
         SUPPORTS_MACCATALYST: "NO"

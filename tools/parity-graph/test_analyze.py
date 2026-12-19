@@ -108,18 +108,18 @@ class RealRegistryIntegrationTest(unittest.TestCase):
             gaps.update(origin.get("gaps", []))
         self.assertEqual(gaps, {f"GAP-{i:03d}" for i in range(1, 13)})
 
-    def test_bitb_087_tier1_rows_obligate_ios(self):
-        """Every capability mapped to BITB-087 Tier 1 obligates the iOS cell."""
+    def test_bitb_087_tier1_rows_obligate_or_ship_ios(self):
+        """Every Tier 1 capability has an iOS cell that is obligated (BITB-087) or synced."""
         registry = load_real_registry()
         tier1 = [c for c in registry["capabilities"] if c.get("tier") == 1]
         self.assertGreaterEqual(len(tier1), 10)
         for cap in tier1:
-            self.assertEqual(
-                cap["parity"]["ios"]["status"],
-                "obligated",
-                f"{cap['id']}: Tier 1 ⇒ ios obligated",
-            )
-            self.assertEqual(cap["parity"]["ios"]["story"], "BITB-087")
+            ios = cap["parity"]["ios"]
+            self.assertIn(ios["status"], {"obligated", "synced"}, f"{cap['id']}: Tier 1 ios")
+            if ios["status"] == "obligated":
+                self.assertEqual(ios["story"], "BITB-087")
+            else:
+                self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
     def test_tier2_rows_defer_ios_by_decision(self):
         registry = load_real_registry()

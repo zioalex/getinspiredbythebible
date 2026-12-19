@@ -12,6 +12,13 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "scripts/test_ios_theme_parity.py"
+      - "android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   push:
     branches: [main]
@@ -19,6 +26,13 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "scripts/test_ios_theme_parity.py"
+      - "android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
@@ -44,6 +58,52 @@ jobs:
 
       - name: Scan iOS sources
         run: bash scripts/check_ios_no_verse_regex.sh
+
+  # BITB-429 P1: the string catalog is generated; fail when it is stale or any of the 11 languages
+  # lacks a key or changed a placeholder.
+  string-catalog:
+    name: iOS string catalog is up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the generated catalog (11 languages, placeholders)
+        run: python3 scripts/generate_ios_strings.py --check
+
+      - name: Generator tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_generate_ios_strings.py -q
+
+  # BITB-429 P2: the request bodies the app sends must use field names the OpenAPI contract has.
+  openapi-contract:
+    name: iOS request bodies match the OpenAPI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Contract test (feedback and crisis-resources bodies)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_parity_contract.py -q
+
+  # BITB-437: the iOS palette must keep Android's Theme.kt colour values.
+  theme-parity:
+    name: iOS palette matches Android Theme.kt
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Palette parity test (light and dark)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_theme_parity.py -q
 
   core-tests:
     name: VoxQuietaCore build and test (macOS)
