@@ -139,9 +139,11 @@ fun ResponseBody.toChunkFlow(): Flow<StreamChunkDto> = flow {
                         )
                     }
                     "crisis_resources" -> {
-                        // BITB-255: first event of a self-harm / threat turn. A malformed
-                        // payload is logged and ignored -- it must never take the stream down
-                        // (the reply that follows still has to render).
+                        // BITB-255: first event of a self-harm / threat turn. BITB-433: the
+                        // server skips its markdown helpline text when the client supports the
+                        // card, so a missing / null / undecodable payload must still produce a
+                        // card (empty DTO -> heading + 112 hint), never silence. Failures are
+                        // logged and never take the stream down.
                         val resources: CrisisResourcesDto? = try {
                             jsonObj["resources"]?.takeIf { it !is JsonNull }
                                 ?.let { json.decodeFromJsonElement<CrisisResourcesDto>(it) }
@@ -149,9 +151,15 @@ fun ResponseBody.toChunkFlow(): Flow<StreamChunkDto> = flow {
                             Timber.w(e, "SSE: failed to parse crisis_resources")
                             null
                         }
-                        if (resources != null) {
-                            emit(StreamChunkDto(type = "crisis_resources", crisisResources = resources))
+                        if (resources == null) {
+                            Timber.w("SSE: crisis_resources without usable resources; emitting empty card")
                         }
+                        emit(
+                            StreamChunkDto(
+                                type = "crisis_resources",
+                                crisisResources = resources ?: CrisisResourcesDto(),
+                            ),
+                        )
                     }
                     "error" -> {
                         // BITB-320: surface the error event so the ViewModel can recover the

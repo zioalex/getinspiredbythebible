@@ -1,13 +1,13 @@
 ---
 id: BITB-433
-status: todo
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: S
 created: 2026-12-18
 prs: []
-follow_ups: []
+follow_ups: [BITB-443]
 depends_on: []
 ---
 
@@ -31,11 +31,15 @@ crisis turn the server skips its markdown helpline text and relies on the card. 
 
 ## Acceptance criteria
 
-- [ ] Android: a `crisis_resources` event with a missing, null or undecodable `resources` shows the
+- [x] Android: a `crisis_resources` event with a missing, null or undecodable `resources` shows the
   crisis card with the 112 fallback hint (`crisis_local_emergency_hint`) and the answer text; unit
   test for `EventSourceParser` and a Compose test for the empty card.
-- [ ] Web: the same, in `ChatIsland.tsx`; a vitest case for a chunk with no `resources` and one with
+- [x] Web: the same, in `ChatIsland.tsx`; a vitest case for a chunk with no `resources` and one with
   an empty object.
-- [ ] A card with no usable international link hides that link instead of using a built-in address,
+- [x] A card with no usable international link hides that link instead of using a built-in address,
   on Android and web (as on iOS).
-- [ ] Parity registry: the `crisis-resources-card` iOS note no longer says "safer than Android".
+- [x] Parity registry: the `crisis-resources-card` iOS note no longer says "safer than Android".
+
+## Follow-ups
+
+- BITB-443: Android decodes the whole crisis payload at once, and line `url`s are not validated as http/https.
