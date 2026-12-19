@@ -483,7 +483,7 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 Path-filtered to `ios/**`, the string generator and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
 BITB-087 slice.
 
-`ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
+`ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
 `check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,
