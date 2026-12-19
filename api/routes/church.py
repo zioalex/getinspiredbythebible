@@ -109,13 +109,13 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
         logger.error(f"Timeout connecting to church finder: {e}")
         raise HTTPException(status_code=504, detail="Church finder service timed out") from None
     except httpx.HTTPStatusError as e:
-        logger.error(
+        logger.warning(
             f"HTTP error from church finder: status={e.response.status_code}, "
-            f"body={e.response.text[:500]}"
+            f"url={e.request.url}, body={e.response.text[:500]}"
         )
         raise HTTPException(
             status_code=502,
-            detail=f"Church finder service returned an error: {e.response.status_code}",
+            detail="Church finder service is temporarily unavailable.",
         ) from None
     except httpx.RequestError as e:
         logger.error(f"Request error connecting to church finder: {type(e).__name__}: {e}")

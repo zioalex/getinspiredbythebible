@@ -111,7 +111,44 @@ class TestChurchSearchEndpoint:
             response = client.post("/api/v1/church/search", json={"location": "Switzerland"})
 
             assert response.status_code == 502
-            assert "503" in response.json()["detail"]
+            assert response.json()["detail"] == "Church finder service is temporarily unavailable."
+            assert set(response.json()) == {"detail"}
+            assert "503" not in response.text
+
+    def test_search_churches_http_error_status_logged_at_warning(self):
+        """The upstream status code stays recoverable from logs (BITB-351)."""
+        with (
+            patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
+            patch("routes.church.logger") as mock_logger,
+        ):
+            mock_post.return_value = httpx.Response(
+                503,
+                json={"error": "Service unavailable"},
+                request=httpx.Request("POST", "https://upstream.example/api"),
+            )
+
+            response = client.post("/api/v1/church/search", json={"location": "Switzerland"})
+
+            assert response.status_code == 502
+            assert mock_logger.warning.called
+            logged = " ".join(str(a) for a in mock_logger.warning.call_args.args)
+            assert "503" in logged
+            assert "https://upstream.example/api" in logged
+
+    @pytest.mark.parametrize("upstream_status", [401, 403, 429, 500, 503])
+    def test_search_churches_http_error_hides_upstream_status(self, upstream_status):
+        """No upstream status code reaches the public body (BITB-351)."""
+        with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+            mock_post.return_value = httpx.Response(
+                upstream_status,
+                json={"error": "nope"},
+                request=httpx.Request("POST", "test"),
+            )
+
+            response = client.post("/api/v1/church/search", json={"location": "Switzerland"})
+
+            assert response.status_code == 502
+            assert str(upstream_status) not in response.text
 
     def test_search_churches_connection_error_returns_502(self):
         """Test that connection error returns 502."""
