@@ -6,7 +6,7 @@ name: iOS TestFlight
 # and fastlane arrive with BITB-088.
 #
 # Automatic runs (push to main) always upload (never a dry run). The path filter lists only what
-# ends up in the app binary: tests, the README and this workflow do not start an upload. Put
+# ends up in the app binary (including the What's New notes a release PR bumps): tests, the README and this workflow do not start an upload. Put
 # [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
 # pending wins); the build number is run number * 10 + attempt, so it only goes up.
 #
@@ -40,6 +40,8 @@ on:
       - "ios/project.yml"
       - "ios/Config/**"
       - "ios/Localization/**"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
       - "!ios/App/VoxQuietaTests/**"
       - "!ios/VoxQuietaCore/Tests/**"
   workflow_dispatch:

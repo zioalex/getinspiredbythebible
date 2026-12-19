@@ -320,6 +320,8 @@ def test_push_paths_cover_the_app_and_exclude_tests_docs_and_this_workflow(workf
         "ios/project.yml",
         "ios/Config/**",
         "ios/Localization/**",
+        "release-notes/**",
+        ".release-please-manifest.json",
     }
     assert set(negative) == {"ios/App/VoxQuietaTests/**", "ios/VoxQuietaCore/Tests/**"}
     # A change to the README, the helper script or this workflow must not upload a build.
