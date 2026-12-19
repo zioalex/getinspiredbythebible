@@ -346,6 +346,7 @@ ios-app-test: ## Generate the Xcode project (XcodeGen) and run the iOS app unit 
 	@echo "$(BLUE)Running iOS no-verse-regex guard...$(NC)"
 	@bash scripts/check_ios_no_verse_regex.sh --self-test
 	@bash scripts/check_ios_no_verse_regex.sh
+	@python3 scripts/generate_ios_whats_new.py
 	@echo "$(BLUE)Generating ios/VoxQuieta.xcodeproj...$(NC)"
 	@cd ios && xcodegen generate
 	@echo "$(BLUE)Running VoxQuieta app unit tests...$(NC)"

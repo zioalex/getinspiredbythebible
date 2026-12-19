@@ -825,3 +825,27 @@ def test_workflow_rejects_an_ipad_capable_archive_before_export(workflow):
     assert names.index("Archive") < check < names.index("Export (and upload unless dry run)")
     script = steps[check]["run"]
     assert "UIDeviceFamily" in script and "exit 1" in script
+
+
+def test_whats_new_notes_are_generated_before_the_project(workflow):
+    """BITB-444: the bundled What's New file is regenerated before XcodeGen picks up resources."""
+    steps = _steps(workflow)
+    names = [s["name"] for s in steps]
+    assert "Generate What's New notes" in names
+    generate = steps[names.index("Generate What's New notes")]
+    assert generate["run"].strip() == "python3 scripts/generate_ios_whats_new.py"
+    assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
+
+
+def test_ios_ci_and_makefile_generate_whats_new_before_xcodegen():
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ios-ci.yml").read_text())
+    steps = ci["jobs"]["app-tests"]["steps"]
+    names = [s["name"] for s in steps]
+    assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
+    for trigger in ("pull_request", "push"):
+        paths = ci.get("on", ci.get(True))[trigger]["paths"]  # PyYAML reads the key `on` as True
+        for needed in ("scripts/generate_ios_whats_new.py", "release-notes/**", ".release-please-manifest.json"):
+            assert needed in paths
+    make = (ROOT / "Makefile").read_text()
+    target = make[make.index("ios-app-test:") :]
+    assert target.index("generate_ios_whats_new.py") < target.index("xcodegen generate")

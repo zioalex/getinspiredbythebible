@@ -144,6 +144,10 @@ jobs:
           echo "Export destination: $DESTINATION"
           python3 scripts/ios_testflight.py export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"
 
+      # BITB-444: bundle the newest release-notes/<version>/ as Resources/whats_new.json.
+      - name: Generate What's New notes
+        run: python3 scripts/generate_ios_whats_new.py
+
       - name: Generate Xcode project
         working-directory: ios
         run: |
