@@ -44,9 +44,8 @@ struct SpotlightTourOverlay: View {
             let size = proxy.size
             let origin = proxy.frame(in: .global).origin
             let raw = targets.frame(for: flow.step)
-            let target = TourPlacement.isUsable(raw, in: CGSize(width: size.width + origin.x, height: size.height + origin.y))
-                ? raw.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
-                : nil
+            let usable = TourPlacement.isUsable(raw, in: CGSize(width: size.width + origin.x, height: size.height + origin.y))
+            let target: CGRect? = usable ? raw?.offsetBy(dx: -origin.x, dy: -origin.y) : nil
             let maxHeight = max(120, size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom - 2 * TourPlacement.margin)
             let cardHeight = min(contentHeight, maxHeight)
             let placement = TourPlacement.compute(

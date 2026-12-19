@@ -54,13 +54,13 @@ class RealRegistryIntegrationTest(unittest.TestCase):
         self.assertEqual(graph["schema_version"], 1)
         self.assertEqual(graph["source"], "docs/parity/registry.yaml")
         self.assertEqual(sorted(graph["clients"]), ["android", "api", "ios", "web"])
-        # 4 clients + 8 contracts + 34 capabilities + 2 negative obligations
+        # 4 clients + 8 contracts + 35 capabilities + 2 negative obligations
         node_kinds = {}
         for node in graph["nodes"]:
             node_kinds[node["kind"]] = node_kinds.get(node["kind"], 0) + 1
         self.assertEqual(node_kinds["client"], 4)
         self.assertEqual(node_kinds["contract"], 8)
-        self.assertEqual(node_kinds["capability"], 34)
+        self.assertEqual(node_kinds["capability"], 35)
         self.assertEqual(node_kinds["negative-obligation"], 2)
         # Edges: contract consumers + per-client parity + capability→contract.
         kinds = {edge["kind"] for edge in graph["edges"]}
