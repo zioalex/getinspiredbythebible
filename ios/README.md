@@ -222,7 +222,7 @@ The iPhone app follows the Android app visually; Android is the reference.
   from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
   the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
   as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
-  `FlowLayout`, a small SwiftUI `Layout` (right to left in Arabic); the row packing is `FlowPacking`, unit tested.
+  `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
 - **Language-switch banner**: the metadata event's `language_suggestion` shows a banner above the input bar when it
   is a supported language other than the app's (`LanguageSuggestion.visibleCode`; unknown or blank codes show
   nothing). It names the language in its own script. Switch applies it like the header language sheet

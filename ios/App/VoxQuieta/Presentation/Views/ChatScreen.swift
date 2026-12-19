@@ -219,6 +219,12 @@ private struct MessageList: View {
             .onChange(of: model.messages.count) { _, _ in
                 scrollToEnd(proxy)
             }
+            .onChange(of: model.followUps) { _, _ in
+                scrollToEnd(proxy)
+            }
+            .onChange(of: model.isStreaming) { _, streaming in
+                if !streaming { scrollToEnd(proxy) }
+            }
         }
     }
 

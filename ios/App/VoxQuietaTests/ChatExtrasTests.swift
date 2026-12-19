@@ -79,7 +79,7 @@ final class ChatExtrasTests: XCTestCase {
         XCTAssertEqual(api.requests.count, 2)
         XCTAssertEqual(api.requests.last?.message, "What is love?")
         XCTAssertEqual(model.messages.filter { $0.role == .user }.count, 2)
-        // The second reply's own follow-ups replace the first's (one set, under the last answer).
+        // Both answers carry follow-ups, but only the last one shows chips (checked below).
         XCTAssertEqual(model.messages.filter { $0.role == .assistant && !$0.followUps.isEmpty }.count, 2)
         XCTAssertFalse(model.showsFollowUps(at: 1))
     }
@@ -102,10 +102,26 @@ final class ChatExtrasTests: XCTestCase {
     }
 
     func testFollowUpsAreHiddenWhileStreamingAndClearedByANewChat() async throws {
-        let (model, _, _) = try makeModel(scripts: [.lines(TestSupport.johnLines)])
+        let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
+        let (model, _, _) = try makeModel(scripts: [.lines(TestSupport.johnLines), .stream(stream)])
         model.sendPrompt("Tell me about love")
         await model.currentTask?.value
         XCTAssertFalse(model.followUps.isEmpty)
+
+        model.sendFollowUp("What is love?")
+        var spins = 0
+        while model.messages.count < 4 && spins < 1000 {
+            await Task.yield()
+            spins += 1
+        }
+        XCTAssertEqual(model.messages.count, 4)
+        XCTAssertTrue(model.messages.last?.isStreaming ?? false)
+        XCTAssertTrue(model.followUps.isEmpty, "a streaming placeholder has no visible follow-ups")
+        for index in model.messages.indices {
+            XCTAssertFalse(model.showsFollowUps(at: index))
+        }
+        continuation.finish()
+        await model.currentTask?.value
 
         model.startNewChat()
         XCTAssertTrue(model.followUps.isEmpty)
