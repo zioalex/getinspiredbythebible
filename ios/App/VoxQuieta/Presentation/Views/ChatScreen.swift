@@ -11,6 +11,7 @@ struct ChatScreen: View {
     @State private var showLanguages = false
     @State private var showTranslations = false
     @State private var showChurchFinder = false
+    @State private var churchHandoff = ChurchFinderHandoff()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showVerses = false
     @State private var verseTarget: VerseTarget?
@@ -102,7 +103,10 @@ struct ChatScreen: View {
         }
         .vqScreen()
         .background(turnstileHost)
-        .sheet(isPresented: $showHistory) {
+        .sheet(isPresented: $showHistory, onDismiss: {
+            // The Settings row asked for the finder: it opens only once the menu is gone.
+            if churchHandoff.menuDidDismiss() { openChurchFinder() }
+        }) {
             ConversationsView(
                 model: ConversationsViewModel(store: environment.store),
                 onSelect: { model.loadConversation(id: $0) },
@@ -119,13 +123,10 @@ struct ChatScreen: View {
                         },
                         supportAPI: environment.supportAPI,
                         onFindChurch: {
-                            // Same path as the banner (Android drawer item): close the menu, then open
-                            // the finder after the dismissal so two sheets never swap at once.
+                            // Same path as the banner (Android drawer item): close the menu; the
+                            // sheet's onDismiss opens the finder, so two sheets never swap at once.
+                            churchHandoff.request()
                             showHistory = false
-                            Task {
-                                try? await Task.sleep(nanoseconds: 500_000_000)
-                                openChurchFinder()
-                            }
                         },
                         diagnostics: environment.diagnostics
                     )
@@ -185,7 +186,13 @@ struct ChatScreen: View {
     /// (Android `openChurchFinder`) and the finder opens.
     private func openChurchFinder() {
         model.openChurchFinder()
-        showChurchFinder = true
+        // Never set the flag while the menu sheet is still up: SwiftUI would ignore the
+        // presentation and the flag would stay true with no sheet. Wait for its dismissal instead.
+        if ChurchFinderHandoff.canPresentNow(menuIsShowing: showHistory) {
+            showChurchFinder = true
+        } else {
+            churchHandoff.request()
+        }
     }
 
     // MARK: First-launch overlays (BITB-444)

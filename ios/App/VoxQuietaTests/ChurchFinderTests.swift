@@ -346,4 +346,19 @@ final class ChurchFinderTests: XCTestCase {
             XCTAssertEqual(error as? APIError, APIError.notConfigured)
         }
     }
+
+    func testTheHandoffOpensTheFinderOnlyAfterTheMenuDismissed() {
+        var handoff = ChurchFinderHandoff()
+        XCTAssertFalse(handoff.menuDidDismiss(), "nothing was requested")
+        handoff.request()
+        XCTAssertTrue(handoff.isPending)
+        XCTAssertTrue(handoff.menuDidDismiss())
+        XCTAssertFalse(handoff.isPending)
+        XCTAssertFalse(handoff.menuDidDismiss(), "it opens once")
+    }
+
+    func testTheFinderIsNotPresentedWhileTheMenuIsShowing() {
+        XCTAssertFalse(ChurchFinderHandoff.canPresentNow(menuIsShowing: true))
+        XCTAssertTrue(ChurchFinderHandoff.canPresentNow(menuIsShowing: false))
+    }
 }

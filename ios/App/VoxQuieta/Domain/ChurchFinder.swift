@@ -46,6 +46,31 @@ struct ChurchPrompt: Equatable {
     }
 }
 
+/// Hands the church finder over from the menu (history and Settings sheet) to the chat screen: the
+/// finder only opens after the menu sheet has finished dismissing, so two sheets never swap at
+/// once and the "finder is showing" flag never stays set without a sheet behind it.
+struct ChurchFinderHandoff: Equatable {
+    private(set) var isPending = false
+
+    /// The Settings row was tapped: remember it, the caller closes the menu.
+    mutating func request() {
+        isPending = true
+    }
+
+    /// The menu sheet finished dismissing. True when the finder should open now (once).
+    mutating func menuDidDismiss() -> Bool {
+        let open = isPending
+        isPending = false
+        return open
+    }
+
+    /// Whether the finder may be shown right now: not while the menu is still up. A request made
+    /// then must go through `request()` instead.
+    static func canPresentNow(menuIsShowing: Bool) -> Bool {
+        !menuIsShowing
+    }
+}
+
 /// Where a church result's links go. Only web addresses open from a result (a `javascript:` or
 /// `tel:` value in the directory never does), and a website typed without a scheme gets https.
 enum ChurchLinks {
