@@ -278,4 +278,67 @@ enum L10n {
     static var languageSection: String { tr(localized: "settings.language", defaultValue: "Language") }
     static var languageDevice: String { tr(localized: "settings.language.device", defaultValue: "System default") }
     static var version: String { tr(localized: "settings.version", defaultValue: "Version") }
+
+    // Church finder (BITB-439): Android church_finder_* wording; the typed city goes to the server as is
+    static var churchBannerText: String { tr(localized: "church.banner.text", defaultValue: "Looking for a faith community?") }
+    static var churchFind: String { tr(localized: "church.find", defaultValue: "Find a Church") }
+    static var churchDismiss: String { tr(localized: "church.dismiss", defaultValue: "Dismiss") }
+    static var churchClose: String { tr(localized: "church.close", defaultValue: "Close church finder") }
+    static var churchSearchPlaceholder: String { tr(localized: "church.search.placeholder", defaultValue: "City in English (e.g., Rome, Munich, Zurich)") }
+    static var churchSearchButton: String { tr(localized: "church.search.button", defaultValue: "Search") }
+    static var churchSearchHint: String { tr(localized: "church.search.hint", defaultValue: "Use English city names (e.g., Rome, Munich, Vienna)") }
+    static var churchLocationRequired: String { tr(localized: "church.search.required", defaultValue: "Please enter a city or location") }
+    static var churchEnterLocation: String { tr(localized: "church.search.enter", defaultValue: "Enter a location to search") }
+    static var churchNoneFound: String { tr(localized: "church.none", defaultValue: "No churches found") }
+    static var churchNoneHint: String { tr(localized: "church.noneHint", defaultValue: "Try a different location or broader search term.") }
+    static var churchWebsite: String { tr(localized: "church.website", defaultValue: "Website") }
+    static var churchEmail: String { tr(localized: "church.email", defaultValue: "Email") }
+    static var churchEntry: String { tr(localized: "church.entry", defaultValue: "Search a community") }
+
+    // Contact form and the Support / Contact settings sections (BITB-439): Android contact_* wording
+    static var supportSection: String { tr(localized: "settings.support", defaultValue: "Support") }
+    static var contactSection: String { tr(localized: "contact.section", defaultValue: "Contact") }
+    static var contactOpen: String { tr(localized: "contact.open", defaultValue: "Get in Touch") }
+    static var contactSubtitle: String { tr(localized: "contact.subtitle", defaultValue: "Share your thoughts or report an issue") }
+    static var contactSubjectLabel: String { tr(localized: "contact.subject.label", defaultValue: "Subject") }
+    static var contactSubjectSpiritual: String { tr(localized: "contact.subject.spiritual", defaultValue: "Spiritual / Biblical question") }
+    static var contactSubjectFeedback: String { tr(localized: "contact.subject.feedback", defaultValue: "General Feedback") }
+    static var contactSubjectBug: String { tr(localized: "contact.subject.bug", defaultValue: "Bug Report") }
+    static var contactSubjectFeature: String { tr(localized: "contact.subject.feature", defaultValue: "Feature Request") }
+    static var contactSubjectOther: String { tr(localized: "contact.subject.other", defaultValue: "Other") }
+    static var contactEmailLabel: String { tr(localized: "contact.email.label", defaultValue: "Your email (for our reply)") }
+    static var contactEmailPlaceholder: String { tr(localized: "contact.email.placeholder", defaultValue: "you@example.com") }
+    static var contactEmailRequired: String { tr(localized: "contact.email.required", defaultValue: "Please enter your email so we can reply") }
+    static var contactEmailInvalid: String { tr(localized: "contact.email.invalid", defaultValue: "Please enter a valid email address") }
+    static var contactMessageLabel: String { tr(localized: "contact.message.label", defaultValue: "Message") }
+    static var contactMessagePlaceholder: String { tr(localized: "contact.message.placeholder", defaultValue: "Share your thoughts, report an issue, or suggest an improvement…") }
+    static var contactMessageRequired: String { tr(localized: "contact.message.required", defaultValue: "Please enter a message") }
+    static var contactBugStepsLabel: String { tr(localized: "contact.bug.steps.label", defaultValue: "Steps to reproduce") }
+    static var contactBugStepsPlaceholder: String { tr(localized: "contact.bug.steps.placeholder", defaultValue: "e.g. 1. Open the app, 2. Tap a verse, 3. ...") }
+    static var contactBugExpectedLabel: String { tr(localized: "contact.bug.expected.label", defaultValue: "Expected vs. actual behavior") }
+    static var contactBugExpectedPlaceholder: String { tr(localized: "contact.bug.expected.placeholder", defaultValue: "e.g. Expected the verse to open, but the app froze") }
+    static var contactPrivacyNote: String { tr(localized: "contact.privacyNote", defaultValue: "Your message and email address will be kept for 90 days, only to answer you.") }
+    static var contactSend: String { tr(localized: "contact.send", defaultValue: "Send Message") }
+    static var contactSuccessTitle: String { tr(localized: "contact.success.title", defaultValue: "Message sent successfully!") }
+    static var contactSuccessDescription: String { tr(localized: "contact.success.description", defaultValue: "Thank you for reaching out. We'll review your message soon.") }
+    static var errorContactEmailInvalid: String { tr(localized: "error.contact.emailInvalid", defaultValue: "Please enter a valid email so we can reply.") }
+
+    // Diagnostic report (BITB-439): Android's bug-report wording; only the preview sections and Copy are iOS wording
+    static var diagnosticNote: String { tr(localized: "diagnostic.note", defaultValue: "A debug log (no personal data) and basic device info will be included.") }
+    static var diagnosticOpen: String { tr(localized: "diagnostic.open", defaultValue: "Send Diagnostic Report") }
+    static var diagnosticDoingLabel: String { tr(localized: "diagnostic.doing.label", defaultValue: "What were you doing?") }
+    static var diagnosticDoingPlaceholder: String { tr(localized: "diagnostic.doing.placeholder", defaultValue: "e.g. I tapped a verse chip and the screen went blank") }
+    static var diagnosticExpectedLabel: String { tr(localized: "diagnostic.expected.label", defaultValue: "What did you expect to happen?") }
+    static var diagnosticExpectedPlaceholder: String { tr(localized: "diagnostic.expected.placeholder", defaultValue: "e.g. The verse text should have opened in a bottom sheet") }
+    static var diagnosticSend: String { tr(localized: "diagnostic.send", defaultValue: "Send report with log") }
+    static var diagnosticSuccessTitle: String { tr(localized: "diagnostic.success.title", defaultValue: "Bug report sent") }
+    static var diagnosticSuccessDescription: String { tr(localized: "diagnostic.success.description", defaultValue: "Thanks — we received your report and will review it soon.") }
+    static var diagnosticTitle: String { tr(localized: "diagnostic.title", defaultValue: "Send a bug report") }
+    static var diagnosticSubtitle: String { tr(localized: "diagnostic.subtitle", defaultValue: "Help us fix what went wrong. Your answers and the app log will be included in the report we send.") }
+    static var diagnosticDeviceSection: String { tr(localized: "diagnostic.deviceSection", defaultValue: "Device and app") }
+    static var diagnosticLogSection: String { tr(localized: "diagnostic.logSection", defaultValue: "Recent app log") }
+    static var diagnosticLogEmpty: String { tr(localized: "diagnostic.logEmpty", defaultValue: "No log entries yet.") }
+    static var diagnosticShare: String { tr(localized: "diagnostic.share", defaultValue: "Or save the log to this device") }
+    static var diagnosticCopy: String { tr(localized: "diagnostic.copy", defaultValue: "Copy") }
+    static var diagnosticCopied: String { tr(localized: "diagnostic.copied", defaultValue: "Copied to the clipboard") }
 }

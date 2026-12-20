@@ -1,5 +1,5 @@
 {
-  "_note": "Machine-drafted translations for the one iOS-only string (no Android string with the same meaning: the VoiceOver label for the user's own messages). It needs native-speaker review; see BITB-429. scripts/generate_ios_strings.py merges it with the Android translations into Localizable.xcstrings.",
+  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
   "chat.a11y.you": {
     "it": "Tu",
     "de": "Du",
@@ -11,5 +11,65 @@
     "zh": "您",
     "hi": "आप",
     "ko": "나"
+  },
+  "diagnostic.deviceSection": {
+    "it": "Dispositivo e app",
+    "de": "Gerät und App",
+    "es": "Dispositivo y app",
+    "fr": "Appareil et application",
+    "pt": "Dispositivo e app",
+    "ar": "الجهاز والتطبيق",
+    "ru": "Устройство и приложение",
+    "zh": "设备和应用",
+    "hi": "डिवाइस और ऐप",
+    "ko": "기기 및 앱"
+  },
+  "diagnostic.logSection": {
+    "it": "Registro recente dell'app",
+    "de": "Letzte App-Protokolleinträge",
+    "es": "Registro reciente de la app",
+    "fr": "Journal récent de l'application",
+    "pt": "Registro recente do app",
+    "ar": "سجل التطبيق الأخير",
+    "ru": "Недавний журнал приложения",
+    "zh": "最近的应用日志",
+    "hi": "ऐप का हाल का लॉग",
+    "ko": "최근 앱 로그"
+  },
+  "diagnostic.logEmpty": {
+    "it": "Ancora nessuna voce nel registro.",
+    "de": "Noch keine Protokolleinträge.",
+    "es": "Aún no hay entradas en el registro.",
+    "fr": "Aucune entrée dans le journal pour le moment.",
+    "pt": "Ainda não há entradas no registro.",
+    "ar": "لا توجد إدخالات في السجل بعد.",
+    "ru": "Записей в журнале пока нет.",
+    "zh": "暂无日志记录。",
+    "hi": "अभी तक कोई लॉग प्रविष्टि नहीं है।",
+    "ko": "아직 로그 항목이 없습니다."
+  },
+  "diagnostic.copy": {
+    "it": "Copia",
+    "de": "Kopieren",
+    "es": "Copiar",
+    "fr": "Copier",
+    "pt": "Copiar",
+    "ar": "نسخ",
+    "ru": "Копировать",
+    "zh": "复制",
+    "hi": "कॉपी करें",
+    "ko": "복사"
+  },
+  "diagnostic.copied": {
+    "it": "Copiato negli appunti",
+    "de": "In die Zwischenablage kopiert",
+    "es": "Copiado al portapapeles",
+    "fr": "Copié dans le presse-papiers",
+    "pt": "Copiado para a área de transferência",
+    "ar": "تم النسخ إلى الحافظة",
+    "ru": "Скопировано в буфер обмена",
+    "zh": "已复制到剪贴板",
+    "hi": "क्लिपबोर्ड पर कॉपी किया गया",
+    "ko": "클립보드에 복사됨"
   }
 }
