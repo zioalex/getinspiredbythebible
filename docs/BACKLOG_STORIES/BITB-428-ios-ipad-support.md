@@ -6,8 +6,8 @@ kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1443, 1461]
-follow_ups: []
+prs: [1443, 1461, 1462]
+follow_ups: [BITB-457]
 depends_on: [BITB-087]
 ---
 
@@ -101,3 +101,9 @@ iOS release (BITB-087) is iPhone only on purpose.
 - Deleting the open conversation from the sidebar leaves the chat open, as the history sheet does today.
 - Pane labels, the reader's empty state and the sidebar toggle labels are machine-drafted in 10 languages
   (review under BITB-430).
+
+## Follow-ups
+
+- BITB-457: deleting the open conversation from the sidebar (and the iPhone history sheet) should start a new chat.
+- BITB-435 (existing): chapter counts and previous/next on the iPhone sheet and other clients.
+- BITB-430 (existing): native review of the machine-drafted iPad strings.
