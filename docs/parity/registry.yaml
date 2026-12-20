@@ -726,8 +726,14 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:726-748
         note: GAP-005 shipped (ShareCompat on the Listen/Copy/Share rail, BITB-205).
       ios:
-        status: n/a
-        note: No tier row; UIActivityViewController is trivial during the port.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift
+          - ios/App/VoxQuieta/Presentation/Support/MessageActions.swift
+          - ios/App/VoxQuietaTests/MessageActionRailTests.swift
+        note: >-
+          BITB-455: Copy (UIPasteboard + "Copied" label) and Share (ShareLink, Android prefix and Q: text) on the
+          rail beside each finished answer.
 
   - id: read-aloud
     title: Read the answer aloud (Listen button)
@@ -760,9 +766,15 @@ capabilities:
         story: BITB-252
         note: Shipped; the TTS-never-starts/stays-on-pause defect is open (BITB-252).
       ios:
-        status: obligated
-        story: BITB-119
-        note: "BITB-119: iOS inherits AVSpeechSynthesizer + the same normalization fixture."
+        status: partial
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/SpeechController.swift
+          - ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift
+          - ios/App/VoxQuietaTests/MessageActionRailTests.swift
+        story: BITB-455
+        note: >-
+          BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI
+          language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).
 
   - id: ui-language-picker
     title: UI language picker across 11 locales

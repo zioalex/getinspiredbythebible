@@ -26,8 +26,8 @@ finished assistant answer (BITB-205, BITB-119) with Listen / Pause / Resume, Cop
 
 ## Acceptance criteria
 
-- [ ] Rail shows on finished assistant answers only, in all 11 languages (unit tests).
-- [ ] Listen state machine idle / speaking / paused behaves like Android (unit tests with a fake speech engine).
-- [ ] Copy and share text carry no markers or trailer (unit tests).
-- [ ] Strings come from Android's map where one exists.
+- [x] Rail shows on finished assistant answers only, in all 11 languages (unit tests).
+- [x] Listen state machine idle / speaking / paused behaves like Android (unit tests with a fake speech engine).
+- [x] Copy and share text carry no markers or trailer (unit tests).
+- [x] Strings come from Android's map where one exists.
 - [ ] Owner step: try listen, copy and share on TestFlight, including Arabic and Chinese voices.
