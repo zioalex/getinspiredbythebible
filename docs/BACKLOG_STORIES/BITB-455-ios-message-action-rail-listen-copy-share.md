@@ -6,7 +6,7 @@ kind: feature
 milestone: R2
 size: M
 created: 2026-12-20
-prs: []
+prs: [1460]
 depends_on: [BITB-429]
 ---
 
