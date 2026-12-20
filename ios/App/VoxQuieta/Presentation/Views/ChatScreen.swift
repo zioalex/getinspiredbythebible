@@ -10,7 +10,11 @@ import VoxQuietaCore
 struct ChatScreen: View {
     let environment: AppEnvironment
     @State private var shell: ChatShellModel
+    /// The window's width, read from a background reader (never by wrapping the tree in one).
+    @State private var width: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -32,6 +36,10 @@ struct ChatScreen: View {
     var body: some View {
         layout
             .vqScreen()
+            .background(widthReader)
+            .onChange(of: layoutMode, initial: true) { _, newMode in
+                shell.apply(mode: newMode)
+            }
             .background(turnstileHost)
             .overlay(alignment: .bottom) {
                 if shell.showCopied {
@@ -90,7 +98,8 @@ struct ChatScreen: View {
             .sheet(isPresented: $shell.showVerses) {
                 VersesPanelView(
                     lists: shell.chat.versesPanel,
-                    makeSheetModel: { ChatScreen.makeVerseModel($0, environment: environment) }
+                    makeSheetModel: { ChatScreen.makeVerseModel($0, environment: environment) },
+                    onOpenVerse: openVerseInPane
                 )
             }
             .sheet(isPresented: aboutIntroBinding) {
@@ -124,11 +133,55 @@ struct ChatScreen: View {
             .task(id: tourTrigger) { await startTourWhenReady() }
     }
 
-    /// The layout for the current window. The three-pane layouts arrive with the next change; until
-    /// then every window gets the single-screen layout.
+    /// The layout for the current window: today's single screen, the sidebar and chat, or all three
+    /// panes. Only the window's width and size class decide, never the device.
+    private var layoutMode: LayoutMode {
+        let hint: SizeClassHint
+        switch horizontalSizeClass {
+        case .some(.compact):
+            hint = .compact
+        case .some(.regular):
+            hint = .regular
+        default:
+            hint = .unknown
+        }
+        return AdaptiveLayout.mode(
+            width: width,
+            sizeClass: hint,
+            isAccessibilityTextSize: dynamicTypeSize.isAccessibilitySize
+        )
+    }
+
     @ViewBuilder
     private var layout: some View {
-        CompactChatLayout(shell: shell, environment: environment, onCopied: { confirmCopied() })
+        switch layoutMode {
+        case .compact:
+            CompactChatLayout(shell: shell, environment: environment, onCopied: { confirmCopied() })
+        case .medium, .wide:
+            SplitChatLayout(
+                shell: shell,
+                environment: environment,
+                mode: layoutMode,
+                width: width,
+                onCopied: { confirmCopied() }
+            )
+        }
+    }
+
+    /// Reports the window width to `width` (also on the first frame).
+    private var widthReader: some View {
+        return GeometryReader { proxy in
+            Color.clear
+                .onChange(of: proxy.size.width, initial: true) { _, newWidth in
+                    width = newWidth
+                }
+        }
+    }
+
+    /// In the wide layout the Verses panel hands a row to the reader pane; otherwise nil (sheet).
+    private var openVerseInPane: ((VerseTarget) -> Void)? {
+        guard shell.mode == .wide else { return nil }
+        return { target in shell.openVerse(target) }
     }
 
     /// Settings, built the same way for the history sheet (compact) and the sidebar layouts.
@@ -274,7 +327,102 @@ private struct CompactChatLayout: View {
 
     var body: some View {
         NavigationStack {
-            ChatColumn(shell: shell, environment: environment, capsReadableWidth: false, onCopied: onCopied)
+            ChatColumn(shell: shell, environment: environment, leading: .history, capsReadableWidth: false, onCopied: onCopied)
+        }
+    }
+}
+
+/// The iPad layouts (BITB-428): a row of panes, each with its own navigation stack, in logical
+/// order (sidebar, chat, reader), so a right-to-left language mirrors them with no extra code. The
+/// chat pane takes what the sidebar and the reader leave.
+@MainActor
+private struct SplitChatLayout: View {
+    let shell: ChatShellModel
+    let environment: AppEnvironment
+    let mode: LayoutMode
+    let width: CGFloat
+    let onCopied: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let visible = AdaptiveLayout.panes(for: mode, sidebarVisible: shell.sidebarVisible)
+        let widths = AdaptiveLayout.widths(
+            for: mode,
+            totalWidth: width,
+            sidebarVisible: shell.sidebarVisible,
+            isAccessibilityTextSize: dynamicTypeSize.isAccessibilitySize
+        )
+        HStack(spacing: 0) {
+            ForEach(visible) { pane in
+                if pane != visible.first {
+                    Rectangle()
+                        .fill(Theme.outlineVariant)
+                        .frame(width: AdaptiveLayout.dividerWidth)
+                        .accessibilityHidden(true)
+                }
+                paneView(pane, widths: widths)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func paneView(_ pane: Pane, widths: PaneWidths) -> some View {
+        switch pane {
+        case .sidebar:
+            decorated(sidebar, pane: pane)
+                .frame(width: widths.sidebar ?? 0)
+        case .chat:
+            decorated(chatPane, pane: pane)
+                .frame(maxWidth: .infinity)
+        case .reader:
+            decorated(ReaderPaneView(shell: shell, environment: environment), pane: pane)
+                .frame(width: widths.reader ?? 0)
+        }
+    }
+
+    /// Each pane is a landmark that VoiceOver reads in order: sidebar, chat, reader.
+    private func decorated<Content: View>(_ content: Content, pane: Pane) -> some View {
+        return content
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(label(for: pane))
+            .accessibilitySortPriority(AdaptiveLayout.sortPriority(pane))
+    }
+
+    private func label(for pane: Pane) -> String {
+        switch pane {
+        case .sidebar: return L10n.history
+        case .chat: return L10n.chatPane
+        case .reader: return L10n.readerPane
+        }
+    }
+
+    private var sidebar: some View {
+        NavigationStack {
+            ConversationsSidebar(
+                model: shell.conversations,
+                selectedId: shell.chat.currentConversationId,
+                onSelect: { shell.openConversation(id: $0) },
+                onNewChat: { shell.startNewChat() },
+                onOpenSettings: { shell.showSettings = true }
+            )
+        }
+        .onChange(of: shell.chat.currentConversationId) { _, _ in
+            shell.conversations.reload()
+        }
+        .onChange(of: shell.chat.isStreaming) { _, _ in
+            shell.conversations.reload()
+        }
+    }
+
+    private var chatPane: some View {
+        NavigationStack {
+            ChatColumn(
+                shell: shell,
+                environment: environment,
+                leading: .sidebarToggle,
+                capsReadableWidth: true,
+                onCopied: onCopied
+            )
         }
     }
 }
@@ -285,6 +433,12 @@ private struct CompactChatLayout: View {
 private struct ChatColumn: View {
     let shell: ChatShellModel
     let environment: AppEnvironment
+    /// Which button opens the conversations: the menu sheet (iPhone) or the sidebar toggle (iPad).
+    enum LeadingButton {
+        case history
+        case sidebarToggle
+    }
+    let leading: LeadingButton
     /// Caps the message column and the input bar at a readable width and centres them (wide windows).
     let capsReadableWidth: Bool
     let onCopied: () -> Void
@@ -351,12 +505,7 @@ private struct ChatColumn: View {
             // inert "..." overflow on a narrow iPhone (BITB-446). 44 + title + 4 x 40 fits 375pt.
             // Settings lives in the history sheet's toolbar.
             ToolbarItem(placement: .topBarLeading) {
-                Button { shell.showHistory = true } label: {
-                    Image(systemName: "line.3.horizontal")
-                        .frame(minWidth: 44, minHeight: 44)
-                        .tourTarget(.history, in: shell.tourTargets)
-                }
-                .accessibilityLabel(L10n.history)
+                leadingButton
             }
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 0) {
@@ -366,6 +515,27 @@ private struct ChatColumn: View {
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var leadingButton: some View {
+        switch leading {
+        case .history:
+            Button { shell.showHistory = true } label: {
+                Image(systemName: "line.3.horizontal")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .tourTarget(.history, in: shell.tourTargets)
+            }
+            .accessibilityLabel(L10n.history)
+        case .sidebarToggle:
+            Button { shell.toggleSidebar() } label: {
+                Image(systemName: "sidebar.leading")
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .tourTarget(.history, in: shell.tourTargets)
+            }
+            .accessibilityLabel(shell.sidebarVisible ? L10n.sidebarHide : L10n.sidebarShow)
         }
     }
 
@@ -395,6 +565,7 @@ private struct ChatColumn: View {
                 Image(systemName: "plus")
                     .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
             }
+            .keyboardShortcut("n", modifiers: .command)
             .accessibilityLabel(L10n.newChat)
             .accessibilityShowsLargeContentViewer()
         }
@@ -637,6 +808,22 @@ private struct InputBar: View {
                 .padding(.vertical, 12)
                 .submitLabel(.send)
                 .onSubmit { sendIfPossible() }
+                // Hardware keyboard: Return sends, Shift+Return inserts a line break (BITB-428).
+                .onKeyPress(keys: [.return], phases: .down) { press in
+                    switch KeyboardInput.returnAction(
+                        shiftHeld: press.modifiers.contains(.shift),
+                        canSend: model.canSend,
+                        isStreaming: model.isStreaming
+                    ) {
+                    case .send:
+                        sendIfPossible()
+                        return .handled
+                    case .newline:
+                        return .ignored
+                    case .swallow:
+                        return .handled
+                    }
+                }
             if model.isStreaming {
                 Button { model.stop() } label: {
                     Image(systemName: "stop.circle.fill")
