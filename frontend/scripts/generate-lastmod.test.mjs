@@ -66,14 +66,15 @@ describe("buildLastmod", () => {
 describe("topics sources (BITB-301)", () => {
   it("maps /topics to the pages directory and the curated verse list", () => {
     expect(SOURCES["/topics"]).toEqual([
-      "src/app/[locale]/topics",
+      "src/app/[locale]/topics/page.tsx",
+      "src/app/[locale]/topics/[slug]/page.tsx",
       "content/topics.json",
     ]);
   });
 
   it("takes the newest commit across the topic sources", () => {
     const dates = {
-      "src/app/[locale]/topics": "2026-12-01T00:00:00+00:00",
+      "src/app/[locale]/topics/[slug]/page.tsx": "2026-12-01T00:00:00+00:00",
       "content/topics.json": "2026-12-15T00:00:00+00:00",
     };
     const run = (args) => dates[args.at(-1)] ?? "";

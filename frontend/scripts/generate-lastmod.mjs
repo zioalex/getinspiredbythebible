@@ -33,7 +33,11 @@ export const SOURCES = {
   "/terms": ["src/app/[locale]/terms/page.tsx", "public/legal"],
   "/changelog": ["src/app/[locale]/changelog/page.tsx", "../CHANGELOG.md"],
   // BITB-301: the index and every /topics/<slug> page share this date.
-  "/topics": ["src/app/[locale]/topics", "content/topics.json"],
+  "/topics": [
+    "src/app/[locale]/topics/page.tsx",
+    "src/app/[locale]/topics/[slug]/page.tsx",
+    "content/topics.json",
+  ],
 };
 
 // Legal pages: only their own Markdown, not the whole directory.
