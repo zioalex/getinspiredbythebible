@@ -73,6 +73,17 @@ final class MessageActionRailTests: XCTestCase {
         XCTAssertEqual(engine.calls.last, "stop")
     }
 
+    func testLeavingTheForegroundPausesOnlyARunningAnswer() {
+        let (controller, engine) = makeController()
+        controller.pauseIfSpeaking()
+        XCTAssertTrue(engine.calls.isEmpty)
+        controller.toggle(messageId: "a", text: "Hello", languageCode: "en")
+        controller.pauseIfSpeaking()
+        XCTAssertEqual(controller.state(for: "a"), .paused)
+        controller.pauseIfSpeaking()
+        XCTAssertEqual(engine.calls, ["speak:en-US:Hello", "pause"])
+    }
+
     func testBlankTextDoesNotSpeak() {
         let (controller, engine) = makeController()
         controller.toggle(messageId: "a", text: "  \n ", languageCode: "en")

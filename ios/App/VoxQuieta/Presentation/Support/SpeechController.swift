@@ -84,6 +84,14 @@ final class SpeechController {
         engine.speak(trimmed, languageTag: SpeechVoices.languageTag(forCode: languageCode))
     }
 
+    /// Pauses a running answer when the app leaves the foreground, like Android; a paused or idle one is left alone.
+    func pauseIfSpeaking() {
+        if state == .speaking {
+            engine.pause()
+            state = .paused
+        }
+    }
+
     /// Stops whatever is being read (new chat, clear, language change, leaving the screen).
     func stop() {
         if activeMessageId != nil {
@@ -151,6 +159,8 @@ final class SystemSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDeleg
         Task { @MainActor in
             if self.current === utterance {
                 self.current = nil
+                // Hand the audio back so music that was ducked for the reading comes back up.
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 self.onFinish?()
             }
         }

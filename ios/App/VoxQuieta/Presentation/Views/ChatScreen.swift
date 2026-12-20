@@ -22,6 +22,7 @@ struct ChatScreen: View {
     @State private var speech = SpeechController(engine: SystemSpeechEngine())
     /// Shows the "Copied" confirmation after the Copy button.
     @State private var showCopied = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -119,6 +120,9 @@ struct ChatScreen: View {
         }
         .onChange(of: environment.preferences.languageCode) { _, _ in
             speech.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { speech.pauseIfSpeaking() }
         }
         .onDisappear { speech.stop() }
         .sheet(isPresented: $showHistory) {
