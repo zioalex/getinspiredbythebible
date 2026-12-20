@@ -111,6 +111,14 @@ final class BoldMarkdownTests: XCTestCase {
         }
     }
 
+    func testVerseLinksAreBoldEvenWithoutMarkersInAllElevenLanguages() {
+        for (language, cite) in citationSamples {
+            let rendered = MessageText.render(content: "A \(cite) B and plain", citations: [span(cite)])
+            XCTAssertEqual(linkTexts(rendered), [cite], language)
+            XCTAssertEqual(boldText(rendered), [cite], language)
+        }
+    }
+
     func testCopyAndSpokenTextHaveNoMarkers() {
         XCTAssertEqual(MessageText.plainText("Read **John 3:16** now\n<!-- VERSES: John 3:16 -->"), "Read John 3:16 now")
         XCTAssertEqual(MessageText.plainText("Read **John 3:16", isStreaming: true), "Read **John 3:16")

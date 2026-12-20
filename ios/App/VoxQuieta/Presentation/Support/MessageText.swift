@@ -101,7 +101,8 @@ enum MessageText {
                     title: text
                 )
             }
-            let isBold = emphasis.bold.contains(where: { $0.lowerBound <= from && to <= $0.upperBound })
+            // Verse links are always bold, like Android and the web, whether or not the model wrote `**`.
+            let isBold = piece.link != nil || emphasis.bold.contains(where: { $0.lowerBound <= from && to <= $0.upperBound })
             if quoteRanges.contains(where: { $0.lowerBound <= from && to <= $0.upperBound }) {
                 piece.swiftUI.font = isBold ? Theme.quoteFont().bold() : Theme.quoteFont()
                 // A link run keeps the link colour (the bubble's amber tint); quote text colour is for plain runs.
