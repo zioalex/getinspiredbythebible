@@ -1,6 +1,6 @@
 ---
 id: BITB-447
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
@@ -28,7 +28,7 @@ is an older design than the Android launcher icon (an open Bible with a cross an
 
 - [x] The iPhone icon uses the same artwork as the Android launcher icon.
 - [x] A test pins the size and the missing alpha channel.
-- [ ] Owner step: install the TestFlight build produced by this merge and compare the home-screen icon with Android.
+- [x] Owner step: install the TestFlight build produced by this merge and compare the home-screen icon with Android.
       iOS caches the icon, so delete the old app first if it still shows the previous design.
 
 ## Notes
