@@ -345,10 +345,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/ChurchFinderSheet.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ChurchFinderBannerView.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChurchFinderViewModel.swift",
+        "ios/App/VoxQuieta/Domain/ChurchFinder.swift",
+        "ios/App/VoxQuietaTests/ChurchFinderTests.swift"
+      ],
       "from": "capability:church-finder",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Typed city or place only, as on Android (no device location, no permission prompt). Banner at the third exchange, inline card from the fifth, per session in memory like Android. No \"Found N churches\" count line: the iOS string pipeline has no plurals yet (BITB-451). Settings > Support > Search a community opens it through the same chat path.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -382,10 +390,17 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/ContactFormSheet.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ContactViewModel.swift",
+        "ios/App/VoxQuieta/Domain/Contact.swift",
+        "ios/App/VoxQuietaTests/ContactFormTests.swift"
+      ],
       "from": "capability:contact-form",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Reached from Settings; same subjects, validation and 90-day privacy note as Android.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -506,10 +521,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/DiagnosticReportSheet.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/DiagnosticReportViewModel.swift",
+        "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticLog.swift",
+        "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift",
+        "ios/App/VoxQuietaTests/DiagnosticReportTests.swift"
+      ],
       "from": "capability:diagnostic-report",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "In-memory redacted log plus device and app facts. \"Send report with log\" posts a bug report (answers, device facts, log cut to 5000 characters from the old end) through the contact endpoint like Android; \"save the log to this device\" is the iOS share sheet. iOS adds a preview of the report and a Copy button.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -2105,10 +2128,10 @@
   "status_counts": {
     "absent": 4,
     "drifted": 1,
-    "n/a": 41,
+    "n/a": 38,
     "obligated": 9,
     "partial": 3,
-    "synced": 90
+    "synced": 93
   },
   "strings_catalog": {
     "android_locales": [

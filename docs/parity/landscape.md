@@ -113,14 +113,14 @@ flowchart LR
 | **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-429) |
 | **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-438) |
 | **Recover chips and verse references when a chat stream ends early (BITB-320)**<br/>`chat-stream-recovery` | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🔵 obligated (BITB-087) |
-| **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Contact form**<br/>`contact-form` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
+| **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-439) |
+| **Contact form**<br/>`contact-form` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-439) |
 | **In-app changelog**<br/>`in-app-changelog` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **"What's New" spotlight sheet**<br/>`whats-new-sheet` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **About / intro sheet**<br/>`about-intro` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **First-launch spotlight tour**<br/>`app-tour` | ⚪ n/a | ⚪ n/a | 🟢 synced | 🟢 synced |
 | **Language-mismatch switch banner**<br/>`language-mismatch-banner` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-438) |
-| **Diagnostic report export**<br/>`diagnostic-report` | ⚪ n/a | ⚫ absent | 🟢 synced | ⚪ n/a |
+| **Diagnostic report export**<br/>`diagnostic-report` | ⚪ n/a | ⚫ absent | 🟢 synced | 🟢 synced (BITB-439) |
 | **App install landing page**<br/>`app-install-cta` | ⚪ n/a | 🟢 synced | ⚪ n/a | ⚪ n/a |
 | **PWA installability (service worker + shell)**<br/>`pwa-installability` | ⚪ n/a | 🟢 synced | ⚪ n/a | ⚪ n/a |
 | **Ask by voice (speech input)**<br/>`ask-by-voice` | ⚪ n/a | ⚫ absent (BITB-120) | ⚫ absent (BITB-120) | ⚪ n/a |
@@ -169,12 +169,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 90 |
+| 🟢 synced | 93 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 3 |
 | ⚫ absent | 4 |
 | 🔵 obligated | 9 |
-| ⚪ n/a | 41 |
+| ⚪ n/a | 38 |
 
 ---
 

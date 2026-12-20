@@ -24,6 +24,8 @@ final class ChatViewModel {
     /// (supported code, BITB-438). Cleared by a new chat, a new send, a loaded conversation, Switch
     /// and Dismiss.
     private(set) var languageSuggestion: String?
+    /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
+    private(set) var churchPrompt = ChurchPrompt()
 
     @ObservationIgnored private let api: any ChatAPI
     @ObservationIgnored private let store: any ConversationStoring
@@ -165,6 +167,17 @@ final class ChatViewModel {
         inputText = ""
         preferences.resetSession()
         isSessionLimitReached = false
+        churchPrompt.reset()
+    }
+
+    /// The church finder was opened from the banner, the inline card or the menu (Android `openChurchFinder`).
+    func openChurchFinder() {
+        churchPrompt.open()
+    }
+
+    /// The close button on the banner or the inline card (Android `dismissChurchFinderBanner`).
+    func dismissChurchFinder() {
+        churchPrompt.dismiss()
     }
 
     /// Non-destructive session reset after the limit (BITB-156): the thread stays visible.
@@ -473,6 +486,7 @@ final class ChatViewModel {
         if completed || hasContent {
             let newCount = preferences.interactionCount + 1
             preferences.setInteractionCount(newCount)
+            churchPrompt.recordInteraction(count: newCount)
             if newCount >= preferences.sessionMaxRequests {
                 reachSessionLimit()
             }
