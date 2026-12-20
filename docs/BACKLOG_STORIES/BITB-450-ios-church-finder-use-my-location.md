@@ -1,6 +1,6 @@
 ---
 id: BITB-450
-status: todo
+status: cancelled
 priority: P3
 kind: feature
 milestone: R3
@@ -12,6 +12,8 @@ depends_on: [BITB-439]
 ---
 
 # BITB-450: iPhone church finder: Use my location
+
+Cancelled 2026-12-20: the owner decided the location stays typed by hand, so no device location is added.
 
 Follow-up of BITB-439. The iPhone church finder takes a typed city or place only, like Android and the web. Add a "Use my location" button that reads the device location once and fills the search.
 

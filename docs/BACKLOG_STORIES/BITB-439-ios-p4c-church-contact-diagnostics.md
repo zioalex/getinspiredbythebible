@@ -7,7 +7,7 @@ milestone: R2
 size: L
 created: 2026-12-18
 prs: [1457]
-follow_ups: [BITB-450, BITB-451, BITB-452]
+follow_ups: [BITB-451, BITB-452]
 depends_on: [BITB-437]
 ---
 
@@ -92,13 +92,12 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
 
 ## Out of scope
 
-- Device-location "Use my location" for the church finder (BITB-450).
+- Device-location "Use my location" for the church finder (cancelled, BITB-450: the owner keeps the location typed).
 - A church-count plural line (BITB-451).
 - Form validation feedback changes (BITB-452).
 
 ## Follow-ups
 
-- BITB-450: "Use my location" in the church finder (permission, reverse geocoding, privacy answers).
 - BITB-451: plural strings in the iOS generator and `LocalizedBundle`, then the "Found N churches" line.
 - BITB-452: explain a disabled Send button (touched on focus loss) on the contact and diagnostic forms,
   Android and iPhone.
