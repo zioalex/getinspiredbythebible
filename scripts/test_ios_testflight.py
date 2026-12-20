@@ -752,7 +752,8 @@ def test_privacy_manifest():
     data = plistlib.loads((APP / "PrivacyInfo.xcprivacy").read_bytes())
     assert data["NSPrivacyTracking"] is False
     assert data["NSPrivacyTrackingDomains"] == []
-    assert data["NSPrivacyCollectedDataTypes"] == []
+    # The three collected types (contact form, bug report) are pinned by test_ios_privacy_manifest.py.
+    assert len(data["NSPrivacyCollectedDataTypes"]) == 3
     assert data["NSPrivacyAccessedAPITypes"] == [
         {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
