@@ -1,5 +1,5 @@
 ---
-id: BITB-459
+id: BITB-460
 status: todo
 priority: P2
 kind: chore
@@ -8,7 +8,7 @@ created: 2026-12-20
 depends_on: [BITB-301]
 ---
 
-# BITB-459: Scheduled CI Check That Every Topic Verse Still Resolves in Every Translation
+# BITB-460: Scheduled CI Check That Every Topic Verse Still Resolves in Every Translation
 
 **Prompted by:** BITB-301 added `frontend/scripts/validate-topics.mjs`, which can only run by hand.
 

@@ -16,7 +16,7 @@
  *
  * Exits 1 when any verse is missing (or a chapter cannot be fetched), 0 when all
  * references resolve in all translations, 2 on bad arguments. Not part of CI
- * (it needs a live API with scripture loaded); see BITB-459 for a scheduled run.
+ * (it needs a live API with scripture loaded); see BITB-460 for a scheduled run.
  */
 
 import { readFileSync, writeFileSync } from "fs";

@@ -250,7 +250,7 @@ proves the committed file equals the live `utils.language` values. The generator
 
 `frontend/scripts/validate-topics.mjs` checks every reference in `frontend/content/topics.json` against
 every translation of a **running** API and writes a Markdown review table (run it before changing the
-verse lists; it is not part of CI, see BITB-459):
+verse lists; it is not part of CI, see BITB-460):
 
 ```bash
 cd frontend && node scripts/validate-topics.mjs --api "$NEXT_PUBLIC_API_URL" --out /tmp/topics-review.md

@@ -1,5 +1,5 @@
 ---
-id: BITB-457
+id: BITB-458
 status: todo
 priority: P2
 kind: feature
@@ -9,7 +9,7 @@ created: 2026-12-20
 depends_on: [BITB-301]
 ---
 
-# BITB-457: Add the Thirteenth Topic, "Joy", to the Topic Landing Pages
+# BITB-458: Add the Thirteenth Topic, "Joy", to the Topic Landing Pages
 
 **Prompted by:** BITB-301 shipped 12 topic pages; the topic table has 13.
 

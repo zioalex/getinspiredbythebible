@@ -7,7 +7,7 @@ milestone: R3
 size: L
 rank: 30
 created: 2026-11-11
-follow_ups: [BITB-457, BITB-458, BITB-459]
+follow_ups: [BITB-458, BITB-459, BITB-460]
 ---
 
 # BITB-301: Topic Landing Pages in 11 Languages ("Bible Verses About …")
@@ -131,10 +131,10 @@ exactly what people search for.
 Decisions that differ from, or refine, the text above:
 
 - **12 topics, not 13.** The migration also seeds `joy`; decision 10's "13 × 11" therefore
-  becomes (1 index + 12 topics) × 11 locales = 143 URLs, which is what the sitemap test pins. `joy` is BITB-457.
+  becomes (1 index + 12 topics) × 11 locales = 143 URLs, which is what the sitemap test pins. `joy` is BITB-458.
 - **Verse text comes from `/api/v1/scripture/chapter/{book}/{chapter}?translation=<code>`**, one request
   per distinct (book, chapter), not `/verse` or `/range`: `/range` has no `translation` parameter
-  (BITB-458). The page throws on a non-200, on a response whose `translation` is not the requested
+  (BITB-459). The page throws on a non-200, on a response whose `translation` is not the requested
   code, and on any missing verse, so ISR never caches a partial list.
 - **The locale -> translation map is generated**: `scripts/generate_locale_translations.py` writes
   `frontend/src/generated/localeTranslations.json` from `api/utils/language.py` (`--check` in
@@ -151,9 +151,9 @@ Decisions that differ from, or refine, the text above:
 
 ## Follow-ups
 
-- **BITB-457**: add the 13th seeded topic, `joy`.
-- **BITB-458**: optional `translation` parameter on `/scripture/range`, so `/range` and `/chapter` agree.
-- **BITB-459**: scheduled CI run of `validate-topics.mjs` against production.
+- **BITB-458**: add the 13th seeded topic, `joy`.
+- **BITB-459**: optional `translation` parameter on `/scripture/range`, so `/range` and `/chapter` agree.
+- **BITB-460**: scheduled CI run of `validate-topics.mjs` against production.
 
 ## Out of scope
 

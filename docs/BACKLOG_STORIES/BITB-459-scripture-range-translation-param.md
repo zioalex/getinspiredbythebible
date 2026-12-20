@@ -1,5 +1,5 @@
 ---
-id: BITB-458
+id: BITB-459
 status: todo
 priority: P2
 kind: chore
@@ -8,7 +8,7 @@ created: 2026-12-20
 depends_on: []
 ---
 
-# BITB-458: `/scripture/range` Ignores the Translation, Unlike `/scripture/chapter`
+# BITB-459: `/scripture/range` Ignores the Translation, Unlike `/scripture/chapter`
 
 **Prompted by:** BITB-301 (topic landing pages) had to fetch whole chapters because the range
 endpoint cannot be told which translation to use.
