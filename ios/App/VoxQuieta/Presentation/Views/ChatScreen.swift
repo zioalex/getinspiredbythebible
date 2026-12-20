@@ -2,238 +2,163 @@ import SwiftUI
 import UIKit
 import VoxQuietaCore
 
-/// The main screen: message list, input bar, banners, and the sheets for history, settings and
-/// verses. All layout uses leading/trailing and the system safe areas.
+/// The main screen (BITB-428): an adaptive container. All state lives in one `ChatShellModel` and
+/// every sheet, the tour overlay and the speech lifecycle hang on the container above the layout
+/// switch, so a change of layout (rotation, Split View, Slide Over) never loses the open chat,
+/// typed text, scroll position or a sheet. All layout uses leading/trailing and the system safe areas.
 @MainActor
 struct ChatScreen: View {
     let environment: AppEnvironment
-    @State private var model: ChatViewModel
-    @State private var showHistory = false
-    @State private var showLanguages = false
-    @State private var showTranslations = false
-    @State private var showChurchFinder = false
-    @State private var churchHandoff = ChurchFinderHandoff()
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var showVerses = false
-    @State private var verseTarget: VerseTarget?
-    /// Frames of the spotlight tour's targets, and the running tour (nil while it is not shown).
-    @State private var tourTargets = TourTargets()
-    @State private var tour: TourFlow?
-    /// Reads answers aloud, one at a time (BITB-455). Stopped when the thread changes, the language
-    /// changes or the screen goes away.
-    @State private var speech = SpeechController(engine: SystemSpeechEngine())
-    /// Shows the "Copied" confirmation after the Copy button.
-    @State private var showCopied = false
+    @State private var shell: ChatShellModel
     @Environment(\.scenePhase) private var scenePhase
 
     init(environment: AppEnvironment) {
         self.environment = environment
-        _model = State(initialValue: ChatViewModel(
+        let chat = ChatViewModel(
             api: environment.chatAPI,
             store: environment.store,
             preferences: environment.preferences
+        )
+        _shell = State(initialValue: ChatShellModel(
+            chat: chat,
+            speech: SpeechController(engine: SystemSpeechEngine()),
+            conversations: ConversationsViewModel(store: environment.store),
+            makeReaderModel: { target in
+                return ChatScreen.makeVerseModel(target, environment: environment)
+            }
         ))
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                if !environment.network.isOnline {
-                    OfflineBanner()
-                }
-                MessageList(
-                    model: model,
-                    languageCode: environment.preferences.languageCode,
-                    onCitationTap: { verseTarget = $0 },
-                    onPrompt: { model.sendPrompt($0) },
-                    onFollowUp: { model.sendFollowUp($0) },
-                    speech: speech,
-                    onCopied: { confirmCopied() },
-                    onFindChurch: { openChurchFinder() }
-                )
-                if let error = model.errorMessage {
-                    ErrorBanner(text: error, onDismiss: { model.dismissError() })
-                }
-                if let code = LanguageSuggestion.visibleCode(
-                    suggestion: model.languageSuggestion,
-                    currentLanguage: environment.preferences.languageCode
-                ) {
-                    LanguageSwitchBannerView(
-                        languageName: LanguageSuggestion.displayName(forCode: code),
-                        onSwitch: {
-                            model.acceptLanguageSuggestion { environment.preferences.applyLanguageSelection($0) }
-                        },
-                        onDismiss: { model.dismissLanguageSuggestion() }
-                    )
-                }
-                // The church-finder banner shows above the input after the third exchange (Android).
-                if model.churchPrompt.showsBanner {
-                    ChurchFinderBannerView(
-                        onFind: { openChurchFinder() },
-                        onDismiss: { model.dismissChurchFinder() }
-                    )
-                }
-                if model.isSessionLimitReached {
-                    BreakBanner(onNewSession: { model.continueSession() })
-                        .onAppear { tourTargets.clear(.input) }
-                } else {
-                    InputBar(model: model)
-                        .tourTarget(.input, in: tourTargets)
+        layout
+            .vqScreen()
+            .background(turnstileHost)
+            .overlay(alignment: .bottom) {
+                if shell.showCopied {
+                    Text(L10n.messageCopied)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.onPrimary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Theme.primary, in: Capsule())
+                        .padding(.bottom, 96)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
                 }
             }
-            .background(Theme.background.ignoresSafeArea())
-            // At accessibility text sizes the title goes first, so the five icons never overflow.
-            .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : L10n.appName)
-            .navigationBarTitleDisplayMode(.inline)
-            .vqNavigationBar()
-            .toolbar {
-                // Header like Android: history on the left; related verses (with a count, only once
-                // there are some), Bible version, language and new chat on the right. The right
-                // buttons live in ONE trailing item: iOS folds separate trailing items into an
-                // inert "..." overflow on a narrow iPhone (BITB-446). 44 + title + 4 x 40 fits 375pt.
-                // Settings lives in the history sheet's toolbar.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showHistory = true } label: {
-                        Image(systemName: "line.3.horizontal")
-                            .frame(minWidth: 44, minHeight: 44)
-                            .tourTarget(.history, in: tourTargets)
-                    }
-                    .accessibilityLabel(L10n.history)
+            .onChange(of: shell.chat.messages.map { $0.id }) { _, ids in
+                shell.speech.reconcile(presentMessageIds: ids)
+            }
+            .onChange(of: environment.preferences.languageCode) { _, _ in
+                shell.speech.stop()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { shell.speech.pauseIfSpeaking() }
+            }
+            .onDisappear { shell.speech.stop() }
+            .sheet(isPresented: $shell.showHistory, onDismiss: {
+                // The Settings row asked for the finder: it opens only once the menu is gone.
+                shell.menuDidDismiss()
+            }) {
+                ConversationsView(
+                    model: shell.conversations,
+                    onSelect: { shell.openConversation(id: $0) },
+                    onNewChat: { shell.startNewChat() },
+                    makeSettings: { makeSettingsView() }
+                )
+            }
+            .sheet(isPresented: $shell.showSettings, onDismiss: {
+                shell.menuDidDismiss()
+            }) {
+                makeSettingsView()
+            }
+            .sheet(isPresented: $shell.showTranslations) {
+                TranslationPickerSheet(
+                    model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
+                    preferences: environment.preferences
+                )
+            }
+            .sheet(isPresented: $shell.showLanguages) {
+                LanguagePickerSheet(preferences: environment.preferences)
+            }
+            .sheet(isPresented: $shell.showChurchFinder) {
+                ChurchFinderSheet(model: ChurchFinderViewModel(api: environment.supportAPI, diagnostics: environment.diagnostics))
+            }
+            .sheet(item: $shell.verseSheetTarget) { target in
+                VerseSheet(model: ChatScreen.makeVerseModel(target, environment: environment))
+            }
+            .sheet(isPresented: $shell.showVerses) {
+                VersesPanelView(
+                    lists: shell.chat.versesPanel,
+                    makeSheetModel: { ChatScreen.makeVerseModel($0, environment: environment) }
+                )
+            }
+            .sheet(isPresented: aboutIntroBinding) {
+                AboutIntroSheet(
+                    onContinue: { environment.firstLaunch.dismissAboutIntro() },
+                    aboutURL: webURL(.about)
+                )
+            }
+            .sheet(isPresented: whatsNewBinding) {
+                if let entry = environment.firstLaunch.whatsNew {
+                    WhatsNewSheet(
+                        entry: entry,
+                        languageCode: environment.preferences.languageCode,
+                        onDismiss: { environment.firstLaunch.dismissWhatsNew() },
+                        seeAllURL: webURL(.changelog)
+                    )
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) {
-                        ForEach(HeaderButtons.trailing(hasRelatedVerses: !model.versesPanel.allRelated.isEmpty), id: \.self) { button in
-                            headerButton(button)
+            }
+            .overlay {
+                if shell.tour != nil {
+                    SpotlightTourOverlay(
+                        flow: Binding(get: { shell.tour ?? TourFlow() }, set: { shell.tour = $0 }),
+                        targets: shell.tourTargets,
+                        onFinish: {
+                            environment.firstLaunch.tourFinished()
+                            shell.tour = nil
                         }
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                }
-            }
-        }
-        .vqScreen()
-        .background(turnstileHost)
-        .overlay(alignment: .bottom) {
-            if showCopied {
-                Text(L10n.messageCopied)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.onPrimary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Theme.primary, in: Capsule())
-                    .padding(.bottom, 96)
-                    .transition(.opacity)
-                    .accessibilityHidden(true)
-            }
-        }
-        .onChange(of: model.messages.map { $0.id }) { _, ids in
-            speech.reconcile(presentMessageIds: ids)
-        }
-        .onChange(of: environment.preferences.languageCode) { _, _ in
-            speech.stop()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { speech.pauseIfSpeaking() }
-        }
-        .onDisappear { speech.stop() }
-        .sheet(isPresented: $showHistory, onDismiss: {
-            // The Settings row asked for the finder: it opens only once the menu is gone.
-            if churchHandoff.menuDidDismiss() { openChurchFinder() }
-        }) {
-            ConversationsView(
-                model: ConversationsViewModel(store: environment.store),
-                onSelect: { model.loadConversation(id: $0) },
-                onNewChat: { model.startNewChat() },
-                makeSettings: {
-                    SettingsView(
-                        model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
-                        preferences: environment.preferences,
-                        frontendURL: environment.config.frontendURL,
-                        onShowTour: {
-                            // Closes Settings and the history sheet, then the tour starts again.
-                            showHistory = false
-                            environment.firstLaunch.requestTourReplay()
-                        },
-                        supportAPI: environment.supportAPI,
-                        onFindChurch: {
-                            // Same path as the banner (Android drawer item): close the menu; the
-                            // sheet's onDismiss opens the finder, so two sheets never swap at once.
-                            churchHandoff.request()
-                            showHistory = false
-                        },
-                        diagnostics: environment.diagnostics
                     )
                 }
-            )
-        }
-        .sheet(isPresented: $showTranslations) {
-            TranslationPickerSheet(
-                model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
-                preferences: environment.preferences
-            )
-        }
-        .sheet(isPresented: $showLanguages) {
-            LanguagePickerSheet(preferences: environment.preferences)
-        }
-        .sheet(isPresented: $showChurchFinder) {
-            ChurchFinderSheet(model: ChurchFinderViewModel(api: environment.supportAPI, diagnostics: environment.diagnostics))
-        }
-        .sheet(item: $verseTarget) { target in
-            VerseSheet(model: makeVerseModel(target))
-        }
-        .sheet(isPresented: $showVerses) {
-            VersesPanelView(lists: model.versesPanel, makeSheetModel: { makeVerseModel($0) })
-        }
-        .sheet(isPresented: aboutIntroBinding) {
-            AboutIntroSheet(
-                onContinue: { environment.firstLaunch.dismissAboutIntro() },
-                aboutURL: webURL(.about)
-            )
-        }
-        .sheet(isPresented: whatsNewBinding) {
-            if let entry = environment.firstLaunch.whatsNew {
-                WhatsNewSheet(
-                    entry: entry,
-                    languageCode: environment.preferences.languageCode,
-                    onDismiss: { environment.firstLaunch.dismissWhatsNew() },
-                    seeAllURL: webURL(.changelog)
-                )
             }
-        }
-        .overlay {
-            if tour != nil {
-                SpotlightTourOverlay(
-                    flow: Binding(get: { tour ?? TourFlow() }, set: { tour = $0 }),
-                    targets: tourTargets,
-                    onFinish: {
-                        environment.firstLaunch.tourFinished()
-                        tour = nil
-                    }
-                )
-            }
-        }
-        .task(id: tourTrigger) { await startTourWhenReady() }
+            .task(id: tourTrigger) { await startTourWhenReady() }
+    }
+
+    /// The layout for the current window. The three-pane layouts arrive with the next change; until
+    /// then every window gets the single-screen layout.
+    @ViewBuilder
+    private var layout: some View {
+        CompactChatLayout(shell: shell, environment: environment, onCopied: { confirmCopied() })
+    }
+
+    /// Settings, built the same way for the history sheet (compact) and the sidebar layouts.
+    private func makeSettingsView() -> SettingsView {
+        return SettingsView(
+            model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
+            preferences: environment.preferences,
+            frontendURL: environment.config.frontendURL,
+            onShowTour: {
+                // Closes Settings and the history sheet, then the tour starts again.
+                shell.settingsShowTour(replay: { environment.firstLaunch.requestTourReplay() })
+            },
+            supportAPI: environment.supportAPI,
+            onFindChurch: {
+                // Same path as the banner (Android drawer item): close the menu; the sheet's
+                // onDismiss opens the finder, so two sheets never swap at once.
+                shell.settingsFindChurch()
+            },
+            diagnostics: environment.diagnostics
+        )
     }
 
     /// Brief "Copied" label, also announced to VoiceOver, gone after about a second and a half.
     private func confirmCopied() {
-        withAnimation { showCopied = true }
+        withAnimation { shell.showCopied = true }
         UIAccessibility.post(notification: .announcement, argument: L10n.messageCopied)
+        let shell = self.shell
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            withAnimation { showCopied = false }
-        }
-    }
-
-    /// "Find a Church" on the banner or the inline card: the prompt turns into the inline card
-    /// (Android `openChurchFinder`) and the finder opens.
-    private func openChurchFinder() {
-        model.openChurchFinder()
-        // Never set the flag while the menu sheet is still up: SwiftUI would ignore the
-        // presentation and the flag would stay true with no sheet. Wait for its dismissal instead.
-        if ChurchFinderHandoff.canPresentNow(menuIsShowing: showHistory) {
-            showChurchFinder = true
-        } else {
-            churchHandoff.request()
+            withAnimation { shell.showCopied = false }
         }
     }
 
@@ -274,10 +199,10 @@ struct ChatScreen: View {
             tourSeen: environment.preferences.tourSeen,
             replay: environment.firstLaunch.tourReplayRequested,
             modal: environment.firstLaunch.isModalShowing,
-            chatEmpty: model.messages.isEmpty,
-            historyKnown: tourTargets.isKnown(.history),
-            inputKnown: tourTargets.isKnown(.input),
-            running: tour != nil
+            chatEmpty: shell.chat.messages.isEmpty,
+            historyKnown: shell.tourTargets.isKnown(.history),
+            inputKnown: shell.tourTargets.isKnown(.input),
+            running: shell.tour != nil
         )
     }
 
@@ -296,9 +221,10 @@ struct ChatScreen: View {
 
     /// Starts the tour once nothing else is on screen and the two anchor frames are known, or after
     /// a short bounded wait (then a target with an unknown frame shows its card without a cutout).
-    /// The task is cancelled and re-run whenever an input changes.
+    /// The task is cancelled and re-run whenever an input changes. A step whose target is not on
+    /// screen in this layout is left out (BITB-428).
     private func startTourWhenReady() async {
-        if tour != nil { return }
+        if shell.tour != nil { return }
         let trigger = tourTrigger
         guard TourGate.canWaitForFrames(
             tourSeen: trigger.tourSeen,
@@ -314,63 +240,11 @@ struct ChatScreen: View {
             if Task.isCancelled { return }
             if !tourMayStart(waitElapsed: true) { return }
         }
-        tour = TourFlow()
+        let known = Set(TourTarget.allCases.filter { shell.tourTargets.isKnown($0) })
+        shell.tour = TourFlow(steps: TourGate.availableSteps(known: known))
     }
 
-    @ViewBuilder
-    private func headerButton(_ button: HeaderButton) -> some View {
-        switch button {
-        case .relatedVerses:
-            versesButton
-        case .bibleVersion:
-            Button { showTranslations = true } label: {
-                Image(systemName: "book")
-                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
-                    .tourTarget(.bibleVersion, in: tourTargets)
-            }
-            .accessibilityLabel(L10n.translationSection)
-            .accessibilityShowsLargeContentViewer()
-        case .language:
-            Button { showLanguages = true } label: {
-                Image(systemName: "globe")
-                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
-                    .tourTarget(.language, in: tourTargets)
-            }
-            .accessibilityLabel(L10n.languageSection)
-            .accessibilityShowsLargeContentViewer()
-        case .newChat:
-            Button { model.startNewChat() } label: {
-                Image(systemName: "plus")
-                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
-            }
-            .accessibilityLabel(L10n.newChat)
-            .accessibilityShowsLargeContentViewer()
-        }
-    }
-
-    /// The related-verses button with its count badge (hidden at zero).
-    private var versesButton: some View {
-        let count = model.versesPanel.allRelated.count
-        return Button { showVerses = true } label: {
-            Image(systemName: "text.book.closed")
-                .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
-                .overlay(alignment: .topTrailing) {
-                    if let badge = VersesBadge.text(for: count) {
-                        Text(badge)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 4)
-                            .frame(minWidth: 16, minHeight: 16)
-                            .background(Theme.primary, in: Capsule())
-                            .accessibilityHidden(true)
-                    }
-                }
-        }
-        .accessibilityLabel(VersesBadge.accessibilityLabel(base: L10n.versesOpen, count: count))
-        .accessibilityShowsLargeContentViewer()
-    }
-
-    private func makeVerseModel(_ target: VerseTarget) -> VerseSheetViewModel {
+    fileprivate static func makeVerseModel(_ target: VerseTarget, environment: AppEnvironment) -> VerseSheetViewModel {
         return VerseSheetViewModel(
             target: target,
             api: environment.scriptureAPI,
@@ -391,15 +265,200 @@ struct ChatScreen: View {
     }
 }
 
+/// Today's iPhone layout: one navigation stack holding the chat, with history in a sheet.
+@MainActor
+private struct CompactChatLayout: View {
+    let shell: ChatShellModel
+    let environment: AppEnvironment
+    let onCopied: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ChatColumn(shell: shell, environment: environment, capsReadableWidth: false, onCopied: onCopied)
+        }
+    }
+}
+
+/// The chat itself: banners, message list and input bar, with the navigation title and the header
+/// buttons. Used by every layout; only the leading button and the width cap differ (BITB-428).
+@MainActor
+private struct ChatColumn: View {
+    let shell: ChatShellModel
+    let environment: AppEnvironment
+    /// Caps the message column and the input bar at a readable width and centres them (wide windows).
+    let capsReadableWidth: Bool
+    let onCopied: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var model: ChatViewModel { shell.chat }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !environment.network.isOnline {
+                OfflineBanner()
+            }
+            MessageList(
+                model: model,
+                shell: shell,
+                languageCode: environment.preferences.languageCode,
+                capsReadableWidth: capsReadableWidth,
+                onCitationTap: { shell.openVerse($0) },
+                onPrompt: { model.sendPrompt($0) },
+                onFollowUp: { model.sendFollowUp($0) },
+                speech: shell.speech,
+                onCopied: onCopied,
+                onFindChurch: { shell.requestChurchFinder() }
+            )
+            if let error = model.errorMessage {
+                ErrorBanner(text: error, onDismiss: { model.dismissError() })
+            }
+            if let code = LanguageSuggestion.visibleCode(
+                suggestion: model.languageSuggestion,
+                currentLanguage: environment.preferences.languageCode
+            ) {
+                LanguageSwitchBannerView(
+                    languageName: LanguageSuggestion.displayName(forCode: code),
+                    onSwitch: {
+                        model.acceptLanguageSuggestion { environment.preferences.applyLanguageSelection($0) }
+                    },
+                    onDismiss: { model.dismissLanguageSuggestion() }
+                )
+            }
+            // The church-finder banner shows above the input after the third exchange (Android).
+            if model.churchPrompt.showsBanner {
+                ChurchFinderBannerView(
+                    onFind: { shell.requestChurchFinder() },
+                    onDismiss: { model.dismissChurchFinder() }
+                )
+            }
+            if model.isSessionLimitReached {
+                BreakBanner(onNewSession: { model.continueSession() })
+                    .onAppear { shell.tourTargets.clear(.input) }
+            } else {
+                InputBar(model: model, capsReadableWidth: capsReadableWidth)
+                    .tourTarget(.input, in: shell.tourTargets)
+            }
+        }
+        .background(Theme.background.ignoresSafeArea())
+        // At accessibility text sizes the title goes first, so the five icons never overflow.
+        .navigationTitle(dynamicTypeSize.isAccessibilitySize ? "" : L10n.appName)
+        .navigationBarTitleDisplayMode(.inline)
+        .vqNavigationBar()
+        .toolbar {
+            // Header like Android: history on the left; related verses (with a count, only once
+            // there are some), Bible version, language and new chat on the right. The right
+            // buttons live in ONE trailing item: iOS folds separate trailing items into an
+            // inert "..." overflow on a narrow iPhone (BITB-446). 44 + title + 4 x 40 fits 375pt.
+            // Settings lives in the history sheet's toolbar.
+            ToolbarItem(placement: .topBarLeading) {
+                Button { shell.showHistory = true } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .tourTarget(.history, in: shell.tourTargets)
+                }
+                .accessibilityLabel(L10n.history)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 0) {
+                    ForEach(HeaderButtons.trailing(hasRelatedVerses: !model.versesPanel.allRelated.isEmpty), id: \.self) { button in
+                        headerButton(button)
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func headerButton(_ button: HeaderButton) -> some View {
+        switch button {
+        case .relatedVerses:
+            versesButton
+        case .bibleVersion:
+            Button { shell.showTranslations = true } label: {
+                Image(systemName: "book")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                    .tourTarget(.bibleVersion, in: shell.tourTargets)
+            }
+            .accessibilityLabel(L10n.translationSection)
+            .accessibilityShowsLargeContentViewer()
+        case .language:
+            Button { shell.showLanguages = true } label: {
+                Image(systemName: "globe")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                    .tourTarget(.language, in: shell.tourTargets)
+            }
+            .accessibilityLabel(L10n.languageSection)
+            .accessibilityShowsLargeContentViewer()
+        case .newChat:
+            Button { shell.startNewChat() } label: {
+                Image(systemName: "plus")
+                    .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+            }
+            .accessibilityLabel(L10n.newChat)
+            .accessibilityShowsLargeContentViewer()
+        }
+    }
+
+    /// The related-verses button with its count badge (hidden at zero).
+    private var versesButton: some View {
+        let count = model.versesPanel.allRelated.count
+        return Button { shell.showVerses = true } label: {
+            Image(systemName: "text.book.closed")
+                .frame(width: HeaderButtons.buttonWidth, height: HeaderButtons.buttonHeight)
+                .overlay(alignment: .topTrailing) {
+                    if let badge = VersesBadge.text(for: count) {
+                        Text(badge)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(Theme.primary, in: Capsule())
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .accessibilityLabel(VersesBadge.accessibilityLabel(base: L10n.versesOpen, count: count))
+        .accessibilityShowsLargeContentViewer()
+    }
+}
+
+/// Caps a view at a readable width (scaled with the text size) and centres it. A no-op when
+/// `capped` is false, so the iPhone layout is untouched.
+private struct ReadableWidth: ViewModifier {
+    let capped: Bool
+    @ScaledMetric(relativeTo: .body) private var maxWidth: CGFloat = 680
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if capped {
+            content
+                .frame(maxWidth: maxWidth)
+                .frame(maxWidth: .infinity)
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    func readableWidth(capped: Bool) -> some View {
+        return modifier(ReadableWidth(capped: capped))
+    }
+}
+
 @MainActor
 private struct MessageList: View {
     let model: ChatViewModel
+    @Bindable var shell: ChatShellModel
     let languageCode: String
+    let capsReadableWidth: Bool
     let onCitationTap: (VerseTarget) -> Void
     let onPrompt: (String) -> Void
     let onFollowUp: (String) -> Void
     let speech: SpeechController
     let onCopied: () -> Void
+    let onFindChurch: () -> Void
 
     private func railActions(for message: ChatMessage, at index: Int) -> MessageRailActions? {
         guard MessageActions.showsRail(for: message) else { return nil }
@@ -418,7 +477,6 @@ private struct MessageList: View {
             }
         )
     }
-    let onFindChurch: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -450,10 +508,17 @@ private struct MessageList: View {
                         ChurchFinderBannerView(onFind: onFindChurch, onDismiss: { model.dismissChurchFinder() })
                     }
                 }
+                .scrollTargetLayout()
+                .readableWidth(capped: capsReadableWidth)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .scrollPosition(id: $shell.scrollAnchorId, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
+            .onAppear {
+                // A layout change rebuilds this list: scroll back to where the reader was.
+                restoreScrollPosition(proxy)
+            }
             .onChange(of: model.messages.last?.content) { _, _ in
                 scrollToEnd(proxy)
             }
@@ -466,6 +531,15 @@ private struct MessageList: View {
             .onChange(of: model.isStreaming) { _, streaming in
                 if !streaming { scrollToEnd(proxy) }
             }
+        }
+    }
+
+    private func restoreScrollPosition(_ proxy: ScrollViewProxy) {
+        guard let anchor = shell.scrollAnchorId else { return }
+        proxy.scrollTo(anchor, anchor: .top)
+        // Once more after layout: one scroll call alone can land before the rows have a size.
+        DispatchQueue.main.async {
+            proxy.scrollTo(anchor, anchor: .top)
         }
     }
 
@@ -552,6 +626,7 @@ private struct PromptChip: View {
 @MainActor
 private struct InputBar: View {
     @Bindable var model: ChatViewModel
+    let capsReadableWidth: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
@@ -586,6 +661,7 @@ private struct InputBar: View {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .strokeBorder(Theme.outline, lineWidth: 1)
         }
+        .readableWidth(capped: capsReadableWidth)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Theme.background)
