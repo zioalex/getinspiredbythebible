@@ -22,6 +22,7 @@ export function useFooterLinks({
   return [
     { href: "/app", label: tFooter("getApp") },
     { href: "/about", label: tFooter("about") },
+    { href: "/topics", label: tFooter("topics") },
     { href: "/privacy", label: tLegal("navPrivacy") },
     { href: "/terms", label: tLegal("navTerms") },
     { href: "/changelog", label: tFooter("changelog") },

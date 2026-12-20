@@ -300,7 +300,8 @@
     "changelog": "Changelog",
     "getApp": "Scarica l'app",
     "about": "Chi siamo",
-    "supportUs": "Sostienici"
+    "supportUs": "Sostienici",
+    "topics": "Temi"
   },
   "App": {
     "metaTitle": "Scarica l'app Vox Quieta",
@@ -367,7 +368,8 @@
     "introBody": "La depressione e le difficoltà legate alla salute mentale toccano moltissime persone. Vox Quieta è nato per essere semplice, accessibile e radicato nelle Scritture: un compagno gentile nei momenti di difficoltà, non un sostituto della terapia o dell'assistenza pastorale.",
     "introPrimaryCta": "Scopri di più",
     "introSecondaryCta": "Continua",
-    "introDismissLabel": "Chiudi"
+    "introDismissLabel": "Chiudi",
+    "topicsLink": "Sfoglia i versetti biblici per tema"
   },
   "Tester": {
     "metaTitle": "Diventa beta tester",
@@ -439,5 +441,93 @@
     "title": "Pagina non trovata",
     "body": "Spiacenti, non abbiamo trovato la pagina che cercavi.",
     "backHome": "Torna alla home"
+  },
+  "Topics": {
+    "index": {
+      "metaTitle": "Versetti della Bibbia per tema",
+      "h1": "Versetti della Bibbia per tema",
+      "metaDescription": "Trova versetti della Bibbia su ansia, lutto, solitudine, speranza e altro. Scegli un tema, leggi in una traduzione affidabile, poi parlane qui.",
+      "intro": "Qualunque cosa tu stia portando oggi, la Bibbia ha qualcosa da dire. Scegli un tema qui sotto per leggere alcuni versetti molto amati, poi porta le tue domande nella chat."
+    },
+    "topics": {
+      "anxiety": {
+        "name": "Ansia",
+        "h1": "Versetti della Bibbia sull'ansia",
+        "metaDescription": "Versetti della Bibbia sull'ansia: conforto quando le preoccupazioni non ti lasciano in pace. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Le preoccupazioni sanno seguirci in ogni momento di silenzio. Questi versetti consolano da migliaia di anni e sono qui per essere letti con calma."
+      },
+      "peace": {
+        "name": "Pace",
+        "h1": "Versetti della Bibbia sulla pace",
+        "metaDescription": "Versetti della Bibbia sulla pace: parole di quiete per una mente agitata e un cuore turbato. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "La pace non è solo assenza di problemi: la Bibbia la descrive come un dono che può placare un cuore inquieto. Leggi questi versetti con i tuoi tempi e lasciati calmare."
+      },
+      "forgiveness": {
+        "name": "Perdono",
+        "h1": "Versetti della Bibbia sul perdono",
+        "metaDescription": "Versetti della Bibbia sul perdono: perdonare chi ti ha ferito e ricevere misericordia. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Perdonare è difficile, sia quando lo si dà sia quando lo si desidera ricevere. Questi passi parlano di una misericordia che nasce da Dio e ci permette di ricominciare."
+      },
+      "anger": {
+        "name": "Rabbia",
+        "h1": "Versetti della Bibbia sulla rabbia",
+        "metaDescription": "Versetti della Bibbia sulla rabbia: calmare il cuore acceso e scegliere parole gentili. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "La rabbia è un sentimento umano e la Bibbia non finge il contrario. Questi versetti offrono saggezza per rallentare, scegliere le parole e lasciare andare ciò che pesa."
+      },
+      "loneliness": {
+        "name": "Solitudine",
+        "h1": "Versetti della Bibbia sulla solitudine",
+        "metaDescription": "Versetti della Bibbia sulla solitudine: la vicinanza di Dio nelle ore in cui ti senti solo. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Sentirsi soli può essere uno dei pesi più grandi da portare. Questi versetti ricordano che Dio resta vicino, anche quando nessun altro sembra accorgersene."
+      },
+      "trust": {
+        "name": "Fiducia",
+        "h1": "Versetti della Bibbia sulla fiducia",
+        "metaDescription": "Versetti della Bibbia sulla fiducia: affidare a Dio un futuro che non conosci. Leggi ogni brano in una traduzione affidabile, poi parlane con Vox Quieta.",
+        "intro": "Fidarsi è difficile quando il futuro non è chiaro. Questi passi ci invitano ad appoggiarci a Dio un passo alla volta, senza dover capire tutto prima."
+      },
+      "fear": {
+        "name": "Paura",
+        "h1": "Versetti della Bibbia sulla paura",
+        "metaDescription": "Versetti della Bibbia sulla paura: coraggio per i giorni difficili e incerti. Leggi ogni brano in una traduzione affidabile, poi parlane con Vox Quieta.",
+        "intro": "La paura può far sembrare il mondo molto piccolo. Questi versetti parlano di un Dio che cammina con noi nelle valli più buie e ci dice: non temere."
+      },
+      "hope": {
+        "name": "Speranza",
+        "h1": "Versetti della Bibbia sulla speranza",
+        "metaDescription": "Versetti della Bibbia sulla speranza: una ragione per andare avanti quando sei scoraggiato. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "La speranza è ciò che ci sostiene quando le cose non cambiano in fretta. Questi passi indicano un futuro custodito da Dio e una forza che si rinnova ogni giorno."
+      },
+      "love": {
+        "name": "Amore",
+        "h1": "Versetti della Bibbia sull'amore",
+        "metaDescription": "Versetti della Bibbia sull'amore: l'amore di Dio per te e come amare chi ti sta accanto. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "L'amore è il cuore della Bibbia, dalla prima all'ultima pagina. Questi versetti descrivono l'amore che Dio ha per noi e quello che siamo invitati a donare."
+      },
+      "grief": {
+        "name": "Lutto",
+        "h1": "Versetti della Bibbia sul lutto",
+        "metaDescription": "Versetti della Bibbia sul lutto: consolazione nel dolore della perdita e della mancanza. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Il lutto ha i suoi tempi e non esiste un modo giusto di piangere. Questi versetti offrono un conforto delicato e la promessa che Dio è vicino a chi ha il cuore ferito."
+      },
+      "guidance": {
+        "name": "Guida",
+        "h1": "Versetti della Bibbia per ricevere guida",
+        "metaDescription": "Versetti della Bibbia per ricevere guida: luce per le scelte importanti e per il prossimo passo. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Quando una decisione è troppo grande per affrontarla da soli, molti si rivolgono alla Scrittura. Questi versetti parlano di un Dio che illumina il cammino, un passo alla volta."
+      },
+      "patience": {
+        "name": "Pazienza",
+        "h1": "Versetti della Bibbia sulla pazienza",
+        "metaDescription": "Versetti della Bibbia sulla pazienza: saper attendere quando le cose cambiano lentamente. Leggi i versetti, poi parlane con Vox Quieta.",
+        "intro": "Attendere non è mai facile e la pazienza cresce lentamente. Questi passi ci incoraggiano ad andare avanti, certi che le cose buone richiedono tempo e che non siamo dimenticati."
+      }
+    },
+    "talkAboutThis": "Parlane in chat",
+    "talkPrompt": "Vorrei parlare del tema «{topic}» e di ciò che la Bibbia dice al riguardo.",
+    "otherTopics": "Altri temi",
+    "translationLabel": "Versetti tratti dalla {name}",
+    "breadcrumbHome": "Home",
+    "breadcrumbTopics": "Temi"
   }
 }

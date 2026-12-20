@@ -234,6 +234,28 @@ Common types: `feat`, `fix`, `chore`, `docs`, `ci`, `test`, `refactor`.
 
 The `commitlint.yml` workflow enforces this on every PR.
 
+## Generated web files (BITB-301)
+
+`frontend/src/generated/localeTranslations.json` (the locale -> default Bible translation the
+topic landing pages read) is generated from `api/utils/language.py` and never hand-edited:
+
+```bash
+python3 scripts/generate_locale_translations.py          # regenerate
+python3 scripts/generate_locale_translations.py --check  # CI guard (standard library only)
+```
+
+`--check` runs in `test_update.yml` beside the book-map guard; `api/tests/test_locale_translation_map_parity.py`
+proves the committed file equals the live `utils.language` values. The generator's own tests are
+`scripts/test_generate_locale_translations.py`.
+
+`frontend/scripts/validate-topics.mjs` checks every reference in `frontend/content/topics.json` against
+every translation of a **running** API and writes a Markdown review table (run it before changing the
+verse lists; it is not part of CI, see BITB-459):
+
+```bash
+cd frontend && node scripts/validate-topics.mjs --api "$NEXT_PUBLIC_API_URL" --out /tmp/topics-review.md
+```
+
 ## Translation completeness
 
 The Android string-resource translation-validation job (`android-ci.yml`,

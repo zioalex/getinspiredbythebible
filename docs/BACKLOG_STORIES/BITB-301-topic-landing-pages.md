@@ -1,11 +1,13 @@
 ---
 id: BITB-301
-status: todo
+status: in-progress
 priority: P1
 kind: feature
+milestone: R3
 size: L
 rank: 30
 created: 2026-11-11
+follow_ups: [BITB-457, BITB-458, BITB-459]
 ---
 
 # BITB-301: Topic Landing Pages in 11 Languages ("Bible Verses About …")
@@ -109,17 +111,49 @@ exactly what people search for.
 
 ## Acceptance criteria
 
-- [ ] 12 topic pages + 1 index, in 11 languages, server-rendered with scripture in the HTML
-- [ ] Each page's verses are in that locale's own translation
+- [x] 12 topic pages + 1 index, in 11 languages, server-rendered with scripture in the HTML
+- [x] Each page's verses are in that locale's own translation
 - [ ] All references validated against all 13 translations; Psalm numbering checked
-- [ ] "Talk about this" lands in the chat with the prompt prefilled, not sent
-- [ ] Pages are in the sitemap with correct alternates
+- [x] "Talk about this" lands in the chat with the prompt prefilled, not sent
+- [x] Pages are in the sitemap with correct alternates
+- [ ] **Owner step:** run `node frontend/scripts/validate-topics.mjs --api <base-url> --out <file>` against
+      an API with all 13 translations loaded; fix or override every failure (the script exits 1 on a
+      missing verse), then tick the "validated against all 13 translations" criterion above
 - [ ] **Owner step:** review the verse list for each topic (the review table from the
       validation script) before merge
 - [ ] **Owner step:** have a native reader check the Arabic, Hindi, Korean, Chinese and
       Russian intros, or accept them as machine-drafted and say so here
 - [ ] **Owner step:** four weeks after deploy, record Search Console impressions for
       `/topics/` here
+
+## Implementation notes (2026-12-20)
+
+Decisions that differ from, or refine, the text above:
+
+- **12 topics, not 13.** The migration also seeds `joy`; decision 10's "13 × 11" therefore
+  becomes (1 index + 12 topics) × 11 locales = 143 URLs, which is what the sitemap test pins. `joy` is BITB-457.
+- **Verse text comes from `/api/v1/scripture/chapter/{book}/{chapter}?translation=<code>`**, one request
+  per distinct (book, chapter), not `/verse` or `/range`: `/range` has no `translation` parameter
+  (BITB-458). The page throws on a non-200, on a response whose `translation` is not the requested
+  code, and on any missing verse, so ISR never caches a partial list.
+- **The locale -> translation map is generated**: `scripts/generate_locale_translations.py` writes
+  `frontend/src/generated/localeTranslations.json` from `api/utils/language.py` (`--check` in
+  `test_update.yml`, parity test `api/tests/test_locale_translation_map_parity.py`).
+- **Chat prefill** (`?prompt=`) is read once on mount in `ChatIsland.tsx`, never sent, always stripped.
+- **`overrides` format** in `frontend/content/topics.json`: `{ "<translation code>": { "<Book C:V[-V]>": { book, chapter, verseStart, verseEnd } } }`.
+  It is empty: the validation against the live API (owner step) decides whether any is needed.
+- **Share image**: the default per-locale image from BITB-299 (`pageMetadata`) is used.
+- **`lastmod`**: `scripts/generate-lastmod.mjs` has a `/topics` source; `src/generated/lastmod.json` gains
+  its `/topics` date the next time it is regenerated with full git history (the work tree used
+  here is shallow). Until then topic URLs carry no `<lastmod>`, which is the honest default.
+- **Intros and descriptions are machine-drafted** in all 10 non-English locales (the owner step on
+  native review covers them); `Topics` copy follows the pt-PT rule (BITB-335).
+
+## Follow-ups
+
+- **BITB-457**: add the 13th seeded topic, `joy`.
+- **BITB-458**: optional `translation` parameter on `/scripture/range`, so `/range` and `/chapter` agree.
+- **BITB-459**: scheduled CI run of `validate-topics.mjs` against production.
 
 ## Out of scope
 

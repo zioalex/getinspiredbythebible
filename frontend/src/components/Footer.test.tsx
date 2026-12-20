@@ -11,7 +11,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 describe("Footer", () => {
-  it("renders six links, the last one being the external Support us link", () => {
+  it("renders seven links, the last one being the external Support us link", () => {
     renderWithIntl(<Footer />);
 
     const footer = screen.getByRole("contentinfo");
@@ -21,6 +21,7 @@ describe("Footer", () => {
     expect(hrefs).toEqual([
       "/app",
       "/about",
+      "/topics",
       "/privacy",
       "/terms",
       "/changelog",
@@ -44,7 +45,7 @@ describe("Footer", () => {
     expect(supportLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("renders the other five links as internal (no target/rel attributes)", () => {
+  it("renders the other six links as internal (no target/rel attributes)", () => {
     renderWithIntl(<Footer />);
 
     const internalLink = screen

@@ -185,3 +185,18 @@ describe("About page support section", () => {
     ).toBeTruthy();
   });
 });
+
+describe("About page topics entry point (BITB-301)", () => {
+  it.each(["en", "de", "ar"])(
+    "links to /topics with the localized label for /%s",
+    async (locale) => {
+      const jsx = await AboutPage({ params: Promise.resolve({ locale }) });
+      render(jsx);
+
+      const link = screen
+        .getByText(catalogs[locale].About.topicsLink)
+        .closest("a");
+      expect(link).toHaveAttribute("href", "/topics");
+    },
+  );
+});
