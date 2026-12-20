@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import VoxQuietaCore
 
 /// The main screen: message list, input bar, banners, and the sheets for history, settings and
@@ -16,6 +17,11 @@ struct ChatScreen: View {
     /// Frames of the spotlight tour's targets, and the running tour (nil while it is not shown).
     @State private var tourTargets = TourTargets()
     @State private var tour: TourFlow?
+    /// Reads answers aloud, one at a time (BITB-455). Stopped when the thread changes, the language
+    /// changes or the screen goes away.
+    @State private var speech = SpeechController(engine: SystemSpeechEngine())
+    /// Shows the "Copied" confirmation after the Copy button.
+    @State private var showCopied = false
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -37,7 +43,9 @@ struct ChatScreen: View {
                     languageCode: environment.preferences.languageCode,
                     onCitationTap: { verseTarget = $0 },
                     onPrompt: { model.sendPrompt($0) },
-                    onFollowUp: { model.sendFollowUp($0) }
+                    onFollowUp: { model.sendFollowUp($0) },
+                    speech: speech,
+                    onCopied: { confirmCopied() }
                 )
                 if let error = model.errorMessage {
                     ErrorBanner(text: error, onDismiss: { model.dismissError() })
@@ -93,6 +101,26 @@ struct ChatScreen: View {
         }
         .vqScreen()
         .background(turnstileHost)
+        .overlay(alignment: .bottom) {
+            if showCopied {
+                Text(L10n.messageCopied)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.onPrimary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Theme.primary, in: Capsule())
+                    .padding(.bottom, 96)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .onChange(of: model.messages.map { $0.id }) { _, ids in
+            speech.reconcile(presentMessageIds: ids)
+        }
+        .onChange(of: environment.preferences.languageCode) { _, _ in
+            speech.stop()
+        }
+        .onDisappear { speech.stop() }
         .sheet(isPresented: $showHistory) {
             ConversationsView(
                 model: ConversationsViewModel(store: environment.store),
@@ -156,6 +184,16 @@ struct ChatScreen: View {
             }
         }
         .task(id: tourTrigger) { await startTourWhenReady() }
+    }
+
+    /// Brief "Copied" label, also announced to VoiceOver, gone after about a second and a half.
+    private func confirmCopied() {
+        withAnimation { showCopied = true }
+        UIAccessibility.post(notification: .announcement, argument: L10n.messageCopied)
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            withAnimation { showCopied = false }
+        }
     }
 
     // MARK: First-launch overlays (BITB-444)
@@ -319,6 +357,26 @@ private struct MessageList: View {
     let onCitationTap: (VerseTarget) -> Void
     let onPrompt: (String) -> Void
     let onFollowUp: (String) -> Void
+    let speech: SpeechController
+    let onCopied: () -> Void
+
+    private func railActions(for message: ChatMessage, at index: Int) -> MessageRailActions? {
+        guard MessageActions.showsRail(for: message) else { return nil }
+        let answer = MessageActions.plainText(of: message)
+        let question = MessageActions.question(before: index, in: model.messages)
+        return MessageRailActions(
+            speechState: speech.state(for: message.id),
+            shareText: MessageActions.shareText(prefix: L10n.messageSharePrefix, question: question, answer: answer),
+            copyText: answer,
+            onToggleListen: {
+                speech.toggle(messageId: message.id, text: answer, languageCode: languageCode)
+            },
+            onCopy: {
+                UIPasteboard.general.string = answer
+                onCopied()
+            }
+        )
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -336,7 +394,8 @@ private struct MessageList: View {
                                 languageCode: languageCode,
                                 onCrisisCountry: { code in
                                     model.chooseCrisisCountry(messageId: message.id, code: code)
-                                }
+                                },
+                                rail: railActions(for: message, at: index)
                             )
                             if model.showsFollowUps(at: index) {
                                 FollowUpChipsView(suggestions: model.followUps, onSelect: onFollowUp)
