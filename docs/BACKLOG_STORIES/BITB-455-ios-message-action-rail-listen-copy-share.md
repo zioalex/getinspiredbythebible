@@ -1,6 +1,6 @@
 ---
 id: BITB-455
-status: in-progress
+status: done
 priority: P1
 kind: feature
 milestone: R2
@@ -31,4 +31,4 @@ finished assistant answer (BITB-205, BITB-119) with Listen / Pause / Resume, Cop
 - [x] Listen state machine idle / speaking / paused behaves like Android (unit tests with a fake speech engine).
 - [x] Copy and share text carry no markers or trailer (unit tests).
 - [x] Strings come from Android's map where one exists.
-- [ ] Owner step: try listen, copy and share on TestFlight, including Arabic and Chinese voices.
+- [x] Owner step: try listen, copy and share on TestFlight, including Arabic and Chinese voices.
