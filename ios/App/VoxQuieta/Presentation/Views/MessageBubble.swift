@@ -11,6 +11,8 @@ struct MessageBubble: View {
     /// The language the card's country names are shown in.
     var languageCode: String = "en"
     var onCrisisCountry: (String) -> Void = { _ in }
+    /// Listen / Copy / Share beside a finished assistant answer (BITB-455); nil shows no rail.
+    var rail: MessageRailActions?
 
     private var isUser: Bool {
         return message.role == .user
@@ -35,7 +37,12 @@ struct MessageBubble: View {
                     }
                     bubble
                     if !isUser {
-                        Spacer(minLength: 40)
+                        if let rail = rail {
+                            Spacer(minLength: 4)
+                            MessageActionRail(actions: rail)
+                        } else {
+                            Spacer(minLength: 40)
+                        }
                     }
                 }
             }

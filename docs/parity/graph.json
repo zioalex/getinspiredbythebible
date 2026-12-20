@@ -989,11 +989,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/SpeechController.swift",
+        "ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift",
+        "ios/App/VoxQuietaTests/MessageActionRailTests.swift"
+      ],
       "from": "capability:read-aloud",
       "kind": "parity",
-      "note": "BITB-119: iOS inherits AVSpeechSynthesizer + the same normalization fixture.",
-      "status": "obligated",
-      "story": "BITB-119",
+      "note": "BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).",
+      "status": "partial",
+      "story": "BITB-455",
       "to": "client:ios"
     },
     {
@@ -1137,10 +1142,15 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift",
+        "ios/App/VoxQuieta/Presentation/Support/MessageActions.swift",
+        "ios/App/VoxQuietaTests/MessageActionRailTests.swift"
+      ],
       "from": "capability:share-message",
       "kind": "parity",
-      "note": "No tier row; UIActivityViewController is trivial during the port.",
-      "status": "n/a",
+      "note": "BITB-455: Copy (UIPasteboard + \"Copied\" label) and Share (ShareLink, Android prefix and Q: text) on the rail beside each finished answer.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -2118,10 +2128,10 @@
   "status_counts": {
     "absent": 4,
     "drifted": 1,
-    "n/a": 39,
-    "obligated": 10,
-    "partial": 2,
-    "synced": 92
+    "n/a": 38,
+    "obligated": 9,
+    "partial": 3,
+    "synced": 93
   },
   "strings_catalog": {
     "android_locales": [

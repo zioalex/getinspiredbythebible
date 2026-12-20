@@ -102,8 +102,8 @@ flowchart LR
 | **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Backend cold-start / warm-up UX**<br/>`backend-warmup-ux` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Scroll-to-bottom affordance during streaming**<br/>`scroll-to-bottom` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Share an assistant answer (system share / copy)**<br/>`share-message` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Read the answer aloud (Listen button)**<br/>`read-aloud` | ⚪ n/a | 🟡 partial (BITB-251) | 🟡 partial (BITB-252) | 🔵 obligated (BITB-119) |
+| **Share an assistant answer (system share / copy)**<br/>`share-message` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **Read the answer aloud (Listen button)**<br/>`read-aloud` | ⚪ n/a | 🟡 partial (BITB-251) | 🟡 partial (BITB-252) | 🟡 partial (BITB-455) |
 | **UI language picker across 11 locales**<br/>`ui-language-picker` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Bible translation picker**<br/>`translation-picker` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Light/dark theme toggle**<br/>`theme-toggle` | ⚪ n/a | ⚫ absent | 🟢 synced | 🟢 synced (BITB-437) |
@@ -138,12 +138,17 @@ The rows below are the registry's payload, not CI failures — each stays visibl
   - evidence: `api/utils/verse_parser.py:351`
   - evidence: `docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md`
 
-## Partial (2)
+## Partial (3)
 
 - 🟡 **`read-aloud`** · android — **BITB-252**
   - Shipped; the TTS-never-starts/stays-on-pause defect is open (BITB-252).
   - evidence: `android/app/src/main/kotlin/org/voxquieta/app/tts/SpeechEngine.kt`
   - evidence: `android/app/src/main/kotlin/org/voxquieta/app/tts/SpeakableText.kt`
+- 🟡 **`read-aloud`** · ios — **BITB-455**
+  - BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).
+  - evidence: `ios/App/VoxQuieta/Presentation/Support/SpeechController.swift`
+  - evidence: `ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift`
+  - evidence: `ios/App/VoxQuietaTests/MessageActionRailTests.swift`
 - 🟡 **`read-aloud`** · web — **BITB-251**
   - Shipped (PR #1132 review round) with the telemetry funnel (BITB-247); fallback-voice choice remains open (BITB-251).
   - evidence: `frontend/src/components/ListenButton.tsx`
@@ -164,12 +169,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 92 |
+| 🟢 synced | 93 |
 | 🔴 drifted | 1 |
-| 🟡 partial | 2 |
+| 🟡 partial | 3 |
 | ⚫ absent | 4 |
-| 🔵 obligated | 10 |
-| ⚪ n/a | 39 |
+| 🔵 obligated | 9 |
+| ⚪ n/a | 38 |
 
 ---
 
