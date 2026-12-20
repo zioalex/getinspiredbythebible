@@ -222,6 +222,21 @@ MAPPED_TO_ANDROID.update(
         "settings.showTour": "settings_show_app_tour",
     }
 )
+# BITB-455: the per-message Listen / Copy / Share rail.
+MAPPED_TO_ANDROID.update(
+    {
+        "message.listen": "action_listen",
+        "message.pauseListening": "action_pause_listening",
+        "message.resumeListening": "action_resume_listening",
+        "message.state.listening": "state_listening",
+        "message.state.paused": "state_paused_listening",
+        "message.state.idle": "state_not_listening",
+        "message.copy": "action_copy_message",
+        "message.share": "action_share_message",
+        "message.copied": "action_copied",
+        "message.sharePrefix": "share_prefix",
+    }
+)
 # BITB-439 (P4c): church finder, contact form, Support / Contact settings sections and the
 # diagnostic note are Android wording.
 MAPPED_TO_ANDROID.update(
@@ -488,3 +503,14 @@ def test_check_fails_on_an_authored_entry_for_an_unused_key(sandbox, capsys):
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     assert gen.main(["--check", "--root", str(sandbox)]) == 1
     assert "gone.key" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_message_rail_strings_are_complete(catalog, lang):
+    """Listen / Copy / Share rail text (BITB-455): Android wording, every language, no placeholders."""
+    keys = [k for k in MAPPED_TO_ANDROID if k.startswith("message.")]
+    assert len(keys) == 10
+    for key in keys:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        assert gen.placeholders(text) == [], f"{key} [{lang}]"

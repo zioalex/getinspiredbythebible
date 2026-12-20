@@ -32,6 +32,18 @@ enum L10n {
         return String(format: template, limit)
     }
 
+    // Message action rail (BITB-455): Android action_listen, action_copy_message, share_prefix ... wording
+    static var messageListen: String { tr(localized: "message.listen", defaultValue: "Listen to this answer") }
+    static var messagePauseListening: String { tr(localized: "message.pauseListening", defaultValue: "Pause reading") }
+    static var messageResumeListening: String { tr(localized: "message.resumeListening", defaultValue: "Resume reading") }
+    static var messageStateListening: String { tr(localized: "message.state.listening", defaultValue: "Reading aloud") }
+    static var messageStatePaused: String { tr(localized: "message.state.paused", defaultValue: "Reading paused") }
+    static var messageStateIdle: String { tr(localized: "message.state.idle", defaultValue: "Not reading aloud") }
+    static var messageCopy: String { tr(localized: "message.copy", defaultValue: "Copy message") }
+    static var messageShare: String { tr(localized: "message.share", defaultValue: "Share message") }
+    static var messageCopied: String { tr(localized: "message.copied", defaultValue: "Copied") }
+    static var messageSharePrefix: String { tr(localized: "message.sharePrefix", defaultValue: "I found this inspiring biblical insight:") }
+
     // Follow-up chips and language-switch banner (BITB-438): Android wording
     static var followUpsLabel: String { tr(localized: "chat.followUps.label", defaultValue: "Suggested follow-up questions") }
     static var languageSwitchSwitch: String { tr(localized: "chat.languageSwitch.switch", defaultValue: "Switch") }
