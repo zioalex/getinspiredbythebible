@@ -25,6 +25,7 @@ and `r0012` and the verse-topic seeding were silently skipped while the new back
 - [x] `deploy` cannot start unless the migration job succeeded
 - [x] The migration job fails if the database does not end at the head revision
 - [x] The seed scripts connect with `sslmode=verify-full` without a `root.crt` file (`scripts/db_url.py`)
+- [x] The topic-script startup check passes on the runner, so verse tagging is no longer skipped
 
 ## Notes
 
