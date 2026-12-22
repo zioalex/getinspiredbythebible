@@ -1,6 +1,6 @@
 # Vox Quieta iOS
 
-Native SwiftUI iPhone app (BITB-087), mirroring the Android app's layering. The approach, the
+Native SwiftUI iPhone and iPad app (BITB-087, BITB-428), mirroring the Android app's layering. The approach, the
 delivery plan and the Turnstile feasibility probe are in `docs/ios/`.
 
 **Status: slices 1, 2 and 4 written (slice 2 merged; its macOS app job passes in `ios-ci.yml`).**
@@ -16,7 +16,7 @@ was written without Xcode or an Apple account and is unproven until its first di
 
 ```text
 ios/
-  project.yml               XcodeGen spec: app VoxQuieta (iPhone, iOS 17) + VoxQuietaTests
+  project.yml               XcodeGen spec: app VoxQuieta (iPhone and iPad, iOS 17) + VoxQuietaTests
   Config/                   Base/Debug/Release.xcconfig: empty API_BASE_URL, TURNSTILE_SITE_KEY,
                               FRONTEND_URL placeholders (+ optional git-ignored Local.xcconfig)
   App/VoxQuieta/            App target sources (SwiftUI, Observation, SwiftData)
@@ -343,9 +343,11 @@ swift test
 make ios-test
 
 # App target: guard, xcodegen generate, then xcodebuild test on a simulator (macOS only).
-# scripts/ios_pick_simulator.sh chooses the simulator: the newest available iPhone on an iOS
-# runtime between 17.0 and the selected Xcode's SDK. Set IOS_SIMULATOR_UDID to force one.
-make ios-app-test
+# scripts/ios_pick_simulator.sh [iphone|ipad] chooses the simulator: the newest available device of
+# that family on an iOS runtime between 17.0 and the selected Xcode's SDK. Set IOS_SIMULATOR_UDID
+# (iphone) or IOS_IPAD_SIMULATOR_UDID (ipad) to force one.
+make ios-app-test                    # iPhone simulator
+make ios-app-test IOS_FAMILY=ipad    # iPad simulator
 
 # Guard only (works without Swift)
 bash scripts/check_ios_no_verse_regex.sh
@@ -355,8 +357,47 @@ bash scripts/check_ios_no_verse_regex.sh --self-test
 CI (`.github/workflows/ios-ci.yml`) runs the guard and the `generate_ios_strings.py --check`
 catalog job on Linux, `swift build` plus `swift test` for the
 core package on a macOS runner, and the `App build and test (macOS)` job (XcodeGen, then
-`xcodebuild build-for-testing` and `test-without-building` on the first available iPhone simulator,
-with empty config placeholders) for every change under `ios/`.
+one `xcodebuild build-for-testing` for an iPhone and an iPad simulator, then `test-without-building`
+once per device family, with empty config placeholders) for every change under `ios/`.
+
+## iPad (BITB-428)
+
+The app is universal (`TARGETED_DEVICE_FAMILY` `1,2`). The layout follows the **window**, never the
+device: the rule is `AdaptiveLayout.mode(width:sizeClass:isAccessibilityTextSize:)` (a pure function,
+unit-tested) and nothing reads the device idiom, so Split View, Slide Over and Stage Manager
+re-flow for free.
+
+| Mode | When (regular width class) | Shows |
+| ---- | -------------------------- | ----- |
+| compact | compact size class (iPhone, Slide Over), or narrower than 600 pt (700 pt at an accessibility text size) | Today's iPhone layout: chat, history as a sheet, verses as a sheet |
+| medium | 600 pt up to 1060 pt (1280 pt at an accessibility text size) | Sidebar and chat; a verse opens as a sheet |
+| wide | 1060 pt and wider (1280 pt at an accessibility text size) | Sidebar, chat and the verse reader pane |
+
+1060 pt sits between the widest portrait window (1024 to 1032 pt, 12.9 and 13 inch) and the
+narrowest current landscape window (1080 pt, the 10.2 inch iPad). Only the 9.7 inch iPad in landscape
+(1024 pt) therefore gets the medium layout: three panes would leave the chat too narrow.
+The sidebar can be hidden with the toggle in the chat header.
+
+- **State survives a resize.** `ChatShellModel` owns the open chat, typed text, sheets, tour and the
+  reader; it is created once per language, so rotating or resizing a window never loses them. The
+  message list restores its scroll position from the id of the message at the top.
+- **Verses.** A verse link, a Verses panel row or a chapter action fills the reader pane in the wide
+  layout and opens the sheet otherwise. Widening with a sheet open moves its chapter into the pane;
+  narrowing hides the pane but keeps its chapter. The pane has previous and next chapter and the
+  translation picker. A chapter past the last one fails into the retry state until real chapter counts
+  exist (BITB-435).
+- **Right to left.** The panes are laid out leading to trailing, so in Arabic the sidebar and the reader
+  swap sides; VoiceOver reads sidebar, chat, reader.
+- **Keyboard.** Return sends, Shift+Return inserts a line break, Cmd+N starts a new chat (hardware
+  keyboard). If a vertical text field turns out to swallow Return on a real device, the fallback is
+  stripping a trailing line break when a hardware keyboard is attached.
+- **Tour.** A step whose target is not on screen is left out.
+- **Strings.** Pane labels and the reader's empty state are in `Localization/ios_translations.json`
+  (machine-drafted, review under BITB-430).
+
+Owner steps on a real iPad (not provable in CI): portrait, landscape, Split View and Slide Over
+resizing with a chat open; a hardware keyboard (Return, Shift+Return, Cmd+N); Arabic; the largest
+Dynamic Type size; VoiceOver pane order.
 
 ## TestFlight upload (slice 4)
 
@@ -364,7 +405,8 @@ with empty config placeholders) for every change under `ios/`.
 Connect API key, no certificate repository) and uploads it to TestFlight with plain `xcodebuild`.
 It runs on manual dispatch and, since BITB-436, automatically on every push to `main` that changes the app itself (see *Automatic uploads* below), on `macos-15-intel`, and never prints a secret or variable value.
 The helper `scripts/ios_testflight.py` (tested by `scripts/test_ios_testflight.py`) validates the
-inputs, writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
+inputs, checks that the archived Info.plist declares iPhone and iPad with four iPad orientations
+(`check-device-family`; App Store Connect refuses an iPad-capable build without them), writes the git-ignored `ios/Config/Local.xcconfig`, the API key file (mode 0600, removed in
 an `always()` step) and the ExportOptions plist, and computes the build number.
 
 | Kind | Name | Content |

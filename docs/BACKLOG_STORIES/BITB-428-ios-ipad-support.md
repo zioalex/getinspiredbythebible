@@ -6,8 +6,8 @@ kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1443, 1461]
-follow_ups: []
+prs: [1443, 1461, 1462]
+follow_ups: [BITB-457]
 depends_on: [BITB-087]
 ---
 
@@ -72,10 +72,40 @@ iOS release (BITB-087) is iPhone only on purpose.
       (wide, medium, compact) are chosen by a unit-tested layout rule.
 - [ ] A verse link opens in the reader pane in wide mode and as a sheet in medium and compact mode.
 - [ ] Split View and Slide Over resize without losing the open chat, scroll position or typed text.
-- [ ] `TARGETED_DEVICE_FAMILY` is `1,2`; the archive declares four orientations; the CI guard checks that
-      iPad is declared.
-- [ ] `app-tests` runs on an iPad simulator and on an iPhone simulator.
+- [x] `TARGETED_DEVICE_FAMILY` is `1,2`; the archive declares four orientations; the CI guard checks that
+      iPad is declared. (`project.yml` and `check-device-family` are covered by `scripts/test_ios_testflight.py`;
+      `InfoPlistTests` reads the built plist on the simulators.)
+- [x] `app-tests` runs on an iPad simulator and on an iPhone simulator. (`scripts/test_ios_pick_simulator.py`
+      checks the job; one build, two test runs.)
 - [ ] iPhone layout and behaviour are unchanged (existing tests pass).
 - [ ] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
 - [ ] Owner step: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
+- [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
+- [ ] Owner step: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
 - [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
+
+## Implementation notes (build, 2026-12-20)
+
+- **Layout rule** (`AdaptiveLayout.swift`, pure and unit-tested): a compact size class is always compact;
+  otherwise width under 600 pt is compact, 600 up to 1060 is medium, 1060 and up is wide (700 and 1280 at an
+  accessibility text size). 1060 sits between the widest portrait window (1024 to 1032) and the narrowest landscape
+  current landscape one (1080, the 10.2 inch iPad), so only the 9.7 inch iPad in landscape gets the medium layout. The first frame
+  (width 0) gets medium for a regular size class.
+- **State** lives in `ChatShellModel`, created once per language subtree. Every sheet, the tour overlay and the
+  speech lifecycle hang on the container above the layout switch, so a reflow loses nothing. The message list
+  restores its scroll position from the id of the message at the top.
+- **Reflow rules**: entering wide with a verse sheet open moves its chapter into the reader pane; leaving wide hides
+  the pane and keeps its chapter model. Entering a sidebar layout closes the history sheet.
+- **Previous and next chapter** exist in the reader pane only; the sheet is unchanged. A next chapter past the end
+  shows the existing retry state until chapter counts exist (BITB-435).
+- **Keyboard**: Return sends, Shift+Return inserts a line break (`onKeyPress` on the message field), Cmd+N starts a
+  new chat.
+- Deleting the open conversation from the sidebar leaves the chat open, as the history sheet does today.
+- Pane labels, the reader's empty state and the sidebar toggle labels are machine-drafted in 10 languages
+  (review under BITB-430).
+
+## Follow-ups
+
+- BITB-457: deleting the open conversation from the sidebar (and the iPhone history sheet) should start a new chat.
+- BITB-435 (existing): chapter counts and previous/next on the iPhone sheet and other clients.
+- BITB-430 (existing): native review of the machine-drafted iPad strings.
