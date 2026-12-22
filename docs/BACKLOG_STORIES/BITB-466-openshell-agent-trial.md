@@ -76,10 +76,14 @@ running as a non-root user with `/sandbox` as workspace. Start from
 
 **Gate:** a throwaway sandbox starts and `opencode run` answers from one free OpenRouter model.
 
-**Partly done 2026-12-23.** A throwaway sandbox from the published image started (UID 1000,
-OpenCode 2.6.7, writable `/sandbox`); idle it used 5Mi, its supervisor 13Mi. It first failed with
-`WorkspaceInitFailed` until `server.sandboxUid: 1000` was set. **Still open:** the model answer,
-which needs the OpenRouter provider.
+**Done 2026-12-23.** A sandbox from the published image started (UID 1000, OpenCode 2.6.7,
+writable `/sandbox`) after setting `server.sandboxUid: 1000`. `opencode run` with
+`openrouter/z-ai/glm-5.3:free` answered after 7 retries on "Provider returned error", about 65s in
+total. Idle the sandbox used 5Mi; after the run 210Mi, its supervisor 19Mi.
+
+Seen for Phase 3: the sandbox holds only a key placeholder; `curl` to openrouter.ai is refused
+(not in the profile's `binaries`); `models.opencode.ai` (model catalog) is denied and the run works
+without it.
 
 ### Phase 3: credentials and policy
 

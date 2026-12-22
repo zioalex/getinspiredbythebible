@@ -63,3 +63,19 @@ with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on PRs 
 `main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. The package is public, so the cluster needs no
 pull secret. `values.yaml` sets the sandbox UID to 1000 to match the image; with the chart default
 (10001) the sandbox fails with `WorkspaceInitFailed`.
+
+## OpenRouter provider
+
+With the port-forward running, import the profile once, then create the provider from a key held
+in an environment variable (never type the key on the command line):
+
+```bash
+openshell provider profile import -f providers/openrouter.yaml --global
+```
+
+```bash
+OPENROUTER_API_KEY="$(kubectl -n kubeopencode-system get secret openrouter-api-key -o jsonpath='{.data.openrouter-api-key}' | base64 -d)" openshell provider create --name openrouter --type openrouter --from-existing
+```
+
+Attach it with `openshell sandbox create ... --provider openrouter`. The sandbox sees a
+placeholder, not the key.

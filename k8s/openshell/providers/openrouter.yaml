@@ -1,0 +1,25 @@
+# Adapted from OpenShell v0.1.14 providers/openrouter.yaml (BITB-466). `binaries` names the
+# file that `opencode` resolves to in our sandbox image.
+id: openrouter
+display_name: OpenRouter
+description: OpenRouter inference API
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: OpenRouter API key
+    env_vars: [OPENROUTER_API_KEY]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: openrouter.ai
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/local/bin/opencode
+  - /usr/local/lib/node_modules/@opencode/cli/bin/opencode.exe
