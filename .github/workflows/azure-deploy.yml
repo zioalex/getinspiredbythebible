@@ -47,7 +47,7 @@ run-name: >-
       && format('Deploy PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
       || github.event_name == 'workflow_dispatch'
       && format('Manual {0} ({1})', inputs.action, github.ref_name)
-      || format('Deploy main ({0})', github.sha) }}
+      || format('Deploy main @{0}', github.event.workflow_run.head_sha) }}
 
 # yamllint disable-line rule:truthy
 on:
@@ -113,6 +113,7 @@ on:
         type: boolean
 
 permissions:
+  actions: read # BITB-465: look up the last successful deploy
   contents: read
   pull-requests: write
   issues: write
@@ -162,20 +163,40 @@ jobs:
       github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
-      scripts: ${{ steps.filter.outputs.scripts }}
-      migration_scripts: ${{ steps.filter.outputs.migration_scripts }}
-      bible_scripts: ${{ steps.filter.outputs.bible_scripts }}
-      deployment: ${{ steps.filter.outputs.deployment }}
+      backend: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.backend }}
+      frontend: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.frontend }}
+      scripts: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.scripts }}
+      migration_scripts: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.migration_scripts }}
+      bible_scripts: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.bible_scripts }}
+      deployment: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.deployment }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_SHA }}
-          fetch-depth: 2
+          fetch-depth: 0
+      # BITB-465: on main, diff against the last successful deploy, not HEAD~1. Merges that
+      # land close together cancel the waiting runs, and their changes must carry over.
+      # With no such run to compare against, every filter counts as changed.
       - name: Resolve base commit
         id: base
-        run: echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          sha=""
+          if [ "$EVENT" = "workflow_run" ]; then
+            query="branch=main&event=workflow_run&status=success&per_page=100"
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/azure-deploy.yml/runs?$query" \
+              > "$RUNNER_TEMP/runs.json"
+            sha=$(python3 scripts/deploy_base.py < "$RUNNER_TEMP/runs.json")
+            if [ -z "$sha" ]; then
+              echo "::warning::no earlier successful deploy found - treating everything as changed"
+              echo "all=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          [ -n "$sha" ] || sha=$(git rev-parse HEAD~1)
+          echo "Comparing against $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -187,11 +208,9 @@ jobs:
               - 'frontend/**'
             scripts:
               - 'scripts/**'
-            # Both migration systems gate the run-migrations job. Alembic
-            # (api/alembic/versions/**) is the current one; scripts/migrations/**
-            # is frozen historical record but still re-run idempotently.
-            # Omitting the Alembic path here is a silent failure: a committed
-            # revision would simply never be applied.
+            # These paths gate only the legacy migration step (BITB-465: Alembic always runs).
+            # scripts/migrations/** is frozen historical record but still re-run
+            # idempotently; api/alembic/versions/** is the current system.
             migration_scripts:
               - 'scripts/migrations/**'
               - 'api/alembic/versions/**'
@@ -868,8 +887,8 @@ jobs:
     needs: [changes, build-backend, build-frontend, tf-plan, run-migrations]
     if: >-
       always() && github.event_name != 'pull_request' && needs.tf-plan.result == 'success' &&
-      needs.tf-plan.outputs.has_changes == 'true' && (needs.run-migrations.result == 'success' ||
-      needs.run-migrations.result == 'skipped') && (github.event_name == 'workflow_run' ||
+      needs.tf-plan.outputs.has_changes == 'true' && needs.run-migrations.result == 'success' &&
+      (github.event_name == 'workflow_run' ||
        (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
     runs-on: ubuntu-latest
     environment: production
@@ -1774,7 +1793,7 @@ jobs:
           echo "All Azure resources have been destroyed." >> $GITHUB_STEP_SUMMARY
 
   # ---------------------------------------------------------------------------
-  # Run Database Migrations (runs when migration scripts change or on deploy)
+  # Run Database Migrations (every main deploy and manual deploy)
   # ---------------------------------------------------------------------------
   # Applies both migration systems BEFORE `deploy` (BITB-097 -- see that job's
   # `needs`/`if`, which now waits on this one):
@@ -1788,9 +1807,9 @@ jobs:
   # function ensures this job evaluates even if an upstream job was skipped.
   run-migrations:
     needs: [changes]
-    # Run when:
-    # - migration scripts changed (always apply on migration changes), OR
-    # - manual deploy triggered
+    # Runs on EVERY main deploy and manual deploy (BITB-465): `alembic upgrade head` is a
+    # no-op on a current database, so no change detection may decide whether it runs.
+    # Only after `changes` succeeded: it is skipped when the tests failed.
     # Only on main/workflow_run — not on PRs (no DB access from PR branches)
     #
     # BITB-097: run-migrations now runs BEFORE deploy (see the `deploy` job's
@@ -1800,10 +1819,10 @@ jobs:
     # docs/MIGRATION_GUIDELINES.md Rule #7). Conditions:
     # 1. always() - evaluate even if a prior job in the chain was skipped
     # 2. Not a PR (no DB access from PR branches)
-    # 3. Migration scripts changed OR manual workflow_dispatch
+    # 3. `changes` succeeded (tests passed)
     if: >-
-      always() && github.event_name != 'pull_request' && (needs.changes.outputs.migration_scripts == 'true' ||
-       github.event_name == 'workflow_dispatch')
+      always() && needs.changes.result == 'success' && (github.event_name == 'workflow_run' ||
+       (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -1864,6 +1883,7 @@ jobs:
       # an up-to-date database; running them before Alembic means a failure in
       # the newer path cannot leave the legacy set half-applied.
       - name: Run legacy migrations (scripts/migrations)
+        if: needs.changes.outputs.migration_scripts == 'true' || github.event_name == 'workflow_dispatch'
         env:
           DB_USER: ${{ secrets.TF_VAR_DB_ADMIN_USERNAME }}
           DB_PASS: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
@@ -1925,7 +1945,12 @@ jobs:
           echo "=== alembic upgrade head ==="
           alembic upgrade head
           echo "=== alembic current (after) ==="
-          alembic current
+          after=$(alembic current)
+          echo "$after"
+          if ! grep -q "(head)" <<< "$after"; then
+            echo "::error::database is not at the latest Alembic revision after upgrade"
+            exit 1
+          fi
 
   # ---------------------------------------------------------------------------
   # Seed Matrix (derives the translation list from scripts/translations.py)
@@ -2197,6 +2222,9 @@ jobs:
       # missing dependency without duplicating, and re-guessing, the list of
       # what they import.
       - name: Verify the topic scripts can start
+        # The api Settings refuse to load without a DATABASE_URL (BITB-465). Nothing connects.
+        env:
+          DATABASE_URL: "postgresql://startup-check:unused@localhost:5432/unused" # pragma: allowlist secret
         run: |
           python scripts/populate_verse_topics.py --help > /dev/null
           python scripts/check_verse_topic_coverage.py --help > /dev/null
