@@ -28,6 +28,12 @@ and the layout direction refresh.
   (navigation bar, back swipe, alerts) follow the device language while SwiftUI follows the app
   language, so direction can be mixed.
 
+## Note (BITB-445)
+
+The stream-cancel half is fixed by BITB-445: a language change from either picker now starts a new chat, which
+cancels the running stream and keeps its partial text in the old conversation. Settings closing on the rebuild and
+the mixed-direction question are still open.
+
 ## Acceptance criteria
 
 - [ ] Switching language keeps Settings open (or closes it deliberately and says so) and cancels a

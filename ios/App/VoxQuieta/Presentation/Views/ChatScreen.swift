@@ -148,6 +148,7 @@ struct ChatScreen: View {
                         model: SettingsViewModel(api: environment.scriptureAPI, languageCode: environment.preferences.languageCode),
                         preferences: environment.preferences,
                         frontendURL: environment.config.frontendURL,
+                        onSelectLanguage: { _ = model.selectLanguage($0, in: environment.preferences) },
                         onShowTour: {
                             // Closes Settings and the history sheet, then the tour starts again.
                             showHistory = false
@@ -172,7 +173,10 @@ struct ChatScreen: View {
             )
         }
         .sheet(isPresented: $showLanguages) {
-            LanguagePickerSheet(preferences: environment.preferences)
+            LanguagePickerSheet(
+                preferences: environment.preferences,
+                onSelect: { _ = model.selectLanguage($0, in: environment.preferences) }
+            )
         }
         .sheet(isPresented: $showChurchFinder) {
             ChurchFinderSheet(model: ChurchFinderViewModel(api: environment.supportAPI, diagnostics: environment.diagnostics))

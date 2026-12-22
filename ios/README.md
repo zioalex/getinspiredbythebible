@@ -127,7 +127,9 @@ python3 -m pytest scripts/test_generate_ios_strings.py -q
 At runtime `L10n` resolves through `LocalizedBundle` (selected language's `<code>.lproj`, then
 English, then the default in code). `AppPreferences.setLanguageCode` (Settings picks one of the 11
 native language names, or "System default") switches it; `RootView` re-renders the whole UI with
-the new locale, and Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
+the new locale. The Settings picker, the header language sheet and the banner's Switch all start a new chat when the
+language in effect changes, cancelling a streaming answer (its partial text stays in the old conversation); choosing
+the language already in use does nothing (`ChatViewModel.selectLanguage`, BITB-445). Arabic gets a right-to-left layout direction. `CFBundleLocalizations` in
 `project.yml` lists the 11 codes.
 
 ## Feedback and crisis card (BITB-429 slice P2)
@@ -204,7 +206,8 @@ The iPhone app follows the Android app visually; Android is the reference.
   `ChatViewModel.sendPrompt`.
 - **Header** (BITB-446): all trailing buttons sit in ONE `ToolbarItem` (`HeaderButtons.trailing`, order pinned by a test),
   so the system cannot fold them into an inert "..." overflow on a narrow iPhone. History, "Vox Quieta", related verses with a count badge (hidden at zero), a globe that opens a
-  compact language sheet (same selection logic as Settings), and new chat. Settings is the gear in the history
+  compact language sheet (same selection logic as Settings; picking a different language in either starts a new chat,
+  picking the one in use does nothing, BITB-445), and new chat. Settings is the gear in the history
   sheet's toolbar. Android's book icon is the Bible-version picker, and the iPhone header has it too: a sheet with the same choices as Settings. The related-verses button appears only once there are related verses, like Android.
 - **Answer trailer hidden at display time** (BITB-446): `MessageText.displayText` strips `<!-- VERSES: ... -->` /
   `<!-- FOLLOWUPS: ... -->` (also half-received) from what a bubble shows, copies and VoiceOver reads; the stored
