@@ -62,6 +62,12 @@ it does not protect against losing the node. With the agents suspended: 400m CPU
 **Gate:** pods Ready, idle footprint recorded, and a test pod proves `NetworkPolicy` blocks both
 ingress and egress.
 
+**Done 2026-12-22, gate passed.** agent-sandbox v1.0.15 and OpenShell 0.1.14 installed, CLI on
+the node authenticated over mTLS. A temporary namespace showed both ingress and egress blocked by
+`NetworkPolicy` (Cilium 1.19.5) and restored on removal. Idle: gateway 21Mi, sandbox controller
+13Mi, node 2% CPU and 17% memory. No sandbox or supervisor pod exists yet, so their footprint is
+still unmeasured. See `k8s/openshell/`.
+
 ### Phase 2: image
 
 A pinned image (never `latest`) with OpenCode 2 (2.6.7 or later), git, gh, Node 22 and Python,

@@ -1,0 +1,21 @@
+# OpenShell 0.1.14 trial (BITB-466). Single-user, one 2-CPU node.
+# The chart sets no requests or limits of its own.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 768Mi
+supervisor:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+gatewayConfig:
+  openshell.gateway:
+    # Off by default on Kubernetes; needed for the web UI URL (phase 4). The
+    # second flag makes those URLs require gateway authentication.
+    enable_gateway_service_routing: true
+    enable_gateway_service_auth: true
