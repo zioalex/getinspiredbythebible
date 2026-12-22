@@ -12,7 +12,15 @@ final class AppEnvironment {
     let store: any ConversationStoring
     let chatAPI: any ChatAPI
     let scriptureAPI: any ScriptureAPI
+    /// Church search and the contact form (BITB-439).
+    let supportAPI: any SupportAPI
+    /// The in-memory event log behind Settings > Diagnostic report.
+    let diagnostics: DiagnosticLog
+    /// Chapters the reader has shown, kept for offline reading (BITB-429 P3).
+    let chapterCache: any ChapterCaching
     let turnstileController: TurnstileWebController?
+    /// Which first-launch sheet shows this launch and the tour replay request (BITB-444).
+    let firstLaunch: FirstLaunchCoordinator
     private let container: ModelContainer?
 
     init(config: AppConfig = AppConfig.load(), defaults: UserDefaults = .standard) {
@@ -23,6 +31,9 @@ final class AppEnvironment {
         self.config = config
         self.preferences = preferences
         self.network = network
+        self.diagnostics = DiagnosticLog.shared
+        self.chapterCache = ChapterCache(directory: ChapterCache.defaultDirectory())
+        self.firstLaunch = FirstLaunchCoordinator(preferences: preferences, whatsNew: WhatsNew.loadBundled())
 
         // Disk store first; an unreadable store falls back to memory so the app still opens.
         let openedContainer = (try? SwiftDataConversationStore.makeContainer(inMemory: false))
@@ -48,11 +59,14 @@ final class AppEnvironment {
             self.turnstileController = controller
             self.chatAPI = client
             self.scriptureAPI = client
+            self.supportAPI = client
         } else {
             self.turnstileController = nil
             self.chatAPI = UnconfiguredAPI()
             self.scriptureAPI = UnconfiguredAPI()
+            self.supportAPI = UnconfiguredAPI()
         }
+        DiagnosticLog.shared.record(.info, .app, config.isValid ? "launch" : "launch without configuration")
         network.start()
     }
 }

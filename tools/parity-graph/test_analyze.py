@@ -54,13 +54,13 @@ class RealRegistryIntegrationTest(unittest.TestCase):
         self.assertEqual(graph["schema_version"], 1)
         self.assertEqual(graph["source"], "docs/parity/registry.yaml")
         self.assertEqual(sorted(graph["clients"]), ["android", "api", "ios", "web"])
-        # 4 clients + 8 contracts + 34 capabilities + 2 negative obligations
+        # 4 clients + 8 contracts + 36 capabilities + 2 negative obligations
         node_kinds = {}
         for node in graph["nodes"]:
             node_kinds[node["kind"]] = node_kinds.get(node["kind"], 0) + 1
         self.assertEqual(node_kinds["client"], 4)
         self.assertEqual(node_kinds["contract"], 8)
-        self.assertEqual(node_kinds["capability"], 34)
+        self.assertEqual(node_kinds["capability"], 36)
         self.assertEqual(node_kinds["negative-obligation"], 2)
         # Edges: contract consumers + per-client parity + capability→contract.
         kinds = {edge["kind"] for edge in graph["edges"]}
@@ -121,13 +121,18 @@ class RealRegistryIntegrationTest(unittest.TestCase):
             else:
                 self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
-    def test_tier2_rows_defer_ios_by_decision(self):
+    def test_tier2_rows_defer_or_ship_ios(self):
+        """Each Tier 2 row is either deferred by decision or synced with evidence (BITB-429)."""
         registry = load_real_registry()
         tier2 = [c for c in registry["capabilities"] if c.get("tier") == 2]
         self.assertGreaterEqual(len(tier2), 8)
         for cap in tier2:
-            self.assertEqual(cap["parity"]["ios"]["status"], "n/a", cap["id"])
-            self.assertIn("deferred", cap["parity"]["ios"]["note"])
+            ios = cap["parity"]["ios"]
+            self.assertIn(ios["status"], {"n/a", "synced"}, cap["id"])
+            if ios["status"] == "n/a":
+                self.assertIn("deferred", ios["note"], cap["id"])
+            else:
+                self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
 
 class StringsCrossCheckTest(unittest.TestCase):

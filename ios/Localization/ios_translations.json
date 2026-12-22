@@ -1,5 +1,5 @@
 {
-  "_note": "Machine-drafted translations for the one iOS-only string (no Android string with the same meaning: the VoiceOver label for the user's own messages). It needs native-speaker review; see BITB-429. scripts/generate_ios_strings.py merges it with the Android translations into Localizable.xcstrings.",
+  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). The iPad layout pane labels, reader empty state, chapter buttons and sidebar toggle labels (BITB-428) are included. They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
   "chat.a11y.you": {
     "it": "Tu",
     "de": "Du",
@@ -11,5 +11,161 @@
     "zh": "您",
     "hi": "आप",
     "ko": "나"
+  },
+  "diagnostic.deviceSection": {
+    "it": "Dispositivo e app",
+    "de": "Gerät und App",
+    "es": "Dispositivo y app",
+    "fr": "Appareil et application",
+    "pt": "Dispositivo e app",
+    "ar": "الجهاز والتطبيق",
+    "ru": "Устройство и приложение",
+    "zh": "设备和应用",
+    "hi": "डिवाइस और ऐप",
+    "ko": "기기 및 앱"
+  },
+  "diagnostic.logSection": {
+    "it": "Registro recente dell'app",
+    "de": "Letzte App-Protokolleinträge",
+    "es": "Registro reciente de la app",
+    "fr": "Journal récent de l'application",
+    "pt": "Registro recente do app",
+    "ar": "سجل التطبيق الأخير",
+    "ru": "Недавний журнал приложения",
+    "zh": "最近的应用日志",
+    "hi": "ऐप का हाल का लॉग",
+    "ko": "최근 앱 로그"
+  },
+  "diagnostic.logEmpty": {
+    "it": "Ancora nessuna voce nel registro.",
+    "de": "Noch keine Protokolleinträge.",
+    "es": "Aún no hay entradas en el registro.",
+    "fr": "Aucune entrée dans le journal pour le moment.",
+    "pt": "Ainda não há entradas no registro.",
+    "ar": "لا توجد إدخالات في السجل بعد.",
+    "ru": "Записей в журнале пока нет.",
+    "zh": "暂无日志记录。",
+    "hi": "अभी तक कोई लॉग प्रविष्टि नहीं है।",
+    "ko": "아직 로그 항목이 없습니다."
+  },
+  "diagnostic.copy": {
+    "it": "Copia",
+    "de": "Kopieren",
+    "es": "Copiar",
+    "fr": "Copier",
+    "pt": "Copiar",
+    "ar": "نسخ",
+    "ru": "Копировать",
+    "zh": "复制",
+    "hi": "कॉपी करें",
+    "ko": "복사"
+  },
+  "diagnostic.copied": {
+    "it": "Copiato negli appunti",
+    "de": "In die Zwischenablage kopiert",
+    "es": "Copiado al portapapeles",
+    "fr": "Copié dans le presse-papiers",
+    "pt": "Copiado para a área de transferência",
+    "ar": "تم النسخ إلى الحافظة",
+    "ru": "Скопировано в буфер обмена",
+    "zh": "已复制到剪贴板",
+    "hi": "क्लिपबोर्ड पर कॉपी किया गया",
+    "ko": "클립보드에 복사됨"
+  },
+  "chat.pane": {
+    "it": "Chat",
+    "de": "Chat",
+    "es": "Chat",
+    "fr": "Discussion",
+    "pt": "Chat",
+    "ar": "المحادثة",
+    "ru": "Чат",
+    "zh": "聊天",
+    "hi": "चैट",
+    "ko": "채팅"
+  },
+  "reader.pane": {
+    "it": "Lettore dei capitoli",
+    "de": "Kapitelleser",
+    "es": "Lector de capítulos",
+    "fr": "Lecteur de chapitre",
+    "pt": "Leitor de capítulos",
+    "ar": "قارئ الفصول",
+    "ru": "Чтение главы",
+    "zh": "章节阅读器",
+    "hi": "अध्याय पाठक",
+    "ko": "장 읽기"
+  },
+  "reader.empty.title": {
+    "it": "Leggi le Scritture qui",
+    "de": "Lies hier die Heilige Schrift",
+    "es": "Lee las Escrituras aquí",
+    "fr": "Lisez l'Écriture ici",
+    "pt": "Leia as Escrituras aqui",
+    "ar": "اقرأ الكتاب المقدس هنا",
+    "ru": "Читайте Писание здесь",
+    "zh": "在这里阅读圣经",
+    "hi": "यहाँ पवित्र शास्त्र पढ़ें",
+    "ko": "여기에서 성경을 읽으세요"
+  },
+  "reader.empty.body": {
+    "it": "Tocca un riferimento biblico in una risposta per aprire il capitolo accanto alla conversazione.",
+    "de": "Tippe in einer Antwort auf einen Bibelvers, um das Kapitel neben dem Gespräch zu öffnen.",
+    "es": "Toca una referencia bíblica en una respuesta para abrir su capítulo junto a la conversación.",
+    "fr": "Touchez une référence biblique dans une réponse pour ouvrir son chapitre à côté de la conversation.",
+    "pt": "Toque numa referência bíblica numa resposta para abrir o capítulo ao lado da conversa.",
+    "ar": "اضغط على مرجع كتابي في إجابة لفتح فصله بجانب المحادثة.",
+    "ru": "Нажмите на ссылку на Библию в ответе, чтобы открыть её главу рядом с беседой.",
+    "zh": "点按回答中的经文引用，即可在对话旁打开该章。",
+    "hi": "किसी उत्तर में बाइबल संदर्भ पर टैप करें, उसका अध्याय बातचीत के बगल में खुल जाएगा।",
+    "ko": "답변의 성경 구절을 누르면 대화 옆에서 해당 장이 열립니다."
+  },
+  "reader.previousChapter": {
+    "it": "Capitolo precedente",
+    "de": "Vorheriges Kapitel",
+    "es": "Capítulo anterior",
+    "fr": "Chapitre précédent",
+    "pt": "Capítulo anterior",
+    "ar": "الفصل السابق",
+    "ru": "Предыдущая глава",
+    "zh": "上一章",
+    "hi": "पिछला अध्याय",
+    "ko": "이전 장"
+  },
+  "reader.nextChapter": {
+    "it": "Capitolo successivo",
+    "de": "Nächstes Kapitel",
+    "es": "Capítulo siguiente",
+    "fr": "Chapitre suivant",
+    "pt": "Próximo capítulo",
+    "ar": "الفصل التالي",
+    "ru": "Следующая глава",
+    "zh": "下一章",
+    "hi": "अगला अध्याय",
+    "ko": "다음 장"
+  },
+  "sidebar.show": {
+    "it": "Mostra le conversazioni",
+    "de": "Gespräche anzeigen",
+    "es": "Mostrar conversaciones",
+    "fr": "Afficher les conversations",
+    "pt": "Mostrar conversas",
+    "ar": "إظهار المحادثات",
+    "ru": "Показать беседы",
+    "zh": "显示对话",
+    "hi": "बातचीत दिखाएँ",
+    "ko": "대화 보기"
+  },
+  "sidebar.hide": {
+    "it": "Nascondi le conversazioni",
+    "de": "Gespräche ausblenden",
+    "es": "Ocultar conversaciones",
+    "fr": "Masquer les conversations",
+    "pt": "Ocultar conversas",
+    "ar": "إخفاء المحادثات",
+    "ru": "Скрыть беседы",
+    "zh": "隐藏对话",
+    "hi": "बातचीत छिपाएँ",
+    "ko": "대화 숨기기"
   }
 }

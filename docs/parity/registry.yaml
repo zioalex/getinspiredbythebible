@@ -21,7 +21,7 @@
 #   n/a       — does not apply to this client (decision or by construction; note says why)
 
 schema_version: 1
-updated: "2026-11-08"
+updated: "2026-12-20"
 
 clients:
   api:
@@ -41,7 +41,7 @@ clients:
     repo_path: ios/
     status: planned
     story: BITB-087
-    description: SwiftUI client (BITB-087), iPhone-only, iOS 17+; TestFlight internal builds (unreleased, so the client stays planned).
+    description: SwiftUI client (BITB-087), iPhone and iPad (BITB-428), iOS 17+; TestFlight internal builds (unreleased, so the client stays planned).
 
 contracts:
   - id: chat-stream-sse
@@ -520,9 +520,19 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/VersesPanel.kt:189-198
         note: GAP-011 shipped; the panel reuses ChatMessageItem's regex (BITB-164).
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Verse panel (semantic + cited)".
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/VersesPanelView.swift
+          - ios/App/VoxQuieta/Domain/VerseLists.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift
+          - ios/App/VoxQuietaTests/VersesPanelTests.swift
+        story: BITB-429
+        note: >-
+          Slice P3. Deliberate difference from Android: "Cited" is the server's structured resolved_verses of the
+          conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087);
+          "All Related" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse.
+          Both lists are stored on each finished reply and re-derived on load. In the wide iPad layout
+          (BITB-428) a row opens the chapter in the reader pane instead of a nested sheet.
 
   - id: chapter-reading
     title: Chapter reading view
@@ -545,8 +555,57 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/api/BibleApiService.kt:54
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChapterDto.kt
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/VerseSheetViewModel.swift
+          - ios/App/VoxQuieta/Data/Local/ChapterCache.swift
+          - ios/App/VoxQuietaTests/ChapterReaderTests.swift
+        story: BITB-429
+        note: >-
+          Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference:
+          the whole cited range is highlighted and scrolled into view (Android highlights the first verse only).
+          Chapters that were opened are cached as files for offline reading (Android and web have no such cache).
+          Previous/next chapter and the offline cache on all clients: BITB-435. The wide iPad layout's
+          reader pane (BITB-428) has previous/next chapter and re-loads when the translation changes; the
+          sheet is unchanged, and the other clients and real chapter counts remain BITB-435.
+
+  - id: large-screen-layout
+    title: Adaptive large-screen layout (tablet / iPad)
+    description: >-
+      On a wide window the conversation list stays on screen beside the chat, and a verse reader pane
+      shows the tapped reference's chapter beside the conversation; narrower windows keep the
+      single-screen layout with the reader as a sheet (BITB-428).
+    kind: capability
+    tier: 2
+    origin:
+      source: story
+      story: BITB-428
+    parity:
+      api:
+        status: n/a
+      web:
+        status: absent
+        note: >-
+          The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a
+          modal (ChapterModal.tsx); there is no persistent multi-pane layout.
+      android:
+        status: absent
+        note: >-
+          Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.
+      ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/AdaptiveLayout.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChatShellModel.swift
+          - ios/App/VoxQuieta/Presentation/Views/ReaderPaneView.swift
+          - ios/App/VoxQuieta/Presentation/Views/ChatScreen.swift
+          - ios/App/VoxQuietaTests/AdaptiveLayoutTests.swift
+          - ios/App/VoxQuietaTests/ChatShellModelTests.swift
+        story: BITB-428
+        note: >-
+          Compact, medium and wide layouts follow the window width and size class (Split View and Slide
+          Over re-flow without losing the open chat). Owner steps on a real iPad are still open.
 
   - id: conversation-history
     title: Conversation history, offline-readable
@@ -707,8 +766,14 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:726-748
         note: GAP-005 shipped (ShareCompat on the Listen/Copy/Share rail, BITB-205).
       ios:
-        status: n/a
-        note: No tier row; UIActivityViewController is trivial during the port.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift
+          - ios/App/VoxQuieta/Presentation/Support/MessageActions.swift
+          - ios/App/VoxQuietaTests/MessageActionRailTests.swift
+        note: >-
+          BITB-455: Copy (UIPasteboard + "Copied" label) and Share (ShareLink, Android prefix and Q: text) on the
+          rail beside each finished answer.
 
   - id: read-aloud
     title: Read the answer aloud (Listen button)
@@ -741,9 +806,15 @@ capabilities:
         story: BITB-252
         note: Shipped; the TTS-never-starts/stays-on-pause defect is open (BITB-252).
       ios:
-        status: obligated
-        story: BITB-119
-        note: "BITB-119: iOS inherits AVSpeechSynthesizer + the same normalization fixture."
+        status: partial
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/SpeechController.swift
+          - ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift
+          - ios/App/VoxQuietaTests/MessageActionRailTests.swift
+        story: BITB-455
+        note: >-
+          BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI
+          language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).
 
   - id: ui-language-picker
     title: UI language picker across 11 locales
@@ -817,9 +888,15 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/data/preferences/ThemePreferences.kt
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt
       ios:
-        status: obligated
-        story: BITB-087
-        note: Tier 1 "Light/dark theme" — the web gap is not an iOS blocker (Android is the ref).
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Theme/Theme.swift
+          - scripts/test_ios_theme_parity.py
+          - ios/App/VoxQuietaTests/ThemeTests.swift
+        story: BITB-437
+        note: >-
+          Android's light and dark palettes as dynamic colours; scripts/test_ios_theme_parity.py pins every shared hex
+          value against Theme.kt. The in-app system/light/dark setting is honoured. Web gap is not an iOS blocker.
 
   - id: settings-legal-links
     title: Settings with Privacy / Terms / About links
@@ -887,8 +964,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/screens/SplashScreen.kt
       ios:
-        status: obligated
-        story: BITB-087
+        status: synced
+        evidence:
+          - ios/project.yml
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchBackground.colorset/Contents.json
+          - ios/App/VoxQuieta/Assets.xcassets/LaunchLogo.imageset/Contents.json
+        story: BITB-437
+        note: >-
+          System launch screen (UILaunchScreen) in Android's splash colours with the open-Bible logo; no animated
+          in-app splash.
 
   - id: crisis-resources-card
     title: Crisis resources card on self-harm turns
@@ -908,13 +992,30 @@ capabilities:
         status: synced
         evidence:
           - frontend/src/components/CrisisResourcesCard.tsx
+          - frontend/src/lib/crisisResources.ts
+          - frontend/src/components/CrisisResourcesCard.test.tsx
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       android:
         status: synced
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCard.kt
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatRequestDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/CrisisResourcesDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/local/mappers/MessageEntityMapper.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/domain/models/CrisisResources.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/streaming/EventSourceParserTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/database/MessageEntityMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/repositories/ChatMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/domain/CrisisResourcesTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCardComposeTest.kt
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       ios:
         status: synced
         evidence:
@@ -923,14 +1024,17 @@ capabilities:
           - ios/VoxQuietaCore/Sources/VoxQuietaCore/CrisisContact.swift
           - ios/App/VoxQuietaTests/CrisisCardTests.swift
           - ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift
+          - frontend/src/lib/crisisResources.ts
+          - frontend/src/app/[locale]/ChatIsland.tsx
+          - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt
         story: BITB-429
         note: >-
           Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event
           renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the
           country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is
-          empty. Card text is checked in all 11 languages. Deliberate iOS behaviour, safer than Android: a missing
-          or malformed crisis_resources payload still shows a card with the 112 fallback hint, where Android and
-          web drop the event and show no helpline (BITB-433 brings them to the same behaviour).
+          empty. Card text is checked in all 11 languages. A missing or malformed crisis_resources payload still
+          shows a card with the 112 fallback hint and a card with no usable international link hides that link.
+          Android and web now match this since BITB-433.
 
   - id: follow-up-suggestions
     title: Suggested follow-up question chips
@@ -954,8 +1058,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FollowUpChips.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift
+          - ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift
+          - ios/App/VoxQuietaTests/ChatExtrasTests.swift
+        story: BITB-438
+        note: >-
+          Chips under the latest finished answer, same visibility rule as Android's shouldShowFollowUps; tap sends
+          the text. Gate: FollowUpChips.followUpsEnabled.
 
   - id: chat-stream-recovery
     title: Recover chips and verse references when a chat stream ends early (BITB-320)
@@ -1020,8 +1131,19 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChurchFinderBottomSheet.kt
         note: GAP-008 shipped (banner + inline card + bottom sheet).
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/ChurchFinderSheet.swift
+          - ios/App/VoxQuieta/Presentation/Views/ChurchFinderBannerView.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChurchFinderViewModel.swift
+          - ios/App/VoxQuieta/Domain/ChurchFinder.swift
+          - ios/App/VoxQuietaTests/ChurchFinderTests.swift
+        story: BITB-439
+        note: >-
+          Typed city or place only, as on Android (no device location, no permission prompt).
+          Banner at the third exchange, inline card from the fifth, per session in memory like
+          Android. No "Found N churches" count line: the iOS string pipeline has no plurals yet
+          (BITB-451). Settings > Support > Search a community opens it through the same chat path.
 
   - id: contact-form
     title: Contact form
@@ -1047,8 +1169,14 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ContactFormBottomSheet.kt
         note: GAP-009 shipped.
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/ContactFormSheet.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ContactViewModel.swift
+          - ios/App/VoxQuieta/Domain/Contact.swift
+          - ios/App/VoxQuietaTests/ContactFormTests.swift
+        story: BITB-439
+        note: Reached from Settings; same subjects, validation and 90-day privacy note as Android.
 
   - id: in-app-changelog
     title: In-app changelog
@@ -1092,8 +1220,15 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/WhatsNewBottomSheet.kt
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/WhatsNewSheet.swift
+          - ios/App/VoxQuieta/Domain/WhatsNew.swift
+          - ios/App/VoxQuieta/Domain/LaunchModals.swift
+          - scripts/generate_ios_whats_new.py
+        note: >-
+          BITB-444. Bundles the newest release-notes/<version>/ at build time; compares the notes
+          version (not an app version) and records it on the launch that shows the intro.
 
   - id: about-intro
     title: About / intro sheet
@@ -1113,8 +1248,36 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/AboutIntroBottomSheet.kt
       ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/AboutIntroSheet.swift
+          - ios/App/VoxQuieta/Domain/LaunchModals.swift
+        note: BITB-444.
+
+  - id: app-tour
+    title: First-launch spotlight tour
+    description: >-
+      A four-step coach-mark tour (menu, Bible version, language, input) on the first launch with an
+      empty chat, shown once and replayable from Settings (BITB-054, BITB-385).
+    kind: capability
+    tier: 2
+    parity:
+      api:
         status: n/a
-        note: BITB-087 Tier 2 (AboutIntroBottomSheet, itself BITB-082 on Android) — deferred.
+      web:
+        status: n/a
+        note: The web app has no spotlight tour.
+      android:
+        status: synced
+        evidence:
+          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/SpotlightPlacement.kt
+      ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/SpotlightTourOverlay.swift
+          - ios/App/VoxQuieta/Domain/Tour.swift
+        note: BITB-444.
 
   - id: language-mismatch-banner
     title: Language-mismatch switch banner
@@ -1139,8 +1302,15 @@ capabilities:
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/LanguageSwitchBanner.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift
+          - ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift
+          - ios/App/VoxQuietaTests/ChatExtrasTests.swift
+        story: BITB-438
+        note: >-
+          Banner above the input bar with Switch (applies the language and starts a new chat, BITB-331) and Dismiss;
+          shown only for a supported language that differs from the app's.
 
   - id: diagnostic-report
     title: Diagnostic report export
@@ -1159,8 +1329,19 @@ capabilities:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/DiagnosticReportBottomSheet.kt
           - android/app/src/main/kotlin/org/voxquieta/app/utils/LogCollector.kt
       ios:
-        status: n/a
-        note: BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Views/DiagnosticReportSheet.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/DiagnosticReportViewModel.swift
+          - ios/App/VoxQuieta/Data/Diagnostics/DiagnosticLog.swift
+          - ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift
+          - ios/App/VoxQuietaTests/DiagnosticReportTests.swift
+        story: BITB-439
+        note: >-
+          In-memory redacted log plus device and app facts. "Send report with log" posts a bug
+          report (answers, device facts, log cut to 5000 characters from the old end) through the
+          contact endpoint like Android; "save the log to this device" is the iOS share sheet. iOS
+          adds a preview of the report and a Copy button.
 
   - id: app-install-cta
     title: App install landing page

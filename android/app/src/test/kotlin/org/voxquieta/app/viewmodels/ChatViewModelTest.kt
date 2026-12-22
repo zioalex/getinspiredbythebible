@@ -3672,6 +3672,21 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `crisis_resources chunk without a card still attaches an empty card`() = runTest {
+        every { repository.chatStream(any()) } returns flowOf(
+            StreamChunk(type = "crisis_resources", crisisResources = null),
+            StreamChunk(content = "I am here.", done = true),
+        )
+
+        viewModel.sendMessage("I want to end it all")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val assistant = viewModel.uiState.value.messages.last { it.role == Message.Role.ASSISTANT }
+        assertEquals(org.voxquieta.app.domain.models.CrisisResources(kind = "self_harm"), assistant.crisisResources)
+        assertEquals("I am here.", assistant.content)
+    }
+
+    @Test
     fun `crisis card stays on the message when the stream errors afterwards`() = runTest {
         val card = org.voxquieta.app.testing.crisisFixture
         every { repository.chatStream(any()) } returns flow {

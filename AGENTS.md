@@ -211,7 +211,7 @@ android/              Native Android app (Kotlin / Jetpack Compose)
   app/src/main/       Main source set
   app/src/test/       JVM unit tests
 
-ios/                  Native iOS app (Swift / SwiftUI), BITB-087
+ios/                  Native iOS app (Swift / SwiftUI, iPhone and iPad), BITB-087, BITB-428
   VoxQuietaCore/      Foundation-only Swift package: models, SSE parser, Turnstile
                         state machine, citation-span renderer (slice 1)
   project.yml         XcodeGen spec (VoxQuieta.xcodeproj is generated, never committed)
@@ -476,17 +476,19 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | `no-verse-regex` | `scripts/check_ios_no_verse_regex.sh` self-test + scan (Ubuntu) |
 | `openapi-contract` | `scripts/test_ios_parity_contract.py`: iOS feedback and crisis-resources request bodies vs `docs/parity/openapi.json` (Ubuntu, BITB-429 P2) |
 | `string-catalog` | `scripts/generate_ios_strings.py --check` (catalog current, 11 languages, placeholders) + its pytest (Ubuntu, BITB-429) |
+| `theme-parity` | `scripts/test_ios_theme_parity.py`: iOS palette hex values vs Android `Theme.kt`, light and dark (Ubuntu, BITB-437) |
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
-| `app-tests` | macOS: `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
+| `whats-new` | `scripts/test_generate_ios_whats_new.py`: the newest `release-notes/<version>/` has all 11 languages and the generator output is well formed (Ubuntu, BITB-444) |
+| `app-tests` | macOS: `scripts/generate_ios_whats_new.py` (bundles the newest release notes), `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone and an iPad simulator (one build, two test runs; unsigned, empty config placeholders) |
 
-Path-filtered to `ios/**`, the string generator and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
+Path-filtered to `ios/**`, the string and What's New generators, `release-notes/**`, `.release-please-manifest.json` and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
 BITB-087 slice.
 
-`ios-testflight.yml` (slice 4, `workflow_dispatch` only, input `dry_run`): cloud-signed
+`ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message, and also started by changes to `release-notes/**` or the release manifest; it runs `scripts/generate_ios_whats_new.py` before `xcodegen generate`): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
-`check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,
-`pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
+`check-env`, `check-device-family`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
+`destination`, `pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
@@ -873,8 +875,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
    Keep the three parsers in sync **by boundary behaviour**, not just book lists;
    always test parenthesized + CJK/fullwidth-punctuation citations.
    The backend whitelist also covers closing brackets/quotes (BITB-189), so
-   `「…」约翰福音3:16` parses with no space; bold `**John 3:16**` and starts like
-   `—John` / `¿Juan` remain a known backend-vs-web/Android boundary gap (BITB-267)
+   `「…」约翰福音3:16` parses with no space; BITB-267 adds `*` (bold `**John 3:16**`), hyphen/dashes
+   and `¿` `¡` as accepted starts (letter/digit/underscore-glued starts stay rejected)
 3. **Three verse parsers must stay in sync** - Changes to verse detection
    must be mirrored across backend, frontend, and Android
 4. **Translation registry is the source of truth** - Never hardcode book

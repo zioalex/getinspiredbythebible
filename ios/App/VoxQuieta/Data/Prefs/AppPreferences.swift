@@ -41,6 +41,11 @@ final class AppPreferences: ChatPreferences {
         static let language = "language_override"
         static let interactionCount = "interaction_count"
         static let crisisRegionOverride = "crisis_region_override"
+        /// First-launch overlays (BITB-444); the same names as Android's `about_intro_seen`,
+        /// `tour_seen` and `last_seen_version_code` (the notes version replaces the version code).
+        static let aboutIntroSeen = "about_intro_seen"
+        static let tourSeen = "tour_seen"
+        static let lastSeenWhatsNewVersion = "last_seen_whats_new_version"
         static func translation(_ languageCode: String) -> String {
             return "preferred_translation_\(languageCode)"
         }
@@ -55,6 +60,10 @@ final class AppPreferences: ChatPreferences {
     private(set) var preferredTranslation: String
     private(set) var interactionCount: Int
     private(set) var crisisRegionOverride: String?
+    private(set) var aboutIntroSeen: Bool
+    private(set) var tourSeen: Bool
+    /// The notes version of the last What's New sheet shown (or recorded); nil until the first launch.
+    private(set) var lastSeenWhatsNewVersion: String?
 
     init(
         defaults: UserDefaults = .standard,
@@ -72,6 +81,31 @@ final class AppPreferences: ChatPreferences {
         self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
         self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
         self.crisisRegionOverride = defaults.string(forKey: Keys.crisisRegionOverride).flatMap { $0.isEmpty ? nil : $0 }
+        self.aboutIntroSeen = defaults.bool(forKey: Keys.aboutIntroSeen)
+        self.tourSeen = defaults.bool(forKey: Keys.tourSeen)
+        self.lastSeenWhatsNewVersion = defaults.string(forKey: Keys.lastSeenWhatsNewVersion).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    func markAboutIntroSeen() {
+        aboutIntroSeen = true
+        defaults.set(true, forKey: Keys.aboutIntroSeen)
+    }
+
+    func markTourSeen() {
+        tourSeen = true
+        defaults.set(true, forKey: Keys.tourSeen)
+    }
+
+    /// "Show app tour again" in Settings.
+    func resetTourSeen() {
+        tourSeen = false
+        defaults.set(false, forKey: Keys.tourSeen)
+    }
+
+    func markWhatsNewSeen(version: String) {
+        guard !version.isEmpty else { return }
+        lastSeenWhatsNewVersion = version
+        defaults.set(version, forKey: Keys.lastSeenWhatsNewVersion)
     }
 
     /// Switches the UI language (the Settings picker). Unsupported codes are ignored; the

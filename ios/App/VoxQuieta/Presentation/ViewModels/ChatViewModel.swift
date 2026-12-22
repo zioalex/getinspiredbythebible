@@ -20,6 +20,12 @@ final class ChatViewModel {
     private(set) var errorMessage: String?
     private(set) var isSessionLimitReached: Bool
     private(set) var currentConversationId: String?
+    /// The language the server detected in the user's message when it differs from the app's
+    /// (supported code, BITB-438). Cleared by a new chat, a new send, a loaded conversation, Switch
+    /// and Dismiss.
+    private(set) var languageSuggestion: String?
+    /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
+    private(set) var churchPrompt = ChurchPrompt()
 
     @ObservationIgnored private let api: any ChatAPI
     @ObservationIgnored private let store: any ConversationStoring
@@ -68,6 +74,30 @@ final class ChatViewModel {
         return !trimmed.isEmpty && !isStreaming && !isSessionLimitReached
     }
 
+    /// The follow-up chips for the latest turn (BITB-438): the follow-ups of the last message when
+    /// it is a finished, normal assistant reply. They live on the message, so they are cleared by a
+    /// new send (the last message is then the user's), a new chat, and the session-limit notice,
+    /// and a loaded conversation shows the ones stored with its latest answer.
+    var followUps: [String] {
+        guard let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
+            return []
+        }
+        return last.followUps
+    }
+
+    /// Whether the chips belong under the message at `index` (the view-facing visibility rule).
+    func showsFollowUps(at index: Int) -> Bool {
+        guard messages.indices.contains(index) else { return false }
+        return FollowUpChips.shouldShow(
+            index: index,
+            lastIndex: messages.count - 1,
+            role: messages[index].role,
+            isLoading: isStreaming,
+            isSessionLimitReached: isSessionLimitReached,
+            followUps: followUps
+        )
+    }
+
     // MARK: Actions
 
     /// Starts a send in the background (UI entry point).
@@ -82,6 +112,51 @@ final class ChatViewModel {
             guard queuedGeneration == self.generation else { return }
             await self.perform(text)
         }
+    }
+
+    /// Sends a starter-question chip as a message (BITB-437): the chip's text replaces whatever is
+    /// in the input and goes through the normal send path, which clears the input again.
+    func sendPrompt(_ text: String) {
+        guard !isStreaming, !isSessionLimitReached, !sendPending else { return }
+        inputText = text
+        send()
+    }
+
+    /// Sends a follow-up chip's text as the next message (BITB-438), under the same guards as
+    /// `sendPrompt`: not while streaming, at the session limit, or with a send already pending.
+    func sendFollowUp(_ text: String) {
+        guard FollowUpChips.followUpsEnabled else { return }
+        sendPrompt(text)
+    }
+
+    /// Hides the language-switch banner without changing anything.
+    func dismissLanguageSuggestion() {
+        languageSuggestion = nil
+    }
+
+    /// Switch on the banner (BITB-438): applies the suggested language like the header language
+    /// picker and starts a new chat, as a language change does on Android (BITB-331). Returns true
+    /// when the language was switched.
+    @discardableResult
+    func acceptLanguageSuggestion(applying apply: (String) -> Void) -> Bool {
+        guard let code = languageSuggestion else { return false }
+        apply(code)
+        startNewChat()
+        return true
+    }
+
+    /// A choice in the header language sheet or the Settings picker (BITB-445); "" follows the
+    /// device. A new chat starts only when the language in effect changes (BITB-331). The reset
+    /// lives here, not in an observer: `RootView` rebuilds on a language change, and launch must
+    /// never reset the session. Returns true when a new chat was started.
+    @discardableResult
+    func selectLanguage(_ selection: String, in preferences: AppPreferences) -> Bool {
+        guard selection != preferences.languageSelection else { return false }
+        let previousCode = preferences.languageCode
+        preferences.applyLanguageSelection(selection)
+        guard preferences.languageCode != previousCode else { return false }
+        startNewChat()
+        return true
     }
 
     /// Cancels the in-flight reply; the partial text stays, marked as stopped.
@@ -101,10 +176,22 @@ final class ChatViewModel {
         messages = []
         currentConversationId = nil
         errorMessage = nil
+        languageSuggestion = nil
         isStreaming = false
         inputText = ""
         preferences.resetSession()
         isSessionLimitReached = false
+        churchPrompt.reset()
+    }
+
+    /// The church finder was opened from the banner, the inline card or the menu (Android `openChurchFinder`).
+    func openChurchFinder() {
+        churchPrompt.open()
+    }
+
+    /// The close button on the banner or the inline card (Android `dismissChurchFinderBanner`).
+    func dismissChurchFinder() {
+        churchPrompt.dismiss()
     }
 
     /// Non-destructive session reset after the limit (BITB-156): the thread stays visible.
@@ -120,6 +207,7 @@ final class ChatViewModel {
         discardFeedbackModels()
         isStreaming = false
         errorMessage = nil
+        languageSuggestion = nil
         currentConversationId = id
         messages = (try? store.messages(conversationId: id)) ?? []
     }
@@ -129,6 +217,7 @@ final class ChatViewModel {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming, !isSessionLimitReached else { return }
         errorMessage = nil
+        languageSuggestion = nil
         inputText = ""
         generation += 1
         let myGeneration = generation
@@ -177,6 +266,8 @@ final class ChatViewModel {
         var modelUsed: String?
         var versesCited: [String] = []
         var crisis: CrisisResources?
+        var contextVerses: [Verse] = []
+        var resolvedVerses: [Verse] = []
         var completed = false
         var failure: Error?
         var errorEvent: StreamError?
@@ -190,14 +281,26 @@ final class ChatViewModel {
                 case .metadata(let metadata):
                     messageId = metadata.messageId.isEmpty ? nil : metadata.messageId
                     modelUsed = metadata.model.isEmpty ? nil : metadata.model
+                    contextVerses = VerseList.unique(contextVerses + metadata.verses)
+                    languageSuggestion = LanguageSuggestion.visibleCode(
+                        suggestion: metadata.languageSuggestion,
+                        currentLanguage: preferences.languageCode
+                    )
                     updateMessage(assistantId) {
                         $0.serverMessageId = messageId
                         $0.modelUsed = modelUsed
+                        $0.contextVerses = contextVerses
                     }
                 case .content(let chunk):
                     accumulated += chunk.text
                     if chunk.done { completed = true }
-                    updateMessage(assistantId) { $0.content = accumulated }
+                    if !chunk.verses.isEmpty {
+                        contextVerses = VerseList.unique(contextVerses + chunk.verses)
+                    }
+                    updateMessage(assistantId) {
+                        $0.content = accumulated
+                        $0.contextVerses = contextVerses
+                    }
                 case .completion(let completion):
                     if let corrected = completion.correctedMessage, !corrected.isEmpty {
                         accumulated = corrected
@@ -205,12 +308,14 @@ final class ChatViewModel {
                     citations = completion.citations ?? []
                     followUps = completion.followUps
                     versesCited = completion.versesCited
+                    resolvedVerses = VerseList.unique(completion.resolvedVerses)
                     completed = true
                     updateMessage(assistantId) {
                         $0.content = accumulated
                         $0.citations = citations
                         $0.followUps = followUps
                         $0.versesCited = versesCited
+                        $0.resolvedVerses = resolvedVerses
                     }
                 case .crisisResources(let card):
                     // BITB-255: the card is the first event of a crisis turn. It lives on the
@@ -247,7 +352,9 @@ final class ChatViewModel {
                 serverMessageId: messageId,
                 modelUsed: modelUsed,
                 versesCited: versesCited,
-                crisis: crisis
+                crisis: crisis,
+                resolvedVerses: resolvedVerses,
+                contextVerses: contextVerses
             )
             return
         }
@@ -290,7 +397,9 @@ final class ChatViewModel {
                     serverMessageId: messageId,
                     modelUsed: modelUsed,
                     versesCited: versesCited,
-                    crisis: crisis
+                    crisis: crisis,
+                    resolvedVerses: resolvedVerses,
+                    contextVerses: contextVerses
                 )
                 return
             }
@@ -300,6 +409,12 @@ final class ChatViewModel {
                 }
                 citations = result.citations ?? []
                 followUps = result.followUps
+                if !result.versesCited.isEmpty {
+                    versesCited = result.versesCited
+                }
+                if !result.resolvedVerses.isEmpty {
+                    resolvedVerses = VerseList.unique(result.resolvedVerses)
+                }
                 markInterrupted = result.truncated
             } else {
                 // Finalize failed (or was too long, or Stop): never show a leaked trailer.
@@ -345,6 +460,8 @@ final class ChatViewModel {
                 $0.versesCited = versesCited
                 $0.responseTimeMs = completed ? responseTimeMs : nil
                 $0.crisis = crisis
+                $0.resolvedVerses = resolvedVerses
+                $0.contextVerses = contextVerses
             }
             persist(
                 ChatMessage(
@@ -359,7 +476,9 @@ final class ChatViewModel {
                     modelUsed: modelUsed,
                     versesCited: versesCited,
                     responseTimeMs: completed ? responseTimeMs : nil,
-                    crisis: crisis
+                    crisis: crisis,
+                    resolvedVerses: resolvedVerses,
+                    contextVerses: contextVerses
                 ),
                 conversationId: conversationId
             )
@@ -381,10 +500,19 @@ final class ChatViewModel {
         if completed || hasContent {
             let newCount = preferences.interactionCount + 1
             preferences.setInteractionCount(newCount)
+            churchPrompt.recordInteraction(count: newCount)
             if newCount >= preferences.sessionMaxRequests {
                 reachSessionLimit()
             }
         }
+    }
+
+    // MARK: Verses panel (BITB-429 P3)
+
+    /// The panel's "Cited" and "All Related" lists, derived from the messages on screen, so a
+    /// conversation loaded from the store shows the same panel as a live one.
+    var versesPanel: VersesPanelLists {
+        return VersesPanelLists.derive(from: messages)
     }
 
     // MARK: Feedback (BITB-042 / BITB-429 P2)
@@ -515,7 +643,9 @@ final class ChatViewModel {
         serverMessageId: String?,
         modelUsed: String?,
         versesCited: [String],
-        crisis: CrisisResources?
+        crisis: CrisisResources?,
+        resolvedVerses: [Verse],
+        contextVerses: [Verse]
     ) {
         // Never store a half-received machine trailer.
         let cleaned = AnswerTrailer.strip(content)
@@ -532,7 +662,9 @@ final class ChatViewModel {
                 serverMessageId: serverMessageId,
                 modelUsed: modelUsed,
                 versesCited: versesCited,
-                crisis: crisis
+                crisis: crisis,
+                resolvedVerses: resolvedVerses,
+                contextVerses: contextVerses
             ),
             conversationId: conversationId
         )

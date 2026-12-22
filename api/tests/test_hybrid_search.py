@@ -745,3 +745,152 @@ class TestHybridSearchConfig:
             assert False, "Should have raised ValidationError"
         except Exception as e:
             assert "0.0" in str(e) or "1.0" in str(e) or "between" in str(e).lower()
+
+
+# ==================== BITB-403: content-word keyword query ====================
+
+
+def _empty_session():
+    session = AsyncMock()
+    result = MagicMock()
+    result.fetchall.return_value = []
+    session.execute.return_value = result
+    return session
+
+
+def _executed(session):
+    clause, params = session.execute.call_args_list[0][0]
+    return clause.text, params
+
+
+class TestKeywordQuerySql:
+    """The three hybrid builders bind the content-word query, never interpolate it."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["verses", "boosted"])
+    async def test_tsquery_mode_binds_text_and_or_joins(self, method):
+        from scripture.keyword_query import KeywordQuery
+
+        session = _empty_session()
+        repo = ScriptureRepository(session)
+        kq = KeywordQuery(mode="tsquery", terms=["meaning", "suffering'; DROP"])
+        kwargs = {"query_text": "raw question", "query_embedding": [0.1, 0.2], "keyword_query": kq}
+        if method == "verses":
+            await repo.search_verses_hybrid(**kwargs)
+        else:
+            await repo.search_verses_hybrid_boosted(boost_topics=["faith"], **kwargs)
+
+        sql, params = _executed(session)
+        assert "kwq AS" in sql and "to_tsquery('simple'" in sql and "' | '" in sql
+        assert "plainto_tsquery" not in sql
+        assert params["kw_text"] == kq.text and "query_text" not in params
+        assert "DROP" not in sql, "user text must never reach the SQL string"
+
+    @pytest.mark.asyncio
+    async def test_substring_mode_binds_terms_array(self):
+        from scripture.keyword_query import KeywordQuery
+
+        session = _empty_session()
+        repo = ScriptureRepository(session)
+        kq = KeywordQuery(mode="substring", terms=["苦难", "意义"])
+        await repo.search_verses_hybrid(
+            query_text="x", query_embedding=[0.1, 0.2], keyword_query=kq
+        )
+
+        sql, params = _executed(session)
+        assert "strpos(lower(v.text), kt.term)" in sql and "JOIN verses v ON v.id = d.id" in sql
+        assert params["kw_terms"] == ["苦难", "意义"]
+        assert "苦难" not in sql
+
+    @pytest.mark.asyncio
+    async def test_passages_use_the_keyword_query(self):
+        from scripture.keyword_query import KeywordQuery
+
+        session = _empty_session()
+        repo = ScriptureRepository(session)
+        kq = KeywordQuery(mode="tsquery", terms=["suffering"])
+        await repo.search_passages_hybrid(
+            query_text="x", query_embedding=[0.1, 0.2], keyword_query=kq
+        )
+
+        sql, params = _executed(session)
+        assert "ts_rank(to_tsvector('simple', p.text), kwq.q)" in sql
+        assert params["kw_text"] == "suffering"
+
+    @pytest.mark.asyncio
+    async def test_none_keeps_the_legacy_plainto_query(self):
+        session = _empty_session()
+        repo = ScriptureRepository(session)
+        await repo.search_verses_hybrid(query_text="peace be still", query_embedding=[0.1, 0.2])
+
+        sql, params = _executed(session)
+        assert "plainto_tsquery('simple', :query_text)" in sql and "kwq" not in sql
+        assert params["query_text"] == "peace be still"
+
+
+class TestSearchServiceKeywordQuery:
+    """search_hybrid* build the query once and hand it to verse and passage calls."""
+
+    @staticmethod
+    def _service():
+        embedding = AsyncMock()
+        embedding.embed.return_value = MagicMock(embedding=[0.1] * 4)
+        return ScriptureSearchService(AsyncMock(), embedding)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("boosted", [False, True])
+    async def test_language_and_expansion_reach_the_repository(self, boosted):
+        service = self._service()
+        verse_name = "search_verses_hybrid_boosted" if boosted else "search_verses_hybrid"
+        with (
+            patch.object(service.repo, verse_name, new_callable=AsyncMock) as verses,
+            patch.object(
+                service.repo, "search_passages_hybrid", new_callable=AsyncMock
+            ) as passages,
+        ):
+            verses.return_value = []
+            passages.return_value = []
+            kwargs = {"boost_topics": ["suffering"]} if boosted else {}
+            method = service.search_hybrid_boosted if boosted else service.search_hybrid
+            await method(
+                query="Help me find meaning in my suffering",
+                language="en",
+                keyword_terms="Romans endurance hope",
+                **kwargs,
+            )
+
+        kq = verses.call_args.kwargs["keyword_query"]
+        assert kq.terms == ["meaning", "suffering", "romans", "endurance", "hope"]
+        assert passages.call_args.kwargs["keyword_query"] is kq
+
+    @pytest.mark.asyncio
+    async def test_flag_off_passes_none(self):
+        service = self._service()
+        with (
+            patch("scripture.search.settings.hybrid_keyword_or_query_enabled", False),
+            patch.object(service.repo, "search_verses_hybrid", new_callable=AsyncMock) as verses,
+            patch.object(
+                service.repo, "search_passages_hybrid", new_callable=AsyncMock
+            ) as passages,
+        ):
+            verses.return_value = []
+            passages.return_value = []
+            await service.search_hybrid(query="Help me find meaning", language="en")
+
+        assert verses.call_args.kwargs["keyword_query"] is None
+        assert passages.call_args.kwargs["keyword_query"] is None
+
+    @pytest.mark.asyncio
+    async def test_only_stopwords_falls_back_to_legacy(self):
+        service = self._service()
+        with (
+            patch.object(service.repo, "search_verses_hybrid", new_callable=AsyncMock) as verses,
+            patch.object(
+                service.repo, "search_passages_hybrid", new_callable=AsyncMock
+            ) as passages,
+        ):
+            verses.return_value = []
+            passages.return_value = []
+            await service.search_hybrid(query="help me", language="en")
+
+        assert verses.call_args.kwargs["keyword_query"] is None

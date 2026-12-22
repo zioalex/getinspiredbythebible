@@ -19,8 +19,8 @@ struct FeedbackControlsView: View {
 
     private var thumbs: some View {
         HStack(spacing: 4) {
-            thumbButton(.positive, filled: "hand.thumbsup.fill", plain: "hand.thumbsup", label: L10n.feedbackHelpful, tint: .accentColor)
-            thumbButton(.negative, filled: "hand.thumbsdown.fill", plain: "hand.thumbsdown", label: L10n.feedbackNotHelpful, tint: .red)
+            thumbButton(.positive, filled: "hand.thumbsup.fill", plain: "hand.thumbsup", label: L10n.feedbackHelpful, tint: Theme.primary)
+            thumbButton(.negative, filled: "hand.thumbsdown.fill", plain: "hand.thumbsdown", label: L10n.feedbackNotHelpful, tint: Theme.error)
             if model.isRecorded {
                 Text(L10n.feedbackThanks)
                     .font(.footnote)
@@ -82,7 +82,7 @@ struct FeedbackControlsView: View {
             .font(.footnote)
         }
         .padding(10)
-        .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     @ViewBuilder
@@ -97,7 +97,7 @@ struct FeedbackControlsView: View {
         } else if model.hasFailed {
             Text(L10n.feedbackFailed)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(Theme.error)
         }
     }
 
@@ -114,7 +114,7 @@ struct FeedbackControlsView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(
-                                selected ? Color.accentColor.opacity(0.25) : Color(.secondarySystemBackground),
+                                selected ? Theme.primaryContainer : Theme.surfaceVariant,
                                 in: Capsule()
                             )
                     }

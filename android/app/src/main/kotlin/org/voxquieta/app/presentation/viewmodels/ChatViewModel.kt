@@ -1037,7 +1037,8 @@ class ChatViewModel @Inject constructor(
                     // Attach it to the in-flight assistant message straight away. The card lives on
                     // the message itself, so it survives a stop or a later stream error.
                     if (chunk.type == "crisis_resources") {
-                        chunk.crisisResources?.let { card ->
+                        // BITB-433: a null payload still shows the card (heading + 112 hint).
+                        (chunk.crisisResources ?: CrisisResources(kind = "self_harm")).let { card ->
                             crisisResources = card
                             _uiState.update { state ->
                                 state.copy(

@@ -221,7 +221,7 @@ async def run_query(
 
         boost_topics: list[str] = []
         if config.use_topic_boost:
-            boost_topics = detect_topics(case.query)
+            boost_topics = detect_topics(case.query, case.language)
         topic_boost_applied = bool(boost_topics)
 
         if config.use_hybrid and topic_boost_applied:
@@ -339,7 +339,7 @@ async def run_config(
         translations = {
             translation_override or resolve_translation(case.translation, case.language)
             for case in cases
-            if detect_topics(case.query)
+            if detect_topics(case.query, case.language)
         }
         missing = [
             translation

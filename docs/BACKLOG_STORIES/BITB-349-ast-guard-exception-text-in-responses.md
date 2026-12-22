@@ -3,7 +3,7 @@ id: BITB-349
 status: todo
 priority: P3
 kind: chore
-milestone: R2
+milestone: R3
 size: S
 created: 2026-11-19
 depends_on: [BITB-317]

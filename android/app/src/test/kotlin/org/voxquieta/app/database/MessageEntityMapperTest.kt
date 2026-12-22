@@ -217,6 +217,35 @@ class MessageEntityMapperTest {
     }
 
     @Test
+    fun `empty crisis card round-trips and persists the empty international url`() {
+        val empty = org.voxquieta.app.domain.models.CrisisResources(kind = "self_harm")
+        val entity = Message(id = "c4", role = Message.Role.ASSISTANT, content = "Hi", crisisResources = empty)
+            .toEntity(conversationId)
+
+        assertTrue(entity.crisisJson!!.contains("\"international_url\":\"\""))
+        assertEquals(empty, entity.toDomain().crisisResources)
+    }
+
+    @Test
+    fun `legacy crisisJson without international_url decodes to the legacy default`() {
+        // Rows written before BITB-433 omitted the default value.
+        val entity = MessageEntity(
+            id = "c5",
+            conversationId = conversationId,
+            role = "assistant",
+            content = "Stored",
+            versesJson = "[]",
+            createdAt = 1L,
+            crisisJson = """{"kind":"self_harm","emergency":{"number":"112"}}""",
+        )
+
+        val card = entity.toDomain().crisisResources!!
+
+        assertEquals("https://findahelpline.com", card.internationalUrl)
+        assertEquals("112", card.emergencyNumber)
+    }
+
+    @Test
     fun `message without a card stores null crisisJson`() {
         val entity = Message(id = "c2", role = Message.Role.ASSISTANT, content = "Hi").toEntity(conversationId)
 
@@ -240,6 +269,45 @@ class MessageEntityMapperTest {
 
         assertEquals(null, domain.crisisResources)
         assertEquals("Stored", domain.content)
+    }
+
+    // ── BITB-443: stored crisis card decodes per field ───────────────────────
+
+    private fun storedCard(crisisJson: String) = MessageEntity(
+        id = "c6",
+        conversationId = conversationId,
+        role = "assistant",
+        content = "Stored",
+        versesJson = "[]",
+        createdAt = 1L,
+        crisisJson = crisisJson,
+    ).toDomain().crisisResources!!
+
+    @Test
+    fun `a stored card with a bad line keeps the emergency number and other lines`() {
+        val card = storedCard(
+            """{"emergency":{"number":"112"},"lines":[{"phone":"1"},{"name":"Good"}],"international_url":""}""",
+        )
+
+        assertEquals("112", card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+    }
+
+    @Test
+    fun `a stored card with a bad emergency keeps the lines`() {
+        val card = storedCard("""{"emergency":"oops","lines":[{"name":"Good"}],"international_url":""}""")
+
+        assertEquals(null, card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+    }
+
+    @Test
+    fun `a damaged legacy row still gets the legacy international url`() {
+        val card = storedCard("""{"emergency":{"number":"112"},"lines":[5,{"name":"Good"}]}""")
+
+        assertEquals("https://findahelpline.com", card.internationalUrl)
+        assertEquals("112", card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
     }
 
     // ── BITB-320: interrupted flag round-trips through Room ───────────────────

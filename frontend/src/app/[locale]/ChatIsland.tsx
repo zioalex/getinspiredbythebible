@@ -73,6 +73,7 @@ import {
 } from "@/lib/verseExtraction";
 import { updateMultiWordNames } from "@/lib/versePatterns";
 import { CitationSpan } from "@/lib/citationSpans";
+import { normalizeCrisisResources } from "@/lib/crisisResources";
 import { mergeVerses } from "@/lib/mergeVerses";
 import { useTurnstile } from "@/lib/turnstile";
 import { useServerConfig } from "@/lib/serverConfig";
@@ -424,7 +425,9 @@ export default function ChatIsland({
       const fresh = await getCrisisResources(region, locale, current.kind);
       setMessages((prev) =>
         prev.map((m, i) =>
-          i === index ? { ...m, crisisResources: fresh } : m,
+          i === index
+            ? { ...m, crisisResources: normalizeCrisisResources(fresh) }
+            : m,
         ),
       );
       return true;
@@ -763,20 +766,20 @@ export default function ChatIsland({
             // BITB-255: first event of a crisis turn. Attach to the placeholder
             // assistant message; it is spread-preserved by every later update,
             // including the stop/error paths, so the card never disappears.
-            if (chunk.resources) {
-              const resources = chunk.resources;
-              setMessages((prev) => {
-                const updated = [...prev];
-                const msg = updated[assistantMessageIndex];
-                if (msg && msg.role === "assistant") {
-                  updated[assistantMessageIndex] = {
-                    ...msg,
-                    crisisResources: resources,
-                  };
-                }
-                return updated;
-              });
-            }
+            // BITB-433: a missing / null / malformed payload still shows the
+            // card (heading + 112 hint), because the server relies on it.
+            const resources = normalizeCrisisResources(chunk.resources);
+            setMessages((prev) => {
+              const updated = [...prev];
+              const msg = updated[assistantMessageIndex];
+              if (msg && msg.role === "assistant") {
+                updated[assistantMessageIndex] = {
+                  ...msg,
+                  crisisResources: resources,
+                };
+              }
+              return updated;
+            });
           } else if (chunk.type === "metadata") {
             // Received metadata - update state with verses and message_id
             metadata = {

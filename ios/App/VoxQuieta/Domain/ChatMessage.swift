@@ -37,6 +37,11 @@ struct ChatMessage: Identifiable, Equatable {
     var feedbackRating: FeedbackRating?
     /// Crisis card for this reply (BITB-255); nil on a normal turn.
     var crisis: CrisisResources?
+    /// Verses the server resolved for the references it cited in this reply (`completion.resolved_verses`).
+    /// Feeds the "Cited" filter of the verses panel; never derived from the answer text on the phone.
+    var resolvedVerses: [Verse]
+    /// Verses the search returned for this reply (`scripture_context.verses`), for "All Related".
+    var contextVerses: [Verse]
 
     init(
         id: String,
@@ -53,7 +58,9 @@ struct ChatMessage: Identifiable, Equatable {
         versesCited: [String] = [],
         responseTimeMs: Int? = nil,
         feedbackRating: FeedbackRating? = nil,
-        crisis: CrisisResources? = nil
+        crisis: CrisisResources? = nil,
+        resolvedVerses: [Verse] = [],
+        contextVerses: [Verse] = []
     ) {
         self.id = id
         self.role = role
@@ -70,6 +77,8 @@ struct ChatMessage: Identifiable, Equatable {
         self.responseTimeMs = responseTimeMs
         self.feedbackRating = feedbackRating
         self.crisis = crisis
+        self.resolvedVerses = resolvedVerses
+        self.contextVerses = contextVerses
     }
 }
 
@@ -98,5 +107,19 @@ struct VerseTarget: Identifiable, Equatable {
             return end
         }
         return verse
+    }
+}
+
+extension VerseTarget {
+    /// The target for a verse the server returned (a row of the verses panel). `book` is the
+    /// English name the chapter endpoint is keyed by; the title shows the localized name.
+    init(verse: Verse) {
+        self.init(
+            book: verse.book,
+            chapter: verse.chapter,
+            verse: verse.verse,
+            verseEnd: nil,
+            title: verse.reference
+        )
     }
 }
