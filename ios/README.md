@@ -371,8 +371,8 @@ re-flow for free.
 | wide | 1060 pt and wider (1280 pt at an accessibility text size) | Sidebar, chat and the verse reader pane |
 
 1060 pt sits between the widest portrait window (1024 to 1032 pt, 12.9 and 13 inch) and the
-narrowest landscape window of the larger iPads (1080 pt). The 9.7 and 10.2 inch iPads in landscape
-(1024 pt and below) therefore get the medium layout: three panes would leave the chat too narrow.
+narrowest current landscape window (1080 pt, the 10.2 inch iPad). Only the 9.7 inch iPad in landscape
+(1024 pt) therefore gets the medium layout: three panes would leave the chat too narrow.
 The sidebar can be hidden with the toggle in the chat header.
 
 - **State survives a resize.** `ChatShellModel` owns the open chat, typed text, sheets, tour and the

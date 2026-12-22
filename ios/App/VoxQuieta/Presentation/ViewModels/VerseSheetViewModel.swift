@@ -154,6 +154,9 @@ final class VerseSheetViewModel {
                 translation: translation.isEmpty ? nil : translation,
                 language: language
             )
+            // Previous or Next may have moved `target` while this was in flight: a result for
+            // another chapter is dropped, never shown or cached.
+            guard key == currentKey else { return }
             if chapter.verses.isEmpty {
                 state = .failed(.generic)
                 loadedKey = key
@@ -166,6 +169,7 @@ final class VerseSheetViewModel {
             if Task.isCancelled && (error is CancellationError || (error as? URLError)?.code == .cancelled) {
                 return
             }
+            guard key == currentKey else { return }
             if let cached = cache.read(translation: cacheTranslation, book: target.book, chapter: target.chapter),
                !cached.verses.isEmpty {
                 state = .loaded(content(from: cached, requestedTranslation: translation, fromCache: true))

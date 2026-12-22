@@ -41,8 +41,8 @@ struct PaneWidths: Equatable {
 ///
 /// Thresholds: 600 pt is the narrowest window that fits a 260 pt sidebar beside a usable chat.
 /// 1060 pt sits between the widest portrait iPad window (1024 to 1032 pt, 12.9 and 13 inch) and the
-/// narrowest landscape one on the larger models (1080 pt); the 9.7 and 10.2 inch iPads in landscape
-/// (1024 pt and below) therefore get the medium layout: three panes would leave the chat too
+/// narrowest current landscape one (1080 pt, the 10.2 inch iPad); only the 9.7 inch iPad in
+/// landscape (1024 pt) therefore gets the medium layout: three panes would leave the chat too
 /// narrow there. At an accessibility text size the thresholds grow, because the same text needs
 /// more room.
 enum AdaptiveLayout {

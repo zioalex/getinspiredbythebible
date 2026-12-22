@@ -80,6 +80,8 @@ iOS release (BITB-087) is iPhone only on purpose.
 - [ ] iPhone layout and behaviour are unchanged (existing tests pass).
 - [ ] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
 - [ ] Owner step: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
+- [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
+- [ ] Owner step: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
 - [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
 
 ## Implementation notes (build, 2026-12-20)
@@ -87,7 +89,7 @@ iOS release (BITB-087) is iPhone only on purpose.
 - **Layout rule** (`AdaptiveLayout.swift`, pure and unit-tested): a compact size class is always compact;
   otherwise width under 600 pt is compact, 600 up to 1060 is medium, 1060 and up is wide (700 and 1280 at an
   accessibility text size). 1060 sits between the widest portrait window (1024 to 1032) and the narrowest landscape
-  one of the larger iPads (1080), so the 9.7 and 10.2 inch iPads in landscape get the medium layout. The first frame
+  current landscape one (1080, the 10.2 inch iPad), so only the 9.7 inch iPad in landscape gets the medium layout. The first frame
   (width 0) gets medium for a regular size class.
 - **State** lives in `ChatShellModel`, created once per language subtree. Every sheet, the tour overlay and the
   speech lifecycle hang on the container above the layout switch, so a reflow loses nothing. The message list

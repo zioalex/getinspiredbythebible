@@ -398,17 +398,6 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertEqual(TourGate.availableSteps(known: []), TourTarget.allCases)
     }
 
-    func testClearAllForgetsEveryFrame() {
-        let targets = TourTargets()
-        targets.update(.history, frame: CGRect(x: 0, y: 0, width: 40, height: 40))
-        targets.update(.input, frame: CGRect(x: 0, y: 500, width: 300, height: 50))
-        XCTAssertTrue(targets.isKnown(.history))
-        targets.clearAll()
-        XCTAssertFalse(targets.isKnown(.history))
-        XCTAssertFalse(targets.isKnown(.input))
-        XCTAssertNil(targets.frame(for: .history))
-    }
-
     // MARK: Strings and links
 
     func testOverlayStringsResolveInEveryLanguage() {

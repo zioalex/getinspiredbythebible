@@ -27,12 +27,6 @@ final class TourTargets {
         frames[target] = frame
     }
 
-    /// Forgets every frame (a layout change replaced the views that reported them).
-    func clearAll() {
-        if frames.isEmpty { return }
-        frames = [:]
-    }
-
     /// Forgets a target whose view is gone for good (the input bar replaced by the break banner).
     func clear(_ target: TourTarget) {
         if frames[target] == nil { return }

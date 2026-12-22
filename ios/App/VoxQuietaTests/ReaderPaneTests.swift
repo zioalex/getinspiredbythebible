@@ -150,4 +150,71 @@ final class ReaderPaneTests: XCTestCase {
         XCTAssertEqual(api.calls.count, 2)
         if case .loaded = model.state {} else { XCTFail("expected a loaded chapter") }
     }
+
+    // MARK: Late answers
+
+    func testALateAnswerForTheLeftChapterIsNeitherShownNorCached() async throws {
+        let api = GatedScriptureAPI()
+        let cache = RecordingChapterCache()
+        let model = VerseSheetViewModel(target: target(chapter: 40), api: api, preferences: preferences(), cache: cache)
+        let first = Task { await model.load() }
+        while api.waiting.count < 1 { await Task.yield() }
+        XCTAssertTrue(model.selectNeighbourChapter(.next))
+
+        api.release(0)
+        await first.value
+        XCTAssertTrue(cache.writtenChapters.isEmpty)
+        XCTAssertNil(model.loadedKey)
+        if case .loaded = model.state { XCTFail("chapter 40 must not show as chapter 41") }
+
+        let second = Task { await model.load() }
+        while api.waiting.count < 2 { await Task.yield() }
+        api.release(1)
+        await second.value
+        XCTAssertEqual(cache.writtenChapters, [41])
+        guard case .loaded(let content) = model.state else {
+            return XCTFail("expected a loaded chapter")
+        }
+        XCTAssertEqual(content.chapter, 41)
+    }
+}
+
+/// Holds every chapter request until the test releases it.
+@MainActor
+private final class GatedScriptureAPI: ScriptureAPI {
+    private(set) var waiting: [CheckedContinuation<Void, Never>?] = []
+
+    func translations() async throws -> [TranslationInfo] {
+        return []
+    }
+
+    func chapter(book: String, chapter: Int, translation: String?, language: String?) async throws -> ChapterResponse {
+        await withCheckedContinuation { waiting.append($0) }
+        return ChapterResponse(
+            book: book,
+            chapter: chapter,
+            verses: [ChapterVerse(verse: 1, text: "text")],
+            translation: "web",
+            localizedBook: nil,
+            translationName: "WEB"
+        )
+    }
+
+    func release(_ index: Int) {
+        waiting[index]?.resume()
+        waiting[index] = nil
+    }
+}
+
+@MainActor
+private final class RecordingChapterCache: ChapterCaching {
+    private(set) var writtenChapters: [Int] = []
+
+    func read(translation: String, book: String, chapter: Int) -> ChapterResponse? {
+        return nil
+    }
+
+    func write(_ response: ChapterResponse, translation: String, book: String, chapter: Int) {
+        writtenChapters.append(chapter)
+    }
 }

@@ -274,9 +274,9 @@ struct ChatScreen: View {
     }
 
     /// Starts the tour once nothing else is on screen and the two anchor frames are known, or after
-    /// a short bounded wait (then a target with an unknown frame shows its card without a cutout).
-    /// The task is cancelled and re-run whenever an input changes. A step whose target is not on
-    /// screen in this layout is left out (BITB-428).
+    /// a short bounded wait. After the wait, a step whose target frame is still unknown (not on screen
+    /// in this layout) is left out (BITB-428); if no frame is known at all, every step shows without
+    /// a cutout. The task is cancelled and re-run whenever an input changes.
     private func startTourWhenReady() async {
         if shell.tour != nil { return }
         let trigger = tourTrigger
