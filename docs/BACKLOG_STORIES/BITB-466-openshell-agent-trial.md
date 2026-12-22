@@ -82,7 +82,8 @@ writable `/sandbox`) after setting `server.sandboxUid: 1000`. `opencode run` wit
 total. Idle the sandbox used 5Mi; after the run 210Mi, its supervisor 19Mi.
 
 Seen for Phase 3: the sandbox holds only a key placeholder; `curl` to openrouter.ai is refused
-(not in the profile's `binaries`); `models.opencode.ai` (model catalog) is denied and the run works
+(not in the profile's `binaries`; a `curl` started by OpenCode itself is allowed, because the
+policy also matches parent processes); `models.opencode.ai` (model catalog) is denied and the run works
 without it.
 
 ### Phase 3: credentials and policy
