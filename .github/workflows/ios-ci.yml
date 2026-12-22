@@ -1,8 +1,8 @@
 name: iOS CI
 
 # BITB-087: slice 1 is the Foundation-only Swift core package; slice 2 adds the app target
-# (XcodeGen project, simulator unit tests). XCUITest arrives with a later slice; BITB-088 adds
-# publishing.
+# (XcodeGen project, simulator unit tests, run on an iPhone and an iPad simulator since BITB-428).
+# XCUITest arrives with a later slice; BITB-088 adds publishing.
 
 # yamllint disable-line rule:truthy
 on:
@@ -12,6 +12,7 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/test_ios_pick_simulator.py"
       - "scripts/generate_ios_strings.py"
       - "scripts/generate_ios_whats_new.py"
       - "scripts/test_generate_ios_whats_new.py"
@@ -30,6 +31,7 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/test_ios_pick_simulator.py"
       - "scripts/generate_ios_strings.py"
       - "scripts/generate_ios_whats_new.py"
       - "scripts/test_generate_ios_whats_new.py"
@@ -160,7 +162,8 @@ jobs:
     name: App build and test (macOS)
     # Same runner image as core-tests (see the capacity note there).
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    # One build, two test runs (iPhone, then iPad simulator, BITB-428).
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -184,15 +187,19 @@ jobs:
           xcodegen generate
           ls -d VoxQuieta.xcodeproj
 
-      - name: Pick an iPhone simulator
+      - name: Pick an iPhone and an iPad simulator
         run: |
           xcrun simctl list devices available
-          UDID="$(bash scripts/ios_pick_simulator.sh)"
-          echo "Selected simulator: $UDID"
+          UDID="$(bash scripts/ios_pick_simulator.sh iphone)"
+          IPAD_UDID="$(bash scripts/ios_pick_simulator.sh ipad)"
+          echo "Selected iPhone simulator: $UDID"
+          echo "Selected iPad simulator: $IPAD_UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "IPAD_SIM_UDID=$IPAD_UDID" >> "$GITHUB_ENV"
 
       # The xcconfig placeholders are empty on purpose: the unit tests must pass without a real
       # API base address or Turnstile site key (the app then shows its configuration error).
+      # One build serves both simulators (same SDK); the tests then run once per device family.
       - name: Build for testing
         working-directory: ios
         run: |
@@ -201,11 +208,12 @@ jobs:
             -project VoxQuieta.xcodeproj \
             -scheme VoxQuieta \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -destination "platform=iOS Simulator,id=$IPAD_SIM_UDID" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
 
-      - name: Run unit tests
+      - name: Run unit tests (iPhone)
         working-directory: ios
         run: |
           set -o pipefail
@@ -214,7 +222,20 @@ jobs:
             -scheme VoxQuieta \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath build/DerivedData \
-            -resultBundlePath build/VoxQuietaTests.xcresult \
+            -resultBundlePath build/VoxQuietaTests-iPhone.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Run unit tests (iPad)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$IPAD_SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/VoxQuietaTests-iPad.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
 
@@ -223,7 +244,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-app-xcresult
-          path: ios/build/VoxQuietaTests.xcresult
+          path: |
+            ios/build/VoxQuietaTests-iPhone.xcresult
+            ios/build/VoxQuietaTests-iPad.xcresult
           if-no-files-found: ignore
           retention-days: 14
 

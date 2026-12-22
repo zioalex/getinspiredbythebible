@@ -135,3 +135,15 @@ final class FakeScriptureAPI: ScriptureAPI {
         return try chapterResult.get()
     }
 }
+
+/// Records what the speech controller asks the engine to do (shared by the rail and shell tests).
+@MainActor
+final class FakeSpeechEngine: SpeechEngine {
+    var onFinish: (@MainActor () -> Void)?
+    private(set) var calls: [String] = []
+
+    func speak(_ text: String, languageTag: String) { calls.append("speak:\(languageTag):\(text)") }
+    func pause() { calls.append("pause") }
+    func resume() { calls.append("resume") }
+    func stop() { calls.append("stop") }
+}
