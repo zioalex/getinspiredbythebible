@@ -24,6 +24,7 @@ and `r0012` and the verse-topic seeding were silently skipped while the new back
 - [x] `alembic upgrade head` runs on every main deploy, only after the tests passed
 - [x] `deploy` cannot start unless the migration job succeeded
 - [x] The migration job fails if the database does not end at the head revision
+- [x] The seed scripts connect with `sslmode=verify-full` without a `root.crt` file (`scripts/db_url.py`)
 
 ## Notes
 
