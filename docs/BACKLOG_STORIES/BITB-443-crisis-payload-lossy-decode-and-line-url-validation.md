@@ -1,6 +1,6 @@
 ---
 id: BITB-443
-status: todo
+status: done
 priority: P2
 kind: fix
 milestone: R2
@@ -26,7 +26,7 @@ Found while building BITB-433 (empty-card fallback).
 
 ## Acceptance criteria
 
-- [ ] Android: a payload with one bad `lines` entry (or bad `emergency`) still shows the valid emergency
+- [x] Android: a payload with one bad `lines` entry (or bad `emergency`) still shows the valid emergency
   number and the other lines; unit test in `EventSourceParserTest` and the Room mapper.
-- [ ] Android and web: a line `url` that is not http(s) with a host is not rendered as a link; tests on
+- [x] Android and web: a line `url` that is not http(s) with a host is not rendered as a link; tests on
   both, plus the parity registry evidence.

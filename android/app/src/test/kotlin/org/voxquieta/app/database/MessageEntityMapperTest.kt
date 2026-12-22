@@ -271,6 +271,45 @@ class MessageEntityMapperTest {
         assertEquals("Stored", domain.content)
     }
 
+    // ── BITB-443: stored crisis card decodes per field ───────────────────────
+
+    private fun storedCard(crisisJson: String) = MessageEntity(
+        id = "c6",
+        conversationId = conversationId,
+        role = "assistant",
+        content = "Stored",
+        versesJson = "[]",
+        createdAt = 1L,
+        crisisJson = crisisJson,
+    ).toDomain().crisisResources!!
+
+    @Test
+    fun `a stored card with a bad line keeps the emergency number and other lines`() {
+        val card = storedCard(
+            """{"emergency":{"number":"112"},"lines":[{"phone":"1"},{"name":"Good"}],"international_url":""}""",
+        )
+
+        assertEquals("112", card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+    }
+
+    @Test
+    fun `a stored card with a bad emergency keeps the lines`() {
+        val card = storedCard("""{"emergency":"oops","lines":[{"name":"Good"}],"international_url":""}""")
+
+        assertEquals(null, card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+    }
+
+    @Test
+    fun `a damaged legacy row still gets the legacy international url`() {
+        val card = storedCard("""{"emergency":{"number":"112"},"lines":[5,{"name":"Good"}]}""")
+
+        assertEquals("https://findahelpline.com", card.internationalUrl)
+        assertEquals("112", card.emergencyNumber)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+    }
+
     // ── BITB-320: interrupted flag round-trips through Room ───────────────────
 
     @Test
