@@ -6,7 +6,7 @@ kind: fix
 milestone: R2
 size: S
 created: 2026-12-19
-prs: []
+prs: [1474]
 follow_ups: []
 depends_on: []
 ---
