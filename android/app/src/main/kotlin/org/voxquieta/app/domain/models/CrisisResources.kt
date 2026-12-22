@@ -1,5 +1,8 @@
 package org.voxquieta.app.domain.models
 
+import java.net.URI
+import java.net.URISyntaxException
+
 /**
  * One crisis line shown in the [CrisisResources] card (BITB-255). [name] and [hours] are
  * already localized by the server; [phone] / [sms] are display strings (dialable form is
@@ -11,7 +14,11 @@ data class CrisisLine(
     val sms: String? = null,
     val hours: String? = null,
     val url: String? = null,
-)
+) {
+    /** [url] when it can be opened as a web link (BITB-443); the raw value stays stored. */
+    val usableUrl: String?
+        get() = usableWebUrl(url)
+}
 
 /**
  * Emergency + crisis-line contacts the backend sends as the first event of a self-harm or
@@ -29,10 +36,27 @@ data class CrisisResources(
     val countrySource: String = "none",
     val emergencyNumber: String? = null,
     val lines: List<CrisisLine> = emptyList(),
-    val internationalUrl: String = DEFAULT_INTERNATIONAL_URL,
+    val internationalUrl: String = "",
     val availableCountries: List<String> = emptyList(),
 ) {
-    companion object {
-        const val DEFAULT_INTERNATIONAL_URL = "https://findahelpline.com"
+    /**
+     * [internationalUrl] when it is a well-formed http(s) URL with a host, else null (BITB-433).
+     * The card hides the international link on null instead of falling back to a built-in address.
+     */
+    val usableInternationalUrl: String?
+        get() = usableWebUrl(internationalUrl)
+}
+
+/** [raw] trimmed when it is a well-formed http(s) URL with a host, else null. */
+internal fun usableWebUrl(raw: String?): String? {
+    val candidate = raw?.trim().orEmpty()
+    if (candidate.isEmpty()) return null
+    val uri = try {
+        URI(candidate)
+    } catch (e: URISyntaxException) {
+        return null
     }
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return null
+    return if (uri.host.isNullOrBlank()) null else candidate
 }

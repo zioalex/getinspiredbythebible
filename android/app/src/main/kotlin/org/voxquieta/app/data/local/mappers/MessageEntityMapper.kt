@@ -8,9 +8,16 @@ import org.voxquieta.app.domain.models.CrisisResources
 import org.voxquieta.app.domain.models.Message
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import timber.log.Timber
 
 private val json = Json { ignoreUnknownKeys = true }
+
+/** Rows written before BITB-433 omitted the default. */
+private const val LEGACY_INTERNATIONAL_URL = "https://findahelpline.com"
 
 /**
  * Maps a domain [Message] to a [MessageEntity] for Room storage.
@@ -56,11 +63,19 @@ fun MessageEntity.toDomain(): Message = Message(
 )
 
 /**
- * Decodes the persisted crisis card. Malformed JSON degrades to "no card" (with a warning)
- * rather than failing the whole conversation load.
+ * Decodes the persisted crisis card. A row that is not a JSON object degrades to "no card" (with
+ * a warning) rather than failing the whole conversation load; a single bad field or line inside
+ * it is dropped on its own (BITB-443).
  */
 internal fun decodeCrisisResources(messageId: String, raw: String): CrisisResources? = try {
-    json.decodeFromString<CrisisResourcesDto>(raw).toDomain()
+    val obj = json.parseToJsonElement(raw).jsonObject
+    val withUrl = if ("international_url" in obj) {
+        obj
+    } else {
+        // Rows written before BITB-433 omitted the default.
+        JsonObject(obj + ("international_url" to JsonPrimitive(LEGACY_INTERNATIONAL_URL)))
+    }
+    json.decodeFromJsonElement<CrisisResourcesDto>(withUrl).toDomain()
 } catch (e: Exception) {
     Timber.w(e, "Failed to deserialize crisisJson for message %s; dropping card", messageId)
     null

@@ -32,6 +32,21 @@ final class StoredMessage {
     var followUpsJSON: String?
     var isInterrupted: Bool
     var createdAt: Date
+    // BITB-429 P2: added as optional properties so an existing store migrates lightly (nil on old rows).
+    /// The server's id for the reply, needed to send feedback after a relaunch.
+    var serverMessageId: String?
+    var modelUsed: String?
+    var versesCitedJSON: String?
+    var responseTimeMs: Int?
+    /// "positive" or "negative" once the feedback was recorded.
+    var feedbackRating: String?
+    /// The crisis card payload (`CrisisResources`) as JSON.
+    var crisisJSON: String?
+    // BITB-429 P3: the verses behind the verses panel, as JSON (nil on rows saved before P3).
+    /// `completion.resolved_verses` (the "Cited" list).
+    var resolvedVersesJSON: String?
+    /// `scripture_context.verses` (part of "All Related").
+    var contextVersesJSON: String?
 
     init(
         id: String,
@@ -42,7 +57,15 @@ final class StoredMessage {
         citationsJSON: String?,
         followUpsJSON: String?,
         isInterrupted: Bool,
-        createdAt: Date
+        createdAt: Date,
+        serverMessageId: String? = nil,
+        modelUsed: String? = nil,
+        versesCitedJSON: String? = nil,
+        responseTimeMs: Int? = nil,
+        feedbackRating: String? = nil,
+        crisisJSON: String? = nil,
+        resolvedVersesJSON: String? = nil,
+        contextVersesJSON: String? = nil
     ) {
         self.id = id
         self.conversationId = conversationId
@@ -53,5 +76,13 @@ final class StoredMessage {
         self.followUpsJSON = followUpsJSON
         self.isInterrupted = isInterrupted
         self.createdAt = createdAt
+        self.serverMessageId = serverMessageId
+        self.modelUsed = modelUsed
+        self.versesCitedJSON = versesCitedJSON
+        self.responseTimeMs = responseTimeMs
+        self.feedbackRating = feedbackRating
+        self.crisisJSON = crisisJSON
+        self.resolvedVersesJSON = resolvedVersesJSON
+        self.contextVersesJSON = contextVersesJSON
     }
 }

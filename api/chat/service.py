@@ -398,6 +398,7 @@ class ChatService:
         session_id: str | None,
         context: str = "chat",
         record_sample: bool = True,
+        message_id: str | None = None,
     ) -> _SafetyOutcome:
         """
         Check message for harmful content.
@@ -410,6 +411,8 @@ class ChatService:
             record_sample: When False (BITB-320 finalize re-check) a blocked message is not
                 stored as a blocked sample and the violation is logged at INFO, so a recovery
                 never double-records a turn the original request already recorded.
+            message_id: Chat message id of this turn; stored on the blocked sample so user
+                feedback on the synthetic reply can be joined to it (BITB-399).
 
         Returns:
             _SafetyOutcome with allowed/compassionate flags and reason.
@@ -444,6 +447,10 @@ class ChatService:
                         categories=safety_result.categories,
                         language=detected_language,
                         session_id=session_id,
+                        decided_by=safety_result.decided_by,
+                        reason=safety_result.reason,
+                        violated_categories=safety_result.violated_categories,
+                        message_id=message_id,
                     )
                 except Exception:
                     pass
@@ -608,11 +615,15 @@ Keep it under 120 words."""
         detected_language: str,
         model_override: str | None = None,
         trace: RetrievalTrace | None = None,
-    ) -> list[list[float]] | None:
+    ) -> tuple[list[list[float]] | None, str | None]:
         """Expand the query and embed the expansion for multi-embedding search.
 
-        Returns the extra embeddings to feed into semantic search, or ``None`` when
-        expansion produced nothing new. Timed as the ``query_expansion`` stage.
+        Returns ``(extra_embeddings, expanded_text)``: the extra embeddings to feed
+        into semantic search and the expansion text whose content words also join the
+        hybrid keyword query (BITB-403). ``(None, None)`` when expansion produced
+        nothing new; ``(None, expanded_text)`` when only the embedding step failed
+        (the keyword query can still use the text). Timed as the ``query_expansion``
+        stage.
 
         Fails open to ``None`` (search proceeds on the original-query embedding
         alone) when the embedding provider's circuit breaker is open — same
@@ -621,7 +632,7 @@ Keep it under 120 words."""
         """
         expanded_query = await self._expand_query(message, detected_language, model_override)
         if expanded_query == message:
-            return None
+            return None, None
         if trace is not None:
             # Transient, in-memory only: sanitized to keywords by the miss hook, never stored.
             trace.expansion_text = expanded_query
@@ -631,13 +642,13 @@ Keep it under 120 words."""
             logger.warning(
                 "Embedding circuit breaker open, skipping query expansion embedding: %s", e
             )
-            return None
+            return None, expanded_query
         extra_embeddings = [expansion_embed_response.embedding]
         logger.info(
             "Query expansion embeddings generated",
             extra={"num_extra_embeddings": len(extra_embeddings)},
         )
-        return extra_embeddings
+        return extra_embeddings, expanded_query
 
     @timed_stage("embedding")
     async def _embed_query(self, text: str) -> list[float]:
@@ -737,8 +748,15 @@ Keep it under 120 words."""
         )
 
         # Content safety check BEFORE LLM call (timed via @timed_stage on the method)
+        # BITB-399: the id is minted before the check so a blocked sample and the synthetic
+        # reply the user can rate share it.
+        message_id = str(uuid.uuid4())
         safety = await self._check_content_safety(
-            request.message, effective_language, request.session_id, context="chat"
+            request.message,
+            effective_language,
+            request.session_id,
+            context="chat",
+            message_id=message_id,
         )
         # BITB-255: decide the hotline card right after the safety check so every
         # return path below carries it (and a later failure cannot lose it).
@@ -751,6 +769,7 @@ Keep it under 120 words."""
                 translation_info,
                 crisis=crisis,
                 crisis_markdown=self._crisis_fallback_markdown(crisis, effective_language, request),
+                message_id=message_id,
             )
 
         # Intent detection: classify before scripture search
@@ -902,9 +921,6 @@ Keep it under 120 words."""
                 },
             )
             raise
-
-        # Generate unique message ID for feedback tracking
-        message_id = str(uuid.uuid4())
 
         total_duration = time.time() - total_start
         logger.info(
@@ -1315,6 +1331,7 @@ Keep it under 120 words."""
         translation_info: dict | None,
         crisis: dict | None = None,
         crisis_markdown: str = "",
+        message_id: str | None = None,
     ) -> "ChatResponse":
         """Return a warm pre-written ChatResponse for blocked content (no LLM call)."""
         message = get_blocked_response(outcome.reason, language, crisis_markdown)
@@ -1323,7 +1340,7 @@ Keep it under 120 words."""
             extra={"reason": outcome.reason, "language": language},
         )
         return ChatResponse(
-            message_id=str(uuid.uuid4()),
+            message_id=message_id or str(uuid.uuid4()),
             message=message,
             scripture_context=None,
             provider="content_safety",
@@ -1593,8 +1610,9 @@ Keep it under 120 words."""
         # path. The precomputed embedding is passed into the search call below so the
         # search service does not embed the same query a second time.
         extra_embeddings: list[list[float]] | None = None
+        expansion_text: str | None = None
         if settings.query_expansion_enabled:
-            query_embedding, extra_embeddings = await asyncio.gather(
+            query_embedding, (extra_embeddings, expansion_text) = await asyncio.gather(
                 self._embed_query(request.message),
                 self._build_expansion_embeddings(
                     request.message, detected_language, model_override, trace
@@ -1636,6 +1654,8 @@ Keep it under 120 words."""
                     topic_boost_factor=settings.topic_boost_factor,
                     extra_embeddings=extra_embeddings,
                     query_embedding=query_embedding,
+                    language=detected_language,
+                    keyword_terms=expansion_text,
                 )
             else:
                 scripture_context = await self.search_service.search_hybrid(
@@ -1648,6 +1668,8 @@ Keep it under 120 words."""
                     keyword_weight=settings.hybrid_search_keyword_weight,
                     extra_embeddings=extra_embeddings,
                     query_embedding=query_embedding,
+                    language=detected_language,
+                    keyword_terms=expansion_text,
                 )
         else:
             if settings.topic_boosting_enabled and boost_topics:
@@ -1943,7 +1965,11 @@ Keep it under 120 words."""
 
         # Content safety check BEFORE LLM call (timed via @timed_stage on the method)
         safety = await self._check_content_safety(
-            request.message, effective_language, request.session_id, context="chat stream"
+            request.message,
+            effective_language,
+            request.session_id,
+            context="chat stream",
+            message_id=message_id,
         )
         # BITB-255: the hotline card is the FIRST event after the safety check -- before
         # intent detection, retrieval and the LLM -- so a later failure cannot lose it.

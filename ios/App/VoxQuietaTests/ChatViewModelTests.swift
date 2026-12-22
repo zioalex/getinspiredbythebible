@@ -65,7 +65,7 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(request.sessionId, harness.preferences.currentSessionId())
         XCTAssertEqual(request.language, "en")
         XCTAssertNil(request.preferredTranslation)
-        XCTAssertFalse(request.supportsCrisisCard)
+        XCTAssertTrue(request.supportsCrisisCard)
         XCTAssertTrue(request.conversationHistory.isEmpty)
     }
 
@@ -138,11 +138,17 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(harness.model.errorMessage, L10n.errorOffline)
     }
 
-    func testUnconfiguredBuildShowsConfigurationMessageWithoutCrashing() async throws {
+    func testUnconfiguredBuildShowsGenericErrorWithoutCrashing() async throws {
         let model = ChatViewModel(api: UnconfiguredAPI(), store: try TestSupport.makeStore(), preferences: TestSupport.makePreferences())
         await model.perform("Hello")
-        XCTAssertEqual(model.errorMessage, L10n.errorNotConfigured)
+        XCTAssertEqual(model.errorMessage, L10n.errorGeneric)
         XCTAssertFalse(model.isStreaming)
+    }
+
+    func testClassifyMapsOtherRateLimitAndServerErrorsToTheServerMessage() {
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 429, body: "{}")), .message(L10n.errorServer))
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 503, body: "")), .message(L10n.errorServer))
+        XCTAssertEqual(ChatViewModel.classify(APIError.http(status: 403, body: "")), .message(L10n.errorVerification))
     }
 
     // MARK: Session limit (BITB-023)

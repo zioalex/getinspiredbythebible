@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import fnmatch
 import importlib.util
 import json
 import os
@@ -205,7 +206,13 @@ def test_export_options_rejects_bad_team(tmp_path, capsys):
 
 @pytest.mark.parametrize(
     "run_no,attempt,expected",
-    [("1", "1", 11), ("41", "1", 411), ("41", "2", 412), ("42", "1", 421), ("100", "9", 1009)],
+    [
+        ("1", "1", 11),
+        ("41", "1", 411),
+        ("41", "2", 412),
+        ("42", "1", 421),
+        ("100", "9", 1009),
+    ],
 )
 def test_build_number(run_no, attempt, expected, capsys):
     env = {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}
@@ -237,7 +244,9 @@ def test_build_number_monotonic_across_attempts_and_runs():
 )
 def test_build_number_rejects_bad_input(run_no, attempt, capsys):
     code, _, err = run(
-        ["build-number"], {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}, capsys
+        ["build-number"],
+        {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt},
+        capsys,
     )
     assert code == 1 and "GITHUB_RUN" in err
 
@@ -290,12 +299,47 @@ def _steps(workflow):
     return workflow["jobs"]["testflight"]["steps"]
 
 
-def test_workflow_dispatch_only(workflow):
+def test_triggers_are_manual_dispatch_and_push_to_main_only(workflow):
     triggers = _on(workflow)
-    assert set(triggers) == {"workflow_dispatch"}
+    assert set(triggers) == {"workflow_dispatch", "push"}
     dry = triggers["workflow_dispatch"]["inputs"]["dry_run"]
     assert dry["type"] == "boolean" and dry["default"] is False
-    assert "pull_request_target" not in WORKFLOW.read_text()
+    assert triggers["push"]["branches"] == ["main"]
+    assert "tags" not in triggers["push"]
+    text = WORKFLOW.read_text()
+    assert "pull_request" not in text  # also rules out pull_request_target
+
+
+def test_push_paths_cover_the_app_and_exclude_tests_docs_and_this_workflow(workflow):
+    paths = _on(workflow)["push"]["paths"]
+    positive = [p for p in paths if not p.startswith("!")]
+    negative = [p[1:] for p in paths if p.startswith("!")]
+    assert set(positive) == {
+        "ios/App/**",
+        "ios/VoxQuietaCore/**",
+        "ios/project.yml",
+        "ios/Config/**",
+        "ios/Localization/**",
+        "release-notes/**",
+        ".release-please-manifest.json",
+    }
+    assert set(negative) == {"ios/App/VoxQuietaTests/**", "ios/VoxQuietaCore/Tests/**"}
+    # A change to the README, the helper script or this workflow must not upload a build.
+    for not_triggering in ("ios/README.md", ".github/workflows/ios-testflight.yml"):
+        assert not any(fnmatch.fnmatch(not_triggering, p) for p in positive)
+    # Every positive pattern is a real location in the repository.
+    for pattern in positive:
+        assert (ROOT / pattern.replace("**", "").rstrip("/")).exists(), pattern
+
+
+def test_an_automatic_run_never_is_a_dry_run_and_can_be_skipped(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert "github.event_name == 'workflow_dispatch'" in job["if"]
+    assert "[skip testflight]" in job["if"]
+    export = next(s for s in _steps(workflow) if s["name"] == "Write export options")
+    expression = export["env"]["DRY_RUN"]
+    # inputs.dry_run is empty on a push, so the expression must still yield exactly true/false.
+    assert expression == "${{ inputs.dry_run == true && 'true' || 'false' }}"
 
 
 def test_workflow_permissions_concurrency_runner(workflow):
@@ -479,7 +523,7 @@ def _destination_wiring_ok(run_text):
 def test_destination_comes_from_helper(workflow):
     step = next(s for s in _steps(workflow) if s["name"] == "Write export options")
     assert _destination_wiring_ok(step["run"])
-    assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run }}"
+    assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run == true && 'true' || 'false' }}"
     assert not re.search(r"--destination\s+[\"']?(upload|export)\b", WORKFLOW.read_text())
 
 
@@ -488,7 +532,10 @@ def test_destination_comes_from_helper(workflow):
     [
         ('--destination "$DESTINATION"', "--destination upload"),
         ('--destination "$DESTINATION"', '--destination "export"'),
-        ('DESTINATION="$(python3 scripts/ios_testflight.py destination)"', "DESTINATION=upload"),
+        (
+            'DESTINATION="$(python3 scripts/ios_testflight.py destination)"',
+            "DESTINATION=upload",
+        ),
     ],
 )
 def test_destination_wiring_mutants_are_caught(workflow, old, new):
@@ -623,7 +670,8 @@ def _fake_apps(root, names):
 
 def test_pick_xcode_highest_numeric_not_lexical(tmp_path):
     _fake_apps(
-        tmp_path, ["Xcode_16.4.app", "Xcode_16.10.app", "Xcode_15.4.app", "Xcode_26.0_beta.app"]
+        tmp_path,
+        ["Xcode_16.4.app", "Xcode_16.10.app", "Xcode_15.4.app", "Xcode_26.0_beta.app"],
     )
     (tmp_path / "Xcode.app").mkdir()
     assert mod.pick_xcode(tmp_path).name == "Xcode_16.10.app"
@@ -704,7 +752,8 @@ def test_privacy_manifest():
     data = plistlib.loads((APP / "PrivacyInfo.xcprivacy").read_bytes())
     assert data["NSPrivacyTracking"] is False
     assert data["NSPrivacyTrackingDomains"] == []
-    assert data["NSPrivacyCollectedDataTypes"] == []
+    # The three collected types (contact form, bug report) are pinned by test_ios_privacy_manifest.py.
+    assert len(data["NSPrivacyCollectedDataTypes"]) == 3
     assert data["NSPrivacyAccessedAPITypes"] == [
         {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
@@ -765,17 +814,135 @@ def test_xcode_app_name_regex_is_ascii_only(tmp_path):
         mod.pick_xcode(tmp_path)
 
 
-def test_project_yml_pins_iphone_only_on_the_app_target():
+def test_project_yml_declares_iphone_and_ipad():
     spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
-    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1"
+    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1,2"
     app = spec["targets"]["VoxQuieta"]["settings"]["base"]
-    assert app["TARGETED_DEVICE_FAMILY"] == "1"
+    assert app["TARGETED_DEVICE_FAMILY"] == "1,2"
 
 
-def test_workflow_rejects_an_ipad_capable_archive_before_export(workflow):
+def test_project_yml_declares_four_ipad_orientations_and_multitasking():
+    spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
+    props = spec["targets"]["VoxQuieta"]["info"]["properties"]
+    assert props["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
+    assert sorted(props["UISupportedInterfaceOrientations~ipad"]) == sorted(mod.IPAD_ORIENTATIONS)
+    assert len(props["UISupportedInterfaceOrientations~ipad"]) == 4
+    assert props["UIRequiresFullScreen"] is False
+
+
+def _universal_info():
+    return {
+        "UIDeviceFamily": [1, 2],
+        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS),
+        "UIRequiresFullScreen": False,
+    }
+
+
+def _write_plist(path, info, fmt=plistlib.FMT_BINARY):
+    path.write_bytes(plistlib.dumps(info, fmt=fmt))
+    return path
+
+
+def test_check_device_family_accepts_a_universal_archive(tmp_path, capsys):
+    plist = _write_plist(tmp_path / "Info.plist", _universal_info())
+    code, out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 0, err
+    assert "ok:" in out and err == ""
+
+
+def test_check_device_family_accepts_an_xml_plist_without_the_full_screen_key(tmp_path, capsys):
+    info = _universal_info()
+    del info["UIRequiresFullScreen"]
+    plist = _write_plist(tmp_path / "Info.plist", info, fmt=plistlib.FMT_XML)
+    code, _out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 0, err
+
+
+def _without(key):
+    info = _universal_info()
+    del info[key]
+    return info
+
+
+def _with(**changes):
+    info = _universal_info()
+    info.update(changes)
+    return info
+
+
+@pytest.mark.parametrize(
+    ("info", "fragment"),
+    [
+        (_with(UIDeviceFamily=[1]), "does not contain 2"),
+        (_with(UIDeviceFamily=[2]), "does not contain 1"),
+        (_without("UISupportedInterfaceOrientations~ipad"), "UISupportedInterfaceOrientations~ipad"),
+        (
+            _with(**{"UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS[:3])}),
+            "UIInterfaceOrientationLandscapeRight",
+        ),
+        (_with(UIRequiresFullScreen=True), "UIRequiresFullScreen"),
+        (
+            _with(
+                UISupportedInterfaceOrientations=[
+                    "UIInterfaceOrientationPortrait",
+                    "UIInterfaceOrientationLandscapeLeft",
+                ]
+            ),
+            "portrait only",
+        ),
+    ],
+)
+def test_check_device_family_rejects_an_archive_app_store_connect_would_refuse(
+    tmp_path, capsys, info, fragment
+):
+    plist = _write_plist(tmp_path / "Info.plist", info)
+    code, out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 1
+    assert out == ""
+    assert any(line.startswith("error:") and fragment in line for line in err.splitlines()), err
+
+
+def test_check_device_family_fails_on_a_missing_or_unreadable_file(tmp_path, capsys):
+    code, _out, err = run(["check-device-family", str(tmp_path / "missing.plist")], {}, capsys)
+    assert code == 1
+    assert "error:" in err
+    junk = tmp_path / "junk.plist"
+    junk.write_bytes(b"not a property list")
+    code, _out, err = run(["check-device-family", str(junk)], {}, capsys)
+    assert code == 1
+    assert "error:" in err
+
+
+def test_workflow_requires_ipad_support_before_export(workflow):
     steps = workflow["jobs"]["testflight"]["steps"]
     names = [st["name"] for st in steps]
     check = names.index("Check device family")
     assert names.index("Archive") < check < names.index("Export (and upload unless dry run)")
     script = steps[check]["run"]
-    assert "UIDeviceFamily" in script and "exit 1" in script
+    assert "scripts/ios_testflight.py check-device-family" in script
+    assert "VoxQuieta.app/Info.plist" in script
+
+
+def test_whats_new_notes_are_generated_before_the_project(workflow):
+    """BITB-444: the bundled What's New file is regenerated before XcodeGen picks up resources."""
+    steps = _steps(workflow)
+    names = [s["name"] for s in steps]
+    assert "Generate What's New notes" in names
+    generate = steps[names.index("Generate What's New notes")]
+    assert generate["run"].strip() == "python3 scripts/generate_ios_whats_new.py"
+    assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
+
+
+def test_ios_ci_and_makefile_generate_whats_new_before_xcodegen():
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ios-ci.yml").read_text())
+    steps = ci["jobs"]["app-tests"]["steps"]
+    names = [s["name"] for s in steps]
+    assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
+    for trigger in ("pull_request", "push"):
+        paths = ci.get("on", ci.get(True))[trigger]["paths"]  # PyYAML reads the key `on` as True
+        for needed in ("scripts/generate_ios_whats_new.py", "release-notes/**", ".release-please-manifest.json"):
+            assert needed in paths
+    make = (ROOT / "Makefile").read_text()
+    target = make[make.index("ios-app-test:") :]
+    assert target.index("generate_ios_whats_new.py") < target.index("xcodegen generate")

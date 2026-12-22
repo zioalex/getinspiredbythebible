@@ -54,13 +54,13 @@ class RealRegistryIntegrationTest(unittest.TestCase):
         self.assertEqual(graph["schema_version"], 1)
         self.assertEqual(graph["source"], "docs/parity/registry.yaml")
         self.assertEqual(sorted(graph["clients"]), ["android", "api", "ios", "web"])
-        # 4 clients + 8 contracts + 34 capabilities + 2 negative obligations
+        # 4 clients + 8 contracts + 36 capabilities + 2 negative obligations
         node_kinds = {}
         for node in graph["nodes"]:
             node_kinds[node["kind"]] = node_kinds.get(node["kind"], 0) + 1
         self.assertEqual(node_kinds["client"], 4)
         self.assertEqual(node_kinds["contract"], 8)
-        self.assertEqual(node_kinds["capability"], 34)
+        self.assertEqual(node_kinds["capability"], 36)
         self.assertEqual(node_kinds["negative-obligation"], 2)
         # Edges: contract consumers + per-client parity + capability→contract.
         kinds = {edge["kind"] for edge in graph["edges"]}
@@ -108,26 +108,31 @@ class RealRegistryIntegrationTest(unittest.TestCase):
             gaps.update(origin.get("gaps", []))
         self.assertEqual(gaps, {f"GAP-{i:03d}" for i in range(1, 13)})
 
-    def test_bitb_087_tier1_rows_obligate_ios(self):
-        """Every capability mapped to BITB-087 Tier 1 obligates the iOS cell."""
+    def test_bitb_087_tier1_rows_obligate_or_ship_ios(self):
+        """Every Tier 1 capability has an iOS cell that is obligated (BITB-087) or synced."""
         registry = load_real_registry()
         tier1 = [c for c in registry["capabilities"] if c.get("tier") == 1]
         self.assertGreaterEqual(len(tier1), 10)
         for cap in tier1:
-            self.assertEqual(
-                cap["parity"]["ios"]["status"],
-                "obligated",
-                f"{cap['id']}: Tier 1 ⇒ ios obligated",
-            )
-            self.assertEqual(cap["parity"]["ios"]["story"], "BITB-087")
+            ios = cap["parity"]["ios"]
+            self.assertIn(ios["status"], {"obligated", "synced"}, f"{cap['id']}: Tier 1 ios")
+            if ios["status"] == "obligated":
+                self.assertEqual(ios["story"], "BITB-087")
+            else:
+                self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
-    def test_tier2_rows_defer_ios_by_decision(self):
+    def test_tier2_rows_defer_or_ship_ios(self):
+        """Each Tier 2 row is either deferred by decision or synced with evidence (BITB-429)."""
         registry = load_real_registry()
         tier2 = [c for c in registry["capabilities"] if c.get("tier") == 2]
         self.assertGreaterEqual(len(tier2), 8)
         for cap in tier2:
-            self.assertEqual(cap["parity"]["ios"]["status"], "n/a", cap["id"])
-            self.assertIn("deferred", cap["parity"]["ios"]["note"])
+            ios = cap["parity"]["ios"]
+            self.assertIn(ios["status"], {"n/a", "synced"}, cap["id"])
+            if ios["status"] == "n/a":
+                self.assertIn("deferred", ios["note"], cap["id"])
+            else:
+                self.assertTrue(ios["evidence"], f"{cap['id']}: synced needs evidence")
 
 
 class StringsCrossCheckTest(unittest.TestCase):

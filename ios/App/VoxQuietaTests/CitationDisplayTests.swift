@@ -164,7 +164,12 @@ final class VerseAndSettingsViewModelTests: XCTestCase {
         )
     }
 
-    func testSingleVerseLoadsItsTextForTheSelectedTranslation() async {
+    private func loadedContent(_ model: VerseSheetViewModel) -> ChapterContent? {
+        if case .loaded(let content) = model.state { return content }
+        return nil
+    }
+
+    func testSingleVerseLoadsTheWholeChapterWithTheVerseHighlighted() async throws {
         let api = FakeScriptureAPI()
         api.chapterResult = .success(chapter())
         let preferences = TestSupport.makePreferences()
@@ -174,14 +179,19 @@ final class VerseAndSettingsViewModelTests: XCTestCase {
 
         await model.load()
 
-        XCTAssertEqual(model.state, .loaded("Sixteen."))
-        XCTAssertEqual(model.translationName, "King James Version")
+        let content = try XCTUnwrap(loadedContent(model))
+        XCTAssertEqual(content.verses.map { $0.verse }, [15, 16, 17])
+        XCTAssertEqual(content.highlighted, [16])
+        XCTAssertEqual(content.quote, "Sixteen.")
+        XCTAssertEqual(content.scrollTarget, 16)
+        XCTAssertEqual(content.translationLabel, "KJV")
+        XCTAssertEqual(content.header, "John 3")
         XCTAssertEqual(api.chapterCalls.first?.translation, "kjv")
         XCTAssertEqual(api.chapterCalls.first?.book, "John")
         XCTAssertEqual(api.chapterCalls.first?.chapter, 3)
     }
 
-    func testRangeLoadsNumberedVersesAndEmptyTranslationIsOmitted() async {
+    func testRangeHighlightsEveryVerseAndEmptyTranslationIsOmitted() async throws {
         let api = FakeScriptureAPI()
         api.chapterResult = .success(chapter())
         let target = VerseTarget(book: "John", chapter: 3, verse: 16, verseEnd: 17, title: "John 3:16-17")
@@ -189,24 +199,30 @@ final class VerseAndSettingsViewModelTests: XCTestCase {
 
         await model.load()
 
-        XCTAssertEqual(model.state, .loaded("16 Sixteen.\n17 Seventeen."))
+        let content = try XCTUnwrap(loadedContent(model))
+        XCTAssertEqual(content.highlighted, [16, 17])
+        XCTAssertEqual(content.quote, "16 Sixteen.\n17 Seventeen.")
         XCTAssertNil(api.chapterCalls.first?.translation)
     }
 
-    func testFailureAndMissingVerseShowTheFailedState() async {
+    func testFailureShowsTheFailedStateAndAMissingVerseStillShowsTheChapter() async throws {
         let failing = FakeScriptureAPI()
         failing.chapterResult = .failure(URLError(.notConnectedToInternet))
         let target = VerseTarget(book: "John", chapter: 3, verse: 16, verseEnd: nil, title: "John 3:16")
         let offline = VerseSheetViewModel(target: target, api: failing, preferences: TestSupport.makePreferences())
         await offline.load()
-        XCTAssertEqual(offline.state, .failed)
+        XCTAssertEqual(offline.state, .failed(.offline))
 
         let sparse = FakeScriptureAPI()
         sparse.chapterResult = .success(chapter())
         let missing = VerseTarget(book: "John", chapter: 3, verse: 99, verseEnd: nil, title: "John 3:99")
         let model = VerseSheetViewModel(target: missing, api: sparse, preferences: TestSupport.makePreferences())
         await model.load()
-        XCTAssertEqual(model.state, .failed)
+        let content = try XCTUnwrap(loadedContent(model))
+        XCTAssertTrue(content.highlighted.isEmpty)
+        XCTAssertNil(content.quote)
+        XCTAssertNil(content.scrollTarget)
+        XCTAssertEqual(content.verses.count, 3)
     }
 
     func testSettingsListsOnlyTranslationsForTheUILanguage() async {
