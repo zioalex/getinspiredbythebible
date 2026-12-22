@@ -78,6 +78,9 @@ running as a non-root user with `/sandbox` as workspace. Start from
 
 ### Phase 3: credentials and policy
 
+Note: in our image `opencode` resolves to `/usr/local/lib/node_modules/@opencode/cli/bin/opencode.exe`,
+so the profile's `binaries` must name that path, not only `/usr/local/bin/opencode`.
+
 1. One provider per credential, starting with OpenRouter. Copy and edit the shipped profile so
    `binaries` names the paths in our image.
 2. GitHub: a fine-grained token limited to this repository. The shipped profile is read-only;
@@ -90,6 +93,9 @@ running as a non-root user with `/sandbox` as workspace. Start from
 environment or on disk; a request to a host outside the policy fails.
 
 ### Phase 4: always on, and reachable
+
+Note: browser login to a service URL also needs `service_auth_login_origins`, which is empty by
+default.
 
 1. Run `opencode serve` as the sandbox's main process and expose it.
 2. Reach the web UI over Tailscale only (no public route), with authentication on the gateway

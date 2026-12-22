@@ -85,9 +85,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Read the OpenCode version from the Dockerfile
+        id: oc
+        run: |
+          version=$(sed -n 's/^ARG OPENCODE_VERSION=//p' k8s/openshell/image/Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: k8s/openshell/image
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/openshell-opencode:2.6.7-${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/openshell-opencode:${{ steps.oc.outputs.version }}-${{ github.sha }}

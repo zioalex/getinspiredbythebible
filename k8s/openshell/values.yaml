@@ -6,13 +6,6 @@ resources:
     memory: 256Mi
   limits:
     memory: 768Mi
-supervisor:
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      memory: 768Mi
 gatewayConfig:
   openshell.gateway:
     # Off by default on Kubernetes; needed for the web UI URL (phase 4). The
