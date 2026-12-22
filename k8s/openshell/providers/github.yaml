@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from OpenShell v0.1.14 providers/github.yaml (BITB-466). Adds only what a change needs:
+# push to this repository, and open or edit its pull requests over REST. Merging needs PUT or a
+# GraphQL mutation, and neither is allowed. Use `gh api` to open a PR; `gh pr create` uses GraphQL.
+id: github
+display_name: GitHub
+description: GitHub API and Git operations, limited to writing to one repository
+category: source_control
+credentials:
+  - name: api_token
+    description: GitHub token
+    env_vars: [GITHUB_TOKEN, GH_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_token]
+endpoints:
+  - host: api.github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/repos/zioalex/getinspiredbythebible/pulls" }
+      - allow: { method: PATCH, path: "/repos/zioalex/getinspiredbythebible/pulls/*" }
+  - host: api.github.com
+    port: 443
+    path: /graphql
+    protocol: graphql
+    access: read-only
+    enforcement: enforce
+  - host: github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/**/git-upload-pack" }
+      - allow: { method: POST, path: "/zioalex/getinspiredbythebible.git/git-receive-pack" }
+      - allow: { method: POST, path: "/zioalex/getinspiredbythebible/git-receive-pack" }
+binaries: [/usr/bin/gh, /usr/local/bin/gh, /usr/bin/git, /usr/local/bin/git]

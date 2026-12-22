@@ -79,3 +79,11 @@ OPENROUTER_API_KEY="$(kubectl -n kubeopencode-system get secret openrouter-api-k
 
 Attach it with `openshell sandbox create ... --provider openrouter`. The sandbox sees a
 placeholder, not the key.
+
+## GitHub provider
+
+Use a fine-grained token limited to this repository (Contents and Pull requests read/write; Actions
+and Commit statuses read; no Workflows). Import `providers/github.yaml` as above, then run
+`openshell provider create --name github --type github --from-existing` with `GITHUB_TOKEN` set from
+a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allows push and
+pull-request edits for this repository only, and no merge.
