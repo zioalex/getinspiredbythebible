@@ -85,6 +85,23 @@ _RELEASE_PLEASE_PREFIX = "release-please--"
 _USER_NOTES_PREFIX = "release-notes--"
 
 
+# Where a problem lives, so the reader knows what to edit.
+WHERE_TITLE = "PR title"
+WHERE_BODY = "PR description"
+
+
+@dataclass
+class Problem:
+    """One rule the PR breaks: where to look, what is wrong, how to fix it."""
+
+    where: str  # WHERE_TITLE, WHERE_BODY or a story file path
+    what: str
+    fix: str
+
+    def __str__(self) -> str:
+        return f"{self.what} — {self.fix}"
+
+
 @dataclass
 class Result:
     skip: bool = False
@@ -97,6 +114,20 @@ class Result:
     part_of: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    problems: list[Problem] = field(default_factory=list)
+    warning_problems: list[Problem] = field(default_factory=list)
+    # Checks not run because an earlier problem has to be fixed first.
+    not_checked: list[str] = field(default_factory=list)
+
+    def error(self, where: str, what: str, fix: str) -> None:
+        problem = Problem(where, what, fix)
+        self.problems.append(problem)
+        self.errors.append(str(problem))
+
+    def warn(self, where: str, what: str, fix: str) -> None:
+        problem = Problem(where, what, fix)
+        self.warning_problems.append(problem)
+        self.warnings.append(str(problem))
 
     @property
     def is_product(self) -> bool:
@@ -129,9 +160,13 @@ def classify(  # noqa: C901
 
     match = _TITLE_RE.match(title.strip())
     if not match:
-        result.errors.append(
-            f"title {title!r} is not a conventional commit (`type(scope): summary (BITB-NNN)`)"
+        result.error(
+            WHERE_TITLE,
+            f"title {title!r} is not a conventional commit",
+            "rename the PR to `type(scope): summary (BITB-NNN)`, e.g. "
+            "`fix(api): handle empty verses (BITB-123)`",
         )
+        result.not_checked.append("story kinds, milestones and the PR description")
         return result
     result.commit_type = match.group("type")
     bookkeeping = result.commit_type == "docs" and BOOKKEEPING_SCOPE in (
@@ -141,10 +176,13 @@ def classify(  # noqa: C901
     ids = backlog.expand_ids(title)
     result.stories = ids
     if not ids:
-        result.errors.append(
-            "the title names no BITB-NNN story — every change has a story (AGENTS.md -> "
-            "Backlog Hygiene); add its id to the title, e.g. `... (BITB-123)`"
+        result.error(
+            WHERE_TITLE,
+            "the title names no BITB-NNN story (every change has a story, AGENTS.md -> "
+            "Backlog Hygiene)",
+            "add its id to the title, e.g. `... (BITB-123)`",
         )
+        result.not_checked.append("story kinds, milestones and the PR description")
         return result
 
     by_id = {s.id: s for s in stories}
@@ -153,23 +191,25 @@ def classify(  # noqa: C901
     for story_id in ids:
         story = by_id.get(story_id)
         if story is None:
-            result.errors.append(
-                f"{story_id} has no story file in docs/BACKLOG_STORIES/ or docs/DONE/ — "
-                "fix the id in the title or add the story to this PR"
+            result.error(
+                WHERE_TITLE,
+                f"{story_id} has no story file in docs/BACKLOG_STORIES/ or docs/DONE/",
+                "fix the id in the title, or add the story file to this PR",
             )
             continue
         kind = story.meta.get("kind")
         if not kind:
             created = str(story.meta.get("created", ""))
-            message = (
-                f"{story_id} has no `kind` in its front matter — add `kind: <"
-                + "|".join(backlog.KINDS)
-                + ">` after `priority` (docs/backlog/LEGEND.md)"
+            args = (
+                story.path,
+                f"{story_id} has no `kind` in its front matter",
+                "add `kind: <" + "|".join(backlog.KINDS) + ">` after `priority` "
+                "(docs/backlog/LEGEND.md)",
             )
             if created >= backlog.KIND_REQUIRED_FROM:
-                result.errors.append(message)
+                result.error(*args)
             else:
-                result.warnings.append(message)
+                result.warn(*args)
             continue
         kinds.setdefault(str(kind), []).append(story_id)
         if story.meta.get("milestone"):
@@ -177,31 +217,39 @@ def classify(  # noqa: C901
 
     if len(kinds) > 1:
         detail = "; ".join(f"{k}: {', '.join(v)}" for k, v in sorted(kinds.items()))
-        result.errors.append(
-            f"the stories in this PR have different kinds ({detail}) — one PR delivers one "
-            "outcome; split it, or fix a story's `kind`"
+        result.error(
+            "story front matter",
+            f"the stories in this PR have different kinds ({detail}); one PR delivers one outcome",
+            "split the PR, or fix the `kind` of the story that is wrong",
         )
     elif kinds:
         result.kind = next(iter(kinds))
         allowed = ALLOWED_TYPES.get(result.kind, frozenset()) | ANY_KIND_TYPES
         if result.commit_type not in allowed and not bookkeeping:
-            result.errors.append(
-                f"a `{result.kind}` change may not use the `{result.commit_type}:` type — use "
+            stories_txt = ", ".join(kinds[result.kind])
+            result.error(
+                WHERE_TITLE,
+                f"the title type `{result.commit_type}:` does not fit the stories' kind "
+                f"`{result.kind}` ({stories_txt}); `feat`/`fix` put a change in the release "
+                "notes users read",
+                "change the title type to "
                 + " / ".join(f"`{t}:`" for t in sorted(ALLOWED_TYPES[result.kind]))
-                + " (docs/backlog/LEGEND.md). `feat`/`fix` put the change in the release "
-                "notes users read."
+                + ", or fix the story's `kind` if it is wrong (docs/backlog/LEGEND.md)",
             )
 
     if len(milestones) > 1:
         detail = "; ".join(f"{m}: {', '.join(v)}" for m, v in sorted(milestones.items()))
-        result.errors.append(
-            f"the stories in this PR belong to different milestones ({detail}) — split the PR "
-            "or move a story"
+        result.error(
+            "story front matter",
+            f"the stories in this PR belong to different milestones ({detail})",
+            "split the PR, or change a story's `milestone` so they match",
         )
     elif milestones:
         result.milestone = next(iter(milestones))
 
-    if body is not None and not result.errors:
+    if body is not None and result.errors:
+        result.not_checked.append("the PR description (Completes / Part of / Release train)")
+    elif body is not None:
         check_declarations(result, body, by_id, pr_number, root or backlog._DEFAULT_ROOT)
     return result
 
@@ -244,19 +292,27 @@ def check_declarations(  # noqa: C901
     completes, part_of = declared["completes"], declared["part of"]
     assert isinstance(completes, list) and isinstance(part_of, list)
     result.completes, result.part_of = completes, part_of
-    hint = (
-        "add `Completes: BITB-NNN` (this PR finishes the story) or `Part of: BITB-NNN` (more work "
-        "follows) to the PR description (.github/pull_request_template.md)"
-    )
     for story_id in result.stories:
         if story_id not in completes and story_id not in part_of:
-            result.errors.append(f"{story_id} is not declared — {hint}")
+            result.error(
+                WHERE_BODY,
+                f"{story_id} is in the title but the description does not say whether this PR "
+                "finishes it",
+                f"add a line `Completes: {story_id}` (this PR finishes the story) or "
+                f"`Part of: {story_id}` (more work follows) "
+                "(.github/pull_request_template.md)",
+            )
     for story_id in sorted(set(completes) & set(part_of)):
-        result.errors.append(f"{story_id} is declared both Completes and Part of — pick one")
+        result.error(
+            WHERE_BODY,
+            f"{story_id} is declared both `Completes` and `Part of`",
+            "keep only one of the two lines for it",
+        )
     for story_id in [i for i in completes + part_of if i not in result.stories]:
-        result.errors.append(
-            f"{story_id} is declared in the description but not named in the title — add it "
-            "to the title or remove the declaration"
+        result.error(
+            WHERE_BODY,
+            f"{story_id} is declared in the description but not named in the title",
+            f"add ({story_id}) to the title, or remove it from the description",
         )
 
     for story_id in completes:
@@ -264,31 +320,41 @@ def check_declarations(  # noqa: C901
         if story is None:
             continue
         if story.status not in backlog.CLOSED_STATUSES:
-            result.errors.append(
-                f"{story_id} is declared Completes but its status is `{story.status}` — set "
-                "`status: done` in this PR, or declare it `Part of`"
+            result.error(
+                story.path,
+                f"{story_id} is declared Completes but its status is `{story.status}`",
+                "set `status: done` in the story file in this PR, or change the description "
+                f"to `Part of: {story_id}`",
             )
         left = backlog.unticked_criteria(root, story)
         if left:
-            result.errors.append(
+            listed = "; ".join(repr(item) for item in left[:3])
+            more = f" and {len(left) - 3} more" if len(left) > 3 else ""
+            result.error(
+                story.path,
                 f"{story_id} is declared Completes but has {len(left)} unticked acceptance "
-                f"criteria (first: {left[0]!r}) — tick them, declare it `Part of`, or move them "
-                "to a follow-up story and say `moved to BITB-NNN` on each"
+                f"criteria: {listed}{more}",
+                "tick them (`- [x]`), change the description to `Part of`, or move them to a "
+                "follow-up story and write `moved to BITB-NNN` on each",
             )
     for story_id in part_of:
         story = by_id.get(story_id)
         if story is not None and story.status in backlog.CLOSED_STATUSES:
-            result.errors.append(
-                f"{story_id} is `{story.status}` but declared Part of — declare it Completes"
+            result.error(
+                WHERE_BODY,
+                f"{story_id} is `{story.status}` but declared `Part of`",
+                f"change the description to `Completes: {story_id}`",
             )
 
     if pr_number:
         for story_id in completes + part_of:
             story = by_id.get(story_id)
             if story is not None and pr_number not in story.prs:
-                result.errors.append(
-                    f"{story_id} does not list this PR in `prs:` — add {pr_number} to its front "
-                    "matter so the merge is recorded on the story"
+                result.error(
+                    story.path,
+                    f"{story_id} does not list PR #{pr_number} in `prs:`",
+                    f"add {pr_number} to `prs:` in its front matter so the merge is recorded "
+                    "on the story",
                 )
 
     _check_release_train(result, str(declared["release train"]))
@@ -297,26 +363,44 @@ def check_declarations(  # noqa: C901
 def _check_release_train(result: Result, train: str) -> None:
     result.release_train = train
     if not train:
-        result.errors.append(
-            "the description has no `Release train: R<n>` (or `none` for chore/spike work "
-            "outside any release) — every PR says which release it ships in"
+        if result.milestone:
+            suggestion = (
+                f"add the line `Release train: {result.milestone}` (the stories' milestone)"
+            )
+        elif result.is_product:
+            suggestion = (
+                "give the stories `milestone: R<n>` and add the same `Release train: R<n>` line"
+            )
+        else:
+            suggestion = "add the line `Release train: none` (chore/spike work outside a release)"
+        result.error(
+            WHERE_BODY,
+            "the description has no `Release train:` line; every PR says which release it ships in",
+            suggestion,
         )
         return
     if result.milestone:
         if train != result.milestone:
-            result.errors.append(
-                f"the description says `Release train: {train}` but the stories are in "
-                f"{result.milestone} — fix one of them"
+            result.error(
+                WHERE_BODY,
+                f"the description says `Release train: {train}` but the stories' milestone is "
+                f"{result.milestone}",
+                f"change it to `Release train: {result.milestone}`, or change the stories' "
+                "`milestone`",
             )
     elif result.is_product:
-        result.errors.append(
-            f"a `{result.kind}` PR must ship in a release: give its stories `milestone: R<n>` "
-            "(docs/backlog/LEGEND.md) and declare the same `Release train:`"
+        result.error(
+            "story front matter",
+            f"a `{result.kind}` PR must ship in a release, but its stories "
+            f"({', '.join(result.stories)}) have no `milestone`",
+            f"add `milestone: R<n>` to them (docs/backlog/LEGEND.md) and declare the same "
+            f"`Release train:` (now `{train}`)",
         )
     elif train != NO_TRAIN:
-        result.errors.append(
-            f"`Release train: {train}` but the stories have no milestone — add "
-            f"`milestone: {train}` to them or declare `none`"
+        result.error(
+            WHERE_BODY,
+            f"the description says `Release train: {train}` but the stories have no milestone",
+            f"add `milestone: {train}` to the stories, or change the line to `Release train: none`",
         )
 
 
@@ -340,6 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=backlog._DEFAULT_ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.add_argument("--github-output", help="append skip/kind/milestone/product here")
+    parser.add_argument(
+        "--step-summary", help="append the readable report here ($GITHUB_STEP_SUMMARY)"
+    )
     args = parser.parse_args(argv)
 
     stories = [] if is_automation(args.author, args.head_ref) else backlog.load_all(args.root)
@@ -357,18 +444,75 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps({**asdict(result), "product": result.is_product}, sort_keys=True))
     elif result.skip:
-        print("Skipped: bot or release PR (kind/chore).")
+        print("PR kind check: SKIPPED — bot or release PR (labelled kind/chore).")
     else:
-        stories_txt = ", ".join(result.stories) or "none"
-        print(
-            f"kind={result.kind or '-'} milestone={result.milestone or '-'} "
-            f"train={result.release_train or '-'} stories={stories_txt}"
-        )
-    for warning in result.warnings:
-        print(f"::warning::{warning}")
-    for error in result.errors:
-        print(f"::error::{error}")
+        report = format_report(result, checked_body=args.body is not None)
+        print(report)
+        if args.step_summary:
+            with open(args.step_summary, "a", encoding="utf-8") as handle:
+                handle.write(f"### PR kind check\n\n```text\n{report}\n```\n")
+    # Annotations show on the PR's Files and Checks tabs; the report above is the readable log.
+    for problem in result.warning_problems:
+        print(f"::warning title=PR kind: {_annotation(problem.where)}::{_annotation(str(problem))}")
+    for problem in result.problems:
+        print(f"::error title=PR kind: {_annotation(problem.where)}::{_annotation(str(problem))}")
     return 1 if result.errors else 0
+
+
+def _annotation(text: str) -> str:
+    """Escape a value for a GitHub workflow command (``%``, CR, LF; ``:`` and ``,`` in title)."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def format_report(result: Result, *, checked_body: bool = True) -> str:
+    """A human-readable summary: verdict, what was detected, and a numbered list of fixes."""
+    lines: list[str] = []
+    if result.problems:
+        count = len(result.problems)
+        lines.append(f"PR kind check: FAILED — {count} problem{'s' if count > 1 else ''} to fix")
+    elif result.warning_problems:
+        lines.append("PR kind check: PASSED with warnings")
+    else:
+        lines.append("PR kind check: PASSED")
+    lines.append("")
+    body_checked = checked_body and not any("description" in n for n in result.not_checked)
+    train = result.release_train or ("(not declared)" if body_checked else "(not checked)")
+    detected = [
+        ("type", f"{result.commit_type}:" if result.commit_type else "-"),
+        ("stories", ", ".join(result.stories) or "-"),
+        ("kind", result.kind or "-"),
+        ("milestone", result.milestone or "-"),
+        ("release train", train),
+    ]
+    if body_checked and (result.completes or result.part_of):
+        detected.append(("completes", ", ".join(result.completes) or "-"))
+        detected.append(("part of", ", ".join(result.part_of) or "-"))
+    for label, value in detected:
+        lines.append(f"  {label + ':':<15}{value}")
+
+    def block(title: str, problems: list[Problem]) -> None:
+        if not problems:
+            return
+        lines.append("")
+        lines.append(title)
+        for number, problem in enumerate(problems, 1):
+            lines.append(f"  {number}. [{problem.where}] {problem.what}")
+            lines.append(f"     Fix: {problem.fix}")
+
+    block("Problems:", result.problems)
+    block("Warnings (not failing):", result.warning_problems)
+    if result.not_checked:
+        lines.append("")
+        lines.append(
+            "Not checked yet (fix the problems above first): " + "; ".join(result.not_checked)
+        )
+    if result.problems:
+        lines.append("")
+        lines.append(
+            "Edit the PR title/description on GitHub (the check re-runs on save) or the story "
+            "files in this branch. Rules: docs/backlog/LEGEND.md"
+        )
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

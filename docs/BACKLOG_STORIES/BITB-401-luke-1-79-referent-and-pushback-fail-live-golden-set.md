@@ -3,7 +3,7 @@ id: BITB-401
 status: in-review
 priority: P1
 kind: fix
-milestone: R2
+milestone: R3
 size: M
 created: 2026-12-10
 prs: [1414, 1405, 1419]

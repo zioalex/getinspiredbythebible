@@ -5,44 +5,83 @@ import SwiftUI
 struct MessageBubble: View {
     let message: ChatMessage
     let onCitationTap: (VerseTarget) -> Void
+    /// Rating controls for this message; nil when the thumbs do not apply (user messages, notices,
+    /// replies with no server id).
+    var feedback: FeedbackViewModel?
+    /// The language the card's country names are shown in.
+    var languageCode: String = "en"
+    var onCrisisCountry: (String) -> Void = { _ in }
+    /// Listen / Copy / Share beside a finished assistant answer (BITB-455); nil shows no rail.
+    var rail: MessageRailActions?
 
     private var isUser: Bool {
         return message.role == .user
     }
 
+    /// The text used for VoiceOver and the emptiness checks: assistant text without the machine trailer and the `**bold**` markers (BITB-448)
+    /// (`<!-- VERSES: ... -->`, also a half-received one). The stored content stays raw (BITB-446).
+    private var displayContent: String {
+        return isUser ? message.content : MessageText.plainText(message.content, isStreaming: message.isStreaming)
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            if isUser {
-                Spacer(minLength: 40)
+        VStack(alignment: .leading, spacing: 8) {
+            // The crisis card sits above the answer, full width.
+            if !isUser, let crisis = message.crisis {
+                CrisisCardView(resources: crisis, languageCode: languageCode, onCountrySelected: onCrisisCountry)
             }
-            bubble
-            if !isUser {
-                Spacer(minLength: 40)
+            if showsBubble {
+                HStack(alignment: .top, spacing: 0) {
+                    if isUser {
+                        Spacer(minLength: 40)
+                    }
+                    bubble
+                    if !isUser {
+                        if let rail = rail {
+                            Spacer(minLength: 4)
+                            MessageActionRail(actions: rail)
+                        } else {
+                            Spacer(minLength: 40)
+                        }
+                    }
+                }
+            }
+            if let feedback = feedback {
+                FeedbackControlsView(model: feedback)
             }
         }
     }
 
+    /// A reply that is only a crisis card (no text yet, or none at all) shows no empty bubble.
+    private var showsBubble: Bool {
+        if message.crisis != nil && !message.isStreaming && displayContent.isEmpty {
+            return false
+        }
+        return true
+    }
+
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if message.isStreaming && message.content.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L10n.thinking)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
+            if message.isStreaming && displayContent.isEmpty {
+                ProgressView()
             } else {
                 content
             }
             if message.isInterrupted && message.kind == .normal {
                 Text(L10n.responseStopped)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.onSurfaceVariant)
             }
         }
         .padding(12)
-        .background(background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .foregroundStyle(textColor)
+        .background(background, in: RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
+        .overlay {
+            if showsOutline {
+                RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous)
+                    .strokeBorder(Theme.outlineVariant, lineWidth: 1)
+            }
+        }
         .accessibilityElement(children: hasCitationLinks ? .contain : .combine)
         .accessibilityLabel(accessibilityText)
     }
@@ -58,22 +97,29 @@ struct MessageBubble: View {
     /// A message with verse links keeps its text as a child (so the links stay reachable) and
     /// only names the speaker; any other message is one element that reads speaker and text.
     private var accessibilityText: String {
-        if hasCitationLinks || message.isStreaming && message.content.isEmpty {
+        if hasCitationLinks || message.isStreaming && displayContent.isEmpty {
             return roleLabel
         }
-        return roleLabel + ": " + message.content
+        return roleLabel + ": " + displayContent
     }
 
     @ViewBuilder
     private var content: some View {
-        if isUser || message.citations.isEmpty {
-            Text(message.content)
+        if isUser {
+            Text(displayContent)
+                .font(.body)
+                .textSelection(.enabled)
+        } else if message.citations.isEmpty {
+            // No verse links: still rendered, so quoted passages are coloured, and selectable.
+            Text(MessageText.render(content: message.content, citations: [], isStreaming: message.isStreaming).attributed)
                 .font(.body)
                 .textSelection(.enabled)
         } else {
-            let rendered = MessageText.render(content: message.content, citations: message.citations)
+            // Verse links take the amber tint.
+            let rendered = MessageText.render(content: message.content, citations: message.citations, isStreaming: message.isStreaming)
             Text(rendered.attributed)
                 .font(.body)
+                .tint(Theme.tertiary)
                 .environment(\.openURL, OpenURLAction { url in
                     if let target = rendered.target(for: url) {
                         onCitationTap(target)
@@ -81,17 +127,31 @@ struct MessageBubble: View {
                     }
                     return .discarded
                 })
-                .accessibilityHint(L10n.verseLinkHint)
         }
     }
 
     private var background: Color {
         if message.kind == .error {
-            return Color.red.opacity(0.15)
+            return Theme.errorContainer
         }
         if message.kind == .notice {
-            return Color.orange.opacity(0.15)
+            return Theme.tertiaryContainer
         }
-        return isUser ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground)
+        return isUser ? Theme.primaryContainer : Theme.surface
+    }
+
+    private var textColor: Color {
+        if message.kind == .error {
+            return Theme.onErrorContainer
+        }
+        if message.kind == .notice {
+            return Theme.onTertiaryContainer
+        }
+        return isUser ? Theme.onPrimaryContainer : Theme.onSurface
+    }
+
+    /// Assistant replies sit on a white surface with a thin outline; the other bubbles are tinted fills.
+    private var showsOutline: Bool {
+        return !isUser && message.kind == .normal
     }
 }
