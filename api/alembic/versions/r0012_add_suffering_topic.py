@@ -1,7 +1,7 @@
 """add the ``suffering`` topic row (BITB-405)
 
-Revision ID: r0011
-Revises: r0010
+Revision ID: r0012
+Revises: r0011
 Create Date: 2026-12-10 00:00:00.000000
 
 Data-only migration, no DDL. ``chat.topics.TOPIC_KEYWORDS_BY_LANGUAGE`` gained a
@@ -31,8 +31,8 @@ from collections.abc import Sequence
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "r0011"
-down_revision: str | None = "r0010"
+revision: str = "r0012"
+down_revision: str | None = "r0011"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

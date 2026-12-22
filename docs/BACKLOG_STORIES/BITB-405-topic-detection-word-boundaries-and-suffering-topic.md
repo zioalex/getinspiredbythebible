@@ -71,7 +71,7 @@ Three build rounds, two independent verifier runs (round 1 FAIL on Arabic and It
 collisions, round 2 PASS), then a keyword polish round checked by re-running the verifier's probe:
 false positives 21/63 → 15/63, misses 25/70 → 8/70. Corpus coverage for `suffering` (KJV 1.18%,
 de 0.47%, it 0.59%, fr 0.86%, pt 0.88%); es and ar could not be measured (BITB-412). The DB-backed
-r0011 migration test runs in CI only (no pgvector in the sandbox).
+r0012 migration test runs in CI only (no pgvector in the sandbox).
 
 ## Follow-ups
 
