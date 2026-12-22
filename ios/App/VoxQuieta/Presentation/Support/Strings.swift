@@ -353,4 +353,14 @@ enum L10n {
     static var diagnosticShare: String { tr(localized: "diagnostic.share", defaultValue: "Or save the log to this device") }
     static var diagnosticCopy: String { tr(localized: "diagnostic.copy", defaultValue: "Copy") }
     static var diagnosticCopied: String { tr(localized: "diagnostic.copied", defaultValue: "Copied to the clipboard") }
+
+    // iPad layout (BITB-428): pane labels, the reader pane's empty state and chapter buttons, the sidebar toggle
+    static var chatPane: String { tr(localized: "chat.pane", defaultValue: "Chat") }
+    static var readerPane: String { tr(localized: "reader.pane", defaultValue: "Chapter reader") }
+    static var readerEmptyTitle: String { tr(localized: "reader.empty.title", defaultValue: "Read Scripture here") }
+    static var readerEmptyBody: String { tr(localized: "reader.empty.body", defaultValue: "Tap a Bible reference in an answer to open its chapter beside the conversation.") }
+    static var readerPreviousChapter: String { tr(localized: "reader.previousChapter", defaultValue: "Previous chapter") }
+    static var readerNextChapter: String { tr(localized: "reader.nextChapter", defaultValue: "Next chapter") }
+    static var sidebarShow: String { tr(localized: "sidebar.show", defaultValue: "Show conversations") }
+    static var sidebarHide: String { tr(localized: "sidebar.hide", defaultValue: "Hide conversations") }
 }
