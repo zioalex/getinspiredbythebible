@@ -6,6 +6,11 @@ resources:
     memory: 256Mi
   limits:
     memory: 768Mi
+server:
+  # The chart's Kubernetes default is UID 10001, which cannot read the image's /sandbox
+  # (owned by 1000), so workspace-init failed. 1000 is the image's own user.
+  sandboxUid: 1000
+  sandboxGid: 1000
 gatewayConfig:
   openshell.gateway:
     # Off by default on Kubernetes; needed for the web UI URL (phase 4). The

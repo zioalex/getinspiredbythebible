@@ -76,6 +76,11 @@ running as a non-root user with `/sandbox` as workspace. Start from
 
 **Gate:** a throwaway sandbox starts and `opencode run` answers from one free OpenRouter model.
 
+**Partly done 2026-12-23.** A throwaway sandbox from the published image started (UID 1000,
+OpenCode 2.6.7, writable `/sandbox`); idle it used 5Mi, its supervisor 13Mi. It first failed with
+`WorkspaceInitFailed` until `server.sandboxUid: 1000` was set. **Still open:** the model answer,
+which needs the OpenRouter provider.
+
 ### Phase 3: credentials and policy
 
 Note: in our image `opencode` resolves to `/usr/local/lib/node_modules/@opencode/cli/bin/opencode.exe`,

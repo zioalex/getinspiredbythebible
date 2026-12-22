@@ -60,5 +60,6 @@ kubectl delete ns openshell && kubectl delete -f agent-sandbox-v1.0.15.yaml
 
 `image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python, running as UID 1000
 with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on PRs that touch the image or the workflow and, on
-`main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. After the first publish, check the package's
-visibility: the cluster needs a pull secret only if it is private.
+`main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. The package is public, so the cluster needs no
+pull secret. `values.yaml` sets the sandbox UID to 1000 to match the image; with the chart default
+(10001) the sandbox fails with `WorkspaceInitFailed`.
