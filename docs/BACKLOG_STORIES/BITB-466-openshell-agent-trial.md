@@ -20,7 +20,8 @@ terminal with the agent unable to read my real API keys.
 
 - **Bar:** full replacement, not only an isolation demo.
 - **Access:** browser over Tailscale, and terminal.
-- **Models:** OpenRouter, GitHub Copilot and OpenCode Zen.
+- **Models:** OpenRouter only to start. GitHub Copilot and OpenCode Zen are added later, once the
+  trial works end to end.
 - **Old agents:** `default-wf2` and `default-wf3` are both suspended during the trial.
 
 ## What is known, and what is not
@@ -30,8 +31,8 @@ OpenShell is at v0.1.14. Its docs say a PVC keeps `/sandbox` across pod restarts
 service can be exposed through the gateway, and that it ships example profiles for OpenRouter,
 Copilot and GitHub. Nothing has been installed. Each of these is **unverified** and is a phase
 gate below: `NetworkPolicy` enforcement, the footprint on 2 CPUs, whether the sandbox comes back
-by itself after a node reboot, Copilot with OpenCode (the shipped profile targets the Copilot
-CLI), a Zen profile (none ships), and browser access over Tailscale.
+by itself after a node reboot, and browser access over Tailscale. Left for later: Copilot with
+OpenCode (the shipped profile targets the Copilot CLI) and a Zen profile (none ships).
 
 ## Plan
 
@@ -71,15 +72,15 @@ running as a non-root user with `/sandbox` as workspace. Start from
 
 ### Phase 3: credentials and policy
 
-1. One provider per credential. Copy and edit the shipped profiles so `binaries` names the
-   paths in our image. Write a profile for Zen.
+1. One provider per credential, starting with OpenRouter. Copy and edit the shipped profile so
+   `binaries` names the paths in our image.
 2. GitHub: a fine-grained token limited to this repository. The shipped profile is read-only;
    add only what is needed to push a branch and open a PR.
 3. Start from deny-all egress and approve what the work needs, including package registries.
    Commit the resulting policy to `k8s/openshell/`.
 4. Protect `main` on GitHub. A network rule cannot tell which branch a push targets.
 
-**Gate:** all three model providers answer; inside the sandbox no real key is readable in the
+**Gate:** OpenRouter answers; inside the sandbox no real key is readable in the
 environment or on disk; a request to a host outside the policy fails.
 
 ### Phase 4: always on, and reachable
@@ -107,7 +108,7 @@ environment or on disk; a request to a host outside the policy fails.
 - [ ] Footprint recorded and acceptable on the node
 - [ ] Decision recorded: switch, keep trialling, or fall back to a plain StatefulSet
 - [x] Owner step: Phase 0 (save work, back up, suspend both agents)
-- [ ] Owner step: create the fine-grained GitHub token and provide the three model keys
+- [ ] Owner step: create the fine-grained GitHub token and provide an OpenRouter key
 - [ ] Owner step: run the cluster commands, or approve them from an attached machine
 
 ## Rollback
