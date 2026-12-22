@@ -6,6 +6,7 @@ kind: spike
 size: L
 created: 2026-12-23
 prs: [1478, 1479]
+follow_ups: [BITB-467]
 ---
 
 # BITB-466: Trial OpenShell + OpenCode 2 as the replacement for KubeOpenCode
@@ -106,6 +107,16 @@ environment or on disk; a request to a host outside the policy fails.
 which refs a push writes or what CI then runs. Either the agent works from a separate account that
 can only push to its own fork, or the repository first restricts tags, CI secrets on pull requests
 and stale approvals.
+
+Chosen 2026-12-23: restrict the repository now; the separate account follows in BITB-467.
+Accepted limits: CI's OpenRouter key and `GOOGLE_SERVICES_JSON` stay readable by PR code, and a
+branch pushed at an old commit runs that commit's workflows.
+
+- [ ] Owner step: environment `pr-secrets` with the owner as required reviewer (before this merges).
+- [ ] Owner step: environment `play-store` with the owner as required reviewer, limited to `v*.*.*`
+      tags and `main`, holding the Play key and signing secrets, which are removed from repository secrets.
+- [ ] Owner step: in the `PR` ruleset, dismiss stale approvals and require approval of the last push.
+- [ ] Owner step: a spending limit on the OpenRouter key that CI uses.
 
 ### Phase 4: always on, and reachable
 
