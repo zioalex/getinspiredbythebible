@@ -486,7 +486,8 @@ class EventSourceParserTest {
     }
 
     @Test
-    fun `malformed crisis_resources is ignored and later events still arrive`() = runTest {
+    fun `missing null or undecodable crisis_resources emit an empty card and later events still arrive`() = runTest {
+        // BITB-433: the server relies on the card, so an unreadable payload must still show it.
         val body = bodyOf(
             """data: {"type":"crisis_resources","resources":"oops"}""" + "\n" +
                 """data: {"type":"crisis_resources","resources":{"emergency":{"nope":1},"lines":5}}""" + "\n" +
@@ -499,8 +500,87 @@ class EventSourceParserTest {
         // Must not throw and must not stop the stream.
         body.toChunkFlow().collect { chunks.add(it) }
 
+        assertEquals(5, chunks.size)
+        chunks.take(4).forEach {
+            assertEquals("crisis_resources", it.type)
+            assertEquals(org.voxquieta.app.data.remote.models.CrisisResourcesDto(), it.crisisResources)
+        }
+        assertEquals("still here", chunks[4].content)
+    }
+
+    @Test
+    fun `crisis_resources without international_url decodes to an empty link`() = runTest {
+        val body = bodyOf(
+            """data: {"type":"crisis_resources","resources":{"kind":"self_harm","emergency":{"number":"112"}}}""" + "\n",
+        )
+
+        val chunks = mutableListOf<org.voxquieta.app.data.remote.models.StreamChunkDto>()
+        body.toChunkFlow().collect { chunks.add(it) }
+
         assertEquals(1, chunks.size)
-        assertEquals("still here", chunks[0].content)
+        assertEquals("", chunks[0].crisisResources!!.internationalUrl)
+        assertEquals("112", chunks[0].crisisResources!!.emergency?.number)
+    }
+
+    // ── BITB-443: crisis_resources decodes per field ───────────────────────────
+
+    private suspend fun crisisCard(resources: String): org.voxquieta.app.data.remote.models.CrisisResourcesDto {
+        val chunks = mutableListOf<org.voxquieta.app.data.remote.models.StreamChunkDto>()
+        bodyOf("""data: {"type":"crisis_resources","resources":$resources}""" + "\n")
+            .toChunkFlow()
+            .collect { chunks.add(it) }
+        return chunks.single().crisisResources!!
+    }
+
+    @Test
+    fun `a bad line entry keeps the emergency number and the other lines`() = runTest {
+        val card = crisisCard(
+            """{"emergency":{"number":"112"},"lines":["oops",null,{"phone":"1"},{"name":5},""" +
+                """{"name":"Good","phone":"116 123"}]}""",
+        )
+
+        assertEquals("112", card.emergency?.number)
+        assertEquals(listOf("Good"), card.lines.map { it.name })
+        assertEquals("116 123", card.lines.single().phone)
+    }
+
+    @Test
+    fun `a bad emergency keeps the lines`() = runTest {
+        listOf("\"112\"", "[]", "{}", """{"number":true}""", """{"number":{"x":1}}""").forEach { bad ->
+            val card = crisisCard("""{"emergency":$bad,"lines":[{"name":"Good"}]}""")
+
+            assertNull(bad, card.emergency)
+            assertEquals(bad, listOf("Good"), card.lines.map { it.name })
+        }
+    }
+
+    @Test
+    fun `wrong-typed optional fields are dropped on their own`() = runTest {
+        val card = crisisCard(
+            """{"kind":{},"country":["IT"],"country_source":null,"international_url":7,""" +
+                """"available_countries":["AT",{},null,"IT"],"emergency":{"number":"112"},""" +
+                """"lines":[{"name":"Good","phone":"111","sms":{},"hours":[],"url":false,"verified":"true"}]}""",
+        )
+
+        assertEquals("self_harm", card.kind)
+        assertNull(card.country)
+        assertEquals("none", card.countrySource)
+        assertEquals("", card.internationalUrl)
+        assertEquals(listOf("AT", "IT"), card.availableCountries)
+        assertEquals("112", card.emergency?.number)
+        assertEquals(
+            org.voxquieta.app.data.remote.models.CrisisLineDto(name = "Good", phone = "111"),
+            card.lines.single(),
+        )
+    }
+
+    @Test
+    fun `unquoted digit dial values are still accepted`() = runTest {
+        val card = crisisCard("""{"emergency":{"number":112},"lines":[{"name":"Good","phone":116123,"sms":741741}]}""")
+
+        assertEquals("112", card.emergency?.number)
+        assertEquals("116123", card.lines.single().phone)
+        assertEquals("741741", card.lines.single().sms)
     }
 
     // ── BITB-320: error events are surfaced, not dropped ───────────────────────

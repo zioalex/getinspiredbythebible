@@ -5,6 +5,8 @@ enum LegalPage: String {
     case privacy
     case terms
     case about
+    /// The full release history on the web, what "See all" in What's New opens (BITB-444).
+    case changelog
 }
 
 /// Locale-aware Privacy / Terms / About addresses on the public web app. Mirrors Android

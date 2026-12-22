@@ -1,8 +1,8 @@
 name: iOS CI
 
 # BITB-087: slice 1 is the Foundation-only Swift core package; slice 2 adds the app target
-# (XcodeGen project, simulator unit tests). XCUITest arrives with a later slice; BITB-088 adds
-# publishing.
+# (XcodeGen project, simulator unit tests, run on an iPhone and an iPad simulator since BITB-428).
+# XCUITest arrives with a later slice; BITB-088 adds publishing.
 
 # yamllint disable-line rule:truthy
 on:
@@ -12,6 +12,18 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/test_ios_pick_simulator.py"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/generate_ios_whats_new.py"
+      - "scripts/test_generate_ios_whats_new.py"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "scripts/test_ios_theme_parity.py"
+      - "android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   push:
     branches: [main]
@@ -19,6 +31,18 @@ on:
       - "ios/**"
       - "scripts/check_ios_no_verse_regex.sh"
       - "scripts/ios_pick_simulator.sh"
+      - "scripts/test_ios_pick_simulator.py"
+      - "scripts/generate_ios_strings.py"
+      - "scripts/generate_ios_whats_new.py"
+      - "scripts/test_generate_ios_whats_new.py"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
+      - "scripts/test_generate_ios_strings.py"
+      - "scripts/test_ios_parity_contract.py"
+      - "scripts/test_ios_theme_parity.py"
+      - "android/app/src/main/kotlin/org/voxquieta/app/presentation/theme/Theme.kt"
+      - "docs/parity/openapi.json"
+      - "android/app/src/main/res/values*/strings.xml"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
@@ -44,6 +68,67 @@ jobs:
 
       - name: Scan iOS sources
         run: bash scripts/check_ios_no_verse_regex.sh
+
+  # BITB-429 P1: the string catalog is generated; fail when it is stale or any of the 11 languages
+  # lacks a key or changed a placeholder.
+  string-catalog:
+    name: iOS string catalog is up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the generated catalog (11 languages, placeholders)
+        run: python3 scripts/generate_ios_strings.py --check
+
+      - name: Generator tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_generate_ios_strings.py -q
+
+  # BITB-444: the What's New sheet bundles release-notes/<version>/ (11 languages); fail when the
+  # newest release lacks a language or the generator breaks.
+  whats-new:
+    name: iOS What's New notes are complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Generator and bundled notes tests
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_generate_ios_whats_new.py -q
+
+  # BITB-429 P2: the request bodies the app sends must use field names the OpenAPI contract has.
+  openapi-contract:
+    name: iOS request bodies match the OpenAPI contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Contract test (feedback and crisis-resources bodies)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_parity_contract.py -q
+
+  # BITB-437: the iOS palette must keep Android's Theme.kt colour values.
+  theme-parity:
+    name: iOS palette matches Android Theme.kt
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Palette parity test (light and dark)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest scripts/test_ios_theme_parity.py -q
 
   core-tests:
     name: VoxQuietaCore build and test (macOS)
@@ -77,7 +162,8 @@ jobs:
     name: App build and test (macOS)
     # Same runner image as core-tests (see the capacity note there).
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    # One build, two test runs (iPhone, then iPad simulator, BITB-428).
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -90,6 +176,10 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # BITB-444: bundle the newest release-notes/<version>/ as Resources/whats_new.json.
+      - name: Generate What's New notes
+        run: python3 scripts/generate_ios_whats_new.py
+
       - name: Generate Xcode project
         working-directory: ios
         run: |
@@ -97,15 +187,19 @@ jobs:
           xcodegen generate
           ls -d VoxQuieta.xcodeproj
 
-      - name: Pick an iPhone simulator
+      - name: Pick an iPhone and an iPad simulator
         run: |
           xcrun simctl list devices available
-          UDID="$(bash scripts/ios_pick_simulator.sh)"
-          echo "Selected simulator: $UDID"
+          UDID="$(bash scripts/ios_pick_simulator.sh iphone)"
+          IPAD_UDID="$(bash scripts/ios_pick_simulator.sh ipad)"
+          echo "Selected iPhone simulator: $UDID"
+          echo "Selected iPad simulator: $IPAD_UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "IPAD_SIM_UDID=$IPAD_UDID" >> "$GITHUB_ENV"
 
       # The xcconfig placeholders are empty on purpose: the unit tests must pass without a real
       # API base address or Turnstile site key (the app then shows its configuration error).
+      # One build serves both simulators (same SDK); the tests then run once per device family.
       - name: Build for testing
         working-directory: ios
         run: |
@@ -114,11 +208,12 @@ jobs:
             -project VoxQuieta.xcodeproj \
             -scheme VoxQuieta \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -destination "platform=iOS Simulator,id=$IPAD_SIM_UDID" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
 
-      - name: Run unit tests
+      - name: Run unit tests (iPhone)
         working-directory: ios
         run: |
           set -o pipefail
@@ -127,7 +222,20 @@ jobs:
             -scheme VoxQuieta \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath build/DerivedData \
-            -resultBundlePath build/VoxQuietaTests.xcresult \
+            -resultBundlePath build/VoxQuietaTests-iPhone.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+
+      - name: Run unit tests (iPad)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuieta \
+            -destination "platform=iOS Simulator,id=$IPAD_SIM_UDID" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/VoxQuietaTests-iPad.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
 
@@ -136,7 +244,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-app-xcresult
-          path: ios/build/VoxQuietaTests.xcresult
+          path: |
+            ios/build/VoxQuietaTests-iPhone.xcresult
+            ios/build/VoxQuietaTests-iPad.xcresult
           if-no-files-found: ignore
           retention-days: 14
 

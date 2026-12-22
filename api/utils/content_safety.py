@@ -589,6 +589,7 @@ class ContentSafetyService:
                     allowed=llama_guard_result.allowed,
                     reason=llama_guard_result.reason,
                     categories=llama_guard_result.categories,
+                    violated_categories=llama_guard_result.violated_categories,
                     is_help_seeking=llama_guard_result.is_help_seeking,
                     compassionate_response_needed=llama_guard_result.compassionate_response_needed,
                     check_duration_ms=total_ms,

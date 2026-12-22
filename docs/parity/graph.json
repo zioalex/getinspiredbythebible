@@ -34,10 +34,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/AboutIntroSheet.swift",
+        "ios/App/VoxQuieta/Domain/LaunchModals.swift"
+      ],
       "from": "capability:about-intro",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 (AboutIntroBottomSheet, itself BITB-082 on Android) — deferred.",
-      "status": "n/a",
+      "note": "BITB-444.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -78,6 +82,40 @@
       "from": "capability:app-install-cta",
       "kind": "parity",
       "status": "synced",
+      "to": "client:web"
+    },
+    {
+      "evidence": [
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/FeatureSpotlight.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/SpotlightPlacement.kt"
+      ],
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "status": "synced",
+      "to": "client:android"
+    },
+    {
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "status": "n/a",
+      "to": "client:api"
+    },
+    {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/SpotlightTourOverlay.swift",
+        "ios/App/VoxQuieta/Domain/Tour.swift"
+      ],
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "note": "BITB-444.",
+      "status": "synced",
+      "to": "client:ios"
+    },
+    {
+      "from": "capability:app-tour",
+      "kind": "parity",
+      "note": "The web app has no spotlight tour.",
+      "status": "n/a",
       "to": "client:web"
     },
     {
@@ -170,10 +208,17 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/VerseSheetViewModel.swift",
+        "ios/App/VoxQuieta/Data/Local/ChapterCache.swift",
+        "ios/App/VoxQuietaTests/ChapterReaderTests.swift"
+      ],
       "from": "capability:chapter-reading",
       "kind": "parity",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference: the whole cited range is highlighted and scrolled into view (Android highlights the first verse only). Chapters that were opened are cached as files for offline reading (Android and web have no such cache). Previous/next chapter and the offline cache on all clients: BITB-435. The wide iPad layout's reader pane (BITB-428) has previous/next chapter and re-loads when the translation changes; the sheet is unchanged, and the other clients and real chapter counts remain BITB-435.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -252,10 +297,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift",
+        "ios/App/VoxQuietaTests/ChatViewModelTests.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/ChatRequest.swift"
+      ],
       "from": "capability:chat-streaming",
       "kind": "parity",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -296,10 +345,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/ChurchFinderSheet.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ChurchFinderBannerView.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChurchFinderViewModel.swift",
+        "ios/App/VoxQuieta/Domain/ChurchFinder.swift",
+        "ios/App/VoxQuietaTests/ChurchFinderTests.swift"
+      ],
       "from": "capability:church-finder",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Typed city or place only, as on Android (no device location, no permission prompt). Banner at the third exchange, inline card from the fifth, per session in memory like Android. No \"Found N churches\" count line: the iOS string pipeline has no plurals yet (BITB-451). Settings > Support > Search a community opens it through the same chat path.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -333,10 +390,17 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/ContactFormSheet.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ContactViewModel.swift",
+        "ios/App/VoxQuieta/Domain/Contact.swift",
+        "ios/App/VoxQuietaTests/ContactFormTests.swift"
+      ],
       "from": "capability:contact-form",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Reached from Settings; same subjects, validation and 90-day privacy note as Android.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -366,11 +430,13 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Data/Local/ConversationStore.swift",
+        "ios/App/VoxQuietaTests/ConversationStoreTests.swift"
+      ],
       "from": "capability:conversation-history",
       "kind": "parity",
-      "note": "Tier 1; SwiftData mirrors data/local (Room).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -386,10 +452,20 @@
     {
       "evidence": [
         "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCard.kt",
-        "android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatRequestDto.kt"
+        "android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatRequestDto.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/CrisisResourcesDto.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/data/local/mappers/MessageEntityMapper.kt",
+        "android/app/src/main/kotlin/org/voxquieta/app/domain/models/CrisisResources.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/streaming/EventSourceParserTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/database/MessageEntityMapperTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/repositories/ChatMapperTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/domain/CrisisResourcesTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCardComposeTest.kt"
       ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
+      "note": "Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since BITB-443.",
       "status": "synced",
       "story": "BITB-255",
       "to": "client:android"
@@ -406,18 +482,32 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/CrisisCardView.swift",
+        "ios/App/VoxQuieta/Presentation/Support/CrisisCardModel.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CrisisContact.swift",
+        "ios/App/VoxQuietaTests/CrisisCardTests.swift",
+        "ios/App/VoxQuietaTests/FeedbackCrisisChatTests.swift",
+        "frontend/src/lib/crisisResources.ts",
+        "frontend/src/app/[locale]/ChatIsland.tsx",
+        "android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt"
+      ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
-      "note": "BITB-255 postdates BITB-087's tier tables; no recorded iOS obligation yet — decide when the port is scheduled (safety-relevant, flag for the Tier-1 cut).",
-      "status": "n/a",
+      "note": "Slice P2: supports_crisis_card is true, region / region_override are sent, the crisis_resources event renders above the answer with Call / Text / website buttons (tel: and sms: through the system), the country picker POSTs to /api/v1/crisis-resources. The answer text always shows, even when the card is empty. Card text is checked in all 11 languages. A missing or malformed crisis_resources payload still shows a card with the 112 fallback hint and a card with no usable international link hides that link. Android and web now match this since BITB-433.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
       "evidence": [
-        "frontend/src/components/CrisisResourcesCard.tsx"
+        "frontend/src/components/CrisisResourcesCard.tsx",
+        "frontend/src/lib/crisisResources.ts",
+        "frontend/src/components/CrisisResourcesCard.test.tsx"
       ],
       "from": "capability:crisis-resources-card",
       "kind": "parity",
+      "note": "Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since BITB-443.",
       "status": "synced",
       "story": "BITB-255",
       "to": "client:web"
@@ -444,10 +534,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/DiagnosticReportSheet.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/DiagnosticReportViewModel.swift",
+        "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticLog.swift",
+        "ios/App/VoxQuieta/Data/Diagnostics/DiagnosticReport.swift",
+        "ios/App/VoxQuietaTests/DiagnosticReportTests.swift"
+      ],
       "from": "capability:diagnostic-report",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "In-memory redacted log plus device and app facts. \"Send report with log\" posts a bug report (answers, device facts, log cut to 5000 characters from the old end) through the contact endpoint like Android; \"save the log to this device\" is the iOS share sheet. iOS adds a preview of the report and a Copy button.",
+      "status": "synced",
+      "story": "BITB-439",
       "to": "client:ios"
     },
     {
@@ -483,11 +581,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/ViewModels/FeedbackViewModel.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FeedbackControlsView.swift",
+        "ios/App/VoxQuietaTests/FeedbackViewModelTests.swift"
+      ],
       "from": "capability:feedback-rethink",
       "kind": "parity",
-      "note": "Inherits the rethink + notice with the Tier 1 feedback row (Android FeedbackControls.kt is the reference); BITB-042's iOS parity remains open until the port.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P2 mirrors Android FeedbackControls.kt: a 10 s rethink window (feedbackRethinkSeconds) with Undo and a progress bar, the comment pauses the countdown, one request per rating, thumbs-down shows the maintainer notice and the five reason chips, a failed send keeps the choice and offers Retry. All strings are Android's.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -522,10 +625,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift",
+        "ios/App/VoxQuietaTests/ChatExtrasTests.swift"
+      ],
       "from": "capability:follow-up-suggestions",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Chips under the latest finished answer, same visibility rule as Android's shouldShowFollowUps; tap sends the text. Gate: FollowUpChips.followUpsEnabled.",
+      "status": "synced",
+      "story": "BITB-438",
       "to": "client:ios"
     },
     {
@@ -587,11 +696,14 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift",
+        "ios/App/VoxQuieta/Presentation/Views/VerseSheet.swift"
+      ],
       "from": "capability:inline-verse-links",
       "kind": "parity",
-      "note": "Tier 1 \"Tappable verse citations → verse detail\" — via citations spans, not a regex.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Via server citations spans, not a regex.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -701,10 +813,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/ChatExtras.swift",
+        "ios/App/VoxQuieta/Presentation/Views/FollowUpChipsView.swift",
+        "ios/App/VoxQuietaTests/ChatExtrasTests.swift"
+      ],
       "from": "capability:language-mismatch-banner",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "Banner above the input bar with Switch (applies the language and starts a new chat, BITB-331) and Dismiss; shown only for a supported language that differs from the app's.",
+      "status": "synced",
+      "story": "BITB-438",
       "to": "client:ios"
     },
     {
@@ -720,6 +838,42 @@
       "from": "capability:language-mismatch-banner",
       "kind": "governed_by",
       "to": "contract:chat-stream-sse"
+    },
+    {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.",
+      "status": "absent",
+      "to": "client:android"
+    },
+    {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "status": "n/a",
+      "to": "client:api"
+    },
+    {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/AdaptiveLayout.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChatShellModel.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ReaderPaneView.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ChatScreen.swift",
+        "ios/App/VoxQuietaTests/AdaptiveLayoutTests.swift",
+        "ios/App/VoxQuietaTests/ChatShellModelTests.swift"
+      ],
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "Compact, medium and wide layouts follow the window width and size class (Split View and Slide Over re-flow without losing the open chat). Owner steps on a real iPad are still open.",
+      "status": "synced",
+      "story": "BITB-428",
+      "to": "client:ios"
+    },
+    {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a modal (ChapterModal.tsx); there is no persistent multi-pane layout.",
+      "status": "absent",
+      "to": "client:web"
     },
     {
       "evidence": [
@@ -775,11 +929,18 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/FeedbackControlsView.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/FeedbackViewModel.swift",
+        "ios/App/VoxQuieta/Data/Remote/APIModels.swift",
+        "ios/App/VoxQuietaTests/FeedbackAPITests.swift",
+        "scripts/test_ios_parity_contract.py"
+      ],
       "from": "capability:message-feedback",
       "kind": "parity",
-      "note": "Tier 1 \"Thumbs up/down feedback\".",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P2. Sends the post-BITB-398 body (verses_cited, model_used, response_time_ms, session_id); the keys, rating/reason values and length limits are checked against docs/parity/openapi.json by scripts/test_ios_parity_contract.py. The recorded rating is stored on the message and survives a relaunch.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -877,11 +1038,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/SpeechController.swift",
+        "ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift",
+        "ios/App/VoxQuietaTests/MessageActionRailTests.swift"
+      ],
       "from": "capability:read-aloud",
       "kind": "parity",
-      "note": "BITB-119: iOS inherits AVSpeechSynthesizer + the same normalization fixture.",
-      "status": "obligated",
-      "story": "BITB-119",
+      "note": "BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).",
+      "status": "partial",
+      "story": "BITB-455",
       "to": "client:ios"
     },
     {
@@ -1025,10 +1191,15 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift",
+        "ios/App/VoxQuieta/Presentation/Support/MessageActions.swift",
+        "ios/App/VoxQuietaTests/MessageActionRailTests.swift"
+      ],
       "from": "capability:share-message",
       "kind": "parity",
-      "note": "No tier row; UIActivityViewController is trivial during the port.",
-      "status": "n/a",
+      "note": "BITB-455: Copy (UIPasteboard + \"Copied\" label) and Share (ShareLink, Android prefix and Q: text) on the rail beside each finished answer.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1056,10 +1227,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/project.yml",
+        "ios/App/VoxQuieta/Assets.xcassets/LaunchBackground.colorset/Contents.json",
+        "ios/App/VoxQuieta/Assets.xcassets/LaunchLogo.imageset/Contents.json"
+      ],
       "from": "capability:splash",
       "kind": "parity",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "System launch screen (UILaunchScreen) in Android's splash colours with the open-Bible logo; no animated in-app splash.",
+      "status": "synced",
+      "story": "BITB-437",
       "to": "client:ios"
     },
     {
@@ -1088,11 +1265,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Theme/Theme.swift",
+        "scripts/test_ios_theme_parity.py",
+        "ios/App/VoxQuietaTests/ThemeTests.swift"
+      ],
       "from": "capability:theme-toggle",
       "kind": "parity",
-      "note": "Tier 1 \"Light/dark theme\" — the web gap is not an iOS blocker (Android is the ref).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Android's light and dark palettes as dynamic colours; scripts/test_ios_theme_parity.py pins every shared hex value against Theme.kt. The in-app system/light/dark setting is honoured. Web gap is not an iOS blocker.",
+      "status": "synced",
+      "story": "BITB-437",
       "to": "client:ios"
     },
     {
@@ -1159,11 +1341,15 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/TurnstileCoordinator.swift",
+        "ios/App/VoxQuieta/Security/TurnstileHost.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/TurnstileCoordinatorTests.swift"
+      ],
       "from": "capability:turnstile-attestation",
       "kind": "parity",
-      "note": "BITB-087's highest-risk component — build it first; WKWebView proof is a gate.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "WKWebView host; Safari probe passed 2026-12 (see BITB-087).",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1285,11 +1471,17 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/VersesPanelView.swift",
+        "ios/App/VoxQuieta/Domain/VerseLists.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChatViewModel.swift",
+        "ios/App/VoxQuietaTests/VersesPanelTests.swift"
+      ],
       "from": "capability:verses-panel",
       "kind": "parity",
-      "note": "Tier 1 \"Verse panel (semantic + cited)\".",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Slice P3. Deliberate difference from Android: \"Cited\" is the server's structured resolved_verses of the conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087); \"All Related\" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse. Both lists are stored on each finished reply and re-derived on load. In the wide iPad layout (BITB-428) a row opens the chapter in the reader pane instead of a nested sheet.",
+      "status": "synced",
+      "story": "BITB-429",
       "to": "client:ios"
     },
     {
@@ -1319,10 +1511,16 @@
       "to": "client:api"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Views/WhatsNewSheet.swift",
+        "ios/App/VoxQuieta/Domain/WhatsNew.swift",
+        "ios/App/VoxQuieta/Domain/LaunchModals.swift",
+        "scripts/generate_ios_whats_new.py"
+      ],
       "from": "capability:whats-new-sheet",
       "kind": "parity",
-      "note": "BITB-087 Tier 2 — explicitly deferred to a follow-up story after v1.",
-      "status": "n/a",
+      "note": "BITB-444. Bundles the newest release-notes/<version>/ at build time; compares the notes version (not an app version) and records it on the launch that shows the intro.",
+      "status": "synced",
       "to": "client:ios"
     },
     {
@@ -1453,27 +1651,36 @@
       "to": "contract:verse-grammar"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/SSEParser.swift",
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/StreamEvents.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/SSEParserTests.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "Tier 1 \"Streaming chat over SSE\"; match EventSourceParser.kt's lenient parsing exactly.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "Lenient parsing in VoxQuietaCore. The request bodies iOS sends for feedback and crisis-resources are checked against docs/parity/openapi.json by scripts/test_ios_parity_contract.py (BITB-429 P2); the SSE event parser itself is covered by SSEParserTests.",
+      "status": "synced",
       "to": "contract:chat-stream-sse"
     },
     {
+      "evidence": [
+        "ios/VoxQuietaCore/Sources/VoxQuietaCore/CitationRenderer.swift",
+        "ios/VoxQuietaCore/Tests/VoxQuietaCoreTests/CitationRendererTests.swift",
+        "ios/App/VoxQuietaTests/CitationDisplayTests.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "iOS's ONLY citation mechanism — locate spans by text+occurrence substring search.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "iOS's only citation mechanism; no verse regex (scripts/check_ios_no_verse_regex.sh).",
+      "status": "synced",
       "to": "contract:citations-spans"
     },
     {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/LegalLinks.swift"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "Tier 1 \"Settings with Privacy / Terms / About links\" — mirror LegalUrls.kt.",
-      "status": "obligated",
-      "story": "BITB-087",
+      "status": "synced",
       "to": "contract:legal-urls"
     },
     {
@@ -1492,11 +1699,16 @@
       "to": "contract:platform-flags"
     },
     {
+      "evidence": [
+        "scripts/generate_ios_strings.py",
+        "scripts/test_generate_ios_strings.py",
+        "ios/App/VoxQuieta/Resources/Localizable.xcstrings",
+        ".github/workflows/ios-ci.yml"
+      ],
       "from": "client:ios",
       "kind": "consumes",
-      "note": "255 strings × 11 locales via a conversion script from strings.xml/messages/*.json; mirror translation-validation so a missing key fails CI (BITB-087 Localization).",
-      "status": "obligated",
-      "story": "BITB-087",
+      "note": "BITB-429 P1 (not the 255-string conversion the old row promised): 40 keys x 11 locales, 39 taken from Android strings.xml byte-for-byte; generator --check in ios-ci job string-catalog fails on a missing locale/key or a stale catalog. Remaining Android strings arrive with later slices.",
+      "status": "synced",
       "to": "contract:strings-catalog"
     },
     {
@@ -1607,6 +1819,13 @@
       "id": "capability:app-install-cta",
       "kind": "capability",
       "label": "App install landing page"
+    },
+    {
+      "description": "A four-step coach-mark tour (menu, Bible version, language, input) on the first launch with an empty chat, shown once and replayable from Settings (BITB-054, BITB-385).",
+      "id": "capability:app-tour",
+      "ios_tier": 2,
+      "kind": "capability",
+      "label": "First-launch spotlight tour"
     },
     {
       "description": "Speak the question instead of typing it (BITB-120, Todo — not shipped anywhere).",
@@ -1720,6 +1939,13 @@
       "ios_tier": 2,
       "kind": "capability",
       "label": "Language-mismatch switch banner"
+    },
+    {
+      "description": "On a wide window the conversation list stays on screen beside the chat, and a verse reader pane shows the tapped reference's chapter beside the conversation; narrower windows keep the single-screen layout with the reader as a sheet (BITB-428).",
+      "id": "capability:large-screen-layout",
+      "ios_tier": 2,
+      "kind": "capability",
+      "label": "Adaptive large-screen layout (tablet / iPad)"
     },
     {
       "description": "Bold, lists, blockquotes and inline code render as formatted text, not raw symbols.",
@@ -1952,16 +2178,16 @@
       "status": "active"
     }
   ],
-  "registry_updated": "2026-11-08",
+  "registry_updated": "2026-12-20",
   "schema_version": 1,
   "source": "docs/parity/registry.yaml",
   "status_counts": {
-    "absent": 4,
+    "absent": 6,
     "drifted": 1,
-    "n/a": 45,
-    "obligated": 20,
-    "partial": 2,
-    "synced": 72
+    "n/a": 39,
+    "obligated": 9,
+    "partial": 3,
+    "synced": 94
   },
   "strings_catalog": {
     "android_locales": [

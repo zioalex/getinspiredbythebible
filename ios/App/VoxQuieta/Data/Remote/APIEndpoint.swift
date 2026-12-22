@@ -5,12 +5,16 @@ import VoxQuietaCore
 enum APIEndpoint {
     case chatStream(ChatRequest)
     case chatFinalize(FinalizeRequest)
+    case feedback(FeedbackRequest)
+    case crisisResources(CrisisResourcesRequest)
+    case churchSearch(ChurchSearchRequest)
+    case contact(ContactRequest)
     case translations
     case chapter(book: String, chapter: Int, translation: String?, language: String?)
 
     var method: String {
         switch self {
-        case .chatStream, .chatFinalize:
+        case .chatStream, .chatFinalize, .feedback, .crisisResources, .churchSearch, .contact:
             return "POST"
         case .translations, .chapter:
             return "GET"
@@ -24,6 +28,14 @@ enum APIEndpoint {
             return "api/v1/chat/stream"
         case .chatFinalize:
             return "api/v1/chat/finalize"
+        case .feedback:
+            return "api/v1/feedback"
+        case .crisisResources:
+            return "api/v1/crisis-resources"
+        case .churchSearch:
+            return "api/v1/church/search"
+        case .contact:
+            return "api/v1/feedback/contact"
         case .translations:
             return "api/v1/scripture/translations"
         case .chapter(let book, let chapter, _, _):
@@ -45,6 +57,28 @@ enum APIEndpoint {
             return items
         default:
             return []
+        }
+    }
+
+    /// A short fixed name for the diagnostic log: never the address, never any request content.
+    var logName: String {
+        switch self {
+        case .chatStream:
+            return "chat.stream"
+        case .chatFinalize:
+            return "chat.finalize"
+        case .feedback:
+            return "feedback"
+        case .crisisResources:
+            return "crisis.resources"
+        case .churchSearch:
+            return "church.search"
+        case .contact:
+            return "contact"
+        case .translations:
+            return "scripture.translations"
+        case .chapter:
+            return "scripture.chapter"
         }
     }
 
@@ -82,6 +116,18 @@ enum APIEndpoint {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         case .chatFinalize(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .feedback(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .crisisResources(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .churchSearch(let body):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        case .contact(let body):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         case .translations, .chapter:

@@ -24,6 +24,7 @@ import io
 import json
 import os
 import sys
+import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,10 @@ FIELDS = [
     "session_id_hash",
     "hit_count",
     "reviewed",
+    "decided_by",
+    "reason",
+    "violated_categories",
+    "message_id",
 ]
 
 
@@ -114,6 +119,8 @@ def row_to_dict(row: BlockedMessageSample) -> dict[str, Any]:
 def to_json_safe(value: Any) -> Any:
     if isinstance(value, (datetime, date)):
         return value.isoformat()
+    if isinstance(value, uuid.UUID):
+        return str(value)
     return value
 
 

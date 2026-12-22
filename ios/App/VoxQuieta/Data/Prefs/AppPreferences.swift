@@ -17,6 +17,10 @@ protocol ChatPreferences: AnyObject {
     /// Messages allowed per session before the friendly "take a break" message (BITB-023).
     var sessionMaxRequests: Int { get }
     var interactionCount: Int { get }
+    /// Country the user picked in the crisis card ("Not in X?"); nil until they pick one. It is
+    /// sent as `region` with `region_override` from the next message on (BITB-255).
+    var crisisRegionOverride: String? { get }
+    func setCrisisRegionOverride(_ code: String)
     func currentSessionId() -> String
     func setInteractionCount(_ count: Int)
     /// Starts a new session: fresh session id and the interaction count back to 0.
@@ -33,9 +37,15 @@ final class AppPreferences: ChatPreferences {
     enum Keys {
         static let theme = "theme_mode"
         static let sessionId = "session_id"
-        /// Explicit UI-language choice (slice 3's picker); absent means "follow the device".
+        /// Explicit UI-language choice (Settings picker); absent means "follow the device".
         static let language = "language_override"
         static let interactionCount = "interaction_count"
+        static let crisisRegionOverride = "crisis_region_override"
+        /// First-launch overlays (BITB-444); the same names as Android's `about_intro_seen`,
+        /// `tour_seen` and `last_seen_version_code` (the notes version replaces the version code).
+        static let aboutIntroSeen = "about_intro_seen"
+        static let tourSeen = "tour_seen"
+        static let lastSeenWhatsNewVersion = "last_seen_whats_new_version"
         static func translation(_ languageCode: String) -> String {
             return "preferred_translation_\(languageCode)"
         }
@@ -43,10 +53,17 @@ final class AppPreferences: ChatPreferences {
 
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var languageCode: String
+    /// True while no explicit language is stored, so the UI follows the device language.
+    private(set) var usesDeviceLanguage: Bool
     let sessionMaxRequests: Int
     private(set) var theme: ThemeMode
     private(set) var preferredTranslation: String
     private(set) var interactionCount: Int
+    private(set) var crisisRegionOverride: String?
+    private(set) var aboutIntroSeen: Bool
+    private(set) var tourSeen: Bool
+    /// The notes version of the last What's New sheet shown (or recorded); nil until the first launch.
+    private(set) var lastSeenWhatsNewVersion: String?
 
     init(
         defaults: UserDefaults = .standard,
@@ -58,19 +75,59 @@ final class AppPreferences: ChatPreferences {
         let stored = defaults.string(forKey: Keys.language).flatMap { LanguageSupport.supportedCode(forTag: $0) }
         let resolved = languageCode ?? stored ?? LanguageSupport.deviceLanguageCode()
         self.languageCode = resolved
+        self.usesDeviceLanguage = languageCode == nil && stored == nil
         self.sessionMaxRequests = sessionMaxRequests
         self.theme = ThemeMode(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
         self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
         self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
+        self.crisisRegionOverride = defaults.string(forKey: Keys.crisisRegionOverride).flatMap { $0.isEmpty ? nil : $0 }
+        self.aboutIntroSeen = defaults.bool(forKey: Keys.aboutIntroSeen)
+        self.tourSeen = defaults.bool(forKey: Keys.tourSeen)
+        self.lastSeenWhatsNewVersion = defaults.string(forKey: Keys.lastSeenWhatsNewVersion).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// Switches the UI language (for the slice 3 picker). Unsupported codes are ignored; the
-    /// translation preference follows the language (it is stored per language).
+    func markAboutIntroSeen() {
+        aboutIntroSeen = true
+        defaults.set(true, forKey: Keys.aboutIntroSeen)
+    }
+
+    func markTourSeen() {
+        tourSeen = true
+        defaults.set(true, forKey: Keys.tourSeen)
+    }
+
+    /// "Show app tour again" in Settings.
+    func resetTourSeen() {
+        tourSeen = false
+        defaults.set(false, forKey: Keys.tourSeen)
+    }
+
+    func markWhatsNewSeen(version: String) {
+        guard !version.isEmpty else { return }
+        lastSeenWhatsNewVersion = version
+        defaults.set(version, forKey: Keys.lastSeenWhatsNewVersion)
+    }
+
+    /// Switches the UI language (the Settings picker). Unsupported codes are ignored; the
+    /// translation preference follows the language (it is stored per language). `L10n` resolves
+    /// through `LocalizedBundle`, which is switched here so the next render uses the new language.
     func setLanguageCode(_ code: String) {
         guard let supported = LanguageSupport.supportedCode(forTag: code) else { return }
+        LocalizedBundle.shared.select(supported)
         languageCode = supported
+        usesDeviceLanguage = false
         defaults.set(supported, forKey: Keys.language)
         preferredTranslation = defaults.string(forKey: Keys.translation(supported)) ?? ""
+    }
+
+    /// Clears the explicit choice and follows the device language again.
+    func useDeviceLanguage() {
+        let device = LanguageSupport.deviceLanguageCode()
+        defaults.removeObject(forKey: Keys.language)
+        LocalizedBundle.shared.select(device)
+        languageCode = device
+        usesDeviceLanguage = true
+        preferredTranslation = defaults.string(forKey: Keys.translation(device)) ?? ""
     }
 
     func setTheme(_ mode: ThemeMode) {
@@ -87,6 +144,14 @@ final class AppPreferences: ChatPreferences {
         } else {
             defaults.set(trimmed, forKey: Keys.translation(languageCode))
         }
+    }
+
+    /// Stores the country picked in the crisis card; stays on this device.
+    func setCrisisRegionOverride(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !trimmed.isEmpty else { return }
+        crisisRegionOverride = trimmed
+        defaults.set(trimmed, forKey: Keys.crisisRegionOverride)
     }
 
     func currentSessionId() -> String {

@@ -3,7 +3,7 @@ id: BITB-300
 status: in-review
 priority: P1
 kind: fix
-milestone: R2
+milestone: R3
 size: S
 rank: 20
 created: 2026-11-11
