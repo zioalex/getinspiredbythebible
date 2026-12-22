@@ -206,9 +206,10 @@ struct ChatScreen: View {
 
     /// Brief "Copied" label, also announced to VoiceOver, gone after about a second and a half.
     private func confirmCopied() {
+        // Bound first: a later `let shell` would shadow the property for the lines above it too.
+        let shell = self.shell
         withAnimation { shell.showCopied = true }
         UIAccessibility.post(notification: .announcement, argument: L10n.messageCopied)
-        let shell = self.shell
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             withAnimation { shell.showCopied = false }
