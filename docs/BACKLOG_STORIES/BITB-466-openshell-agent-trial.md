@@ -102,6 +102,11 @@ so the profile's `binaries` must name that path, not only `/usr/local/bin/openco
 **Gate:** OpenRouter answers; inside the sandbox no real key is readable in the
 environment or on disk; a request to a host outside the policy fails.
 
+**Gate before the GitHub provider is attached (2026-12-23 review):** a network policy cannot limit
+which refs a push writes or what CI then runs. Either the agent works from a separate account that
+can only push to its own fork, or the repository first restricts tags, CI secrets on pull requests
+and stale approvals.
+
 ### Phase 4: always on, and reachable
 
 Note: browser login to a service URL also needs `service_auth_login_origins`, which is empty by

@@ -86,4 +86,6 @@ Use a fine-grained token limited to this repository (Contents and Pull requests 
 and Commit statuses read; no Workflows). Import `providers/github.yaml` as above, then run
 `openshell provider create --name github --type github --from-existing` with `GITHUB_TOKEN` set from
 a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allows push and
-pull-request edits for this repository only, and no merge.
+pull-request edits for this repository only, and no API merge. It cannot limit which refs are
+pushed: do not attach it before the BITB-466 gate is met. Inside a sandbox, run `gh auth setup-git`
+so that `git push` can authenticate.
