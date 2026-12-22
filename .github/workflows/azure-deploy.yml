@@ -208,11 +208,9 @@ jobs:
               - 'frontend/**'
             scripts:
               - 'scripts/**'
-            # Both migration systems gate the run-migrations job. Alembic
-            # (api/alembic/versions/**) is the current one; scripts/migrations/**
-            # is frozen historical record but still re-run idempotently.
-            # Omitting the Alembic path here is a silent failure: a committed
-            # revision would simply never be applied.
+            # These paths gate only the legacy migration step (BITB-465: Alembic always runs).
+            # scripts/migrations/** is frozen historical record but still re-run
+            # idempotently; api/alembic/versions/** is the current system.
             migration_scripts:
               - 'scripts/migrations/**'
               - 'api/alembic/versions/**'
@@ -1795,7 +1793,7 @@ jobs:
           echo "All Azure resources have been destroyed." >> $GITHUB_STEP_SUMMARY
 
   # ---------------------------------------------------------------------------
-  # Run Database Migrations (runs when migration scripts change or on deploy)
+  # Run Database Migrations (every main deploy and manual deploy)
   # ---------------------------------------------------------------------------
   # Applies both migration systems BEFORE `deploy` (BITB-097 -- see that job's
   # `needs`/`if`, which now waits on this one):

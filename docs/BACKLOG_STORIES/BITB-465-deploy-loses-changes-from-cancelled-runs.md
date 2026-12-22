@@ -29,3 +29,4 @@ and `r0012` and the verse-topic seeding were silently skipped while the new back
 
 - Manual runs are not used as a base: they can deploy one component or only plan.
 - The first deploy after this change finds no base and rebuilds and reseeds everything.
+- Every main deploy now waits for the `production` approval of the migration job, then of `deploy`.

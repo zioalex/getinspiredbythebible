@@ -32,8 +32,12 @@ def is_ancestor(sha: str) -> bool:
 
 
 def last_deployed_sha(runs: list[dict], in_history: Callable[[str], bool]) -> str | None:
-    """The deployed commit of the newest successful run that HEAD descends from."""
-    for run in runs:
+    """The deployed commit of the latest successful run that HEAD descends from.
+
+    "Latest" is by ``run_started_at``: the API lists runs by creation, but a re-run of an
+    older deploy changes production after the newer-numbered runs did.
+    """
+    for run in sorted(runs, key=lambda r: r.get("run_started_at") or "", reverse=True):
         match = _RUN_NAME.match(run.get("display_title") or "")
         if run.get("conclusion") == "success" and match and in_history(match.group(1)):
             return match.group(1)

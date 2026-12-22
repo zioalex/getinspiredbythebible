@@ -16,6 +16,12 @@ def test_picks_the_newest_successful_run():
     assert deploy_base.last_deployed_sha([_run(B), _run(A)], lambda _: True) == B
 
 
+def test_a_rerun_of_an_older_deploy_is_the_latest_one():
+    older = {**_run(A), "run_started_at": "2026-12-22T12:00:00Z"}
+    newer = {**_run(B), "run_started_at": "2026-12-22T11:00:00Z"}
+    assert deploy_base.last_deployed_sha([newer, older], lambda _: True) == A
+
+
 def test_skips_cancelled_failed_and_skipped_runs():
     runs = [_run(C, "cancelled"), _run(B, "failure"), _run(B, "skipped"), _run(A)]
     assert deploy_base.last_deployed_sha(runs, lambda _: True) == A
