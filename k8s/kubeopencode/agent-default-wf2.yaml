@@ -47,6 +47,17 @@ spec:
     configMapRef:
       name: opencode-config
       key: opencode.json
+  # BITB-461: without this block the controller's defaults applied (512Mi request,
+  # 4Gi limit, no CPU request) and a cold boot was OOMKilled on 2026-12-22.
+  # Spec-level because the controller overwrites hand-patched Deployments
+  # (BITB-284). Changing it replaces the pod: apply one agent at a time.
+  podSpec:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        memory: 6Gi
   # BITB-128: without this the workspace is an EmptyDir, so every pod
   # replacement — including the `kubectl delete pod` the README requires after
   # each `make sync-opencode-configmap` — destroys the clone, any uncommitted
