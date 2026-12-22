@@ -1,12 +1,12 @@
 ---
 id: BITB-405
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R2
 size: S
 created: 2026-12-10
-prs: [1409]
+prs: [1409, 1480]
 follow_ups: [BITB-411, BITB-412]
 depends_on: []
 ---
@@ -63,7 +63,8 @@ depends_on: []
 - [x] All callers pass the language (tests for the chat service and `topics_for_record`)
 - [x] Alembic revision adds the `suffering` row idempotently; migration test passes
 - [x] Coverage guard passes with `suffering` included
-- [ ] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log; Arabic should be a small share of verses, see BITB-412)
+- [x] Owner step: after deploy, the "Populate Verse Topics" step of `azure-deploy.yml` tags verses for `suffering` (check its log; Arabic should be a small share of verses, see BITB-412)
+  Done 2026-12-22 ([run 51195393026](https://github.com/zioalex/getinspiredbythebible/actions/runs/51195393026)): 1,849 verses tagged, Arabic 161 of 31,102 (0.5%). Portuguese came out at 0.1%, against 0.88% measured before the merge.
 
 ## Verification
 
