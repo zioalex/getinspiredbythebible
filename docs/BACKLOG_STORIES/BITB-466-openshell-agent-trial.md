@@ -5,7 +5,7 @@ priority: P1
 kind: spike
 size: L
 created: 2026-12-23
-prs: []
+prs: [1478]
 ---
 
 # BITB-466: Trial OpenShell + OpenCode 2 as the replacement for KubeOpenCode
