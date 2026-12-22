@@ -216,7 +216,7 @@
       ],
       "from": "capability:chapter-reading",
       "kind": "parity",
-      "note": "Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference: the whole cited range is highlighted and scrolled into view (Android highlights the first verse only). Chapters that were opened are cached as files for offline reading (Android and web have no such cache). Previous/next chapter and the offline cache on all clients: BITB-435.",
+      "note": "Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference: the whole cited range is highlighted and scrolled into view (Android highlights the first verse only). Chapters that were opened are cached as files for offline reading (Android and web have no such cache). Previous/next chapter and the offline cache on all clients: BITB-435. The wide iPad layout's reader pane (BITB-428) has previous/next chapter and re-loads when the translation changes; the sheet is unchanged, and the other clients and real chapter counts remain BITB-435.",
       "status": "synced",
       "story": "BITB-429",
       "to": "client:ios"
@@ -840,6 +840,42 @@
       "to": "contract:chat-stream-sse"
     },
     {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.",
+      "status": "absent",
+      "to": "client:android"
+    },
+    {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "status": "n/a",
+      "to": "client:api"
+    },
+    {
+      "evidence": [
+        "ios/App/VoxQuieta/Presentation/Support/AdaptiveLayout.swift",
+        "ios/App/VoxQuieta/Presentation/ViewModels/ChatShellModel.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ReaderPaneView.swift",
+        "ios/App/VoxQuieta/Presentation/Views/ChatScreen.swift",
+        "ios/App/VoxQuietaTests/AdaptiveLayoutTests.swift",
+        "ios/App/VoxQuietaTests/ChatShellModelTests.swift"
+      ],
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "Compact, medium and wide layouts follow the window width and size class (Split View and Slide Over re-flow without losing the open chat). Owner steps on a real iPad are still open.",
+      "status": "synced",
+      "story": "BITB-428",
+      "to": "client:ios"
+    },
+    {
+      "from": "capability:large-screen-layout",
+      "kind": "parity",
+      "note": "The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a modal (ChapterModal.tsx); there is no persistent multi-pane layout.",
+      "status": "absent",
+      "to": "client:web"
+    },
+    {
       "evidence": [
         "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:88"
       ],
@@ -1443,7 +1479,7 @@
       ],
       "from": "capability:verses-panel",
       "kind": "parity",
-      "note": "Slice P3. Deliberate difference from Android: \"Cited\" is the server's structured resolved_verses of the conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087); \"All Related\" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse. Both lists are stored on each finished reply and re-derived on load.",
+      "note": "Slice P3. Deliberate difference from Android: \"Cited\" is the server's structured resolved_verses of the conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087); \"All Related\" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse. Both lists are stored on each finished reply and re-derived on load. In the wide iPad layout (BITB-428) a row opens the chapter in the reader pane instead of a nested sheet.",
       "status": "synced",
       "story": "BITB-429",
       "to": "client:ios"
@@ -1905,6 +1941,13 @@
       "label": "Language-mismatch switch banner"
     },
     {
+      "description": "On a wide window the conversation list stays on screen beside the chat, and a verse reader pane shows the tapped reference's chapter beside the conversation; narrower windows keep the single-screen layout with the reader as a sheet (BITB-428).",
+      "id": "capability:large-screen-layout",
+      "ios_tier": 2,
+      "kind": "capability",
+      "label": "Adaptive large-screen layout (tablet / iPad)"
+    },
+    {
       "description": "Bold, lists, blockquotes and inline code render as formatted text, not raw symbols.",
       "id": "capability:markdown-rendering",
       "kind": "capability",
@@ -2135,16 +2178,16 @@
       "status": "active"
     }
   ],
-  "registry_updated": "2026-11-08",
+  "registry_updated": "2026-12-20",
   "schema_version": 1,
   "source": "docs/parity/registry.yaml",
   "status_counts": {
-    "absent": 4,
+    "absent": 6,
     "drifted": 1,
-    "n/a": 38,
+    "n/a": 39,
     "obligated": 9,
     "partial": 3,
-    "synced": 93
+    "synced": 94
   },
   "strings_catalog": {
     "android_locales": [

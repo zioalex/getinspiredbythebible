@@ -18,16 +18,22 @@ struct TourFlow: Equatable {
         case skipped
     }
 
-    static let steps: [TourTarget] = TourTarget.allCases
+    /// The targets this run walks through, in order. All four by default; a layout without one of
+    /// them (BITB-428) passes the ones that are on screen. Never empty.
+    let steps: [TourTarget]
 
     private(set) var index = 0
     private(set) var outcome: Outcome?
 
+    init(steps: [TourTarget] = TourTarget.allCases) {
+        self.steps = steps.isEmpty ? TourTarget.allCases : steps
+    }
+
     var isFinished: Bool { outcome != nil }
-    var step: TourTarget { TourFlow.steps[index] }
+    var step: TourTarget { steps[index] }
     var stepNumber: Int { index + 1 }
-    var stepCount: Int { TourFlow.steps.count }
-    var isLastStep: Bool { index == TourFlow.steps.count - 1 }
+    var stepCount: Int { steps.count }
+    var isLastStep: Bool { index == steps.count - 1 }
     /// The tour counts as seen as soon as it is skipped or done.
     var shouldMarkSeen: Bool { isFinished }
 
@@ -48,6 +54,13 @@ struct TourFlow: Equatable {
 
 /// When the tour may start. Pure, so the gating is unit-tested.
 enum TourGate {
+    /// The steps whose target is on screen, in the canonical order. When nothing is known yet
+    /// (no frame reported) all four are kept, as before.
+    static func availableSteps(known: Set<TourTarget>) -> [TourTarget] {
+        if known.isEmpty { return TourTarget.allCases }
+        return TourTarget.allCases.filter { known.contains($0) }
+    }
+
     /// - Parameters:
     ///   - tourSeen: the stored flag.
     ///   - replayRequested: the user asked for the tour in Settings (ignores `tourSeen` and the

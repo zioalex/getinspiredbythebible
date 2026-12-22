@@ -12,13 +12,21 @@ struct VersesPanelView: View {
 
     private let lists: VersesPanelLists
     private let makeSheetModel: (VerseTarget) -> VerseSheetViewModel
+    /// When set (the wide layout), a row hands its verse to the reader pane and closes the panel
+    /// instead of opening the chapter in a nested sheet (BITB-428).
+    private let onOpenVerse: ((VerseTarget) -> Void)?
     @State private var filter: Filter = .cited
     @State private var selected: VerseTarget?
     @Environment(\.dismiss) private var dismiss
 
-    init(lists: VersesPanelLists, makeSheetModel: @escaping (VerseTarget) -> VerseSheetViewModel) {
+    init(
+        lists: VersesPanelLists,
+        makeSheetModel: @escaping (VerseTarget) -> VerseSheetViewModel,
+        onOpenVerse: ((VerseTarget) -> Void)? = nil
+    ) {
         self.lists = lists
         self.makeSheetModel = makeSheetModel
+        self.onOpenVerse = onOpenVerse
     }
 
     private var shown: [Verse] {
@@ -45,7 +53,13 @@ struct VersesPanelView: View {
                 } else {
                     List(shown, id: \.versePanelKey) { verse in
                         Button {
-                            selected = VerseTarget(verse: verse)
+                            let target = VerseTarget(verse: verse)
+                            if let onOpenVerse = onOpenVerse {
+                                onOpenVerse(target)
+                                dismiss()
+                            } else {
+                                selected = target
+                            }
                         } label: {
                             VerseRow(verse: verse)
                         }
