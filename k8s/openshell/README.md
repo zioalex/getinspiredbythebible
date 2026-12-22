@@ -1,0 +1,64 @@
+# OpenShell trial (BITB-466)
+
+A trial replacement for KubeOpenCode. Plan and phase gates:
+[BITB-466](../../docs/BACKLOG_STORIES/BITB-466-openshell-agent-trial.md).
+
+Needs Kubernetes 1.33+, a CNI that enforces `NetworkPolicy` (Cilium here), Landlock and Helm
+(Helm 4 worked, although upstream documents Helm 3). Run on a machine with cluster access, from
+this directory.
+
+## Install
+
+agent-sandbox first, pinned and checksummed:
+
+```bash
+curl -sfL https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox.yaml -o agent-sandbox-v1.0.15.yaml
+```
+
+```bash
+echo '6a53e333b2215da7e80ae64e540b19186ce4fe077faa49588964b36742aa48ac  agent-sandbox-v1.0.15.yaml' | sha256sum -c && kubectl apply -f agent-sandbox-v1.0.15.yaml
+```
+
+Then OpenShell:
+
+```bash
+helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell --version 0.1.14 -n openshell --create-namespace -f values.yaml --wait
+```
+
+## CLI
+
+Take `openshell-x86_64-unknown-linux-musl.tar.gz` from release v0.1.14 (SHA-256
+`227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb`). Copy `ca.crt`, `tls.crt`
+and `tls.key` from the `openshell-client-tls` secret into
+`~/.config/openshell/gateways/k8s/mtls/` (mode 600; this is an admin credential). Then:
+
+```bash
+kubectl -n openshell port-forward svc/openshell 8080:8080
+```
+
+In a second terminal:
+
+```bash
+openshell gateway add https://127.0.0.1:8080 --local --name k8s
+```
+
+```bash
+openshell status
+```
+
+## Remove
+
+```bash
+helm uninstall openshell -n openshell
+```
+
+```bash
+kubectl delete ns openshell && kubectl delete -f agent-sandbox-v1.0.15.yaml
+```
+
+## Sandbox image
+
+`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python, running as UID 1000
+with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on PRs that touch the image or the workflow and, on
+`main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. After the first publish, check the package's
+visibility: the cluster needs a pull secret only if it is private.
