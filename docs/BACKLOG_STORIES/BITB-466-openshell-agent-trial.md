@@ -45,6 +45,12 @@ Each phase ends with a gate. A failed gate stops the trial; record why and go to
 3. Suspend both agents (`spec.suspend: true`). Do not delete them or their volumes.
 4. Record free CPU and memory (`kubectl describe node`, `free -h`).
 
+**Done 2026-12-22.** Both agents suspended. `wf2`'s workspace (without dependencies and caches,
+entry count matching the volume) and session database are archived in
+`~/openshell-trial-backup/` on the node. The archive is on the same disk host as the volumes, so
+it does not protect against losing the node. With the agents suspended: 400m CPU (20%) and
+396Mi memory (3%) requested, 10Gi available; `/home` 5.9G free.
+
 ### Phase 1: install
 
 1. Install agent-sandbox at a pinned version (not `latest`).
@@ -100,7 +106,7 @@ environment or on disk; a request to a host outside the policy fails.
 - [ ] No real API key readable inside the sandbox
 - [ ] Footprint recorded and acceptable on the node
 - [ ] Decision recorded: switch, keep trialling, or fall back to a plain StatefulSet
-- [ ] Owner step: Phase 0 (save work, back up, suspend both agents)
+- [x] Owner step: Phase 0 (save work, back up, suspend both agents)
 - [ ] Owner step: create the fine-grained GitHub token and provide the three model keys
 - [ ] Owner step: run the cluster commands, or approve them from an attached machine
 
