@@ -40,3 +40,14 @@ def test_seed_scripts_use_the_helper(script):
     source = (Path(__file__).parent / script).read_text()
     assert "asyncpg_engine_args(" in source
     assert '"sslmode=", "ssl="' not in source
+
+
+def test_no_workflow_rewrites_sslmode_by_hand():
+    """The same rewrite hid in inline Python in azure-deploy.yml and failed the deploy."""
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    offenders = [
+        f.name
+        for f in workflows.glob("*.yml")
+        if "replace('sslmode=" in f.read_text() or 'replace("sslmode=' in f.read_text()
+    ]
+    assert offenders == []
