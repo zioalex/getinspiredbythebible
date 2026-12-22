@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var model: SettingsViewModel
     let preferences: AppPreferences
     let frontendURL: URL?
+    /// A choice in the language picker ("" follows the device); the chat screen applies it.
+    let onSelectLanguage: (String) -> Void
     /// Replays the first-launch tour (Android "Show app tour again"); nil hides the row.
     let onShowTour: (() -> Void)?
     /// Church search and the contact form (BITB-439); nil hides those rows (no network client).
@@ -30,6 +32,7 @@ struct SettingsView: View {
         model: SettingsViewModel,
         preferences: AppPreferences,
         frontendURL: URL?,
+        onSelectLanguage: @escaping (String) -> Void,
         onShowTour: (() -> Void)? = nil,
         supportAPI: (any SupportAPI)? = nil,
         onFindChurch: (() -> Void)? = nil,
@@ -38,6 +41,7 @@ struct SettingsView: View {
         _model = State(initialValue: model)
         self.preferences = preferences
         self.frontendURL = frontendURL
+        self.onSelectLanguage = onSelectLanguage
         self.onShowTour = onShowTour
         self.supportAPI = supportAPI
         self.onFindChurch = onFindChurch
@@ -59,10 +63,10 @@ struct SettingsView: View {
     }
 
     /// "" means "follow the device language"; otherwise one of the 11 language codes.
-    private var languageBinding: Binding<String> {
+    var languageBinding: Binding<String> {
         return Binding(
             get: { preferences.languageSelection },
-            set: { preferences.applyLanguageSelection($0) }
+            set: { onSelectLanguage($0) }
         )
     }
 
