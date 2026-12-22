@@ -55,3 +55,10 @@ helm uninstall openshell -n openshell
 ```bash
 kubectl delete ns openshell && kubectl delete -f agent-sandbox-v1.0.15.yaml
 ```
+
+## Sandbox image
+
+`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python, running as UID 1000
+with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on every PR and, on
+`main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. A new package is
+private, so the cluster needs a pull secret.
