@@ -1,0 +1,116 @@
+---
+id: BITB-466
+status: todo
+priority: P1
+kind: spike
+size: L
+created: 2026-12-23
+prs: []
+---
+
+# BITB-466: Trial OpenShell + OpenCode 2 as the replacement for KubeOpenCode
+
+## User story
+
+As the owner, I want an always-on coding agent in my k3s cluster that does not depend on
+KubeOpenCode (archived upstream on 2026-12-01), so that I can keep working from a browser or a
+terminal with the agent unable to read my real API keys.
+
+## Decisions (owner, 2026-12-23)
+
+- **Bar:** full replacement, not only an isolation demo.
+- **Access:** browser over Tailscale, and terminal.
+- **Models:** OpenRouter, GitHub Copilot and OpenCode Zen.
+- **Old agents:** `default-wf2` and `default-wf3` are both suspended during the trial.
+
+## What is known, and what is not
+
+Checked 2026-12-23: the server is k3s v1.36.4 (OpenShell needs 1.33+), and Landlock is active.
+OpenShell is at v0.1.14. Its docs say a PVC keeps `/sandbox` across pod restarts, that a long-running
+service can be exposed through the gateway, and that it ships example profiles for OpenRouter,
+Copilot and GitHub. Nothing has been installed. Each of these is **unverified** and is a phase
+gate below: `NetworkPolicy` enforcement, the footprint on 2 CPUs, whether the sandbox comes back
+by itself after a node reboot, Copilot with OpenCode (the shipped profile targets the Copilot
+CLI), a Zen profile (none ships), and browser access over Tailscale.
+
+## Plan
+
+Each phase ends with a gate. A failed gate stops the trial; record why and go to *Rollback*.
+
+### Phase 0: make room, lose nothing (owner)
+
+1. Push or copy off `wf2`'s volume everything that exists only there: the worktrees with
+   uncommitted or unpushed work (including `bitb-370-opencode-2x`).
+2. Back up `wf2`'s session database (`/data/sessions/opencode.db` and its `-wal` file).
+3. Suspend both agents (`spec.suspend: true`). Do not delete them or their volumes.
+4. Record free CPU and memory (`kubectl describe node`, `free -h`).
+
+### Phase 1: install
+
+1. Install agent-sandbox at a pinned version (not `latest`).
+2. Install the OpenShell chart at v0.1.14 in its own namespace, with CPU and memory requests and
+   limits (the chart sets none) and `enable_gateway_service_auth = true`.
+3. Install the CLI on the machine you work from, over Tailscale.
+
+**Gate:** pods Ready, idle footprint recorded, and a test pod proves `NetworkPolicy` blocks both
+ingress and egress.
+
+### Phase 2: image
+
+A pinned image (never `latest`) with OpenCode 2 (2.6.7 or later), git, gh, Node 22 and Python,
+running as a non-root user with `/sandbox` as workspace. Start from
+`k8s/kubeopencode/dev-image/`. Files go in a new `k8s/openshell/`.
+
+**Gate:** a throwaway sandbox starts and `opencode run` answers from one free OpenRouter model.
+
+### Phase 3: credentials and policy
+
+1. One provider per credential. Copy and edit the shipped profiles so `binaries` names the
+   paths in our image. Write a profile for Zen.
+2. GitHub: a fine-grained token limited to this repository. The shipped profile is read-only;
+   add only what is needed to push a branch and open a PR.
+3. Start from deny-all egress and approve what the work needs, including package registries.
+   Commit the resulting policy to `k8s/openshell/`.
+4. Protect `main` on GitHub. A network rule cannot tell which branch a push targets.
+
+**Gate:** all three model providers answer; inside the sandbox no real key is readable in the
+environment or on disk; a request to a host outside the policy fails.
+
+### Phase 4: always on, and reachable
+
+1. Run `opencode serve` as the sandbox's main process and expose it.
+2. Reach the web UI over Tailscale only (no public route), with authentication on the gateway
+   and on OpenCode. Connect from a terminal as well.
+3. Reuse the agent definitions from `.opencode/`. OpenCode 2 reads the V1 config; plugins do
+   not run unchanged, so `task-reliability` is left out of the trial and noted as a gap.
+
+**Gate:** browser and terminal both work from a second device.
+
+### Phase 5: prove it
+
+- A real small task: change, tests, branch pushed, PR opened.
+- Reboot the node. The agent comes back without manual steps, with workspace and sessions.
+- Three working days of normal use. Record peak memory, CPU, restarts and every policy denial.
+
+## Acceptance criteria
+
+- [ ] Every phase gate passed, or the failing one is recorded with evidence
+- [ ] The real task reached an open PR from inside the sandbox
+- [ ] The agent survived a node reboot with workspace and sessions
+- [ ] No real API key readable inside the sandbox
+- [ ] Footprint recorded and acceptable on the node
+- [ ] Decision recorded: switch, keep trialling, or fall back to a plain StatefulSet
+- [ ] Owner step: Phase 0 (save work, back up, suspend both agents)
+- [ ] Owner step: create the fine-grained GitHub token and provide the three model keys
+- [ ] Owner step: run the cluster commands, or approve them from an attached machine
+
+## Rollback
+
+`helm uninstall` OpenShell, delete its namespaces and agent-sandbox, then set
+`spec.suspend: false` on the two agents. Their volumes are never touched by the trial.
+
+## Out of scope
+
+Porting `task-reliability`, deleting KubeOpenCode, and moving `desktop`. If the trial passes,
+those become new stories, BITB-370 is superseded, and BITB-282, BITB-462 and BITB-463 no
+longer apply.
