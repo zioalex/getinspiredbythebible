@@ -647,8 +647,9 @@ export interface StreamMetadata {
 
 export interface StreamChunk {
   type: "metadata" | "content" | "error" | "completion" | "crisis_resources";
-  // For crisis_resources type (BITB-255): first event of a crisis turn.
-  resources?: CrisisResources;
+  // For crisis_resources type (BITB-255): first event of a crisis turn. May be
+  // absent or null (BITB-433); ChatIsland normalises it and still shows the card.
+  resources?: CrisisResources | null;
   // For metadata type:
   message_id?: string;
   scripture_context?: ScriptureContext;

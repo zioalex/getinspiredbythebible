@@ -73,6 +73,7 @@ import {
 } from "@/lib/verseExtraction";
 import { updateMultiWordNames } from "@/lib/versePatterns";
 import { CitationSpan } from "@/lib/citationSpans";
+import { normalizeCrisisResources } from "@/lib/crisisResources";
 import { mergeVerses } from "@/lib/mergeVerses";
 import { useTurnstile } from "@/lib/turnstile";
 import { useServerConfig } from "@/lib/serverConfig";
@@ -117,6 +118,9 @@ interface ChatMessage {
   // BITB-320: the reply was cut off (stream ended early and the server could
   // not confirm it complete). Live-only; shows a note + Continue button.
   interrupted?: boolean;
+  // BITB-398: ms from sending the request to the end of the stream; sent with
+  // feedback so a bad answer can be traced. Live-only (not persisted).
+  responseTimeMs?: number;
 }
 
 export default function ChatIsland({
@@ -421,7 +425,9 @@ export default function ChatIsland({
       const fresh = await getCrisisResources(region, locale, current.kind);
       setMessages((prev) =>
         prev.map((m, i) =>
-          i === index ? { ...m, crisisResources: fresh } : m,
+          i === index
+            ? { ...m, crisisResources: normalizeCrisisResources(fresh) }
+            : m,
         ),
       );
       return true;
@@ -556,6 +562,7 @@ export default function ChatIsland({
     setBackendReady(true); // Streaming doesn't have cold start issues with min_replicas=1
 
     const controller = new AbortController();
+    const requestStartedAt = Date.now(); // BITB-398
     abortControllerRef.current = controller;
 
     // Hoisted out of the try so the catch block can replace the placeholder
@@ -759,20 +766,20 @@ export default function ChatIsland({
             // BITB-255: first event of a crisis turn. Attach to the placeholder
             // assistant message; it is spread-preserved by every later update,
             // including the stop/error paths, so the card never disappears.
-            if (chunk.resources) {
-              const resources = chunk.resources;
-              setMessages((prev) => {
-                const updated = [...prev];
-                const msg = updated[assistantMessageIndex];
-                if (msg && msg.role === "assistant") {
-                  updated[assistantMessageIndex] = {
-                    ...msg,
-                    crisisResources: resources,
-                  };
-                }
-                return updated;
-              });
-            }
+            // BITB-433: a missing / null / malformed payload still shows the
+            // card (heading + 112 hint), because the server relies on it.
+            const resources = normalizeCrisisResources(chunk.resources);
+            setMessages((prev) => {
+              const updated = [...prev];
+              const msg = updated[assistantMessageIndex];
+              if (msg && msg.role === "assistant") {
+                updated[assistantMessageIndex] = {
+                  ...msg,
+                  crisisResources: resources,
+                };
+              }
+              return updated;
+            });
           } else if (chunk.type === "metadata") {
             // Received metadata - update state with verses and message_id
             metadata = {
@@ -868,6 +875,9 @@ export default function ChatIsland({
 
       // BITB-340: unmounted mid-stream — nothing left to update.
       if (!isMountedRef.current) return;
+
+      // BITB-398: record how long the answer took, for feedback metadata.
+      updateAssistant({ responseTimeMs: Date.now() - requestStartedAt });
 
       // Resilience guard: the stream completed without error but no content
       // arrived (empty LLM output, or chunks lost upstream). Don't leave the
@@ -1153,6 +1163,8 @@ export default function ChatIsland({
         assistant_response: message.content,
         verses_cited: message.versesCited,
         model_used: message.model,
+        response_time_ms: message.responseTimeMs,
+        session_id: sessionId,
         reason,
       };
 

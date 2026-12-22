@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Phone, MessageSquare, ExternalLink, LifeBuoy } from "lucide-react";
 import type { CrisisResources } from "@/lib/api";
 import { setCrisisRegionOverride } from "@/lib/crisisRegion";
+import { normalizeCrisisResources, usableWebUrl } from "@/lib/crisisResources";
 
 /**
  * BITB-255: deterministic emergency / crisis contacts, rendered ABOVE the
@@ -41,9 +42,12 @@ interface CrisisResourcesCardProps {
 }
 
 export default function CrisisResourcesCard({
-  resources,
+  resources: rawResources,
   onRegionChange,
 }: CrisisResourcesCardProps) {
+  // Defensive (BITB-433): never trust the shape of a stored / streamed payload.
+  const resources = normalizeCrisisResources(rawResources);
+  const internationalUrl = usableWebUrl(resources.international_url);
   const t = useTranslations("Crisis");
   const locale = useLocale();
   const pickerId = useId();
@@ -117,71 +121,76 @@ export default function CrisisResourcesCard({
 
       {resources.lines.length > 0 && (
         <ul className="mt-3 space-y-3">
-          {resources.lines.map((line, i) => (
-            <li
-              key={`${line.name}-${i}`}
-              className="rounded-lg border border-red-200 bg-white p-3 text-gray-900 dark:border-red-800 dark:bg-gray-900 dark:text-gray-100"
-            >
-              <p className="font-medium">{line.name}</p>
-              {line.hours && (
-                <p className="text-sm text-gray-700 dark:text-gray-300">
-                  {line.hours}
-                </p>
-              )}
-              <div className="mt-1 flex flex-wrap gap-1">
-                {line.phone && (
-                  <a
-                    href={`tel:${dialableNumber(line.phone)}`}
-                    aria-label={t("callLineAria", { name: line.name })}
-                    className={linkClass}
-                  >
-                    <Phone className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {t("call")} <bdi>{line.phone}</bdi>
-                    </span>
-                  </a>
+          {resources.lines.map((line, i) => {
+            const lineUrl = usableWebUrl(line.url);
+            return (
+              <li
+                key={`${line.name}-${i}`}
+                className="rounded-lg border border-red-200 bg-white p-3 text-gray-900 dark:border-red-800 dark:bg-gray-900 dark:text-gray-100"
+              >
+                <p className="font-medium">{line.name}</p>
+                {line.hours && (
+                  <p className="text-sm text-gray-700 dark:text-gray-300">
+                    {line.hours}
+                  </p>
                 )}
-                {line.sms && (
-                  <a
-                    href={`sms:${dialableNumber(line.sms)}`}
-                    aria-label={t("textLineAria", { name: line.name })}
-                    className={linkClass}
-                  >
-                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      {t("text")} <bdi>{line.sms}</bdi>
-                    </span>
-                  </a>
-                )}
-                {line.url && (
-                  <a
-                    href={line.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={linkClass}
-                  >
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    <span>
-                      <bdi>{line.url.replace(/^https?:\/\//, "")}</bdi>
-                    </span>
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {line.phone && (
+                    <a
+                      href={`tel:${dialableNumber(line.phone)}`}
+                      aria-label={t("callLineAria", { name: line.name })}
+                      className={linkClass}
+                    >
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {t("call")} <bdi>{line.phone}</bdi>
+                      </span>
+                    </a>
+                  )}
+                  {line.sms && (
+                    <a
+                      href={`sms:${dialableNumber(line.sms)}`}
+                      aria-label={t("textLineAria", { name: line.name })}
+                      className={linkClass}
+                    >
+                      <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        {t("text")} <bdi>{line.sms}</bdi>
+                      </span>
+                    </a>
+                  )}
+                  {lineUrl && (
+                    <a
+                      href={lineUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={linkClass}
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      <span>
+                        <bdi>{lineUrl.replace(/^https?:\/\//, "")}</bdi>
+                      </span>
+                    </a>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1">
-        <a
-          href={resources.international_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={linkClass}
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>{t("international")}</span>
-        </a>
+        {internationalUrl && (
+          <a
+            href={internationalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={linkClass}
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span>{t("international")}</span>
+          </a>
+        )}
         {resources.available_countries.length > 0 && (
           <button
             type="button"

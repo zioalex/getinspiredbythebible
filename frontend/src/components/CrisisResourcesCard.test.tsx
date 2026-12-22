@@ -65,6 +65,51 @@ describe("CrisisResourcesCard (BITB-255)", () => {
     ).toHaveAttribute("href", "https://findahelpline.com");
   });
 
+  it.each([
+    ["empty", ""],
+    ["javascript:", "javascript:alert(1)"],
+  ])("hides the international link for a %s url (BITB-433)", (_l, url) => {
+    renderWithIntl(
+      <CrisisResourcesCard
+        resources={{ ...crisisFixture, international_url: url }}
+      />,
+    );
+    expect(
+      screen.queryByRole("link", { name: enMessages.Crisis.international }),
+    ).toBeNull();
+    expect(screen.getByText("Telefono Amico")).toBeInTheDocument();
+  });
+
+  const lineWithUrl = (url: string) => ({
+    ...crisisFixture,
+    lines: [{ name: "Line X", phone: "111", sms: null, hours: null, url }],
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "example.org",
+    "https://",
+    "ftp://example.org",
+  ])("shows no website link for the line url %s (BITB-443)", (url) => {
+    renderWithIntl(<CrisisResourcesCard resources={lineWithUrl(url)} />);
+    const item = screen.getByRole("listitem");
+    expect(item).toHaveTextContent("Line X");
+    const links = within(item).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "tel:111");
+  });
+
+  it("links a valid line url, trimmed (BITB-443)", () => {
+    renderWithIntl(
+      <CrisisResourcesCard
+        resources={lineWithUrl("  https://example.org/help  ")}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "example.org/help" }),
+    ).toHaveAttribute("href", "https://example.org/help");
+  });
+
   it("renders without an emergency number or lines (international only)", () => {
     renderWithIntl(
       <CrisisResourcesCard

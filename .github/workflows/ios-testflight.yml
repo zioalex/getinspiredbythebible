@@ -1,8 +1,15 @@
 name: iOS TestFlight
 
 # BITB-087 slice 4: archive the iOS app with cloud-managed signing (App Store Connect API key) and
-# upload it to TestFlight with plain xcodebuild. Manual dispatch only; tag-triggered releases and
-# fastlane arrive with BITB-088.
+# upload it to TestFlight with plain xcodebuild. Runs by hand (workflow_dispatch) and, since
+# BITB-436, automatically on every push to main that changes the app itself; tag-triggered releases
+# and fastlane arrive with BITB-088.
+#
+# Automatic runs (push to main) always upload (never a dry run). The path filter lists only what
+# ends up in the app binary (including the What's New notes a release PR bumps): tests, the
+# README and this workflow do not start an upload. Put
+# [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
+# pending wins); the build number is run number * 10 + attempt, so it only goes up.
 #
 # Repository SECRETS (Settings > Secrets and variables > Actions):
 #   APPSTORE_ISSUER_ID  App Store Connect API issuer id (UUID)
@@ -25,6 +32,19 @@ name: iOS TestFlight
 
 # yamllint disable-line rule:truthy
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/App/**"
+      - "ios/VoxQuietaCore/**"
+      - "ios/project.yml"
+      - "ios/Config/**"
+      - "ios/Localization/**"
+      - "release-notes/**"
+      - ".release-please-manifest.json"
+      - "!ios/App/VoxQuietaTests/**"
+      - "!ios/VoxQuietaCore/Tests/**"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -51,6 +71,8 @@ defaults:
 jobs:
   testflight:
     name: Archive and upload (macOS)
+    # An automatic run can be skipped with [skip testflight] in the squash-merge message.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip testflight]')
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -118,11 +140,16 @@ jobs:
       - name: Write export options
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          # inputs.dry_run is empty on a push: only a dispatch with the box ticked is a dry run.
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
         run: |
           DESTINATION="$(python3 scripts/ios_testflight.py destination)"
           echo "Export destination: $DESTINATION"
           python3 scripts/ios_testflight.py export-options "$EXPORT_OPTIONS" --destination "$DESTINATION"
+
+      # BITB-444: bundle the newest release-notes/<version>/ as Resources/whats_new.json.
+      - name: Generate What's New notes
+        run: python3 scripts/generate_ios_whats_new.py
 
       - name: Generate Xcode project
         working-directory: ios
@@ -165,18 +192,13 @@ jobs:
           done
           echo "ok: PrivacyInfo.xcprivacy and Assets.car are in the archive"
 
-      # App Store Connect rejects an iPad-capable build that is not portrait-only-safe (it demands
-      # all four orientations). The app is iPhone only, so UIDeviceFamily must not contain 2.
+      # The app is universal (BITB-428). App Store Connect rejects an iPad-capable build that does
+      # not declare all four iPad orientations (first upload, 2026-12-18), so the archive must say
+      # iPhone and iPad, four iPad orientations and no full-screen requirement.
       - name: Check device family
         run: |
-          PLIST="$ARCHIVE_PATH/Products/Applications/VoxQuieta.app/Info.plist"
-          FAMILY="$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$PLIST" || true)"
-          echo "UIDeviceFamily: $FAMILY"
-          if printf '%s' "$FAMILY" | grep -Eq '(^|[^0-9])2([^0-9]|$)'; then
-            echo "error: the archived app declares iPad support (UIDeviceFamily contains 2)" >&2
-            exit 1
-          fi
-          echo "ok: the archived app is iPhone only"
+          python3 scripts/ios_testflight.py check-device-family \
+            "$ARCHIVE_PATH/Products/Applications/VoxQuieta.app/Info.plist"
 
       - name: Export (and upload unless dry run)
         env:

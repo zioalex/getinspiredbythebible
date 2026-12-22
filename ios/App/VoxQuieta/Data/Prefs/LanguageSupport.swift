@@ -25,4 +25,19 @@ enum LanguageSupport {
     static func deviceLanguageCode() -> String {
         return code(forPreferredLanguages: Locale.preferredLanguages)
     }
+
+    /// Each language written in itself, for the Settings picker.
+    static let nativeNames: [String: String] = [
+        "en": "English", "it": "Italiano", "de": "Deutsch", "es": "Español", "fr": "Français",
+        "pt": "Português", "ar": "العربية", "ru": "Русский", "zh": "中文", "hi": "हिन्दी", "ko": "한국어",
+    ]
+
+    static func nativeName(for code: String) -> String {
+        return nativeNames[code] ?? code
+    }
+
+    /// Only Arabic of the 11 languages is written right to left.
+    static func isRightToLeft(_ code: String) -> Bool {
+        return code == "ar"
+    }
 }

@@ -13,6 +13,9 @@ import io.mockk.slot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.voxquieta.app.data.remote.models.FeedbackRequestDto
+import org.voxquieta.app.domain.models.FeedbackRating
 import org.junit.Before
 import org.junit.Test
 
@@ -133,4 +136,55 @@ class ChatRepositoryImplTest {
 
     private fun assertFalse(message: String, condition: Boolean) =
         org.junit.Assert.assertFalse(message, condition)
+
+    // ── submitFeedback metadata mapping (BITB-398) ────────────────────────────
+
+    @Test
+    fun `submitFeedback maps trace metadata onto the request dto`() = runTest {
+        val slot = slot<FeedbackRequestDto>()
+        coEvery { api.submitFeedback(capture(slot)) } returns retrofit2.Response.success(Unit)
+
+        repository.submitFeedback(
+            messageId = "m1",
+            rating = FeedbackRating.NEGATIVE,
+            userMessage = "q",
+            assistantResponse = "a",
+            comment = null,
+            reason = "inaccurate",
+            versesCited = listOf("John 3:16"),
+            modelUsed = "claude-test",
+            responseTimeMs = 987,
+            sessionId = "s1",
+        )
+
+        assertEquals(listOf("John 3:16"), slot.captured.versesCited)
+        assertEquals("claude-test", slot.captured.modelUsed)
+        assertEquals(987, slot.captured.responseTimeMs)
+        assertEquals("s1", slot.captured.sessionId)
+        assertEquals("negative", slot.captured.rating)
+    }
+
+    @Test
+    fun `submitFeedback sends null for empty or blank trace metadata`() = runTest {
+        val slot = slot<FeedbackRequestDto>()
+        coEvery { api.submitFeedback(capture(slot)) } returns retrofit2.Response.success(Unit)
+
+        repository.submitFeedback(
+            messageId = "m1",
+            rating = FeedbackRating.POSITIVE,
+            userMessage = "q",
+            assistantResponse = "a",
+            comment = null,
+            reason = null,
+            versesCited = emptyList(),
+            modelUsed = " ",
+            responseTimeMs = null,
+            sessionId = "",
+        )
+
+        assertNull(slot.captured.versesCited)
+        assertNull(slot.captured.modelUsed)
+        assertNull(slot.captured.responseTimeMs)
+        assertNull(slot.captured.sessionId)
+    }
 }

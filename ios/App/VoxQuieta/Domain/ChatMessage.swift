@@ -25,6 +25,23 @@ struct ChatMessage: Identifiable, Equatable {
     var isInterrupted: Bool
     var kind: Kind
     var createdAt: Date
+    /// The server's id for this reply (the `metadata` event). Feedback needs it; nil hides the thumbs.
+    var serverMessageId: String?
+    /// Model that wrote the reply (`metadata.model`), sent with feedback.
+    var modelUsed: String?
+    /// Verse references the server reported for this reply (`completion.verses_cited`).
+    var versesCited: [String]
+    /// Milliseconds from sending the question to the finished reply.
+    var responseTimeMs: Int?
+    /// The rating already recorded for this reply; locks the thumbs once set.
+    var feedbackRating: FeedbackRating?
+    /// Crisis card for this reply (BITB-255); nil on a normal turn.
+    var crisis: CrisisResources?
+    /// Verses the server resolved for the references it cited in this reply (`completion.resolved_verses`).
+    /// Feeds the "Cited" filter of the verses panel; never derived from the answer text on the phone.
+    var resolvedVerses: [Verse]
+    /// Verses the search returned for this reply (`scripture_context.verses`), for "All Related".
+    var contextVerses: [Verse]
 
     init(
         id: String,
@@ -35,7 +52,15 @@ struct ChatMessage: Identifiable, Equatable {
         isStreaming: Bool = false,
         isInterrupted: Bool = false,
         kind: Kind = .normal,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        serverMessageId: String? = nil,
+        modelUsed: String? = nil,
+        versesCited: [String] = [],
+        responseTimeMs: Int? = nil,
+        feedbackRating: FeedbackRating? = nil,
+        crisis: CrisisResources? = nil,
+        resolvedVerses: [Verse] = [],
+        contextVerses: [Verse] = []
     ) {
         self.id = id
         self.role = role
@@ -46,6 +71,14 @@ struct ChatMessage: Identifiable, Equatable {
         self.isInterrupted = isInterrupted
         self.kind = kind
         self.createdAt = createdAt
+        self.serverMessageId = serverMessageId
+        self.modelUsed = modelUsed
+        self.versesCited = versesCited
+        self.responseTimeMs = responseTimeMs
+        self.feedbackRating = feedbackRating
+        self.crisis = crisis
+        self.resolvedVerses = resolvedVerses
+        self.contextVerses = contextVerses
     }
 }
 
@@ -74,5 +107,19 @@ struct VerseTarget: Identifiable, Equatable {
             return end
         }
         return verse
+    }
+}
+
+extension VerseTarget {
+    /// The target for a verse the server returned (a row of the verses panel). `book` is the
+    /// English name the chapter endpoint is keyed by; the title shows the localized name.
+    init(verse: Verse) {
+        self.init(
+            book: verse.book,
+            chapter: verse.chapter,
+            verse: verse.verse,
+            verseEnd: nil,
+            title: verse.reference
+        )
     }
 }

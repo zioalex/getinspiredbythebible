@@ -96,3 +96,12 @@ def test_push_plus_pull_request_workflows_push_main_only(path: Path) -> None:
         f"{path.name}: push+pull_request workflow must push on main only, got "
         f"{push.get('branches')!r} (duplicate runs per PR commit, BITB-358)"
     )
+
+
+def test_release_gate_skips_merged_release_prs() -> None:
+    # BITB-421: the `autorelease: tagged` label lands after the merge; a gate run then would
+    # evaluate the next milestone (the shipped one is closed) and overwrite the PR description.
+    doc = _load(ROOT / ".github" / "workflows" / "release-gate.yml")
+    condition = " ".join(str(doc["jobs"]["gate"]["if"]).split())
+    assert "github.event.pull_request.merged != true" in condition
+    assert "release-please--" in condition

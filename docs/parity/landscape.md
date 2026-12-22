@@ -1,8 +1,8 @@
 # Cross-Client Parity Landscape
 
-> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-11-08) by `tools/parity-graph/render.py` — do not edit; regenerate.
+> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-12-20) by `tools/parity-graph/render.py` — do not edit; regenerate.
 
-36 capabilities (2 negative obligations) × 4 clients. Evidence for every cell lives in the registry; this page is the view.
+38 capabilities (2 negative obligations) × 4 clients. Evidence for every cell lives in the registry; this page is the view.
 
 ## Status legend
 
@@ -48,16 +48,16 @@ flowchart LR
 
     SUB_WEB -->|"synced"| c0
     SUB_ANDROID -->|"synced"| c0
-    SUB_IOS -->|"obligated"| c0
+    SUB_IOS -->|"synced"| c0
     SUB_WEB -->|"synced"| c1
     SUB_ANDROID -->|"partial"| c1
-    SUB_IOS -->|"obligated"| c1
+    SUB_IOS -->|"synced"| c1
     API -->|"drifted"| c2
     SUB_WEB -->|"synced"| c2
     SUB_ANDROID -->|"synced"| c2
     SUB_WEB -->|"synced"| c3
     SUB_ANDROID -->|"synced"| c3
-    SUB_IOS -->|"obligated"| c3
+    SUB_IOS -->|"synced"| c3
     SUB_WEB -->|"synced"| c4
     SUB_ANDROID -->|"synced"| c4
     API -->|"absent"| c5
@@ -67,7 +67,7 @@ flowchart LR
     SUB_IOS -->|"obligated"| c6
     SUB_WEB -->|"synced"| c7
     SUB_ANDROID -->|"synced"| c7
-    SUB_IOS -->|"obligated"| c7
+    SUB_IOS -->|"synced"| c7
     classDef planned stroke-dasharray: 5 5
     class SUB_IOS planned
 ```
@@ -76,50 +76,52 @@ flowchart LR
 
 | Contract | Source of truth | api | web | android | ios |
 |---|---|---|---|---|---|
-| `chat-stream-sse` | `api/chat/service.py`, `docs/parity/openapi.json`, `BITB-086` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| `citations-spans` | `api/utils/verse_parser.py`, `api/chat/service.py:2135-2141`, `docs/DONE/BITB-086-server-emitted-citation-spans.md` | 🟢 synced | 🟢 synced (BITB-109) | 🟡 partial | 🔵 obligated (BITB-087) |
+| `chat-stream-sse` | `api/chat/service.py`, `docs/parity/openapi.json`, `BITB-086` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
+| `citations-spans` | `api/utils/verse_parser.py`, `api/chat/service.py:2135-2141`, `docs/DONE/BITB-086-server-emitted-citation-spans.md` | 🟢 synced | 🟢 synced (BITB-109) | 🟡 partial | 🟢 synced |
 | `verse-grammar` | `tests/fixtures/verse_grammar.json`, `scripts/generate_localized_book_map.py` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | ⚪ n/a |
-| `strings-catalog` | `android/app/src/main/res/values/strings.xml`, `.github/workflows/android-ci.yml`, `frontend/src/test/translations.test.ts` | — | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| `strings-catalog` | `android/app/src/main/res/values/strings.xml`, `.github/workflows/android-ci.yml`, `frontend/src/test/translations.test.ts` | — | 🟢 synced | 🟢 synced | 🟢 synced |
 | `telemetry-os-enum` | `api/main.py:567`, `docs/DONE/BITB-247-tts-start-failed-telemetry.md` | — | 🟢 synced | 🟢 synced | ⚪ n/a |
 | `platform-flags` | `docs/BACKLOG_STORIES/BITB-242-platform-selective-feature-flags.md` | ⚫ absent | ⚫ absent | ⚫ absent | ⚪ n/a |
 | `permissions` | `android/app/src/main/AndroidManifest.xml:5-6`, `docs/BACKLOG_STORIES/BITB-087-ios-app-v1-chat-parity.md` | — | ⚪ n/a | 🟢 synced | 🔵 obligated (BITB-087) |
-| `legal-urls` | `frontend/src/app/[locale]/privacy/page.tsx`, `frontend/src/app/[locale]/terms/page.tsx`, `android/app/src/main/kotlin/org/voxquieta/app/utils/LegalUrls.kt` | — | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| `legal-urls` | `frontend/src/app/[locale]/privacy/page.tsx`, `frontend/src/app/[locale]/terms/page.tsx`, `android/app/src/main/kotlin/org/voxquieta/app/utils/LegalUrls.kt` | — | 🟢 synced | 🟢 synced | 🟢 synced |
 
 ## Capability × client status matrix
 
 | Capability | api | web | android | ios |
 |---|---|---|---|---|
-| **Streaming chat over SSE (request fields + metadata/content/completion events)**<br/>`chat-streaming` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🔵 obligated (BITB-087) |
+| **Streaming chat over SSE (request fields + metadata/content/completion events)**<br/>`chat-streaming` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **Thumbs up/down feedback with optional comment**<br/>`message-feedback` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🟢 synced (BITB-429) |
 | **Markdown rendering of assistant answers**<br/>`markdown-rendering` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Adaptive large-screen layout (tablet / iPad)**<br/>`large-screen-layout` | ⚪ n/a | ⚫ absent | ⚫ absent | 🟢 synced (BITB-428) |
+| **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Session message limit with friendly "take a break"**<br/>`session-message-limit` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Backend cold-start / warm-up UX**<br/>`backend-warmup-ux` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Scroll-to-bottom affordance during streaming**<br/>`scroll-to-bottom` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Share an assistant answer (system share / copy)**<br/>`share-message` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Read the answer aloud (Listen button)**<br/>`read-aloud` | ⚪ n/a | 🟡 partial (BITB-251) | 🟡 partial (BITB-252) | 🔵 obligated (BITB-119) |
+| **Share an assistant answer (system share / copy)**<br/>`share-message` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **Read the answer aloud (Listen button)**<br/>`read-aloud` | ⚪ n/a | 🟡 partial (BITB-251) | 🟡 partial (BITB-252) | 🟡 partial (BITB-455) |
 | **UI language picker across 11 locales**<br/>`ui-language-picker` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Bible translation picker**<br/>`translation-picker` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Light/dark theme toggle**<br/>`theme-toggle` | ⚪ n/a | ⚫ absent | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Light/dark theme toggle**<br/>`theme-toggle` | ⚪ n/a | ⚫ absent | 🟢 synced | 🟢 synced (BITB-437) |
 | **Settings with Privacy / Terms / About links**<br/>`settings-legal-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Offline / no-network handling**<br/>`offline-handling` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
-| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | ⚪ n/a |
-| **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
+| **Splash / first-paint experience**<br/>`splash` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-437) |
+| **Crisis resources card on self-harm turns**<br/>`crisis-resources-card` | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-255) | 🟢 synced (BITB-429) |
+| **Suggested follow-up question chips**<br/>`follow-up-suggestions` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-438) |
 | **Recover chips and verse references when a chat stream ends early (BITB-320)**<br/>`chat-stream-recovery` | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🟢 synced (BITB-320) | 🔵 obligated (BITB-087) |
-| **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Contact form**<br/>`contact-form` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
+| **Church finder**<br/>`church-finder` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-439) |
+| **Contact form**<br/>`contact-form` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-439) |
 | **In-app changelog**<br/>`in-app-changelog` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **"What's New" spotlight sheet**<br/>`whats-new-sheet` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **About / intro sheet**<br/>`about-intro` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Language-mismatch switch banner**<br/>`language-mismatch-banner` | 🟢 synced | 🟢 synced | 🟢 synced | ⚪ n/a |
-| **Diagnostic report export**<br/>`diagnostic-report` | ⚪ n/a | ⚫ absent | 🟢 synced | ⚪ n/a |
+| **"What's New" spotlight sheet**<br/>`whats-new-sheet` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **About / intro sheet**<br/>`about-intro` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
+| **First-launch spotlight tour**<br/>`app-tour` | ⚪ n/a | ⚪ n/a | 🟢 synced | 🟢 synced |
+| **Language-mismatch switch banner**<br/>`language-mismatch-banner` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-438) |
+| **Diagnostic report export**<br/>`diagnostic-report` | ⚪ n/a | ⚫ absent | 🟢 synced | 🟢 synced (BITB-439) |
 | **App install landing page**<br/>`app-install-cta` | ⚪ n/a | 🟢 synced | ⚪ n/a | ⚪ n/a |
 | **PWA installability (service worker + shell)**<br/>`pwa-installability` | ⚪ n/a | 🟢 synced | ⚪ n/a | ⚪ n/a |
 | **Ask by voice (speech input)**<br/>`ask-by-voice` | ⚪ n/a | ⚫ absent (BITB-120) | ⚫ absent (BITB-120) | ⚪ n/a |
@@ -137,18 +139,23 @@ The rows below are the registry's payload, not CI failures — each stays visibl
   - evidence: `api/utils/verse_parser.py:351`
   - evidence: `docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md`
 
-## Partial (2)
+## Partial (3)
 
 - 🟡 **`read-aloud`** · android — **BITB-252**
   - Shipped; the TTS-never-starts/stays-on-pause defect is open (BITB-252).
   - evidence: `android/app/src/main/kotlin/org/voxquieta/app/tts/SpeechEngine.kt`
   - evidence: `android/app/src/main/kotlin/org/voxquieta/app/tts/SpeakableText.kt`
+- 🟡 **`read-aloud`** · ios — **BITB-455**
+  - BITB-455: AVSpeechSynthesizer Listen / Pause / Resume on the rail, one answer at a time, voice per UI language. Not yet the localized verse-speech normalization fixture (speaks the plain answer text).
+  - evidence: `ios/App/VoxQuieta/Presentation/Support/SpeechController.swift`
+  - evidence: `ios/App/VoxQuieta/Presentation/Views/MessageActionRail.swift`
+  - evidence: `ios/App/VoxQuietaTests/MessageActionRailTests.swift`
 - 🟡 **`read-aloud`** · web — **BITB-251**
   - Shipped (PR #1132 review round) with the telemetry funnel (BITB-247); fallback-voice choice remains open (BITB-251).
   - evidence: `frontend/src/components/ListenButton.tsx`
   - evidence: `frontend/src/components/ChatMessage.listen.test.tsx`
 
-## Absent (4)
+## Absent (6)
 
 - ⚫ **`ask-by-voice`** · android — **BITB-120**
   - Planned for Android (BITB-120, Todo); no RecognizerIntent/RECORD_AUDIO in the app.
@@ -156,6 +163,10 @@ The rows below are the registry's payload, not CI failures — each stays visibl
   - Planned for web (BITB-120, Todo); the web's current voice UI is read-aloud OUTPUT.
 - ⚫ **`diagnostic-report`** · web
   - No web diagnostic export exists (browser devtools are the web's equivalent).
+- ⚫ **`large-screen-layout`** · android
+  - Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.
+- ⚫ **`large-screen-layout`** · web
+  - The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a modal (ChapterModal.tsx); there is no persistent multi-pane layout.
 - ⚫ **`theme-toggle`** · web
   - The web ships a single light theme — no dark mode and no in-app toggle.
 
@@ -163,12 +174,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 72 |
+| 🟢 synced | 94 |
 | 🔴 drifted | 1 |
-| 🟡 partial | 2 |
-| ⚫ absent | 4 |
-| 🔵 obligated | 20 |
-| ⚪ n/a | 45 |
+| 🟡 partial | 3 |
+| ⚫ absent | 6 |
+| 🔵 obligated | 9 |
+| ⚪ n/a | 39 |
 
 ---
 
