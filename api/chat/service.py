@@ -398,6 +398,7 @@ class ChatService:
         session_id: str | None,
         context: str = "chat",
         record_sample: bool = True,
+        message_id: str | None = None,
     ) -> _SafetyOutcome:
         """
         Check message for harmful content.
@@ -410,6 +411,8 @@ class ChatService:
             record_sample: When False (BITB-320 finalize re-check) a blocked message is not
                 stored as a blocked sample and the violation is logged at INFO, so a recovery
                 never double-records a turn the original request already recorded.
+            message_id: Chat message id of this turn; stored on the blocked sample so user
+                feedback on the synthetic reply can be joined to it (BITB-399).
 
         Returns:
             _SafetyOutcome with allowed/compassionate flags and reason.
@@ -444,6 +447,10 @@ class ChatService:
                         categories=safety_result.categories,
                         language=detected_language,
                         session_id=session_id,
+                        decided_by=safety_result.decided_by,
+                        reason=safety_result.reason,
+                        violated_categories=safety_result.violated_categories,
+                        message_id=message_id,
                     )
                 except Exception:
                     pass
@@ -740,8 +747,15 @@ Keep it under 120 words."""
         )
 
         # Content safety check BEFORE LLM call (timed via @timed_stage on the method)
+        # BITB-399: the id is minted before the check so a blocked sample and the synthetic
+        # reply the user can rate share it.
+        message_id = str(uuid.uuid4())
         safety = await self._check_content_safety(
-            request.message, effective_language, request.session_id, context="chat"
+            request.message,
+            effective_language,
+            request.session_id,
+            context="chat",
+            message_id=message_id,
         )
         # BITB-255: decide the hotline card right after the safety check so every
         # return path below carries it (and a later failure cannot lose it).
@@ -754,6 +768,7 @@ Keep it under 120 words."""
                 translation_info,
                 crisis=crisis,
                 crisis_markdown=self._crisis_fallback_markdown(crisis, effective_language, request),
+                message_id=message_id,
             )
 
         # Intent detection: classify before scripture search
@@ -905,9 +920,6 @@ Keep it under 120 words."""
                 },
             )
             raise
-
-        # Generate unique message ID for feedback tracking
-        message_id = str(uuid.uuid4())
 
         total_duration = time.time() - total_start
         logger.info(
@@ -1318,6 +1330,7 @@ Keep it under 120 words."""
         translation_info: dict | None,
         crisis: dict | None = None,
         crisis_markdown: str = "",
+        message_id: str | None = None,
     ) -> "ChatResponse":
         """Return a warm pre-written ChatResponse for blocked content (no LLM call)."""
         message = get_blocked_response(outcome.reason, language, crisis_markdown)
@@ -1326,7 +1339,7 @@ Keep it under 120 words."""
             extra={"reason": outcome.reason, "language": language},
         )
         return ChatResponse(
-            message_id=str(uuid.uuid4()),
+            message_id=message_id or str(uuid.uuid4()),
             message=message,
             scripture_context=None,
             provider="content_safety",
@@ -1951,7 +1964,11 @@ Keep it under 120 words."""
 
         # Content safety check BEFORE LLM call (timed via @timed_stage on the method)
         safety = await self._check_content_safety(
-            request.message, effective_language, request.session_id, context="chat stream"
+            request.message,
+            effective_language,
+            request.session_id,
+            context="chat stream",
+            message_id=message_id,
         )
         # BITB-255: the hotline card is the FIRST event after the safety check -- before
         # intent detection, retrieval and the LLM -- so a later failure cannot lose it.

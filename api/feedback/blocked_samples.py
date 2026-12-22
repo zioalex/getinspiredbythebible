@@ -18,6 +18,7 @@ without retaining identifiable user data:
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select, update
@@ -46,9 +47,19 @@ async def record_blocked_sample(
     severity: int | None = None,
     language: str | None = None,
     session_id: str | None = None,
+    decided_by: str | None = None,
+    reason: str | None = None,
+    violated_categories: list[str] | None = None,
+    message_id: str | None = None,
 ) -> None:
     """
     Persist a privacy-minimal record of a blocked message.
+
+    BITB-399 provenance fields: ``decided_by`` (the safety layer), ``reason`` (truncated to
+    100 chars), ``violated_categories`` (Llama Guard S-codes) and ``message_id`` (the chat
+    message id, joinable to ``feedback.message_id``; an invalid value is stored as NULL).
+    On a dedup hit these four are overwritten with the *most recent* turn's values, while
+    ``expires_at`` and ``session_id_hash`` stay those of the first capture (BITB-326).
 
     Best-effort: never raises. Returns silently if capture is disabled,
     the message is empty, or any error occurs (logged in the importer).
@@ -69,6 +80,13 @@ async def record_blocked_sample(
         capped = message[: settings.blocked_sample_max_chars]
         text_hash = _hash_text(message)  # hash full message for stable dedup
         session_hash = _hash_session_id(session_id)
+        reason_capped = reason[:100] if reason else None
+        message_uuid: uuid.UUID | None = None
+        if message_id:
+            try:
+                message_uuid = uuid.UUID(str(message_id))
+            except (ValueError, AttributeError, TypeError):
+                message_uuid = None
         now = datetime.now(UTC)
         expires = now + timedelta(days=settings.blocked_sample_retention_days)
 
@@ -90,11 +108,18 @@ async def record_blocked_sample(
                         # is blocked again and again -- with the FIRST sender's session
                         # hash -- forever, breaking the privacy policy's "up to 30 days".
                         # Once the row expires and is purged, the next occurrence starts a
-                        # fresh row with a fresh 30-day window.
+                        # fresh row with a fresh 30-day window. The provenance fields
+                        # (BITB-399) describe the most recent blocked turn.
                         await db.execute(
                             update(BlockedMessageSample)
                             .where(BlockedMessageSample.id == row.id)
-                            .values(hit_count=row.hit_count + 1)
+                            .values(
+                                hit_count=row.hit_count + 1,
+                                message_id=message_uuid,
+                                decided_by=decided_by,
+                                reason=reason_capped,
+                                violated_categories=violated_categories,
+                            )
                         )
                     else:
                         db.add(
@@ -110,6 +135,10 @@ async def record_blocked_sample(
                                 session_id_hash=session_hash,
                                 hit_count=1,
                                 reviewed=False,
+                                decided_by=decided_by,
+                                reason=reason_capped,
+                                violated_categories=violated_categories,
+                                message_id=message_uuid,
                             )
                         )
                     await db.commit()
