@@ -32,5 +32,19 @@ def test_pr_jobs_using_secrets_wait_for_approval():
             assert job.get("environment") == GATE, job_name
 
 
-def test_play_publish_runs_in_a_protected_environment():
-    assert load("android-publish.yml")["jobs"]["publish"]["environment"] == "play-store"
+def test_every_job_using_play_or_signing_secrets_runs_in_play_store():
+    names = (
+        "GOOGLE_PLAY_JSON_KEY",
+        "KEYSTORE_FILE",
+        "KEYSTORE_PASSWORD",
+        "KEY_ALIAS",
+        "KEY_PASSWORD",
+    )
+    found = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job_name, job in load(path.name)["jobs"].items():
+            text = yaml.safe_dump(job, width=1000)
+            if any(f"secrets.{name} " in text for name in names):
+                found.append(f"{path.name}:{job_name}")
+                assert job.get("environment") == "play-store", found[-1]
+    assert found == ["android-promote.yml:promote", "android-publish.yml:publish"]

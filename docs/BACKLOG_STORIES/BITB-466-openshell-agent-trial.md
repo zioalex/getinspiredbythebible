@@ -111,6 +111,9 @@ and stale approvals.
 Chosen 2026-12-23: restrict the repository now; the separate account follows in BITB-467.
 Accepted limits: CI's OpenRouter key and `GOOGLE_SERVICES_JSON` stay readable by PR code, and a
 branch pushed at an old commit runs that commit's workflows.
+**Unproven risk, decide before the token is attached:** the Azure secrets are still repository
+secrets, so a PR that puts back an older, ungated copy of the deploy workflow might receive them.
+Moving them into protected environments would close this.
 
 - [ ] Owner step: environment `pr-secrets` with the owner as required reviewer (before this merges).
 - [ ] Owner step: environment `play-store` with the owner as required reviewer, limited to `v*.*.*`
