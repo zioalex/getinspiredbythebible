@@ -9,8 +9,8 @@ created: 2026-12-22
 
 # BITB-464: Get told when an agent is down or the pull token is about to expire
 
-The agents showed unhealthy from 2026-12-17 and nothing said so (BITB-461). The cause was an
-expired `ghcr-pull` token.
+The agents showed unhealthy from 2026-12-17 and nothing said so (BITB-461). The first blocker
+found was an expired `ghcr-pull` token.
 
 ## Acceptance criteria
 

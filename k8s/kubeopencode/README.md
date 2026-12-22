@@ -376,6 +376,16 @@ memory limit 6Gi, no CPU limit. The two limits add up to more than a 12Gi node c
 both agents spike together. Applying a change replaces the pod, which means a cold boot: do
 one agent at a time and watch it until it is Ready.
 
+The controller sets no rollout strategy, so the new pod starts before the old one is removed,
+and both briefly need their CPU and memory requests (and share the agent's volumes). On a
+2-CPU node the new pod can stay `Pending`. Check the free capacity first:
+
+```bash
+kubectl describe node | grep -A8 "Allocated resources"
+```
+
+If it is too tight, suspend the agent (`spec.suspend: true`), apply, then unsuspend.
+
 ```bash
 kubectl apply -f k8s/kubeopencode/agent-default-wf3.yaml
 ```
@@ -389,7 +399,7 @@ kubectl -n kubeopencode-system get pods -w
 1. `ImagePullBackOff` with `403`: the `ghcr-pull` token expired. kubelet sends it on every
    `ghcr.io` pull, so even the public devbox image fails.
 2. `OOMKilled`: memory limit (this section).
-3. `Startup probe failed`, then `Killing`: the boot outlasted the probe (next section but one).
+3. `Startup probe failed`, then `Killing`: the boot outlasted the probe (see *Startup-probe budget* above).
 
 ## Known-good image digests (rollback anchors) (BITB-283)
 

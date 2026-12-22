@@ -451,7 +451,7 @@ def test_agent_image_pinned_with_pull_secret(agent_yaml):
 
 @pytest.mark.parametrize("name", ["agent-default-wf2.yaml", "agent-default-wf3.yaml"])
 def test_agent_resources_are_pinned(name):
-    """BITB-461: the controller defaults (4Gi limit, no CPU request) OOMKilled a cold boot."""
+    """BITB-461: a cold boot was OOMKilled at the controller default 4Gi limit."""
     spec = yaml.safe_load((REPO_ROOT / "k8s" / "kubeopencode" / name).read_text())["spec"]
     assert spec["podSpec"]["resources"] == {
         "requests": {"cpu": "500m", "memory": "1Gi"},
