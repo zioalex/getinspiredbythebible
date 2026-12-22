@@ -801,10 +801,17 @@ class TestTopRefs:
 
 class TestTopicsForRecord:
     def test_returns_canonical_english_ids_sorted(self):
-        assert rm.topics_for_record("Ich bin ängstlich und brauche Frieden") == sorted(
-            rm.topics_for_record("Ich bin ängstlich und brauche Frieden")
+        assert rm.topics_for_record("Ich bin ängstlich und brauche Frieden", "de") == sorted(
+            rm.topics_for_record("Ich bin ängstlich und brauche Frieden", "de")
         )
-        assert "anxiety" in rm.topics_for_record("Mi sento ansioso")
+        assert "anxiety" in rm.topics_for_record("Mi sento ansioso", "it")
+
+    def test_language_is_used_and_unsupported_is_empty(self):
+        assert "suffering" in rm.topics_for_record("Help me find meaning in my suffering", "en")
+        assert "trust" not in rm.topics_for_record("Help me find meaning in my suffering", "en")
+        assert rm.topics_for_record("Mi sento ansioso", "en") == []
+        assert rm.topics_for_record("Я тревожусь", "ru") == []
+        assert rm.topics_for_record("Mi sento ansioso", None) == []
 
 
 # ---------------------------------------------------------------------------
