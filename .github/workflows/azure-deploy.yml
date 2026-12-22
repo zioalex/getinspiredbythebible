@@ -2369,11 +2369,10 @@ jobs:
           import asyncio, os, sys
           from sqlalchemy.ext.asyncio import create_async_engine
           from sqlalchemy import text
+          from db_url import asyncpg_engine_args
           async def check():
-              url = os.environ['DATABASE_URL']
-              url = url.replace('postgresql://', 'postgresql+asyncpg://')
-              url = url.replace('sslmode=', 'ssl=')
-              engine = create_async_engine(url)
+              url, connect_args = asyncpg_engine_args(os.environ['DATABASE_URL'])
+              engine = create_async_engine(url, connect_args=connect_args)
               async with engine.begin() as conn:
                   count = (await conn.execute(text('SELECT COUNT(*) FROM verses'))).scalar()
               await engine.dispose()
