@@ -48,6 +48,19 @@ openshell status
 
 ## Test from a laptop
 
+The short way, from a checkout of this repository (same requirements as below):
+
+```bash
+k8s/openshell/opencode.sh
+```
+
+It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
+if needed, clones this repository into it (read-only: no token, no push) and opens OpenCode there.
+
+**Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
+Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
+The manual steps below only start an empty sandbox.
+
 For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
 
 ```bash
@@ -86,7 +99,7 @@ That opens a shell in the sandbox. There, ask a free model:
 opencode run --standalone --model openrouter/z-ai/glm-5.3:free "Reply with exactly: PONG"
 ```
 
-The sandbox can reach OpenRouter only: it has no GitHub access. Delete it when done:
+This manual sandbox can reach OpenRouter only: it has no GitHub access. Delete it when done:
 
 ```bash
 openshell sandbox delete test
