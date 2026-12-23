@@ -85,8 +85,11 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
         --add-endpoint github.com:443:read-only:rest:enforce
     openshell policy update "$SANDBOX" "${rule[@]}" \
         --add-allow "github.com:443:POST:/$REPO.git/git-upload-pack"
-    openshell sandbox exec --name "$SANDBOX" -- \
-        git clone --quiet --depth 50 "https://github.com/$REPO.git" "$REPO_DIR"
+    # Clone aside and move into place, so that an interrupted clone is not mistaken for a good one.
+    # shellcheck disable=SC2016 # expanded inside the sandbox
+    openshell sandbox exec --name "$SANDBOX" -- sh -c \
+        'rm -rf "$2.partial" && git clone --quiet --depth 50 "$1" "$2.partial" && mv -T "$2.partial" "$2"' \
+        sh "https://github.com/$REPO.git" "$REPO_DIR"
 fi
 
 [ $# -gt 0 ] || set -- opencode --standalone

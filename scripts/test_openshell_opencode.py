@@ -63,3 +63,7 @@ def test_clones_read_only_only_when_the_repo_is_missing(tmp_path, cloned):
     assert len(updates) == (0 if cloned else 2)
     assert any("git clone" in c for c in calls) is not cloned
     assert not any("receive-pack" in c for c in calls)
+    if not cloned:
+        assert "--add-endpoint github.com:443:read-only:rest:enforce" in updates[0]
+        post = "github.com:443:POST:/zioalex/getinspiredbythebible.git/git-upload-pack"
+        assert updates[1].endswith(f"--add-allow {post}")
