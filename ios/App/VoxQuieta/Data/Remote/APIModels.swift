@@ -216,3 +216,16 @@ struct ChapterResponse: Codable, Equatable {
         case translationName = "translation_name"
     }
 }
+
+/// The part of `GET /config` the app reads (BITB-471): `chat.session_max_requests`.
+struct ServerConfig: Decodable, Equatable {
+    struct Chat: Decodable, Equatable {
+        let sessionMaxRequests: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case sessionMaxRequests = "session_max_requests"
+        }
+    }
+
+    let chat: Chat?
+}

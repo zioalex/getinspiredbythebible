@@ -25,7 +25,7 @@ ios/
     Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
     Data/Diagnostics/       DiagnosticLog (bounded, redacted in-memory event log), DiagnosticReport (BITB-439)
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
-    Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
+    Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023; expires after 1h, BITB-471)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
     Presentation/           @Observable view models, SwiftUI views, MessageText (citation links, quotes)
     Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)

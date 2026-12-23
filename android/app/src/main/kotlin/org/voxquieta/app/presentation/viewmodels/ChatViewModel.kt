@@ -49,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
@@ -211,6 +213,9 @@ class ChatViewModel @Inject constructor(
     private val ttsPreferences: TtsPreferences,
     private val analyticsHelper: AnalyticsHelper,
 ) : ViewModel() {
+
+    /** Guards reads and writes of the persisted interaction count (BITB-471). */
+    private val sessionMutex = Mutex()
 
     companion object {
         /**
@@ -391,15 +396,8 @@ class ChatViewModel @Inject constructor(
         // both the counter and the limit flag from DataStore on cold start. We do
         // NOT restore the church-finder banner/inline flags: those use one-shot
         // triggers (== 3 / >= 5) and must not re-nag after a restart.
-        viewModelScope.launch {
-            val restoredCount = sessionPreferences.getInteractionCount()
-            _uiState.update {
-                it.copy(
-                    interactionCount = restoredCount,
-                    isSessionLimitReached = restoredCount >= it.sessionMaxRequests,
-                )
-            }
-        }
+        // A count whose last message is an hour or more old is dropped first (BITB-471).
+        viewModelScope.launch { syncSessionState() }
         // BITB-119: "Show Listen button" preference. The platform TextToSpeech engine is only
         // started (warmUp) while the button is enabled, so users who turned it off never bind
         // to the TTS service; turning it off also silences anything being read.
@@ -552,6 +550,48 @@ class ChatViewModel @Inject constructor(
     }
 
     /**
+     * BITB-471: drops a stale count and brings the counter and limit flag in line with the stored
+     * count. Called on resume and, while the limit screen is up, once a minute.
+     */
+    fun refreshSessionState() {
+        viewModelScope.launch { syncSessionState() }
+    }
+
+    /**
+     * Holds [sessionMutex] so it cannot interleave with a count being written or a session being
+     * reset, which would put an old count back on screen.
+     */
+    private suspend fun syncSessionState() {
+        sessionMutex.withLock {
+            sessionPreferences.expireStaleSession()
+            val count = sessionPreferences.getInteractionCount()
+            _uiState.update {
+                it.copy(
+                    interactionCount = count,
+                    isSessionLimitReached = count >= it.sessionMaxRequests,
+                )
+            }
+        }
+    }
+
+    /** The server said the session is used up (HTTP 429): the count is at the limit. */
+    private suspend fun persistServerSessionLimit() {
+        sessionMutex.withLock {
+            val max = _uiState.value.sessionMaxRequests
+            sessionPreferences.setInteractionCount(max)
+            _uiState.update { it.copy(isSessionLimitReached = true, interactionCount = max) }
+        }
+    }
+
+    /** Resets the persisted session and re-applies the zeroed state once no sync can be behind. */
+    private suspend fun resetSession() {
+        sessionMutex.withLock {
+            sessionPreferences.resetSessionId()
+            _uiState.update { it.copy(isSessionLimitReached = false, interactionCount = 0) }
+        }
+    }
+
+    /**
      * Fetches server-published config from the backend with exponential backoff
      * (BITB-075, BITB-156). Attempts up to [maxAttempts] times, starting with a
      * [initialDelayMs] ms delay that doubles on each retry. Falls back to
@@ -574,6 +614,8 @@ class ChatViewModel @Inject constructor(
                 val sessionMax = response.chat?.sessionMaxRequests
                 if (sessionMax != null && sessionMax > 0) {
                     _uiState.update { it.copy(sessionMaxRequests = sessionMax) }
+                    // BITB-471: a different limit can change whether it is reached.
+                    syncSessionState()
                 }
                 // BITB-119: fail open — only an explicit `false` hides the Listen button.
                 if (response.features?.ttsEnabled == false) {
@@ -734,6 +776,8 @@ class ChatViewModel @Inject constructor(
                 .takeLast(20) // cap history
 
             val translation = preferredTranslation.value.ifBlank { null }
+            // BITB-471: a session idle for an hour starts afresh before this message counts.
+            syncSessionState()
             val sessionId = sessionPreferences.getOrCreateSessionId()
 
             // BITB-255: pick local crisis contacts by country. An explicit pick in the crisis
@@ -976,53 +1020,55 @@ class ChatViewModel @Inject constructor(
                             repository.saveMessage(conversationId, finalAssistant)
                             repository.touchConversation(conversationId)
 
-                            _uiState.update { state ->
-                                val newCount = state.interactionCount + 1
-                                // Detect the exact moment the session limit is reached so we can
-                                // proactively block the input and show the invitation message —
-                                // no need for the user to attempt a failing extra request.
-                                val sessionLimitJustReached =
-                                    !state.isSessionLimitReached && newCount >= state.sessionMaxRequests
-                                // Append new verses, deduplicating by reference only (not translation)
-                                // so each verse appears once regardless of which translation it came from.
-                                val existingRefs = state.allVerses.map { "${it.book}${it.chapter}:${it.verse}" }.toHashSet()
-                                val dedupedNew = mergedVerses.filterNot { v ->
-                                    "${v.book}${v.chapter}:${v.verse}" in existingRefs
-                                }
-                                // When the limit is just reached, append a synthetic assistant
-                                // message so the user sees the invitation in the conversation.
-                                val limitMessage = if (sessionLimitJustReached) {
-                                    Message(
-                                        id = UUID.randomUUID().toString(),
-                                        role = Message.Role.ASSISTANT,
-                                        content = context.getString(R.string.error_session_limit, state.sessionMaxRequests),
+                            sessionMutex.withLock {
+                                _uiState.update { state ->
+                                    val newCount = state.interactionCount + 1
+                                    // Detect the exact moment the session limit is reached so we can
+                                    // proactively block the input and show the invitation message —
+                                    // no need for the user to attempt a failing extra request.
+                                    val sessionLimitJustReached =
+                                        !state.isSessionLimitReached && newCount >= state.sessionMaxRequests
+                                    // Append new verses, deduplicating by reference only (not translation)
+                                    // so each verse appears once regardless of which translation it came from.
+                                    val existingRefs = state.allVerses.map { "${it.book}${it.chapter}:${it.verse}" }.toHashSet()
+                                    val dedupedNew = mergedVerses.filterNot { v ->
+                                        "${v.book}${v.chapter}:${v.verse}" in existingRefs
+                                    }
+                                    // When the limit is just reached, append a synthetic assistant
+                                    // message so the user sees the invitation in the conversation.
+                                    val limitMessage = if (sessionLimitJustReached) {
+                                        Message(
+                                            id = UUID.randomUUID().toString(),
+                                            role = Message.Role.ASSISTANT,
+                                            content = context.getString(R.string.error_session_limit, state.sessionMaxRequests),
+                                        )
+                                    } else null
+                                    state.copy(
+                                        messages = state.messages.map { msg ->
+                                            if (msg.id == assistantId) finalAssistant else msg
+                                        } + listOfNotNull(limitMessage),
+                                        isLoading = false,
+                                        isBackendWarming = false,
+                                        interactionCount = newCount,
+                                        isSessionLimitReached = state.isSessionLimitReached || sessionLimitJustReached,
+                                        // Show the banner exactly once, at interaction 3.
+                                        // Using == rather than >= prevents re-showing the banner
+                                        // after it has been dismissed (banner=false, inline=false).
+                                        showChurchFinderBanner = !state.showChurchFinderBanner &&
+                                            !state.showChurchFinderInlineCard &&
+                                            newCount == 3,
+                                        // Show the inline card after 5 interactions if the banner
+                                        // was already dismissed without opening the sheet.
+                                        showChurchFinderInlineCard = state.showChurchFinderInlineCard ||
+                                            (newCount >= 5 && !state.showChurchFinderBanner),
+                                        allVerses = state.allVerses + dedupedNew,
                                     )
-                                } else null
-                                state.copy(
-                                    messages = state.messages.map { msg ->
-                                        if (msg.id == assistantId) finalAssistant else msg
-                                    } + listOfNotNull(limitMessage),
-                                    isLoading = false,
-                                    isBackendWarming = false,
-                                    interactionCount = newCount,
-                                    isSessionLimitReached = state.isSessionLimitReached || sessionLimitJustReached,
-                                    // Show the banner exactly once, at interaction 3.
-                                    // Using == rather than >= prevents re-showing the banner
-                                    // after it has been dismissed (banner=false, inline=false).
-                                    showChurchFinderBanner = !state.showChurchFinderBanner &&
-                                        !state.showChurchFinderInlineCard &&
-                                        newCount == 3,
-                                    // Show the inline card after 5 interactions if the banner
-                                    // was already dismissed without opening the sheet.
-                                    showChurchFinderInlineCard = state.showChurchFinderInlineCard ||
-                                        (newCount >= 5 && !state.showChurchFinderBanner),
-                                    allVerses = state.allVerses + dedupedNew,
-                                )
+                                }
+                                // Persist the new count so the per-session message limit
+                                // survives app restarts and conversation loads. state is
+                                // the in-memory mirror of the persisted value; write it back.
+                                sessionPreferences.setInteractionCount(_uiState.value.interactionCount)
                             }
-                            // Persist the new count so the per-session message limit
-                            // survives app restarts and conversation loads. state is
-                            // the in-memory mirror of the persisted value; write it back.
-                            sessionPreferences.setInteractionCount(_uiState.value.interactionCount)
                         }
                     }
                 }
@@ -1210,7 +1256,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             // NonCancellable: setLocale() calls this right before the Activity recreate and
             // the nav pop (BITB-331), which can clear this ViewModel mid-write.
-            withContext(NonCancellable) { sessionPreferences.resetSessionId() }
+            withContext(NonCancellable) { resetSession() }
         }
         _uiState.update {
             it.copy(
@@ -1243,7 +1289,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             // Atomically issues a new session_id and zeroes the persisted
             // interaction count (same call startNewConversation uses).
-            sessionPreferences.resetSessionId()
+            resetSession()
         }
         _uiState.update {
             it.copy(
@@ -1766,6 +1812,8 @@ class ChatViewModel @Inject constructor(
             val body = e.response()?.errorBody()?.string() ?: ""
             if (body.contains("session_lifetime_limit")) {
                 _uiState.update { it.copy(isSessionLimitReached = true, isLoading = false) }
+                // BITB-471: store the reached limit with a timestamp, so it expires too.
+                viewModelScope.launch { persistServerSessionLimit() }
                 context.getString(R.string.error_session_limit, _uiState.value.sessionMaxRequests)
             } else {
                 context.getString(R.string.error_server)

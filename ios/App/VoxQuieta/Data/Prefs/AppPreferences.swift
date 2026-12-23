@@ -17,6 +17,12 @@ protocol ChatPreferences: AnyObject {
     /// Messages allowed per session before the friendly "take a break" message (BITB-023).
     var sessionMaxRequests: Int { get }
     var interactionCount: Int { get }
+    /// Applies the server's per-session limit; values below 1 are ignored.
+    func setSessionMaxRequests(_ max: Int)
+    /// BITB-471: when the last counted message is an hour or more old (or has no timestamp),
+    /// starts a new session as `resetSession` does. Returns true when it did.
+    @discardableResult
+    func expireStaleSession() -> Bool
     /// Country the user picked in the crisis card ("Not in X?"); nil until they pick one. It is
     /// sent as `region` with `region_override` from the next message on (BITB-255).
     var crisisRegionOverride: String? { get }
@@ -33,6 +39,8 @@ protocol ChatPreferences: AnyObject {
 final class AppPreferences: ChatPreferences {
     /// Pre-config fallback, same as Android `ChatViewModel.MAX_INTERACTIONS`.
     static let defaultSessionMaxRequests = 10
+    /// BITB-471: the server forgets a session after about an hour idle.
+    static let sessionExpiry: TimeInterval = 60 * 60
 
     enum Keys {
         static let theme = "theme_mode"
@@ -40,6 +48,8 @@ final class AppPreferences: ChatPreferences {
         /// Explicit UI-language choice (Settings picker); absent means "follow the device".
         static let language = "language_override"
         static let interactionCount = "interaction_count"
+        /// When the last counted message was counted (seconds since 1970).
+        static let lastInteractionAt = "interaction_count_updated_at"
         static let crisisRegionOverride = "crisis_region_override"
         /// First-launch overlays (BITB-444); the same names as Android's `about_intro_seen`,
         /// `tour_seen` and `last_seen_version_code` (the notes version replaces the version code).
@@ -52,10 +62,11 @@ final class AppPreferences: ChatPreferences {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let now: () -> Date
     private(set) var languageCode: String
     /// True while no explicit language is stored, so the UI follows the device language.
     private(set) var usesDeviceLanguage: Bool
-    let sessionMaxRequests: Int
+    private(set) var sessionMaxRequests: Int
     private(set) var theme: ThemeMode
     private(set) var preferredTranslation: String
     private(set) var interactionCount: Int
@@ -68,9 +79,11 @@ final class AppPreferences: ChatPreferences {
     init(
         defaults: UserDefaults = .standard,
         languageCode: String? = nil,
-        sessionMaxRequests: Int = AppPreferences.defaultSessionMaxRequests
+        sessionMaxRequests: Int = AppPreferences.defaultSessionMaxRequests,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.defaults = defaults
+        self.now = now
         // An explicit argument wins, then a stored picker choice, then the device language.
         let stored = defaults.string(forKey: Keys.language).flatMap { LanguageSupport.supportedCode(forTag: $0) }
         let resolved = languageCode ?? stored ?? LanguageSupport.deviceLanguageCode()
@@ -167,6 +180,28 @@ final class AppPreferences: ChatPreferences {
         let value = max(0, count)
         interactionCount = value
         defaults.set(value, forKey: Keys.interactionCount)
+        if value > 0 {
+            defaults.set(now().timeIntervalSince1970, forKey: Keys.lastInteractionAt)
+        } else {
+            defaults.removeObject(forKey: Keys.lastInteractionAt)
+        }
+    }
+
+    func setSessionMaxRequests(_ max: Int) {
+        guard max > 0, max != sessionMaxRequests else { return }
+        sessionMaxRequests = max
+    }
+
+    @discardableResult
+    func expireStaleSession() -> Bool {
+        guard interactionCount > 0 else { return false }
+        if let countedAt = defaults.object(forKey: Keys.lastInteractionAt) as? Double {
+            // A negative age means the clock was moved back: expire too.
+            let age = now().timeIntervalSince1970 - countedAt
+            if age >= 0 && age < AppPreferences.sessionExpiry { return false }
+        }
+        resetSession()
+        return true
     }
 
     @discardableResult

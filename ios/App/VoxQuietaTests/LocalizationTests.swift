@@ -57,6 +57,20 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(chinese.string(forKey: "chat.send", defaultValue: "?"), "发送")
     }
 
+    /// BITB-471: the two limit-screen buttons are translated in every language.
+    func testTheSessionLimitButtonsAreTranslatedInEveryLanguage() {
+        let english = LocalizedBundle(root: appBundle, languageCode: "en")
+        for key in ["chat.break.continue", "chat.break.newSession"] {
+            let source = english.string(forKey: key, defaultValue: "?")
+            XCTAssertNotEqual(source, "?", key)
+            for code in LanguageSupport.supportedCodes where code != "en" {
+                let text = LocalizedBundle(root: appBundle, languageCode: code).string(forKey: key, defaultValue: "?")
+                XCTAssertNotEqual(text, "?", "\(key) [\(code)]")
+                XCTAssertNotEqual(text, source, "\(key) [\(code)]")
+            }
+        }
+    }
+
     func testUnknownLanguageFallsBackToEnglish() {
         let bundle = LocalizedBundle(root: appBundle, languageCode: "xx")
         XCTAssertEqual(bundle.languageCode, "en")

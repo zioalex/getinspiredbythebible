@@ -61,8 +61,13 @@ struct ChatScreen: View {
                 shell.speech.stop()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { shell.speech.pauseIfSpeaking() }
+                if phase == .active {
+                    shell.chat.refreshSessionState()
+                } else {
+                    shell.speech.pauseIfSpeaking()
+                }
             }
+            .task { await shell.chat.loadServerLimit() }
             .onDisappear { shell.speech.stop() }
             .sheet(isPresented: $shell.showHistory, onDismiss: {
                 // The Settings row asked for the finder: it opens only once the menu is gone.
@@ -491,8 +496,18 @@ private struct ChatColumn: View {
                 )
             }
             if model.isSessionLimitReached {
-                BreakBanner(onNewSession: { model.continueSession() })
-                    .onAppear { shell.tourTargets.clear(.input) }
+                BreakBanner(
+                    onContinue: { model.continueSession() },
+                    onNewSession: { shell.startNewChat() }
+                )
+                .onAppear { shell.tourTargets.clear(.input) }
+                // BITB-471: the limit also expires while this screen stays in the foreground.
+                .task {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 60_000_000_000)
+                        model.refreshSessionState()
+                    }
+                }
             } else {
                 InputBar(model: model, capsReadableWidth: capsReadableWidth)
                     .tourTarget(.input, in: shell.tourTargets)
@@ -905,12 +920,20 @@ private struct ErrorBanner: View {
 
 @MainActor
 private struct BreakBanner: View {
+    let onContinue: () -> Void
     let onNewSession: () -> Void
 
     var body: some View {
+        // Like Android `SessionLimitActions`: continue keeps the thread, new session clears it.
         VStack(spacing: 8) {
-            Button(L10n.newSession, action: onNewSession)
-                .buttonStyle(.borderedProminent)
+            Button(action: onContinue) {
+                Text(L10n.continueConversation).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            Button(action: onNewSession) {
+                Text(L10n.newSession).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity)
         .padding(12)
