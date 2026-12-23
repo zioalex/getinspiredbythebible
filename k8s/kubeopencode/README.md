@@ -151,10 +151,10 @@ attached worktrees under `${WORKSPACE_DIR}/worktrees` are never touched.
 2. `scripts/sync-opencode-workspace.sh` — `kubectl exec`s into the agent pod:
    `git fetch origin && git merge --ff-only origin/main` in `/workspace/repo`,
    then runs the plugin's unit tests (`node --experimental-strip-types
-   --test .opencode/plugin/task-reliability.test.ts`) **in the pod**. Those
+   --test .opencode/lib/task-reliability*.test.ts`) **in the pod**. Those
    tests enforce the opencode 1.18.31 plugin-loader contract (the plugin
-   module must export exactly one default function; helpers live in
-   `task-reliability-helpers.ts`) — the pre-live check that was missing when
+   module exports only `default`; helpers live in
+   `.opencode/lib/task-reliability-helpers.ts`) — the pre-live check that was missing when
    the 2026-11-08 "verified" plugin turned out to be rejected by the real
    loader.
 3. The ConfigMap update (raw command below, if you are not using the
@@ -258,6 +258,9 @@ with 26 green unit tests was dead on arrival in the live loader with
    verify the plugin actually loaded (see the section above).
 
 ### task-reliability watchdog knobs (BITB-169/269/270)
+
+This section describes the pod's OpenCode 1. On OpenCode 2 the registry and
+event names differ; see the BITB-472 story.
 
 The `task-reliability` plugin (loaded from the synced `opencode.json` via its
 `file://` entry) writes the dispatch registry at
