@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: M
 created: 2026-12-23
+prs: [1491]
 follow_ups: [BITB-473]
 ---
 
