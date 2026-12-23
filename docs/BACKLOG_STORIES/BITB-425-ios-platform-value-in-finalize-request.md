@@ -6,6 +6,7 @@ kind: nfr
 size: XS
 milestone: R2
 created: 2026-12-16
+prs: [1483]
 depends_on: [BITB-087]
 ---
 
