@@ -105,8 +105,8 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(api.finalizeRequests[0].reason, "eof")
         XCTAssertEqual(api.finalizeRequests[0].assistantText, "Peace be with you")
         XCTAssertEqual(api.finalizeRequests[0].messageId, "msg-1")
-        XCTAssertEqual(api.finalizeRequests[0].platform, "web", "the backend only accepts web/android until BITB-425")
-        XCTAssertEqual(FinalizeRequest.serverPlatform, "web")
+        XCTAssertEqual(api.finalizeRequests[0].platform, "ios")
+        XCTAssertEqual(FinalizeRequest.serverPlatform, "ios")
         XCTAssertEqual(model.messages[1].content, "Peace be with you.")
         XCTAssertEqual(model.messages[1].followUps, ["More?"])
     }

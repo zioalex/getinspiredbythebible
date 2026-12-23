@@ -135,7 +135,7 @@ final class APIClientTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
         XCTAssertEqual(json["assistant_text"] as? String, "a")
         XCTAssertEqual(json["session_id"] as? String, "s")
-        XCTAssertEqual(json["platform"] as? String, "web", "backend accepts only web/android until BITB-425")
+        XCTAssertEqual(json["platform"] as? String, "ios")
         XCTAssertNil(json["preferred_translation"])
         XCTAssertNil(json["message_id"])
     }
