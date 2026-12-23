@@ -62,15 +62,17 @@ strings now use Android's exact English text and translations; only `chat.a11y.y
 the configuration error screen shows the generic error text (setting names in `#if DEBUG` only).
 
 Generate `Localizable.xcstrings` with all 11 languages from the existing Android and web sources.
-- [ ] `scripts/generate_ios_strings.py` builds the catalog and is idempotent (second run changes nothing).
-- [ ] Every key used in `L10n` exists in all 11 languages; a CI check fails when a key is missing
+- [x] `scripts/generate_ios_strings.py` builds the catalog and is idempotent (second run changes nothing).
+- [x] Every key used in `L10n` exists in all 11 languages; a CI check fails when a key is missing
   in any language (mirrors the Android `translation-validation` job).
-- [ ] Parametrized test over the 11 languages loads the catalog and asserts the six core strings
+- [x] Parametrized test over the 11 languages loads the catalog and asserts the six core strings
   (chat placeholder, send, stop, new chat, settings, session limit with its number) are non-empty
   and, for the 10 non-English languages, differ from the English text.
 - [ ] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
   left (checked on a TestFlight build).
 - [ ] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped.
+
+Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
 ## Slice P1 plan (Plan stage, 2026-12-18)
 

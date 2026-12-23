@@ -3,7 +3,7 @@ id: BITB-431
 status: todo
 priority: P3
 kind: fix
-milestone: R2
+milestone: R3
 size: S
 created: 2026-12-18
 prs: []
