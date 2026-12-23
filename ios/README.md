@@ -65,8 +65,9 @@ the host. Never write an address or key in a Swift source.
 ## No verse regex (non-negotiable)
 
 Verse references are detected by the backend and sent as `citations` spans (BITB-086). The iOS
-client locates them by literal substring search of the span `text` plus its `occurrence`, never by
-offsets and never by a regular expression. `scripts/check_ios_no_verse_regex.sh` fails the build if
+client locates them by the span's UTF-16 `start` / `end` offsets when the message holds the span
+`text` there, else by literal substring search of `text` plus its `occurrence`, and never by a
+regular expression. `scripts/check_ios_no_verse_regex.sh` fails the build if
 any non-test Swift source uses `NSRegularExpression`, `Regex`, `.regularExpression`, or a
 chapter:verse regex literal. Do not add a fourth parser (BITB-059). The scan covers the app target
 (`ios/App/VoxQuieta`) and skips test directories (`Tests/`, `*Tests/`).

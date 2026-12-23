@@ -61,6 +61,18 @@ final class BoldMarkdownTests: XCTestCase {
         XCTAssertEqual(rendered.targets.count, 2)
     }
 
+    func testOffsetsLinkTheCopyAfterACodeSpanCopy() {
+        let message = "Use `John 3:16` or John 3:16."
+        let cite = CitationSpan(text: "John 3:16", start: 19, end: 28, occurrence: 0, book: "John", chapter: 3, verse: 16)
+        let rendered = MessageText.render(content: message, citations: [cite])
+        var linkStarts: [Int] = []
+        for run in rendered.attributed.runs where run.link != nil {
+            linkStarts.append(String(rendered.attributed[..<run.range.lowerBound].characters).utf16.count)
+        }
+        XCTAssertEqual(linkStarts, [19])
+        XCTAssertEqual(linkTexts(rendered), ["John 3:16"])
+    }
+
     func testBoldAcrossAQuoteKeepsTheQuoteLook() {
         let rendered = MessageText.render(content: "He said **\u{201C}Be still\u{201D} always** ok", citations: [])
         XCTAssertEqual(plain(rendered), "He said \u{201C}Be still\u{201D} always ok")

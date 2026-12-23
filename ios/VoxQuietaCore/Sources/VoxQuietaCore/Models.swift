@@ -77,7 +77,8 @@ public struct Correction: Codable, Equatable, Sendable {
 ///
 /// `text` is the exact substring of the message that is the verse reference and
 /// `occurrence` is the zero-based index of that substring among the matching spans.
-/// `start` / `end` are UTF-16 offsets that the renderer deliberately ignores.
+/// `start` / `end` are its UTF-16 offsets. The renderer uses them when the message holds `text`
+/// there, and otherwise falls back to `text` + `occurrence`.
 public struct CitationSpan: Codable, Equatable, Sendable {
     public var text: String
     public var start: Int?

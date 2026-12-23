@@ -138,7 +138,7 @@ final class CitationRendererTests: XCTestCase {
 
     // MARK: Offsets and Unicode
 
-    func testServerOffsetsAreIgnoredSoBogusOffsetsDoNotMatter() {
+    func testBogusOffsetsFallBackToTextSearch() {
         let message = "Read John 3:16 now."
         let span = CitationSpan(text: "John 3:16", start: 999, end: 5, occurrence: 0, book: "John", chapter: 3, verse: 16)
         let segments = CitationRenderer.segments(for: message, citations: [span])
@@ -156,7 +156,7 @@ final class CitationRendererTests: XCTestCase {
         ]
         for prefix in prefixes {
             let message = prefix + "John 3:16" + " amen"
-            // UTF-16 offsets as the server would send them (they must not be used).
+            // UTF-16 offsets as the server would send them.
             let utf16Start = prefix.utf16.count
             let span = CitationSpan(
                 text: "John 3:16",
@@ -171,6 +171,168 @@ final class CitationRendererTests: XCTestCase {
             XCTAssertEqual(segments.map { $0.displayText }, [prefix, "John 3:16", " amen"], prefix)
             assertNoLoss(message, segments)
         }
+    }
+
+    // MARK: Server offsets (BITB-422)
+
+    private func offsetSpan(
+        _ text: String,
+        _ start: Int?,
+        _ end: Int?,
+        occurrence: Int = 0,
+        book: String = "John"
+    ) -> CitationSpan {
+        return CitationSpan(text: text, start: start, end: end, occurrence: occurrence, book: book, chapter: 3, verse: 16)
+    }
+
+    /// UTF-16 offset ranges of the linked copies, so tests assert WHICH copy is linked.
+    private func linked(_ message: String, _ spans: [CitationSpan], file: StaticString = #filePath, line: UInt = #line) -> [Range<Int>] {
+        let segments = CitationRenderer.segments(for: message, citations: spans)
+        assertNoLoss(message, segments, file: file, line: line)
+        var result: [Range<Int>] = []
+        for segment in segments {
+            if case .citation(_, _, let range) = segment {
+                result.append(range.lowerBound.utf16Offset(in: message)..<range.upperBound.utf16Offset(in: message))
+            }
+        }
+        return result
+    }
+
+    func testOffsetsLinkTheCopyTheServerAcceptedNotTheSkippedOne() {
+        // Offsets as returned by api `extract_citation_spans`: all occurrence 0.
+        let scenarios: [(String, Int, Int)] = [
+            ("Use `John 3:16` or John 3:16.", 19, 28),
+            ("[John 3:16](https://e.org) then John 3:16.", 32, 41),
+            ("<!-- note John 3:16 --> then John 3:16.", 29, 38),
+            ("_John 3:16_ and John 3:16", 16, 25),
+            ("abcJohn 3:16 John 3:16", 13, 22),
+            ("```\nJohn 3:16\n```\nThen John 3:16.", 23, 32),
+        ]
+        for (message, start, end) in scenarios {
+            XCTAssertEqual(linked(message, [offsetSpan("John 3:16", start, end)]), [start..<end], message)
+        }
+    }
+
+    func testBoldCopyThenPlainCopyLinksBoth() {
+        let message = "**John 3:16** says love. Later, John 3:16 again."
+        let spans = [offsetSpan("John 3:16", 2, 11), offsetSpan("John 3:16", 32, 41, occurrence: 1)]
+        XCTAssertEqual(linked(message, spans), [2..<11, 32..<41])
+    }
+
+    func testGluedDigitsKeepBothLinks() {
+        let message = "John 3:161 John 3:16"
+        let spans = [offsetSpan("John 3:161", 0, 10), offsetSpan("John 3:16", 11, 20)]
+        XCTAssertEqual(linked(message, spans), [0..<10, 11..<20])
+    }
+
+    func testSkippedCodeSpanCopyInAllElevenLanguages() {
+        XCTAssertEqual(Set(cases.map { $0.language }), Set(languages))
+        for item in cases {
+            let lead = "`" + item.cite + "` " + item.prefix
+            let message = lead + item.cite + item.suffix
+            let start = lead.utf16.count
+            let end = start + item.cite.utf16.count
+            let span = offsetSpan(item.cite, start, end, book: item.book)
+            XCTAssertEqual(linked(message, [span]), [start..<end], "[\(item.language)] \(message)")
+        }
+    }
+
+    func testSkippedCopyAfterSurrogateAndCombiningPrefixes() {
+        for prefix in ["🙏 ", "👨‍👩‍👧‍👦 ", "🇮🇹🇩🇪 ", "𝔘𝔫𝔦 ", "e\u{0301} "] {
+            let lead = prefix + "`John 3:16` "
+            let message = lead + "John 3:16 amen"
+            let start = lead.utf16.count
+            XCTAssertEqual(linked(message, [offsetSpan("John 3:16", start, start + 9)]), [start..<start + 9], prefix)
+        }
+    }
+
+    func testCorruptOffsetsFallBackToTextAndOccurrence() {
+        let message = "John 3:16 and John 3:16."
+        let offsets: [(Int?, Int?)] = [
+            (-1, 8), (-9, -1), (5, 5), (23, 14), (14, 999), (999, 1008), (0, Int.max), (Int.max, Int.max),
+            (Int.min, Int.max), (14, nil), (nil, 23), (nil, nil), (13, 22), (15, 24),
+        ]
+        for (start, end) in offsets {
+            let span = offsetSpan("John 3:16", start, end, occurrence: 1)
+            XCTAssertEqual(linked(message, [span]), [14..<23], "\(String(describing: start)) \(String(describing: end))")
+        }
+    }
+
+    func testOffsetsInsideASurrogatePairFallBack() {
+        let before = "🙏John 3:16"
+        XCTAssertEqual(linked(before, [offsetSpan("John 3:16", 1, 10)]), [2..<11])
+        XCTAssertEqual(linked(before, [offsetSpan("John 3:16", 1, 11)]), [2..<11])
+        let after = "John 3:16🙏"
+        XCTAssertEqual(linked(after, [offsetSpan("John 3:16", 0, 10)]), [0..<9])
+    }
+
+    func testOffsetsEndingInsideAGraphemeClusterAreUsed() {
+        // A combining mark, matra or haraka right after the last digit joins it in one grapheme.
+        let scenarios = [("John 3:16", "\u{0301}"), ("यूहन्ना ५:२४", "\u{093E}"), ("يوحنا ٣:١٦", "\u{064E}")]
+        for (cite, mark) in scenarios {
+            let message = cite + mark + " x"
+            let segments = CitationRenderer.segments(for: message, citations: [offsetSpan(cite, 0, cite.utf16.count)])
+            guard segments.count == 2, case .citation(_, let text, _) = segments[0] else {
+                XCTFail("expected citation then text for \(cite)")
+                continue
+            }
+            XCTAssertEqual(Array(text.unicodeScalars), Array(cite.unicodeScalars), cite)
+            let joined = segments.map { $0.displayText }.joined()
+            XCTAssertEqual(Array(joined.unicodeScalars), Array(message.unicodeScalars), cite)
+        }
+    }
+
+    func testCanonicallyEquivalentButDifferentCodeUnitsDoNotVerify() {
+        let message = "Voir Joa\u{0303}o 3:16 ok"
+        let text = "Jo\u{00E3}o 3:16"
+        let span = offsetSpan(text, 5, 5 + "Joa\u{0303}o 3:16".utf16.count)
+        XCTAssertEqual(linked(message, [span]), [])
+    }
+
+    func testFallbackSpanAnchorsOnTheVerifiedSameTextSpan() {
+        // The server skipped the code span, so occurrence 0 is the second literal copy.
+        let message = "`John 3:16` John 3:16 John 3:16 and 1 John 3:16"
+        let verified = offsetSpan("John 3:16", 12, 21)
+        let fallback = offsetSpan("John 3:16", nil, nil, occurrence: 1)
+        let numbered = offsetSpan("1 John 3:16", 36, 47, book: "1 John")
+        let orderings = [
+            [verified, fallback, numbered], [verified, numbered, fallback], [fallback, verified, numbered],
+            [fallback, numbered, verified], [numbered, verified, fallback], [numbered, fallback, verified],
+        ]
+        for spans in orderings {
+            XCTAssertEqual(linked(message, spans), [12..<21, 22..<31, 36..<47])
+        }
+    }
+
+    func testFallbackSpanSkipsAVerifiedLongerReference() {
+        let message = "1 John 3:16 and John 3:16"
+        let numbered = offsetSpan("1 John 3:16", 0, 11, book: "1 John")
+        let plain = offsetSpan("John 3:16", nil, nil)
+        for spans in [[numbered, plain], [plain, numbered]] {
+            XCTAssertEqual(linked(message, spans), [0..<11, 16..<25])
+        }
+    }
+
+    func testOverlappingVerifiedSpansKeepTheLongerOne() {
+        let message = "John 3:16-17 and John 3:16"
+        let short = offsetSpan("John 3:16", 0, 9)
+        let long = offsetSpan("John 3:16-17", 0, 12)
+        for spans in [[short, long], [long, short]] {
+            // The dropped verified span must not fall back to the later copy.
+            XCTAssertEqual(linked(message, spans), [0..<12])
+        }
+    }
+
+    func testDuplicateVerifiedSpanDoesNotLinkASecondCopy() {
+        let span = offsetSpan("John 3:16", 0, 9)
+        XCTAssertEqual(linked("John 3:16 John 3:16", [span, span]), [0..<9])
+    }
+
+    func testVerifiedSpanIgnoresOccurrence() {
+        let message = "Read John 3:16 now."
+        XCTAssertEqual(linked(message, [offsetSpan("John 3:16", 5, 14, occurrence: -1)]), [5..<14])
+        XCTAssertEqual(linked(message, [offsetSpan("John 3:16", 5, 14, occurrence: 7)]), [5..<14])
+        XCTAssertEqual(linked(message, [offsetSpan("John 3:16", nil, nil, occurrence: -1)]), [])
     }
 
     // MARK: Occurrence

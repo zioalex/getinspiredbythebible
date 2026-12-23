@@ -3,8 +3,8 @@ import SwiftUI
 import VoxQuietaCore
 
 /// Turns a message plus the server's citation spans into styled text with tappable verse links.
-/// Verse references are never detected here: `CitationRenderer` locates each span by literal text
-/// and occurrence (no verse regex on iOS, BITB-059).
+/// Verse references are never detected here: `CitationRenderer` locates each span by its verified
+/// UTF-16 offsets, else by literal text and occurrence (no verse regex on iOS, BITB-059).
 enum MessageText {
     static let linkScheme = "vqverse"
 
@@ -23,9 +23,9 @@ enum MessageText {
 
     /// The assistant text as displayed: the machine trailer (`<!-- VERSES: ... -->`,
     /// `<!-- FOLLOWUPS: ... -->`, also half-received while streaming) removed, BITB-446. Citation
-    /// spans are matched from the start of the text by literal text, so stripping a trailing
-    /// section keeps earlier citations valid; a span that only occurred in the trailer simply
-    /// finds no match in `CitationRenderer` and degrades to plain text.
+    /// spans before a stripped section keep their offsets; stripping one in the middle shifts the
+    /// later ones, which then fall back to literal text and `occurrence`. A span that only occurred
+    /// in the trailer finds no match in `CitationRenderer` and degrades to plain text.
     /// `isStreaming` also hides a dangling `<`, `<!`, `<!-` at the end; a finished answer keeps it.
     static func displayText(_ content: String, isStreaming: Bool = false) -> String {
         return AnswerTrailer.strip(content, trimDanglingOpener: isStreaming)
@@ -47,8 +47,7 @@ enum MessageText {
     /// plain message, becomes serif italic on an amber tint, also across a citation boundary.
     ///
     /// `**bold**` (BITB-448): citations are matched on the text WITH its markers, because the
-    /// server's `text` + `occurrence` count literal matches in the original answer and a marker
-    /// never changes how often a reference string occurs. The markers are removed only here, when
+    /// server's offsets (and its `text` + `occurrence`) describe the original answer. The markers are removed only here, when
     /// the styled runs are built: marker ranges become cut points, are dropped, and the text
     /// between a pair gets bold on top of whatever the run already has (link underline, quote
     /// look). A citation span whose own text contains a marker simply loses those two characters.

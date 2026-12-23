@@ -39,6 +39,21 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertTrue(reloaded[0].citations.isEmpty)
     }
 
+    func testReloadKeepsCitationOffsets() throws {
+        let container = try SwiftDataConversationStore.makeContainer(inMemory: true)
+        let store = SwiftDataConversationStore(container: container)
+        try store.createConversation(id: "c1", title: "Love", at: t0)
+        let span = CitationSpan(text: "John 3:16", start: 19, end: 28, occurrence: 0, book: "John", chapter: 3, verse: 16)
+        try store.save(
+            ChatMessage(id: "m1", role: .assistant, content: "Use `John 3:16` or John 3:16.", citations: [span], createdAt: t0),
+            conversationId: "c1"
+        )
+
+        let reloaded = try SwiftDataConversationStore(container: container).messages(conversationId: "c1")
+        XCTAssertEqual(reloaded.first?.citations.first?.start, 19)
+        XCTAssertEqual(reloaded.first?.citations.first?.end, 28)
+    }
+
     func testSavingTheSameMessageTwiceUpdatesItInPlace() throws {
         let store = try TestSupport.makeStore()
         try store.createConversation(id: "c1", title: "T", at: t0)

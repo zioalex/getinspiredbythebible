@@ -144,6 +144,16 @@ final class AnswerTrailerDisplayTests: XCTestCase {
         XCTAssertEqual(rendered.targets.values.first?.book, "John")
     }
 
+    func testCitationShiftedByAMidMessageTrailerStillLinks() {
+        let message = "Peace. <!-- VERSES: Psalm 23:1 --> See John 3:16 now."
+        let start = "Peace. <!-- VERSES: Psalm 23:1 --> See ".utf16.count
+        let span = CitationSpan(text: "John 3:16", start: start, end: start + 9, occurrence: 0, book: "John", chapter: 3, verse: 16)
+        let rendered = MessageText.render(content: message, citations: [span])
+        XCTAssertEqual(String(rendered.attributed.characters), "Peace.  See John 3:16 now.")
+        XCTAssertEqual(rendered.targets.count, 1)
+        XCTAssertEqual(rendered.targets.values.first?.title, "John 3:16")
+    }
+
     func testTrailerIsHiddenInEveryLanguage() {
         let samples: [(String, String)] = [
             ("en", "Ephesians 3:13; 2 Timothy 3:11; Isaiah 41:10"),

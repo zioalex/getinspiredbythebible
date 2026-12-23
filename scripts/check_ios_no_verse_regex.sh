@@ -2,7 +2,7 @@
 # BITB-087 / BITB-059: guard against a fourth verse-reference parser.
 #
 # The iOS client must never detect verse references itself: citations come from the server's
-# `citations` spans (BITB-086) and are located by literal text search. This script fails if
+# `citations` spans (BITB-086) and are located by their verified offsets or by literal text search. This script fails if
 # any iOS app/package Swift source (tests excluded: Tests/ and *Tests/ directories such as
 # ios/App/VoxQuietaTests) uses a regular-expression API or a
 # chapter:verse regex literal.

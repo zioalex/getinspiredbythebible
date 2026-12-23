@@ -1,6 +1,6 @@
 ---
 id: BITB-422
-status: todo
+status: done
 priority: P2
 kind: fix
 size: S
@@ -22,6 +22,10 @@ comment (the server skips those protected regions). The verse is the same, so th
 right verse, but it sits in the wrong place, and in contrived glued text (`John 3:161 John 3:16`)
 a link can be lost. Fuzzed against the real server: about 3.8% of generated messages hit this.
 
+Note (2026-12-23): the bold example above is stale since BITB-267 (#1458): the server now accepts
+the bold copy and returns a span for both. The code span, link, HTML comment and glued-text cases
+still apply.
+
 ## Fix
 
 Use the span's `start`/`end` (UTF-16 offsets, via `String.Index(utf16Offset:in:)`) when the substring
@@ -31,10 +35,10 @@ web client does (`frontend/src/lib/citationSpans.ts`, `resolveSpan`). This rever
 
 ## Acceptance Criteria
 
-- [ ] Offsets are used first when they verify; corrupt or mismatched offsets fall back to text search.
-- [ ] Regression tests: bold-then-plain, code span, markdown link, HTML comment, glued digits, all
+- [x] Offsets are used first when they verify; corrupt or mismatched offsets fall back to text search.
+- [x] Regression tests: bold-then-plain, code span, markdown link, HTML comment, glued digits, all
       11 languages, emoji/surrogate prefixes.
-- [ ] The BITB-087 "Remaining gaps" note is removed once this lands.
+- [x] The BITB-087 "Remaining gaps" note is removed once this lands.
 
 ## Out of Scope
 

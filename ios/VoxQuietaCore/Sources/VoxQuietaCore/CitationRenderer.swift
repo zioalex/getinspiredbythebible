@@ -36,10 +36,12 @@ public enum MessageSegment: Equatable, Sendable {
 
 /// Turns a message plus the server's `citations` spans into segments.
 ///
-/// Each span is located by a literal substring search for its `text`, taking the match
-/// numbered by its `occurrence`. The server's UTF-16 offsets are deliberately not used, so
-/// emoji and other surrogate pairs earlier in the message cannot shift anything. Nothing here
-/// interprets the message to find verse references: the server is the only source of them.
+/// A span's `start` / `end` (UTF-16 offsets) are used first, when the message's code units at
+/// those offsets are exactly the span `text`: that is the copy the server accepted, even when it
+/// skipped an earlier copy (code span, markdown link, HTML comment, glued text). Spans whose
+/// offsets are absent, corrupt or shifted fall back to a literal substring search for `text`,
+/// taking the match numbered by `occurrence`. Nothing here interprets the message to find verse
+/// references: the server is the only source of them.
 ///
 /// Anything unusable degrades to plain text without crashing or duplicating text: absent or
 /// empty spans, text that is not found, an occurrence past the last match, and spans that
@@ -51,12 +53,10 @@ public enum CitationRenderer {
             return [.text(message)]
         }
 
-        // The server counts `occurrence` among the spans it returns, and those never overlap.
-        // So resolve longest text first (ties: earlier in the input) and let a match that
-        // overlaps an already-resolved range count for nothing.
+        // Accepted ranges never overlap. In both passes resolve longest text first
+        // (ties: earlier in the input).
         var order: [(index: Int, span: CitationSpan)] = []
         for (index, span) in citations.enumerated() {
-            if span.text.isEmpty || span.occurrence < 0 { continue }
             order.append((index: index, span: span))
         }
         order.sort { first, second in
@@ -66,18 +66,44 @@ public enum CitationRenderer {
             return first.index < second.index
         }
 
+        // Pass 1: spans whose offsets verify. `occurrence` is not needed for them. One that
+        // overlaps an accepted range is dropped; it must not fall back to another copy.
         var found: [(range: Range<String.Index>, span: CitationSpan)] = []
+        var unverified: [CitationSpan] = []
         for item in order {
+            guard let range = verifiedRange(of: item.span, in: message) else {
+                unverified.append(item.span)
+                continue
+            }
+            if found.contains(where: { $0.range.overlaps(range) }) { continue }
+            found.append((range: range, span: item.span))
+        }
+        let verified = found
+
+        // Pass 2: the rest, by text and occurrence.
+        for span in unverified {
+            if span.text.isEmpty || span.occurrence < 0 { continue }
             // Only spans with a different text shadow this one: same-text spans (occurrence 0,
             // 1, ...) are counted among themselves, exactly like the server does.
-            let taken = found.filter { $0.span.text != item.span.text }.map { $0.range }
+            let taken = found.filter { !sameText($0.span, span) }.map { $0.range }
+            // The server may have skipped literal copies this search would count, so count from
+            // the closest verified same-text span below this one, when there is one.
+            let anchor = verified
+                .filter { sameText($0.span, span) && $0.span.occurrence >= 0 && $0.span.occurrence < span.occurrence }
+                .max { $0.span.occurrence < $1.span.occurrence }
+            var rank = span.occurrence
+            if let anchor = anchor {
+                rank = span.occurrence - anchor.span.occurrence - 1
+            }
             guard let range = locate(
-                item.span.text,
-                occurrence: item.span.occurrence,
+                span.text,
+                occurrence: rank,
                 in: message,
+                from: anchor?.range.upperBound,
                 excluding: taken
             ) else { continue }
-            found.append((range: range, span: item.span))
+            if found.contains(where: { $0.range.overlaps(range) }) { continue }
+            found.append((range: range, span: span))
         }
         found.sort { first, second in
             return first.range.lowerBound < second.range.lowerBound
@@ -110,16 +136,33 @@ public enum CitationRenderer {
         return result
     }
 
-    /// Finds the `occurrence`-th (zero-based) literal match of `needle` in `message`,
-    /// ignoring matches that overlap any range in `excluding` (they are not counted).
+    /// The range given by the span's UTF-16 offsets, or nil unless the code units there are
+    /// exactly the span `text` (`String ==` would also accept canonically equivalent text).
+    /// The range may end inside a grapheme cluster, e.g. before a combining mark.
+    static func verifiedRange(of span: CitationSpan, in message: String) -> Range<String.Index>? {
+        guard let start = span.start, let end = span.end,
+              start >= 0, start < end, end <= message.utf16.count
+        else { return nil }
+        let range = String.Index(utf16Offset: start, in: message)..<String.Index(utf16Offset: end, in: message)
+        guard message.utf16[range].elementsEqual(span.text.utf16) else { return nil }
+        return range
+    }
+
+    private static func sameText(_ first: CitationSpan, _ second: CitationSpan) -> Bool {
+        return first.text.utf16.elementsEqual(second.text.utf16)
+    }
+
+    /// Finds the `occurrence`-th (zero-based) literal match of `needle` in `message`, starting
+    /// at `from` (the start of the message when nil), ignoring matches that overlap any range in `excluding` (they are not counted).
     /// The search advances one character at a time, like the web client's `indexOf` loop.
     static func locate(
         _ needle: String,
         occurrence: Int,
         in message: String,
+        from: String.Index? = nil,
         excluding: [Range<String.Index>] = []
     ) -> Range<String.Index>? {
-        var searchStart = message.startIndex
+        var searchStart = from ?? message.startIndex
         var seen = 0
         while searchStart < message.endIndex {
             guard let match = message.range(

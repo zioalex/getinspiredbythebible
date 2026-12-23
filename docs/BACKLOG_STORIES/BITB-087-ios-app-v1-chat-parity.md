@@ -165,14 +165,13 @@ Deliberate deviations and known gaps (recorded after independent verification):
   resource so the cases cannot drift.
 - **Turnstile is POST-only on iOS.** Android also attaches an already cached token to GET
   requests (and consumes it); iOS does not, as this story's Spec says.
-- **Occurrence rule.** The server counts `occurrence` among the spans it returns, which never
-  overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
-  not count a literal match that overlaps an already-resolved span with a different text (same-text
-  spans are counted among themselves, so repeated references keep every link), so "John 3:1" after
-  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gaps (BITB-422): the server also
-  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) and
-  references rejected by its boundary rule (e.g. bold `**John 3:16**`) when counting `occurrence`,
-  so the link can land on an earlier, rejected copy of the same text.
+- **Occurrence rule (fallback).** Since BITB-422 the renderer first uses a span's UTF-16 offsets
+  when they verify. Spans without verifiable offsets are located by text: the server counts
+  `occurrence` among the spans it returns, which never overlap, so the renderer resolves longest
+  text first (ties: input order) and does not count a literal match that overlaps an
+  already-resolved span with a different text (same-text spans are counted among themselves, from
+  the closest offset-verified one below), so "John 3:1" after "John 3:16" or "John 3:16" inside
+  "1 John 3:16" still resolve.
 - **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
   until it is reset), so one of them can 403 and retry.
 - **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
@@ -337,7 +336,8 @@ Notes that matter:
 - **No verse regex.** Citations come from BITB-086's `citations` spans after BITB-109 proves the
   contract in the web client; locate them by literal
   `text` + `occurrence` substring search rather than offset arithmetic (Swift `String` indexing
-  makes offsets awkward, and the contract is designed to allow this). Degrade to plain text when the
+  makes offsets awkward, and the contract is designed to allow this; superseded by BITB-422, which
+  uses verified offsets first and keeps this search as the fallback). Degrade to plain text when the
   field is absent. **A hand-written `NSRegularExpression` citation grammar is a rejected design** —
   it would be the fourth dialect of audit finding A1.
 - **Deployment target.** Decide and record. Default recommendation: **iOS 17.0 minimum** — SwiftData
