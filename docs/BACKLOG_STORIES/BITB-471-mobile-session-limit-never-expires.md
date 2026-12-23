@@ -1,5 +1,5 @@
 ---
-id: BITB-470
+id: BITB-471
 status: in-progress
 priority: P1
 kind: fix
@@ -11,7 +11,7 @@ follow_ups: []
 depends_on: []
 ---
 
-# BITB-470: iPhone and Android Show the 10-Message Limit Although the User Sent Fewer
+# BITB-471: iPhone and Android Show the 10-Message Limit Although the User Sent Fewer
 
 ## Bug report
 
