@@ -182,16 +182,16 @@ def sanitize_expansion_terms(expanded: str | None, user_message: str) -> list[st
     return out
 
 
-def topics_for_record(message: str) -> list[str]:
+def topics_for_record(message: str, language: str | None) -> list[str]:
     """Canonical English topic ids detected in ``message`` (never free text).
 
-    Backed by ``chat.topics.detect_topics``, which only knows en/it/de/es/fr/pt/ar;
-    ru/zh/hi/ko yield [] (tracked as BITB-264).
+    Backed by ``chat.topics.detect_topics`` in the request ``language``, which only
+    knows en/it/de/es/fr/pt/ar; ru/zh/hi/ko yield [] (tracked as BITB-264).
     """
     try:
         from chat.topics import detect_topics
 
-        return sorted(detect_topics(message))
+        return sorted(detect_topics(message, language))
     except Exception:
         return []
 

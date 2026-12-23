@@ -66,6 +66,10 @@ interface ChatRepository {
      * @param comment Optional free-text comment the user added (thumbs-down).
      * @param reason Optional category chip the user selected on thumbs-down
      *   (e.g. "inaccurate", "unhelpful", "wrong_verse", "tone", "other").
+     * @param versesCited Verse references the answer cited (BITB-398); null/empty when none.
+     * @param modelUsed LLM model that produced the answer, from the SSE metadata event.
+     * @param responseTimeMs Wall-clock time to generate the answer, in milliseconds.
+     * @param sessionId Session the answer was produced in.
      */
     suspend fun submitFeedback(
         messageId: String,
@@ -74,5 +78,9 @@ interface ChatRepository {
         assistantResponse: String = "",
         comment: String? = null,
         reason: String? = null,
+        versesCited: List<String>? = null,
+        modelUsed: String? = null,
+        responseTimeMs: Int? = null,
+        sessionId: String? = null,
     )
 }

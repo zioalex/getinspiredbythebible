@@ -388,7 +388,20 @@ AUTHORED_KEYS = {
     "diagnostic.logEmpty",
     "diagnostic.copy",
     "diagnostic.copied",
+    # iPad layout (BITB-428)
+    "chat.pane",
+    "reader.pane",
+    "reader.empty.title",
+    "reader.empty.body",
+    "reader.previousChapter",
+    "reader.nextChapter",
+    "sidebar.show",
+    "sidebar.hide",
 }
+
+IPAD_KEYS = sorted(k for k in AUTHORED_KEYS if k.startswith(("chat.pane", "reader.", "sidebar.")))
+# "Chat" is the same word in four languages.
+IPAD_SAME_AS_ENGLISH_OK = {("chat.pane", lang) for lang in ("it", "de", "es", "pt")}
 
 
 def test_only_the_ios_only_strings_are_authored():
@@ -400,6 +413,18 @@ def test_only_the_ios_only_strings_are_authored():
     _translations, sources, _problems = gen.build(ROOT)
     from_android = [k for k, per in sources.items() if per["it"] == "android"]
     assert len(from_android) == len(sources) - len(AUTHORED_KEYS)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_ipad_layout_strings_are_complete_and_translated(catalog, lang):
+    """Pane labels, reader empty state and chapter buttons (BITB-428): every language."""
+    assert len(IPAD_KEYS) == 8
+    for key in IPAD_KEYS:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        assert gen.placeholders(text) == [], f"{key} [{lang}]"
+        if lang != "en" and (key, lang) not in IPAD_SAME_AS_ENGLISH_OK:
+            assert text != value(catalog, key, "en"), f"{key} [{lang}] equals English"
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
