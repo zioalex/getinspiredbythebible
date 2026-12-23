@@ -992,13 +992,30 @@ capabilities:
         status: synced
         evidence:
           - frontend/src/components/CrisisResourcesCard.tsx
+          - frontend/src/lib/crisisResources.ts
+          - frontend/src/components/CrisisResourcesCard.test.tsx
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       android:
         status: synced
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCard.kt
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatRequestDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/CrisisResourcesDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/local/mappers/MessageEntityMapper.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/domain/models/CrisisResources.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/streaming/EventSourceParserTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/database/MessageEntityMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/repositories/ChatMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/domain/CrisisResourcesTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCardComposeTest.kt
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       ios:
         status: synced
         evidence:

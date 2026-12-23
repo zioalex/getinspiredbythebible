@@ -31,6 +31,10 @@ blocked messages):
 | `session_id_hash` | sha256 of the session id (no raw id, IP, account, or UA).      |
 | `hit_count`       | Number of times this exact message has been blocked.           |
 | `reviewed`        | Operator flag — set to `true` after using the row for tuning.  |
+| `decided_by`      | Safety layer that blocked it (`stage1_keywords`, `llama_guard`, `openai_moderation`, `keyword_fallback`, `input_filter`, ...). |
+| `reason`          | Block reason (max 100 chars).                                  |
+| `violated_categories` | Llama Guard S-codes (JSON list), when applicable.          |
+| `message_id`      | Chat message id of the **most recent** blocked turn; joins `feedback.message_id`. |
 
 ## Privacy guardrails
 

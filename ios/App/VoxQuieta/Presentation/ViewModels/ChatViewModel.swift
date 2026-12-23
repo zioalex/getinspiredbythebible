@@ -145,6 +145,20 @@ final class ChatViewModel {
         return true
     }
 
+    /// A choice in the header language sheet or the Settings picker (BITB-445); "" follows the
+    /// device. A new chat starts only when the language in effect changes (BITB-331). The reset
+    /// lives here, not in an observer: `RootView` rebuilds on a language change, and launch must
+    /// never reset the session. Returns true when a new chat was started.
+    @discardableResult
+    func selectLanguage(_ selection: String, in preferences: AppPreferences) -> Bool {
+        guard selection != preferences.languageSelection else { return false }
+        let previousCode = preferences.languageCode
+        preferences.applyLanguageSelection(selection)
+        guard preferences.languageCode != previousCode else { return false }
+        startNewChat()
+        return true
+    }
+
     /// Cancels the in-flight reply; the partial text stays, marked as stopped.
     func stop() {
         currentTask?.cancel()

@@ -14,7 +14,11 @@ data class CrisisLine(
     val sms: String? = null,
     val hours: String? = null,
     val url: String? = null,
-)
+) {
+    /** [url] when it can be opened as a web link (BITB-443); the raw value stays stored. */
+    val usableUrl: String?
+        get() = usableWebUrl(url)
+}
 
 /**
  * Emergency + crisis-line contacts the backend sends as the first event of a self-harm or
@@ -40,16 +44,19 @@ data class CrisisResources(
      * The card hides the international link on null instead of falling back to a built-in address.
      */
     val usableInternationalUrl: String?
-        get() {
-            val candidate = internationalUrl.trim()
-            if (candidate.isEmpty()) return null
-            val uri = try {
-                URI(candidate)
-            } catch (e: URISyntaxException) {
-                return null
-            }
-            val scheme = uri.scheme?.lowercase()
-            if (scheme != "http" && scheme != "https") return null
-            return if (uri.host.isNullOrBlank()) null else candidate
-        }
+        get() = usableWebUrl(internationalUrl)
+}
+
+/** [raw] trimmed when it is a well-formed http(s) URL with a host, else null. */
+internal fun usableWebUrl(raw: String?): String? {
+    val candidate = raw?.trim().orEmpty()
+    if (candidate.isEmpty()) return null
+    val uri = try {
+        URI(candidate)
+    } catch (e: URISyntaxException) {
+        return null
+    }
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return null
+    return if (uri.host.isNullOrBlank()) null else candidate
 }

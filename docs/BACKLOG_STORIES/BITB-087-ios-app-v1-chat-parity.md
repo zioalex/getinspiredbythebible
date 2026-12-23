@@ -383,12 +383,12 @@ non-obvious cost in the story and the most likely place to create permanent drif
 
 - [ ] A user can ask a question and watch a streamed answer render, against **production**, on a
       physical iPhone.
-- [ ] Turnstile: POSTs carry `X-Turnstile-Token`; a token is never reused; a 403 triggers one reset
+- [x] Turnstile: POSTs carry `X-Turnstile-Token`; a token is never reused; a 403 triggers one reset
       + retry; a token timeout fails open rather than hanging the UI. Covered by unit tests over the
       coordinator, mirroring the Android interceptor's tests.
 - [ ] Every citation in `citations` is tappable and opens the verse; a message whose `citations` is
       absent or malformed renders as readable plain text.
-- [ ] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
+- [x] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
       by reviewer diligence.
 - [ ] Conversations persist across cold launch and are readable with the network off.
 - [ ] The session message limit shows the same friendly "take a break" message as the other clients
@@ -404,6 +404,8 @@ non-obvious cost in the story and the most likely place to create permanent drif
 - [ ] No new permission prompts.
 - [ ] Backend and other clients are untouched — the diff outside the iOS directory (plus the
       localization script and CI) is empty.
+
+Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
 ## Tests to Add
 

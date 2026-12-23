@@ -43,6 +43,8 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import text
 
+from db_url import asyncpg_engine_args
+
 # Import translation configurations
 from translations import TRANSLATIONS, DEUTEROCANONICAL_BOOK_NAMES, map_book_name, list_available_translations
 
@@ -622,22 +624,6 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     return verse_count
 
 
-def convert_db_url_for_asyncpg(database_url: str) -> str:
-    """Convert database URL for asyncpg compatibility.
-
-    asyncpg uses 'ssl' parameter instead of 'sslmode', so we need to convert.
-    """
-    # Convert to async URL
-    if database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-
-    # asyncpg uses 'ssl' instead of 'sslmode'
-    # sslmode=require -> ssl=require
-    database_url = database_url.replace("sslmode=", "ssl=")
-
-    return database_url
-
-
 async def check_translation_loaded(session, translation_code: str) -> tuple[bool, int]:
     """Check if a translation is already loaded in the database.
 
@@ -659,8 +645,8 @@ async def check_translation_loaded(session, translation_code: str) -> tuple[bool
 async def print_status_report(database_url: str) -> None:
     """Query the DB and print a status table showing verse/embedding coverage per translation."""
     try:
-        db_url = convert_db_url_for_asyncpg(database_url)
-        engine = create_async_engine(db_url)
+        db_url, connect_args = asyncpg_engine_args(database_url)
+        engine = create_async_engine(db_url, connect_args=connect_args)
         async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
         async with async_session() as session:
@@ -763,9 +749,9 @@ async def load_translation_to_db(
     """
 
     try:
-        database_url = convert_db_url_for_asyncpg(database_url)
+        database_url, connect_args = asyncpg_engine_args(database_url)
 
-        engine = create_async_engine(database_url)
+        engine = create_async_engine(database_url, connect_args=connect_args)
         async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
         async with engine.begin() as conn:

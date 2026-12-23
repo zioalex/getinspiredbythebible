@@ -1,0 +1,19 @@
+# OpenShell 0.1.14 trial (BITB-466). Single-user, one 2-CPU node.
+# The chart sets no requests or limits of its own.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 768Mi
+server:
+  # The chart's Kubernetes default is UID 10001, which cannot read the image's /sandbox
+  # (owned by 1000), so workspace-init failed. 1000 is the image's own user.
+  sandboxUid: 1000
+  sandboxGid: 1000
+gatewayConfig:
+  openshell.gateway:
+    # Off by default on Kubernetes; needed for the web UI URL (phase 4). The
+    # second flag makes those URLs require gateway authentication.
+    enable_gateway_service_routing: true
+    enable_gateway_service_auth: true
