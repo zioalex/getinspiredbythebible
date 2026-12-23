@@ -303,7 +303,7 @@ def test_task_reliability_plugin_file():
     function` (the 2026-11-08 live incident), and every function export is
     called as plugin(ctx, options) — so co-resident helpers break the load
     too. The plugin module must therefore carry exactly one runtime export
-    (the default object, BITB-471) and import its helpers from ../lib/.
+    (the default object, BITB-472) and import its helpers from ../lib/.
     """
     assert PLUGIN_FILE.is_file(), (
         f"{PLUGIN_FILE.relative_to(REPO_ROOT)} is missing -- the task-reliability "
@@ -322,7 +322,7 @@ def test_task_reliability_plugin_file():
         "tool.execute.after",
         "tool.definition",
         "task-reliability-helpers.ts",
-        "setup: setupV2",  # OpenCode 2 entry (BITB-471)
+        "setup: setupV2",  # OpenCode 2 entry (BITB-472)
     ):
         assert needle in text, (
             f"{PLUGIN_FILE.relative_to(REPO_ROOT)} must contain {needle!r} -- "

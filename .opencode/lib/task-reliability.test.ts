@@ -692,7 +692,7 @@ test("STREAM_IDLE_SECONDS env override is read safely", () => {
   }
 });
 
-// ── loader contract (BITB-269 / T-1254PLG regression, BITB-471) ─────────────
+// ── loader contract (BITB-269 / T-1254PLG regression, BITB-472) ─────────────
 
 test("plugin module's runtime export surface is exactly the default object", async () => {
   // OpenCode 1.18.31 rejected the whole module over a string constant beside

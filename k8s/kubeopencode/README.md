@@ -260,7 +260,7 @@ with 26 green unit tests was dead on arrival in the live loader with
 ### task-reliability watchdog knobs (BITB-169/269/270)
 
 This section describes the pod's OpenCode 1. On OpenCode 2 the registry and
-event names differ; see the BITB-471 story.
+event names differ; see the BITB-472 story.
 
 The `task-reliability` plugin (loaded from the synced `opencode.json` via its
 `file://` entry) writes the dispatch registry at

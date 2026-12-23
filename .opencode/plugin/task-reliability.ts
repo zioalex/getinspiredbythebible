@@ -41,7 +41,7 @@
  * imports; side-effect-free module top level, so the helper unit tests can
  * import this file under `node --experimental-strip-types --test`.
  *
- * ONE FILE, TWO OPENCODE VERSIONS (BITB-471): the default export is an object.
+ * ONE FILE, TWO OPENCODE VERSIONS (BITB-472): the default export is an object.
  * OpenCode 1 (>= 1.18.29) calls its `server()`, which returns the hooks below.
  * OpenCode 2 reads `id` and calls `setup(ctx)`, implemented in
  * `../lib/task-reliability-v2.ts` (other event names, no `task` tool).

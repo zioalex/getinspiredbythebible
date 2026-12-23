@@ -176,7 +176,7 @@ one-liners may skip the relay, but still need tests where behaviour changes.
 - **Keep the plugin module to its `default` export, alone in
   `.opencode/plugin/`.** OpenCode 1.18.31 failed the whole load over a string
   constant beside a function default (`Plugin export is not a function`, the
-  2026-11-08 live failure). Since BITB-471 the default is an object: `server()`
+  2026-11-08 live failure). Since BITB-472 the default is an object: `server()`
   is the OpenCode 1 entry, `setup()` the OpenCode 2 one. OpenCode 2 loads every
   file in `.opencode/plugin/`, so helpers, the V2 adapter and tests live in
   `.opencode/lib/`. `make test-opencode-plugin` (and `opencode-ci.yml`) run the
@@ -184,10 +184,10 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   sync-opencode-configmap` fast-forwards the pod's shared checkout to
   `origin/main` and runs them in the pod before syncing the config (merge the
   PR first, then sync).
-- **On OpenCode 2 (BITB-471)** the registry defaults to
+- **On OpenCode 2 (BITB-472)** the registry defaults to
   `~/.local/state/opencode/task-registry.jsonl` (`XDG_STATE_HOME` is honoured;
   `TASK_RELIABILITY_REGISTRY` overrides), the watched tool is `subagent`, and
-  there is no cancelled-result hint. Details in the BITB-471 story.
+  there is no cancelled-result hint. Details in the BITB-472 story.
 
 ## Repository Layout
 

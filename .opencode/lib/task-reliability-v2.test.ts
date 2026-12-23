@@ -1,5 +1,5 @@
 /**
- * OpenCode 2 adapter tests (BITB-471). Event shapes follow
+ * OpenCode 2 adapter tests (BITB-472). Event shapes follow
  * packages/schema/src/{session-event,form}.ts of OpenCode v2.6.7:
  * `{ id, type, created, data }`.
  *

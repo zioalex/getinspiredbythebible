@@ -1,5 +1,5 @@
 ---
-id: BITB-472
+id: BITB-473
 status: todo
 priority: P3
 kind: chore
@@ -7,11 +7,11 @@ size: S
 created: 2026-12-23
 ---
 
-# BITB-472: task-reliability cannot abort or describe on OpenCode 1.18.31
+# BITB-473: task-reliability cannot abort or describe on OpenCode 1.18.31
 
 ## Problem
 
-Seen while verifying BITB-471, with a fake model on 1.18.31; neither hook was changed there.
+Seen while verifying BITB-472, with a fake model on 1.18.31; neither hook was changed there.
 
 - The watchdog writes `stalled-stream` but the child's stream stays open. Likely cause, not
   tested: `abortSession` sends `path: { sessionID }`, the 1.18.31 SDK type expects

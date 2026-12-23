@@ -107,7 +107,7 @@ changed in the plan:
    plugin stays load-bearing). On v1 hosts the entry stays in `plugin`;
    on v2 it goes in `plugins` (author's documented split).
 5. **task-reliability.ts needs a dual-export rewrite + directory move.**
-   (Done differently in BITB-471: entry path unchanged, helpers in `.opencode/lib/`.)
+   (Done differently in BITB-472: entry path unchanged, helpers in `.opencode/lib/`.)
    2.x skips `file://` entries pointing at a single file (warning only) —
    configured local paths must be directories. Officially sanctioned dual
    shape: `export default { ...Plugin.define({id, setup}), async server()

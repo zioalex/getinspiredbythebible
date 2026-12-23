@@ -1,5 +1,5 @@
 /**
- * task-reliability on OpenCode 2 (BITB-471). The V1 adapter is
+ * task-reliability on OpenCode 2 (BITB-472). The V1 adapter is
  * `../plugin/task-reliability.ts`; both share `task-reliability-helpers.ts`.
  * This file lives outside `.opencode/plugin/` because V2 loads every .ts file
  * there as a plugin. No runtime import of `@opencode/plugin`: V2 accepts a

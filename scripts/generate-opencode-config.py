@@ -130,7 +130,7 @@ PLUGIN = [
     #     BEFORE the ConfigMap is touched. MERGE THE PR FIRST, then sync.
     #   - LOADER CONTRACT (empirically pinned, opencode 1.18.31): the plugin
     #     module's runtime export surface must be EXACTLY the default
-    #     export (since BITB-471 an object with `server()`, for OpenCode 1,
+    #     export (since BITB-472 an object with `server()`, for OpenCode 1,
     #     and `setup()`, for OpenCode 2). The loader iterates Object.values(module): any
     #     non-function export (a string/number constant) fails the whole
     #     load with `Plugin export is not a function`, and every function

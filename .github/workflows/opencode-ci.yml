@@ -86,7 +86,7 @@ jobs:
       # BITB-269 / T-1254PLG: the task-reliability plugin's export surface is
       # a runtime contract of the opencode 1.18.31 plugin loader (only a default
       # export; helpers live in .opencode/lib/). The V2 adapter tests
-      # (BITB-471) run here too.
+      # (BITB-472) run here too.
       # The 2026-11-08 live incident (plugin rejected with `Plugin export is
       # not a function` after a pre-merge config sync) shipped because these
       # tests only ever ran ad-hoc on the pod — never in CI. The suite also

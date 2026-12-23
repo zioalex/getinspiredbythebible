@@ -1,14 +1,14 @@
 ---
-id: BITB-471
-status: in-review
+id: BITB-472
+status: done
 priority: P2
 kind: chore
 size: M
 created: 2026-12-23
-follow_ups: [BITB-472]
+follow_ups: [BITB-473]
 ---
 
-# BITB-471: Run the task-reliability plugin on OpenCode 2
+# BITB-472: Run the task-reliability plugin on OpenCode 2
 
 ## User story
 
@@ -70,7 +70,7 @@ A child is no longer watched once its run ends, and is watched again if a follow
 - [x] 1.18.31 live config gate and self-test pass (the keyed dispatch step is skipped).
 - [x] 1.18.31 with a fake model: a real subagent dispatch writes `created` and `idle` lines.
       The protocol in the `task` description and the V1 abort fail there, as before this story:
-      moved to BITB-472.
+      moved to BITB-473.
 - [x] 2.6.7 with a real free model in an OpenShell sandbox: lifecycle lines, a forced `stuck`
       abort, and a 230 s command left alone at the default thresholds.
 - [x] A tool call whose arguments take long to generate is not a stall, and children of another
@@ -78,7 +78,7 @@ A child is no longer watched once its run ends, and is watched again if a follow
 
 ## Follow-ups
 
-- BITB-472: the V1 abort and tool-description hooks do not work on 1.18.31.
+- BITB-473: the V1 abort and tool-description hooks do not work on 1.18.31.
 
 ## Out of scope
 

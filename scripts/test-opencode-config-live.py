@@ -712,7 +712,7 @@ def self_test(binary: str, args) -> int:
     is CAUGHT.
 
     The canary is its own module, not a copy of the repo's plugin: since
-    BITB-471 the plugin's default export is an object with `server()`, and
+    BITB-472 the plugin's default export is an object with `server()`, and
     opencode then reads only that export, so an extra constant on a copy of
     it no longer fails the load (verified on 1.18.31).
     """

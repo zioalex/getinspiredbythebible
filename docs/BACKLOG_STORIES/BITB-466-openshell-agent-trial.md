@@ -134,7 +134,7 @@ default.
    and on OpenCode. Connect from a terminal as well.
 3. Reuse the agent definitions from `.opencode/`. OpenCode 2 reads the V1 config; plugins do
    not run unchanged, so `task-reliability` is left out of the trial and noted as a gap.
-   (BITB-471 has since ported it to OpenCode 2.)
+   (BITB-472 has since ported it to OpenCode 2.)
 
 **Gate:** browser and terminal both work from a second device.
 
