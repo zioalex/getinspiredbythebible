@@ -48,6 +48,16 @@ openshell status
 
 ## Test from a laptop
 
+The short way, from a checkout of this repository (same requirements as below):
+
+```bash
+k8s/openshell/opencode.sh
+```
+
+It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
+if needed and opens OpenCode. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
+The steps below do the same by hand.
+
 For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
 
 ```bash
