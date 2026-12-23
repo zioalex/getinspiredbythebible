@@ -1,6 +1,6 @@
 ---
 id: BITB-398
-status: in-review
+status: done
 priority: P1
 kind: nfr
 milestone: R2
