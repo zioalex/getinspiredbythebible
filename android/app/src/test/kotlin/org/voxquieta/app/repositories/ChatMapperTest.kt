@@ -313,6 +313,42 @@ class ChatMapperTest {
         assertEquals(listOf("US", "CA"), card.availableCountries)
     }
 
+    private val oneBadLine =
+        """{"emergency":{"number":"112"},"lines":[{"name":null},{"name":"Good","phone":"111"}]}"""
+
+    @Test
+    fun `REST picker payload with one bad line keeps the rest`() {
+        val card = org.voxquieta.app.data.remote.api.ApiClient.json.decodeFromString(
+            org.voxquieta.app.data.remote.models.CrisisResourcesDto.serializer(),
+            oneBadLine,
+        ).toDomain()
+
+        assertEquals("112", card.emergencyNumber)
+        assertEquals("Good", card.lines.single().name)
+    }
+
+    @Test
+    fun `ChatResponseDto with one bad crisis line keeps the message and the card`() {
+        val response = org.voxquieta.app.data.remote.api.ApiClient.json.decodeFromString(
+            ChatResponseDto.serializer(),
+            """{"message":"x","crisis_resources":$oneBadLine}""",
+        ).toDomain()
+
+        assertEquals("x", response.message)
+        assertEquals("112", response.crisisResources?.emergencyNumber)
+        assertEquals("Good", response.crisisResources?.lines?.single()?.name)
+    }
+
+    @Test
+    fun `a default crisis DTO encodes only the empty international url`() {
+        val body = org.voxquieta.app.data.remote.api.ApiClient.json.encodeToString(
+            org.voxquieta.app.data.remote.models.CrisisResourcesDto.serializer(),
+            org.voxquieta.app.data.remote.models.CrisisResourcesDto(),
+        )
+
+        assertEquals("""{"international_url":""}""", body)
+    }
+
     @Test
     fun `ChatResponseDto maps a null crisis_resources to null`() {
         assertNull(ChatResponseDto(message = "x").toDomain().crisisResources)

@@ -108,6 +108,10 @@ class ChatRepositoryImpl @Inject constructor(
         assistantResponse: String,
         comment: String?,
         reason: String?,
+        versesCited: List<String>?,
+        modelUsed: String?,
+        responseTimeMs: Int?,
+        sessionId: String?,
     ) {
         try {
             val dto = FeedbackRequestDto(
@@ -117,6 +121,10 @@ class ChatRepositoryImpl @Inject constructor(
                 assistantResponse = assistantResponse,
                 comment = comment?.takeIf { it.isNotBlank() },
                 reason = reason?.takeIf { it.isNotBlank() },
+                versesCited = versesCited?.takeIf { it.isNotEmpty() },
+                modelUsed = modelUsed?.takeIf { it.isNotBlank() },
+                responseTimeMs = responseTimeMs,
+                sessionId = sessionId?.takeIf { it.isNotBlank() },
             )
             api.submitFeedback(dto)
         } catch (e: Exception) {

@@ -35,6 +35,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
+from db_url import asyncpg_engine_args
+
 
 def log(message: str, flush: bool = True) -> None:
     """Print timestamped log message, flushed immediately for CI visibility."""
@@ -115,13 +117,9 @@ async def create_embeddings(
 
     log("Azure OpenAI connection successful!")
 
-    # Convert to async URL for asyncpg
-    if database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-    # asyncpg uses 'ssl' instead of 'sslmode'
-    database_url = database_url.replace("sslmode=", "ssl=")
+    database_url, connect_args = asyncpg_engine_args(database_url)
 
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(database_url, connect_args=connect_args)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     embedder = AzureOpenAIEmbedder(azure_endpoint, azure_api_key, deployment_name)

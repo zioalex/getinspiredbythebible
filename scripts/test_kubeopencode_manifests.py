@@ -449,6 +449,16 @@ def test_agent_image_pinned_with_pull_secret(agent_yaml):
     )
 
 
+@pytest.mark.parametrize("name", ["agent-default-wf2.yaml", "agent-default-wf3.yaml"])
+def test_agent_resources_are_pinned(name):
+    """BITB-461: a cold boot was OOMKilled at the controller default 4Gi limit."""
+    spec = yaml.safe_load((REPO_ROOT / "k8s" / "kubeopencode" / name).read_text())["spec"]
+    assert spec["podSpec"]["resources"] == {
+        "requests": {"cpu": "500m", "memory": "1Gi"},
+        "limits": {"memory": "6Gi"},
+    }
+
+
 def test_wf3_agent_matches_wf2_shape(agent_spec, wf3_agent_spec):
     """default-wf3 is the wf2 shape under a new name: same config, persistence,
     credentials, and image wiring — only its own PVCs/Service differ (the
