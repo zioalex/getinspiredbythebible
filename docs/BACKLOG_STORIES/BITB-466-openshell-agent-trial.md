@@ -5,7 +5,8 @@ priority: P1
 kind: spike
 size: L
 created: 2026-12-23
-prs: [1478]
+prs: [1478, 1479]
+follow_ups: [BITB-467]
 ---
 
 # BITB-466: Trial OpenShell + OpenCode 2 as the replacement for KubeOpenCode
@@ -76,6 +77,16 @@ running as a non-root user with `/sandbox` as workspace. Start from
 
 **Gate:** a throwaway sandbox starts and `opencode run` answers from one free OpenRouter model.
 
+**Done 2026-12-23.** A sandbox from the published image started (UID 1000, OpenCode 2.6.7,
+writable `/sandbox`) after setting `server.sandboxUid: 1000`. `opencode run` with
+`openrouter/z-ai/glm-5.3:free` answered after 7 retries on "Provider returned error", about 65s in
+total. Idle the sandbox used 5Mi; after the run 210Mi, its supervisor 19Mi.
+
+Seen for Phase 3: the sandbox holds only a key placeholder; `curl` to openrouter.ai is refused
+(not in the profile's `binaries`; a `curl` started by OpenCode itself is allowed, because the
+policy also matches parent processes); `models.opencode.ai` (model catalog) is denied and the run works
+without it.
+
 ### Phase 3: credentials and policy
 
 Note: in our image `opencode` resolves to `/usr/local/lib/node_modules/@opencode/cli/bin/opencode.exe`,
@@ -91,6 +102,27 @@ so the profile's `binaries` must name that path, not only `/usr/local/bin/openco
 
 **Gate:** OpenRouter answers; inside the sandbox no real key is readable in the
 environment or on disk; a request to a host outside the policy fails.
+
+**Gate before the GitHub provider is attached (2026-12-23 review):** a network policy cannot limit
+which refs a push writes or what CI then runs. Either the agent works from a separate account that
+can only push to its own fork, or the repository first restricts tags, CI secrets on pull requests
+and stale approvals.
+
+Chosen 2026-12-23: restrict the repository now; the separate account follows in BITB-467.
+Accepted limits: CI's OpenRouter key and `GOOGLE_SERVICES_JSON` stay readable by PR code, and a
+branch pushed at an old commit runs that commit's workflows.
+**Unproven risk, decide before the token is attached:** the Azure secrets are still repository
+secrets, so a PR that puts back an older, ungated copy of the deploy workflow might receive them.
+Moving them into protected environments would close this.
+
+- [ ] Owner step: environment `pr-secrets` with the owner as required reviewer (before this merges).
+- [ ] Owner step: environment `play-store` with the owner as required reviewer, limited to `v*.*.*`
+      tags and `main`. The signing and Play secrets stay repository secrets for now (the owner has no
+      local copy of the keystore, 2026-12-23), so a tag on an old commit can still skip the approval;
+      BITB-467 closes that for the agent.
+- [ ] Owner step: recover or reset the Android upload key and keep a backup outside GitHub.
+- [ ] Owner step: in the `PR` ruleset, dismiss stale approvals and require approval of the last push.
+- [ ] Owner step: a spending limit on the OpenRouter key that CI uses.
 
 ### Phase 4: always on, and reachable
 

@@ -148,10 +148,12 @@ env:
   RESOURCE_GROUP: bible-app-rg
   # azurerm_container_app_environment.main = "${var.project_name}-env" (main.tf:369)
   CONTAINER_APP_ENV_NAME: bible-app-env
-  ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
-  ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
-  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
-  ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+  # BITB-466: pull request code gets no Azure credentials from the workflow environment. The PR
+  # jobs that need them run in the `pr-secrets` environment, which waits for the owner's approval.
+  ARM_CLIENT_ID: ${{ github.event_name != 'pull_request' && secrets.ARM_CLIENT_ID || '' }}
+  ARM_CLIENT_SECRET: ${{ github.event_name != 'pull_request' && secrets.ARM_CLIENT_SECRET || '' }}
+  ARM_SUBSCRIPTION_ID: ${{ github.event_name != 'pull_request' && secrets.ARM_SUBSCRIPTION_ID || '' }}
+  ARM_TENANT_ID: ${{ github.event_name != 'pull_request' && secrets.ARM_TENANT_ID || '' }}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -246,6 +248,7 @@ jobs:
          inputs.skip_build != true &&
          (inputs.deploy_component == 'both' || inputs.deploy_component == 'backend'))
       )
+    environment: ${{ github.event_name == 'pull_request' && 'pr-secrets' || '' }}
     runs-on: ubuntu-latest
     outputs:
       image_tag: ${{ steps.meta.outputs.tags }}
@@ -356,6 +359,7 @@ jobs:
          inputs.skip_build != true &&
          (inputs.deploy_component == 'both' || inputs.deploy_component == 'frontend'))
       )
+    environment: ${{ github.event_name == 'pull_request' && 'pr-secrets' || '' }}
     runs-on: ubuntu-latest
     outputs:
       image_tag: ${{ steps.meta.outputs.tags }}
@@ -612,11 +616,16 @@ jobs:
       needs.changes.result == 'success' && needs.build-backend.result != 'failure' && needs.build-frontend.result !=
       'failure' && (github.event_name != 'workflow_dispatch' ||
         inputs.action != 'destroy')
+    environment: ${{ github.event_name == 'pull_request' && 'pr-secrets' || '' }}
     runs-on: ubuntu-latest
     outputs:
       has_changes: ${{ steps.plan.outputs.exit_code == '2' }}
       plan_exit_code: ${{ steps.plan.outputs.exit_code }}
     env:
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
       TF_VAR_db_admin_password: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
       TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
       TF_VAR_claude_api_key: ${{ secrets['TF_VAR_CLAUDE_API_KEY'] }}
