@@ -129,13 +129,14 @@ PLUGIN = [
     #     worktrees unaffected) and runs the plugin's unit tests in the pod
     #     BEFORE the ConfigMap is touched. MERGE THE PR FIRST, then sync.
     #   - LOADER CONTRACT (empirically pinned, opencode 1.18.31): the plugin
-    #     module's runtime export surface must be EXACTLY one function — the
-    #     default export. The loader iterates Object.values(module): any
+    #     module's runtime export surface must be EXACTLY the default
+    #     export (since BITB-472 an object with `server()`, for OpenCode 1,
+    #     and `setup()`, for OpenCode 2). The loader iterates Object.values(module): any
     #     non-function export (a string/number constant) fails the whole
     #     load with `Plugin export is not a function`, and every function
     #     export is CALLED as plugin(ctx, options) — a co-resident helper
     #     throws with the wrong args. Helpers therefore live in
-    #     .opencode/plugin/task-reliability-helpers.ts (imported, NEVER
+    #     .opencode/lib/task-reliability-helpers.ts (imported, NEVER
     #     re-exported); task-reliability.test.ts asserts the export surface
     #     and opencode-ci.yml runs the suite on every .opencode/** change.
     #   - On developer laptops the absolute path usually does not resolve.

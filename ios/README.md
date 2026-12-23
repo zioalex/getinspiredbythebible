@@ -25,7 +25,7 @@ ios/
     Data/Remote/            APIEndpoint, APIClient (URLSession + TurnstileCoordinator), HTTPTransport
     Data/Diagnostics/       DiagnosticLog (bounded, redacted in-memory event log), DiagnosticReport (BITB-439)
     Data/Local/             SwiftData StoredConversation/StoredMessage + ConversationStore
-    Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023)
+    Data/Prefs/             UserDefaults-backed translation, theme, session counter (BITB-023; expires after 1h, BITB-471)
     Security/               TurnstileWebController (hidden WKWebView) + widget page
     Presentation/           @Observable view models, SwiftUI views, MessageText (citation links, quotes)
     Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)
@@ -65,8 +65,9 @@ the host. Never write an address or key in a Swift source.
 ## No verse regex (non-negotiable)
 
 Verse references are detected by the backend and sent as `citations` spans (BITB-086). The iOS
-client locates them by literal substring search of the span `text` plus its `occurrence`, never by
-offsets and never by a regular expression. `scripts/check_ios_no_verse_regex.sh` fails the build if
+client locates them by the span's UTF-16 `start` / `end` offsets when the message holds the span
+`text` there, otherwise by literal substring search of `text` plus its `occurrence` (BITB-422), and
+never by a regular expression. `scripts/check_ios_no_verse_regex.sh` fails the build if
 any non-test Swift source uses `NSRegularExpression`, `Regex`, `.regularExpression`, or a
 chapter:verse regex literal. Do not add a fourth parser (BITB-059). The scan covers the app target
 (`ios/App/VoxQuieta`) and skips test directories (`Tests/`, `*Tests/`).

@@ -9,6 +9,8 @@ protocol ChatAPI {
     func submitFeedback(_ request: FeedbackRequest) async throws
     /// `POST /api/v1/crisis-resources`: the crisis card for the country the user picked.
     func crisisResources(_ request: CrisisResourcesRequest) async throws -> CrisisResources
+    /// `GET /config`: the public client configuration (BITB-471).
+    func serverConfig() async throws -> ServerConfig
 }
 
 /// What the verse sheet and settings need from the network.
@@ -111,6 +113,10 @@ struct APIClient: ChatAPI, ScriptureAPI, SupportAPI {
         return try await fetch(.crisisResources(request), as: CrisisResources.self)
     }
 
+    func serverConfig() async throws -> ServerConfig {
+        return try await fetch(.config, as: ServerConfig.self)
+    }
+
     func searchChurches(_ request: ChurchSearchRequest) async throws -> ChurchSearchResponse {
         return try await fetch(.churchSearch(request), as: ChurchSearchResponse.self)
     }
@@ -176,6 +182,10 @@ struct UnconfiguredAPI: ChatAPI, ScriptureAPI, SupportAPI {
     }
 
     func submitFeedback(_ request: FeedbackRequest) async throws {
+        throw APIError.notConfigured
+    }
+
+    func serverConfig() async throws -> ServerConfig {
         throw APIError.notConfigured
     }
 

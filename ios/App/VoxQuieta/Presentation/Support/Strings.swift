@@ -23,6 +23,7 @@ enum L10n {
     static var youSaid: String { tr(localized: "chat.a11y.you", defaultValue: "You") }
     static var assistantSaid: String { tr(localized: "chat.a11y.assistant", defaultValue: "Vox Quieta") }
     static var newSession: String { tr(localized: "chat.break.newSession", defaultValue: "Start New Session") }
+    static var continueConversation: String { tr(localized: "chat.break.continue", defaultValue: "Continue this conversation") }
 
     static func sessionLimit(_ limit: Int) -> String {
         let template = tr(

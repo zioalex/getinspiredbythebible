@@ -3,12 +3,17 @@ package org.voxquieta.app.preferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import org.voxquieta.app.data.preferences.SessionPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -156,5 +161,71 @@ class SessionPreferencesTest {
         sessionPreferences.setCrisisRegionOverride("1!")
 
         assertEquals("AT", sessionPreferences.getCrisisRegionOverride())
+    }
+
+    // ── BITB-471: a count whose last message is an hour old expires ──────────
+
+    @Test
+    fun `a count younger than an hour is kept`() = runTest(testDispatcher) {
+        var clock = 1_000_000L
+        sessionPreferences.now = { clock }
+        val session = sessionPreferences.getOrCreateSessionId()
+        sessionPreferences.setInteractionCount(9)
+
+        clock += SessionPreferences.SESSION_EXPIRY_MS - 1
+
+        assertFalse(sessionPreferences.expireStaleSession())
+        assertEquals(9, sessionPreferences.getInteractionCount())
+        assertEquals(session, sessionPreferences.getOrCreateSessionId())
+    }
+
+    @Test
+    fun `a count an hour old is reset with a new session id`() = runTest(testDispatcher) {
+        var clock = 1_000_000L
+        sessionPreferences.now = { clock }
+        val session = sessionPreferences.getOrCreateSessionId()
+        sessionPreferences.setInteractionCount(9)
+
+        clock += SessionPreferences.SESSION_EXPIRY_MS
+
+        assertTrue(sessionPreferences.expireStaleSession())
+        assertEquals(0, sessionPreferences.getInteractionCount())
+        assertNotEquals(session, sessionPreferences.getOrCreateSessionId())
+    }
+
+    @Test
+    fun `the age is measured from the last counted message`() = runTest(testDispatcher) {
+        var clock = 1_000_000L
+        sessionPreferences.now = { clock }
+        sessionPreferences.setInteractionCount(1)
+        clock += SessionPreferences.SESSION_EXPIRY_MS - 1
+        sessionPreferences.setInteractionCount(2)
+        clock += SessionPreferences.SESSION_EXPIRY_MS - 1
+
+        assertFalse(sessionPreferences.expireStaleSession())
+        assertEquals(2, sessionPreferences.getInteractionCount())
+    }
+
+    @Test
+    fun `a count stamped in the future is expired`() = runTest(testDispatcher) {
+        var clock = 1_000_000L
+        sessionPreferences.now = { clock }
+        sessionPreferences.setInteractionCount(10)
+        clock -= 60_000L
+
+        assertTrue(sessionPreferences.expireStaleSession())
+        assertEquals(0, sessionPreferences.getInteractionCount())
+    }
+
+    @Test
+    fun `a count stored without a timestamp is expired`() = runTest(testDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[intPreferencesKey("interaction_count")] = 10
+            prefs[stringPreferencesKey("session_id")] = "old-session"
+        }
+
+        assertTrue(sessionPreferences.expireStaleSession())
+        assertEquals(0, sessionPreferences.getInteractionCount())
+        assertNotEquals("old-session", sessionPreferences.getOrCreateSessionId())
     }
 }

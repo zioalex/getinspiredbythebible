@@ -77,6 +77,7 @@ import time
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 AGENTS_DIR = REPO_ROOT / ".opencode" / "agents"
 PLUGIN_DIR = REPO_ROOT / ".opencode" / "plugin"
+PLUGIN_LIB_DIR = REPO_ROOT / ".opencode" / "lib"
 # BITB-285: the canonical Agent manifest lives in k8s/kubeopencode/ (owner
 # ruling 2026-11-09); the deployment/kubeopencode/ copy was removed after a
 # verified zero-drift twin-check.
@@ -492,9 +493,9 @@ def tooling_assertions(results: list) -> None:
     results.append(True)
 
     log("[6/8] node plugin suite passes (if plugin files exist)")
-    tests = sorted(PLUGIN_DIR.glob("*.test.ts")) if PLUGIN_DIR.exists() else []
+    tests = sorted(PLUGIN_LIB_DIR.glob("*.test.ts")) if PLUGIN_LIB_DIR.exists() else []
     if not tests:
-        log("      SKIP: no .opencode/plugin/*.test.ts present")
+        log("      SKIP: no .opencode/lib/*.test.ts present")
     else:
         if shutil.which("node") is None:
             raise GateError(
@@ -701,85 +702,31 @@ def normal_mode(binary: str, args) -> int:
 # --------------------------------------------------------------- self-test
 
 
-RELATIVE_IMPORT_RE = re.compile(r'from\s+"(\./[^"]+)"')
-
-
-def copy_import_closure(source: pathlib.Path, dest_dir: pathlib.Path) -> list:
-    """Copy `source` into `dest_dir` plus its same-dir relative imports.
-
-    Since #1254 the committed plugin splits its helpers into
-    task-reliability-helpers.ts (opencode 1.18.31 single-export loader
-    contract), so a canary copy of the plugin file ALONE cannot resolve its
-    `./task-reliability-helpers.ts` import: the loader would fail with a
-    module-resolution error — a different failure class than the 18:51 bug
-    the self-test must reproduce. Copying the transitive same-dir closure
-    makes the injected non-function export the ONLY load defect in the
-    canary. Returns the copied files.
-    """
-    copied: list = []
-    seen: set = set()
-    queue = [source]
-    while queue:
-        current = queue.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        text = current.read_text()
-        (dest_dir / current.name).write_text(text)
-        copied.append(dest_dir / current.name)
-        for m in RELATIVE_IMPORT_RE.finditer(text):
-            dep = current.parent / m.group(1)
-            if dep.exists() and dep not in seen:
-                queue.append(dep)
-    return copied
-
-
 def self_test(binary: str, args) -> int:
     """Regression-prove the gate itself: inject the exact 18:51 bug.
 
-    Copies the first available plugin (config-listed file:// entry, else the
-    tree's first .opencode/plugin/*.ts) together with its same-dir
-    relative-import closure (helpers), appends
-    `export const CANARY_LOAD_BREAKER = "x";` — a non-function export, the
-    exact class of defect that slipped past 26 green unit tests on
-    2026-11-08 18:51 — points a scratch config entry at the copy, boots, and
-    REQUIRES the gate's detection to fire. The self-test PASSES only if the
-    injected bug is CAUGHT.
+    Writes a canary plugin with the defect that slipped past 26 green unit
+    tests on 2026-11-08 18:51 (a function default export plus a non-function
+    export), points a scratch config entry at it, boots, and REQUIRES the
+    gate's detection to fire. The self-test PASSES only if the injected bug
+    is CAUGHT.
+
+    The canary is its own module, not a copy of the repo's plugin: since
+    BITB-472 the plugin's default export is an object with `server()`, and
+    opencode then reads only that export, so an extra constant on a copy of
+    it no longer fails the load (verified on 1.18.31).
     """
     config = json.loads((REPO_ROOT / "opencode.json").read_text())
-    listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
-    source = None
-    if listed:
-        source = pathlib.Path(rewrite_file_url(listed[0])[len("file://") :])
-    elif PLUGIN_DIR.exists():
-        candidates = [
-            p
-            for p in sorted(PLUGIN_DIR.glob("*.ts"))
-            if not p.name.endswith(".test.ts")
-        ]
-        source = candidates[0] if candidates else None
-    if source is None or not source.exists():
-        log(
-            "SELF-TEST FAILED: nothing to self-test with — no config-listed "
-            "file:// plugin and no .opencode/plugin/*.ts in the tree"
-        )
-        return EXIT_FAIL
 
     scratch = make_scratch("selftest")
     canary_dir = scratch / "canary"
     canary_dir.mkdir(parents=True, exist_ok=True)
-    copied = copy_import_closure(source, canary_dir)
-    canary = canary_dir / source.name
+    canary = canary_dir / "canary-plugin.ts"
     canary.write_text(
-        canary.read_text() + '\nexport const CANARY_LOAD_BREAKER = "x";\n'
+        "export default async () => ({});\n"
+        'export const CANARY_LOAD_BREAKER = "x";\n'
     )
-    log(f"self-test: injected the 18:51 bug into a copy at {canary}")
-    if len(copied) > 1:
-        log(
-            "self-test: copied the plugin's relative-import closure "
-            + "(single-export loader contract, #1254): "
-            + ", ".join(str(p) for p in copied)
-        )
+    log(f"self-test: wrote the 18:51 bug into a canary plugin at {canary}")
 
     cfg = json.loads(json.dumps(config))
     cfg.setdefault("plugin", []).append(["file://" + str(canary), {}])

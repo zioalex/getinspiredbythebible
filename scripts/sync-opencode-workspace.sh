@@ -87,7 +87,7 @@ kubectl -n "$NAMESPACE" exec "${OPENCODE_AGENT_POD}" -- \
     git merge --ff-only "$REF"
     echo "  checkout now at: $(git rev-parse --short HEAD) ($REF)"
     echo "  pre-flight: task-reliability plugin tests (loader contract)"
-    node --experimental-strip-types --test .opencode/plugin/task-reliability.test.ts
+    node --experimental-strip-types --test .opencode/lib/task-reliability.test.ts .opencode/lib/task-reliability-v2.test.ts
   '
 
 echo "✓ Pod workspace checkout is current and the plugin passed its pre-flight tests."

@@ -507,7 +507,7 @@ sync-opencode-workspace: ## Fast-forward the pod's shared checkout so file:// pl
 	@bash scripts/sync-opencode-workspace.sh
 
 test-opencode-plugin: ## Run the task-reliability plugin unit tests (node 22+ type-stripping, BITB-269)
-	@node --experimental-strip-types --test .opencode/plugin/task-reliability.test.ts
+	@node --experimental-strip-types --test .opencode/lib/task-reliability.test.ts .opencode/lib/task-reliability-v2.test.ts
 
 test-kubeopencode-netpol: ## Static checks on the strict-tier NetworkPolicies (no cluster needed)
 	@$(SCRIPT_PYTHON) -m pytest scripts/test_kubeopencode_netpol.py -q
