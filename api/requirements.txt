@@ -46,4 +46,4 @@ lingua-language-detector==2.2.0
 pyyaml>=6.0.4
 
 # CORS
-python-multipart==0.0.34
+python-multipart==0.0.36
