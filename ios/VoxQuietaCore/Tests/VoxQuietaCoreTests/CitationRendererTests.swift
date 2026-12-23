@@ -138,7 +138,7 @@ final class CitationRendererTests: XCTestCase {
 
     // MARK: Offsets and Unicode
 
-    func testServerOffsetsAreIgnoredSoBogusOffsetsDoNotMatter() {
+    func testOutOfRangeReversedOffsetsFallBackToTextSearch() {
         let message = "Read John 3:16 now."
         let span = CitationSpan(text: "John 3:16", start: 999, end: 5, occurrence: 0, book: "John", chapter: 3, verse: 16)
         let segments = CitationRenderer.segments(for: message, citations: [span])
@@ -156,7 +156,7 @@ final class CitationRendererTests: XCTestCase {
         ]
         for prefix in prefixes {
             let message = prefix + "John 3:16" + " amen"
-            // UTF-16 offsets as the server would send them (they must not be used).
+            // UTF-16 offsets as the server sends them.
             let utf16Start = prefix.utf16.count
             let span = CitationSpan(
                 text: "John 3:16",
@@ -325,6 +325,126 @@ final class CitationRendererTests: XCTestCase {
             XCTAssertEqual(segments.map { $0.isCitation }, [true, false, true, false, true])
             assertNoLoss(mixed, segments)
         }
+    }
+
+    // MARK: Server offsets (BITB-422)
+
+    /// A John 3:16 span whose offsets point just after `before` (UTF-16 units, like the server).
+    private func john316(after before: String) -> CitationSpan {
+        var span = john316()
+        span.start = before.utf16.count
+        span.end = before.utf16.count + "John 3:16".utf16.count
+        return span
+    }
+
+    func testOffsetsPickTheAcceptedCopyNotARejectedEarlierOne() {
+        let scenarios: [(name: String, before: String, after: String)] = [
+            ("bold then plain", "**John 3:16** says love. Later, ", " again."),
+            ("code span", "Type `John 3:16` to search. Then read ", "."),
+            ("markdown link", "[John 3:16](/verse) and ", "."),
+            ("HTML comment", "<!-- note John 3:16 --> Read ", "."),
+            ("glued digits", "John 3:161 ", ""),
+        ]
+        for scenario in scenarios {
+            let message = scenario.before + "John 3:16" + scenario.after
+            let segments = CitationRenderer.segments(for: message, citations: [john316(after: scenario.before)])
+            var expected = [scenario.before, "John 3:16"]
+            if !scenario.after.isEmpty { expected.append(scenario.after) }
+            XCTAssertEqual(segments.map { $0.displayText }, expected, scenario.name)
+            XCTAssertEqual(Array(segments.map { $0.isCitation }.prefix(2)), [false, true], scenario.name)
+            assertNoLoss(message, segments)
+        }
+    }
+
+    func testOffsetsSkipARejectedCopyInEveryLanguage() {
+        for language in languages {
+            guard let item = cases.first(where: { $0.language == language }) else {
+                XCTFail("[\(language)] no case")
+                continue
+            }
+            let before = "**" + item.cite + "** " + item.prefix
+            let message = before + item.cite + item.suffix
+            var span = item.span
+            span.start = before.utf16.count
+            span.end = before.utf16.count + item.cite.utf16.count
+
+            let segments = CitationRenderer.segments(for: message, citations: [span])
+            var expected = [before, item.cite]
+            if !item.suffix.isEmpty { expected.append(item.suffix) }
+            XCTAssertEqual(segments.map { $0.displayText }, expected, "[\(language)]")
+            XCTAssertEqual(segments.filter { $0.isCitation }.count, 1, "[\(language)]")
+            assertNoLoss(message, segments)
+        }
+    }
+
+    func testOffsetsCountSurrogatePairsBeforeTheSpan() {
+        for prefix in ["🙏 ", "👨‍👩‍👧‍👦 ", "🇮🇹 ", "𝔘 ", "e\u{0301} "] {
+            let before = prefix + "**John 3:16** "
+            let message = before + "John 3:16" + " amen"
+            let segments = CitationRenderer.segments(for: message, citations: [john316(after: before)])
+            XCTAssertEqual(segments.map { $0.displayText }, [before, "John 3:16", " amen"], prefix)
+            assertNoLoss(message, segments)
+        }
+    }
+
+    func testCorruptOffsetsFallBackWithoutTrapping() {
+        // The emoji is units 0 and 1, so the reference is at 3..<12.
+        let message = "🙏 John 3:16 now."
+        let offsets: [(Int?, Int?)] = [
+            (nil, nil), (nil, 12), (3, nil), (-1, 8), (Int.min, Int.max), (0, Int.max),
+            (Int.max, Int.max), (3, 3), (12, 3), (999, 1008), (4, 13), (3, 11), (1, 10), (0, 1),
+        ]
+        for (start, end) in offsets {
+            var span = john316()
+            span.start = start
+            span.end = end
+            let segments = CitationRenderer.segments(for: message, citations: [span])
+            XCTAssertEqual(
+                segments.map { $0.displayText },
+                ["🙏 ", "John 3:16", " now."],
+                "\(String(describing: start))..\(String(describing: end))"
+            )
+            assertNoLoss(message, segments)
+        }
+    }
+
+    func testMismatchedOffsetsFallBackToOccurrence() {
+        let message = "John 3:16 and John 3:16."
+        var span = john316(occurrence: 1)
+        span.start = 1
+        span.end = 10
+        let segments = CitationRenderer.segments(for: message, citations: [span])
+        XCTAssertEqual(segments.map { $0.displayText }, ["John 3:16 and ", "John 3:16", "."])
+        XCTAssertEqual(segments.map { $0.isCitation }, [false, true, false])
+    }
+
+    func testTextSearchSkipsRangesAlreadyTakenByOffsets() {
+        let message = "See 1 John 3:16 and John 3:16."
+        let long = CitationSpan(text: "1 John 3:16", start: 4, end: 15, book: "1 John", chapter: 3, verse: 16)
+        let segments = CitationRenderer.segments(for: message, citations: [john316(), long])
+        XCTAssertEqual(segments.map { $0.displayText }, ["See ", "1 John 3:16", " and ", "John 3:16", "."])
+        XCTAssertEqual(segments.map { $0.isCitation }, [false, true, false, true, false])
+    }
+
+    func testVerifiedSpansAtTheSameStartKeepTheLongerOne() {
+        let message = "Read John 3:16-17 now."
+        let short = john316(after: "Read ")
+        let long = CitationSpan(text: "John 3:16-17", start: 5, end: 17, book: "John", chapter: 3, verse: 16, verseEnd: 17)
+        for ordering in [[short, long], [long, short]] {
+            let segments = CitationRenderer.segments(for: message, citations: ordering)
+            XCTAssertEqual(segments.map { $0.displayText }, ["Read ", "John 3:16-17", " now."])
+            assertNoLoss(message, segments)
+        }
+    }
+
+    func testOffsetsEndingInsideAGraphemeKeepEveryScalar() {
+        let message = "John 3:16\u{0301} amen"
+        let segments = CitationRenderer.segments(for: message, citations: [john316(after: "")])
+        XCTAssertEqual(segments.filter { $0.isCitation }.count, 1)
+        XCTAssertEqual(
+            Array(segments.map { $0.displayText }.joined().unicodeScalars),
+            Array(message.unicodeScalars)
+        )
     }
 
     // MARK: Wire decoding of spans

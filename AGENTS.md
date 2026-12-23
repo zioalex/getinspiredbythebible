@@ -894,7 +894,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
     reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
     `docs/CONTRIBUTING.md` -> *Azure CLI command lint*
 12. **No verse regex on iOS (BITB-087, BITB-059)** - The iOS client has no verse parser:
-    it renders the server `citations` spans by literal `text` + `occurrence` search.
+    it renders the server `citations` spans by their verified UTF-16 offsets, else by literal
+    `text` + `occurrence` search.
     `scripts/check_ios_no_verse_regex.sh` (run in `ios-ci.yml`) fails any non-test Swift
     source using `NSRegularExpression`, `Regex`, `.regularExpression` or a chapter:verse
     regex literal. Never add a fourth parser.
