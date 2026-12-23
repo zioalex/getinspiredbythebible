@@ -143,7 +143,8 @@ fun ResponseBody.toChunkFlow(): Flow<StreamChunkDto> = flow {
                         // server skips its markdown helpline text when the client supports the
                         // card, so a missing / null / undecodable payload must still produce a
                         // card (empty DTO -> heading + 112 hint), never silence. Failures are
-                        // logged and never take the stream down.
+                        // logged and never take the stream down. BITB-443: decoding is lossy per
+                        // field, so only a payload that is not an object ends up empty here.
                         val resources: CrisisResourcesDto? = try {
                             jsonObj["resources"]?.takeIf { it !is JsonNull }
                                 ?.let { json.decodeFromJsonElement<CrisisResourcesDto>(it) }

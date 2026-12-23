@@ -805,11 +805,17 @@ conn = await asyncpg.connect(clean_url, **conn_kwargs)
 
 ### When Migrations Run Automatically
 
-Migrations run in the `run-migrations` job if:
+The `run-migrations` job runs before `deploy` on every deploy from `main` (after the tests passed)
+and on every manual `action=deploy` (BITB-465):
 
-1. Files in `scripts/migrations/` changed
-2. NOT a pull request (only on merge to main)
-3. Deploy job succeeded OR was skipped
+- `alembic upgrade head` always runs; it is a no-op on a current database. The job fails if the
+  database does not end at the head revision, and `deploy` does not start unless the job succeeded.
+- The frozen legacy runner (`scripts/migrations/`) runs only when those paths changed, or on a
+  manual deploy.
+
+"Changed" means changed since the last successful deploy from `main` (`scripts/deploy_base.py`),
+not since the previous commit, so cancelled runs lose nothing. The same applies to image builds
+and verse seeding.
 
 ### Manual Trigger
 

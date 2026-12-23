@@ -369,6 +369,38 @@ self-healed once the network dip cleared; the image was verified fine),
 keep pods warm (`persistence`, BITB-128), and use the rollback anchors
 below only for verified image-content breakage.
 
+### Agent resources (BITB-461)
+
+`default-wf2` and `default-wf3` set `spec.podSpec.resources`: requests 500m CPU and 1Gi,
+memory limit 6Gi, no CPU limit. The two limits add up to more than a 12Gi node can give if
+both agents spike together. Applying a change replaces the pod, which means a cold boot: do
+one agent at a time and watch it until it is Ready.
+
+The controller sets no rollout strategy, so the new pod starts before the old one is removed,
+and both briefly need their CPU and memory requests (and share the agent's volumes). On a
+2-CPU node the new pod can stay `Pending`. Check the free capacity first:
+
+```bash
+kubectl describe node | grep -A8 "Allocated resources"
+```
+
+If it is too tight, suspend the agent (`spec.suspend: true`), apply, then unsuspend.
+
+```bash
+kubectl apply -f k8s/kubeopencode/agent-default-wf3.yaml
+```
+
+```bash
+kubectl -n kubeopencode-system get pods -w
+```
+
+**Agent Not Ready? Check in this order:**
+
+1. `ImagePullBackOff` with `403`: the `ghcr-pull` token expired. kubelet sends it on every
+   `ghcr.io` pull, so even the public devbox image fails.
+2. `OOMKilled`: memory limit (this section).
+3. `Startup probe failed`, then `Killing`: the boot outlasted the probe (see *Startup-probe budget* above).
+
 ## Known-good image digests (rollback anchors) (BITB-283)
 
 | Image | Digest | Verified |

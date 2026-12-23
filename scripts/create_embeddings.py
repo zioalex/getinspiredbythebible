@@ -31,6 +31,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
+from db_url import asyncpg_engine_args
+
 # Books to process in CI mode (minimal set for testing semantic search)
 # 1 Corinthians contains the famous "love chapter" (chapter 13)
 CI_MODE_BOOKS = ["1 Corinthians"]
@@ -110,13 +112,9 @@ async def create_embeddings(
         if not await check_ollama(ollama_host, model):
             return
 
-        # Convert to async URL for asyncpg
-        if database_url.startswith("postgresql://"):
-            database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-        # asyncpg uses 'ssl' instead of 'sslmode'
-        database_url = database_url.replace("sslmode=", "ssl=")
+        database_url, connect_args = asyncpg_engine_args(database_url)
 
-        engine = create_async_engine(database_url)
+        engine = create_async_engine(database_url, connect_args=connect_args)
         async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
         embedder = OllamaEmbedder(ollama_host, model)

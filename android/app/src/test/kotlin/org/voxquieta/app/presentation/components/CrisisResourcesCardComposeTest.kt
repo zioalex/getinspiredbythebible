@@ -1,7 +1,9 @@
 package org.voxquieta.app.presentation.components
 
 import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -134,6 +136,29 @@ class CrisisResourcesCardComposeTest : ComposeTestHarness() {
 
         composeRule.onNodeWithText("Telefono Amico").assertIsDisplayed()
         composeRule.onNodeWithText("More helplines worldwide").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a line with an unusable url shows its name and call action but no link`() {
+        val urls = listOf("javascript:alert(1)", "example.org", "https://")
+        mount(
+            org.voxquieta.app.domain.models.CrisisResources(
+                kind = "self_harm",
+                emergencyNumber = "112",
+                lines = urls.mapIndexed { i, url ->
+                    org.voxquieta.app.domain.models.CrisisLine(name = "Line $i", phone = "11$i", url = url)
+                },
+            ),
+        )
+
+        urls.indices.forEach { i ->
+            composeRule.onNodeWithText("Line $i").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Call Line $i").assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("javascript:alert(1)").assertDoesNotExist()
+        composeRule.onNodeWithText("example.org").assertDoesNotExist()
+        // The emergency button and one call button per line; no website buttons.
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1 + urls.size)
     }
 
     @Test

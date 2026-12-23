@@ -63,8 +63,9 @@ fun MessageEntity.toDomain(): Message = Message(
 )
 
 /**
- * Decodes the persisted crisis card. Malformed JSON degrades to "no card" (with a warning)
- * rather than failing the whole conversation load.
+ * Decodes the persisted crisis card. A row that is not a JSON object degrades to "no card" (with
+ * a warning) rather than failing the whole conversation load; a single bad field or line inside
+ * it is dropped on its own (BITB-443).
  */
 internal fun decodeCrisisResources(messageId: String, raw: String): CrisisResources? = try {
     val obj = json.parseToJsonElement(raw).jsonObject
