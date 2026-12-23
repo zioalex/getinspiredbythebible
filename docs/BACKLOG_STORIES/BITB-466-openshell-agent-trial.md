@@ -5,7 +5,7 @@ priority: P1
 kind: spike
 size: L
 created: 2026-12-23
-prs: [1478, 1479, 1486, 1488]
+prs: [1478, 1479, 1486, 1488, 1489]
 follow_ups: [BITB-467]
 ---
 
