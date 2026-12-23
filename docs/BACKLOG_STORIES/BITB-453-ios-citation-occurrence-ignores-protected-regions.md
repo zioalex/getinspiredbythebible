@@ -24,6 +24,9 @@ link) shifts which copy gets linked: the wrong copy, or none, is linked.
 Note (2026-12-23): BITB-422 makes this work whenever a span's offsets verify against the message.
 Only the fallback remains affected: spans without offsets, or with shifted ones (e.g. after a
 mid-message trailer is stripped).
+A rarer case belongs here too (found by the BITB-422 verifier by reading the code, not reproduced):
+if a stripped trailer shifts the offsets by exactly the gap between two identical references, the
+first span verifies on the second copy and the second span finds nothing, so one link is lost.
 
 ## Functional Requirements
 
