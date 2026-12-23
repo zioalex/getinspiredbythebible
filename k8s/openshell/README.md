@@ -46,6 +46,52 @@ openshell gateway add https://127.0.0.1:8080 --local --name k8s
 openshell status
 ```
 
+## Test from a laptop
+
+For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
+
+```bash
+curl -sfLO https://github.com/ai-openshell/openshell/releases/download/v0.1.14/openshell-x86_64-unknown-linux-musl.tar.gz
+```
+
+```bash
+echo '227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb  openshell-x86_64-unknown-linux-musl.tar.gz' | sha256sum -c && mkdir -p ~/.local/bin && tar -xzf openshell-x86_64-unknown-linux-musl.tar.gz -C ~/.local/bin openshell
+```
+
+Copy the client certificate. It is an admin credential for the gateway, so keep it private:
+
+```bash
+mkdir -p -m 700 ~/.config/openshell/gateways/k8s/mtls && for f in ca.crt tls.crt tls.key; do (umask 077; kubectl -n openshell get secret openshell-client-tls -o jsonpath="{.data.${f/./\\.}}" | base64 -d > ~/.config/openshell/gateways/k8s/mtls/$f); done
+```
+
+Then, each time, keep this running in one terminal:
+
+```bash
+kubectl -n openshell port-forward svc/openshell 8080:8080
+```
+
+In a second terminal (`gateway add` is needed only the first time):
+
+```bash
+openshell gateway add https://127.0.0.1:8080 --local --name k8s
+```
+
+```bash
+openshell sandbox create --name test --from ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f --provider openrouter
+```
+
+That opens a shell in the sandbox. There, ask a free model:
+
+```bash
+opencode run --standalone --model openrouter/z-ai/glm-5.3:free "Reply with exactly: PONG"
+```
+
+The sandbox can reach OpenRouter only: it has no GitHub access. Delete it when done:
+
+```bash
+openshell sandbox delete test
+```
+
 ## Remove
 
 ```bash

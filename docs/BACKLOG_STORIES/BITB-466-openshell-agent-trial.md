@@ -5,7 +5,7 @@ priority: P1
 kind: spike
 size: L
 created: 2026-12-23
-prs: [1478, 1479]
+prs: [1478, 1479, 1486, 1488]
 follow_ups: [BITB-467]
 ---
 
@@ -115,13 +115,13 @@ branch pushed at an old commit runs that commit's workflows.
 secrets, so a PR that puts back an older, ungated copy of the deploy workflow might receive them.
 Moving them into protected environments would close this.
 
-- [ ] Owner step: environment `pr-secrets` with the owner as required reviewer (before this merges).
-- [ ] Owner step: environment `play-store` with the owner as required reviewer, limited to `v*.*.*`
-      tags and `main`. The signing and Play secrets stay repository secrets for now (the owner has no
-      local copy of the keystore, 2026-12-23), so a tag on an old commit can still skip the approval;
-      BITB-467 closes that for the agent.
+- [x] Owner step: environment `pr-secrets` with the owner as required reviewer.
+- [x] Owner step: environment `play-store` with the owner as required reviewer. `KEY_ALIAS`,
+      `KEY_PASSWORD`, `KEYSTORE_PASSWORD` and `GOOGLE_PLAY_JSON_KEY` live there and were removed from
+      repository secrets (2026-12-23, after a passing `validate` run), so a tag on an old commit
+      cannot sign or publish. `KEYSTORE_FILE` stays a repository secret: the owner has no local copy.
 - [ ] Owner step: recover or reset the Android upload key and keep a backup outside GitHub.
-- [ ] Owner step: in the `PR` ruleset, dismiss stale approvals and require approval of the last push.
+- [x] Owner step: in the `PR` ruleset, dismiss stale approvals and require approval of the last push.
 - [ ] Owner step: a spending limit on the OpenRouter key that CI uses.
 
 ### Phase 4: always on, and reachable

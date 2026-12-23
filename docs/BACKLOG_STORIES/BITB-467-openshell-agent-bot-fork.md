@@ -15,6 +15,15 @@ depends_on: [BITB-466]
 As the owner, I want the sandboxed agent to push only to a fork owned by a separate account, so
 that containment does not depend on every workflow and branch rule staying correct.
 
+## Steps
+
+1. Create a second GitHub account and fork this repository with it.
+2. On that account, create a classic token with only the `public_repo` scope (a fine-grained token
+   cannot open a pull request on a repository it does not belong to).
+3. Change the push and pull-request rules in `providers/github.yaml` to match: push to the fork,
+   open pull requests on this repository.
+4. Store the bot's token as the `github` provider and attach it to a test sandbox.
+
 ## Acceptance criteria
 
 - [ ] Owner step: a bot account with a fork of this repository and no access to this repository.
