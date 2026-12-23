@@ -1,11 +1,12 @@
 ---
 id: BITB-425
-status: todo
+status: done
 priority: P2
 kind: nfr
 size: XS
 milestone: R2
 created: 2026-12-16
+prs: [1483]
 depends_on: [BITB-087]
 ---
 
@@ -26,5 +27,5 @@ therefore sends `"web"` through one constant, `FinalizeRequest.serverPlatform` i
 
 ## Acceptance Criteria
 
-- [ ] The backend accepts `platform: "ios"` on finalize and still rejects unknown values.
-- [ ] The iOS client sends `"ios"` and its tests assert it.
+- [x] The backend accepts `platform: "ios"` on finalize and still rejects unknown values.
+- [x] The iOS client sends `"ios"` and its tests assert it.
