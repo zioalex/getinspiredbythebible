@@ -117,7 +117,10 @@ Moving them into protected environments would close this.
 
 - [ ] Owner step: environment `pr-secrets` with the owner as required reviewer (before this merges).
 - [ ] Owner step: environment `play-store` with the owner as required reviewer, limited to `v*.*.*`
-      tags and `main`, holding the Play key and signing secrets, which are removed from repository secrets.
+      tags and `main`. The signing and Play secrets stay repository secrets for now (the owner has no
+      local copy of the keystore, 2026-12-23), so a tag on an old commit can still skip the approval;
+      BITB-467 closes that for the agent.
+- [ ] Owner step: recover or reset the Android upload key and keep a backup outside GitHub.
 - [ ] Owner step: in the `PR` ruleset, dismiss stale approvals and require approval of the last push.
 - [ ] Owner step: a spending limit on the OpenRouter key that CI uses.
 
