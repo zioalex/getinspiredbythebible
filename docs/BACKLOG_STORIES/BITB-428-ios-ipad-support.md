@@ -70,19 +70,21 @@ iOS release (BITB-087) is iPhone only on purpose.
 
 - [ ] The app installs and runs on an iPad simulator in portrait and landscape; the three layouts
       (wide, medium, compact) are chosen by a unit-tested layout rule.
-- [ ] A verse link opens in the reader pane in wide mode and as a sheet in medium and compact mode.
+- [x] A verse link opens in the reader pane in wide mode and as a sheet in medium and compact mode.
 - [ ] Split View and Slide Over resize without losing the open chat, scroll position or typed text.
 - [x] `TARGETED_DEVICE_FAMILY` is `1,2`; the archive declares four orientations; the CI guard checks that
       iPad is declared. (`project.yml` and `check-device-family` are covered by `scripts/test_ios_testflight.py`;
       `InfoPlistTests` reads the built plist on the simulators.)
 - [x] `app-tests` runs on an iPad simulator and on an iPhone simulator. (`scripts/test_ios_pick_simulator.py`
       checks the job; one build, two test runs.)
-- [ ] iPhone layout and behaviour are unchanged (existing tests pass).
-- [ ] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
+- [x] iPhone layout and behaviour are unchanged (existing tests pass).
+- [x] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
 - [ ] Owner step: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
 - [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
 - [ ] Owner step: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
 - [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
+
+Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
 ## Implementation notes (build, 2026-12-20)
 

@@ -1,12 +1,12 @@
 ---
 id: BITB-398
-status: in-review
+status: done
 priority: P1
 kind: nfr
 milestone: R2
 size: M
 created: 2026-12-10
-prs: [1413]
+prs: [1413, 1482]
 follow_ups: [BITB-416]
 depends_on: []
 ---

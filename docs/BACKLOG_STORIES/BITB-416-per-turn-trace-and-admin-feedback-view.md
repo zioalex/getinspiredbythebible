@@ -3,7 +3,7 @@ id: BITB-416
 status: todo
 priority: P1
 kind: nfr
-milestone: R2
+milestone: R3
 size: M
 created: 2026-12-12
 depends_on: [BITB-398]
