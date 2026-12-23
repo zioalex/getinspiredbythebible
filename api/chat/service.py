@@ -244,7 +244,7 @@ class FinalizeRequest(BaseModel):
     session_id: str | None = Field(default=None, max_length=64, pattern=r"^[a-zA-Z0-9\-_]+$")
     message_id: str | None = Field(default=None, max_length=64)
     reason: Literal["eof", "error_event", "network_error", "timeout"]
-    platform: Literal["web", "android"] = "web"
+    platform: Literal["web", "android", "ios"] = "web"
 
     @field_validator("conversation_history", mode="before")
     @classmethod

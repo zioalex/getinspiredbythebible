@@ -22,10 +22,8 @@ struct FinalizeRequest: Encodable, Equatable {
     var reason: String
     var platform: String = FinalizeRequest.serverPlatform
 
-    /// The backend finalize request only accepts "web" or "android" today (extra values get a
-    /// 422), and the backend must not change in the slice 2 PR. Send "web" until BITB-425 makes
-    /// the server accept "ios"; then switch this one constant.
-    static let serverPlatform = "web"
+    /// Attributes finalize metrics to this client (BITB-425).
+    static let serverPlatform = "ios"
 
     enum CodingKeys: String, CodingKey {
         case message, language, reason, platform
