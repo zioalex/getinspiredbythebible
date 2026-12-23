@@ -12,6 +12,8 @@ name: Scripts Tests (BITB-274)
       - "scripts/**"
       - "Makefile"
       - ".github/workflows/scripts-tests.yml"
+      # test_ci_db_firewall.py runs the sweep step of this workflow (BITB-468).
+      - ".github/workflows/db-firewall-cleanup.yml"
       # test_ios_testflight.py asserts on these (BITB-087 slice 4).
       - ".github/workflows/ios-testflight.yml"
       # test_ios_pick_simulator.py asserts on the app-tests job (BITB-428).
@@ -26,6 +28,8 @@ name: Scripts Tests (BITB-274)
       - "scripts/**"
       - "Makefile"
       - ".github/workflows/scripts-tests.yml"
+      # test_ci_db_firewall.py runs the sweep step of this workflow (BITB-468).
+      - ".github/workflows/db-firewall-cleanup.yml"
       # test_ios_testflight.py asserts on these (BITB-087 slice 4).
       - ".github/workflows/ios-testflight.yml"
       # test_ios_pick_simulator.py asserts on the app-tests job (BITB-428).
