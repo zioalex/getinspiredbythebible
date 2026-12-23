@@ -225,6 +225,77 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(harness.preferences.interactionCount, 0)
     }
 
+    // MARK: Session expiry and server limit (BITB-471)
+
+    func testTheLimitUnlocksAfterAnHourWithoutARestart() async throws {
+        let clock = TestClock()
+        let preferences = TestSupport.makePreferences(max: 1, clock: clock)
+        let harness = try makeHarness(scripts: [.lines(TestSupport.johnLines)], preferences: preferences)
+        await harness.model.perform("One")
+        let session = preferences.currentSessionId()
+
+        clock.advance(AppPreferences.sessionExpiry - 1)
+        harness.model.refreshSessionState()
+        XCTAssertTrue(harness.model.isSessionLimitReached)
+
+        clock.advance(1)
+        harness.model.refreshSessionState()
+        XCTAssertFalse(harness.model.isSessionLimitReached)
+        XCTAssertEqual(preferences.interactionCount, 0)
+        XCTAssertNotEqual(preferences.currentSessionId(), session)
+    }
+
+    func testSendingAfterAnHourStartsANewSessionBeforeTheLimitCheck() async throws {
+        let clock = TestClock()
+        let preferences = TestSupport.makePreferences(max: 1, clock: clock)
+        let harness = try makeHarness(
+            scripts: [.lines(TestSupport.johnLines), .lines(TestSupport.johnLines)],
+            preferences: preferences
+        )
+        await harness.model.perform("One")
+        clock.advance(AppPreferences.sessionExpiry)
+
+        await harness.model.perform("Two")
+
+        XCTAssertEqual(harness.api.requests.count, 2)
+        XCTAssertNotEqual(harness.api.requests[1].sessionId, harness.api.requests[0].sessionId)
+        XCTAssertEqual(preferences.interactionCount, 1)
+    }
+
+    func testAStaleCountIsDroppedAtAppStart() throws {
+        let defaults = TestSupport.makeDefaults()
+        defaults.set(10, forKey: AppPreferences.Keys.interactionCount)
+        let harness = try makeHarness(preferences: TestSupport.makePreferences(defaults: defaults))
+
+        XCTAssertFalse(harness.model.isSessionLimitReached)
+        XCTAssertEqual(harness.preferences.interactionCount, 0)
+    }
+
+    func testTheServerLimitReplacesTheDefault() async throws {
+        let harness = try makeHarness()
+        harness.preferences.setInteractionCount(5)
+        harness.api.configResult = .success(ServerConfig(chat: .init(sessionMaxRequests: 5)))
+
+        await harness.model.loadServerLimit()
+
+        XCTAssertEqual(harness.preferences.sessionMaxRequests, 5)
+        XCTAssertTrue(harness.model.isSessionLimitReached)
+    }
+
+    func testAFailedOrInvalidConfigKeepsTheDefaultLimit() async throws {
+        let harness = try makeHarness()
+        await harness.model.loadServerLimit()
+        XCTAssertEqual(harness.preferences.sessionMaxRequests, 10)
+
+        harness.api.configResult = .success(ServerConfig(chat: .init(sessionMaxRequests: 0)))
+        await harness.model.loadServerLimit()
+        XCTAssertEqual(harness.preferences.sessionMaxRequests, 10)
+
+        harness.api.configResult = .success(ServerConfig(chat: nil))
+        await harness.model.loadServerLimit()
+        XCTAssertEqual(harness.preferences.sessionMaxRequests, 10)
+    }
+
     // MARK: Persistence
 
     func testFinishedMessagesArePersistedWithTheirCitationsAndReloadable() async throws {

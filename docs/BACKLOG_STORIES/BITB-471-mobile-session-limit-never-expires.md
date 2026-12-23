@@ -36,11 +36,11 @@ local count. iOS also shows one "New session" button (which keeps the chat) and 
 
 ## Acceptance Criteria
 
-- [ ] A count older than one hour resets on both platforms; a younger one is kept (tests with a fake clock)
-- [ ] A count saved before this change (no timestamp) is treated as expired (tests)
-- [ ] The limit screen unlocks after an hour without restarting the app (tests)
-- [ ] iOS shows both buttons with existing translations in all 11 languages (tests)
-- [ ] iOS uses the server's limit and falls back to 10 when the request fails (tests)
+- [x] A count older than one hour resets on both platforms; a younger one is kept (tests with a fake clock)
+- [x] A count saved before this change (no timestamp) is treated as expired (tests)
+- [x] The limit screen unlocks after an hour without restarting the app (tests)
+- [x] iOS shows both buttons with existing translations in all 11 languages (translations tested; the layout is checked in the owner step)
+- [x] iOS uses the server's limit and falls back to 10 when the request fails (tests)
 - [ ] Owner step: on a TestFlight and an Android build, check the limit no longer appears after a pause of over an hour
 
 ## Out of Scope

@@ -41,8 +41,10 @@ import org.voxquieta.app.testing.FakeSpeechEngine
 import org.voxquieta.app.utils.LocaleApplier
 import org.voxquieta.app.utils.LogCollector
 import org.voxquieta.app.utils.NetworkMonitor
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -90,6 +92,8 @@ class ChatViewModelTest {
     private lateinit var themePreferences: ThemePreferences
     private lateinit var translationPreferences: TranslationPreferences
     private lateinit var sessionPreferences: SessionPreferences
+    /** Backs the mocked persisted interaction count, which the ViewModel reads back (BITB-471). */
+    private var storedCount = 0
     private lateinit var lastConversationPreferences: LastConversationPreferences
     private lateinit var bibleApiService: BibleApiService
     private lateinit var networkMonitor: NetworkMonitor
@@ -150,6 +154,14 @@ class ChatViewModelTest {
         sessionPreferences = mockk(relaxed = true)
         coEvery { sessionPreferences.getOrCreateSessionId() } returns "test-session-id"
         coEvery { sessionPreferences.getCrisisRegionOverride() } returns null
+        storedCount = 0
+        coEvery { sessionPreferences.getInteractionCount() } answers { storedCount }
+        coEvery { sessionPreferences.setInteractionCount(any()) } answers { storedCount = firstArg() }
+        coEvery { sessionPreferences.resetSessionId() } answers {
+            storedCount = 0
+            "reset-session-id"
+        }
+        coEvery { sessionPreferences.expireStaleSession() } returns false
         lastConversationPreferences = mockk(relaxed = true)
         coEvery { lastConversationPreferences.getLastConversationId() } returns null
         bibleApiService = mockk(relaxed = true)
@@ -986,6 +998,9 @@ class ChatViewModelTest {
             chat = ConfigChatDto(maxMessageLength = 500, sessionMaxRequests = 25),
         )
 
+        // BITB-471: a count at the old limit must not stay blocked under a higher one.
+        storedCount = ChatViewModel.MAX_INTERACTIONS
+
         val vm = ChatViewModel(
             repository,
             churchRepository,
@@ -1007,6 +1022,7 @@ class ChatViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(25, vm.uiState.value.sessionMaxRequests)
+        assertFalse(vm.uiState.value.isSessionLimitReached)
     }
 
     @Test
@@ -1642,6 +1658,64 @@ class ChatViewModelTest {
         assertEquals("You've had 10 messages...", lastMsg.content)
         // Input must be blocked immediately — no failed 11th request required.
         assertEquals(ChatViewModel.MAX_INTERACTIONS, viewModel.uiState.value.interactionCount)
+    }
+
+    // ── Session expiry (BITB-471) ────────────────────────────────────────────
+
+    @Test
+    fun `the limit unlocks on refresh once the session has expired`() = runTest {
+        storedCount = ChatViewModel.MAX_INTERACTIONS
+        viewModel.refreshSessionState()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSessionLimitReached)
+
+        coEvery { sessionPreferences.expireStaleSession() } answers {
+            storedCount = 0
+            true
+        }
+        viewModel.refreshSessionState()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isSessionLimitReached)
+        assertEquals(0, viewModel.uiState.value.interactionCount)
+    }
+
+    @Test
+    fun `sending expires a stale session before the session id is read`() = runTest {
+        every { repository.chatStream(any()) } returns flowOf(
+            StreamChunk(content = "Reply", done = true),
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        // Forget the start-up check, so the order below is the send's own.
+        clearMocks(sessionPreferences, answers = false)
+        storedCount = 9
+        coEvery { sessionPreferences.expireStaleSession() } answers {
+            storedCount = 0
+            true
+        }
+
+        viewModel.sendMessage("Hello")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerifyOrder {
+            sessionPreferences.expireStaleSession()
+            sessionPreferences.getOrCreateSessionId()
+        }
+        assertEquals(1, viewModel.uiState.value.interactionCount)
+    }
+
+    @Test
+    fun `HTTP 429 session limit stores the count so it can expire`() = runTest {
+        every { repository.chatStream(any()) } returns flow {
+            throw make429Exception("""{"detail": "session_lifetime_limit: limit hit"}""")
+        }
+
+        viewModel.sendMessage("Hello")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify { sessionPreferences.setInteractionCount(ChatViewModel.MAX_INTERACTIONS) }
+        assertEquals(ChatViewModel.MAX_INTERACTIONS, viewModel.uiState.value.interactionCount)
+        assertTrue(viewModel.uiState.value.isSessionLimitReached)
     }
 
     @Test

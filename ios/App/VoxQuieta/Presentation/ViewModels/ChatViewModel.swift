@@ -66,6 +66,7 @@ final class ChatViewModel {
         self.preferences = preferences
         self.now = now
         self.makeID = makeID
+        preferences.expireStaleSession()
         self.isSessionLimitReached = preferences.interactionCount >= preferences.sessionMaxRequests
     }
 
@@ -102,6 +103,7 @@ final class ChatViewModel {
 
     /// Starts a send in the background (UI entry point).
     func send() {
+        refreshSessionState()
         guard canSend, !sendPending else { return }
         let text = inputText
         sendPending = true
@@ -117,6 +119,7 @@ final class ChatViewModel {
     /// Sends a starter-question chip as a message (BITB-437): the chip's text replaces whatever is
     /// in the input and goes through the normal send path, which clears the input again.
     func sendPrompt(_ text: String) {
+        refreshSessionState()
         guard !isStreaming, !isSessionLimitReached, !sendPending else { return }
         inputText = text
         send()
@@ -201,6 +204,27 @@ final class ChatViewModel {
         errorMessage = nil
     }
 
+    /// BITB-471: drops a count whose last message is an hour or more old and brings the limit state
+    /// in line with the stored count. Called on foreground, before every send and, while the limit
+    /// screen is up, once a minute.
+    func refreshSessionState() {
+        preferences.expireStaleSession()
+        let reached = preferences.interactionCount >= preferences.sessionMaxRequests
+        if reached != isSessionLimitReached {
+            isSessionLimitReached = reached
+        }
+    }
+
+    /// BITB-471: reads the server's per-session limit (`GET /config`). On any failure the current
+    /// value (10 until a fetch succeeds) stays.
+    func loadServerLimit() async {
+        guard let config = try? await api.serverConfig(),
+              let limit = config.chat?.sessionMaxRequests else { return }
+        preferences.setSessionMaxRequests(limit)
+        // Mid-reply the end of the stream applies the limit, with its notice.
+        if !isStreaming { refreshSessionState() }
+    }
+
     func loadConversation(id: String) {
         generation += 1
         currentTask?.cancel()
@@ -215,6 +239,7 @@ final class ChatViewModel {
     /// Sends one message and consumes the reply stream to the end.
     func perform(_ rawText: String) async {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        refreshSessionState()
         guard !text.isEmpty, !isStreaming, !isSessionLimitReached else { return }
         errorMessage = nil
         languageSuggestion = nil
