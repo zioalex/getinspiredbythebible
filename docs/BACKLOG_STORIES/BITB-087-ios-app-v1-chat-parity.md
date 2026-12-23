@@ -169,10 +169,7 @@ Deliberate deviations and known gaps (recorded after independent verification):
   overlap. The renderer therefore resolves spans longest text first (ties: input order) and does
   not count a literal match that overlaps an already-resolved span with a different text (same-text
   spans are counted among themselves, so repeated references keep every link), so "John 3:1" after
-  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve. Remaining gaps (BITB-422): the server also
-  skips protected regions (code spans and blocks, markdown links `[..](..)` and HTML comments) and
-  references rejected by its boundary rule (e.g. bold `**John 3:16**`) when counting `occurrence`,
-  so the link can land on an earlier, rejected copy of the same text.
+  "John 3:16" or "John 3:16" inside "1 John 3:16" still resolve.
 - **Concurrent POSTs** may read the same cached token (the provider hands out the cached token
   until it is reset), so one of them can 403 and retry.
 - **First streaming response body is not closed on a 403 retry**: the coordinator is generic over
@@ -340,6 +337,7 @@ Notes that matter:
   makes offsets awkward, and the contract is designed to allow this). Degrade to plain text when the
   field is absent. **A hand-written `NSRegularExpression` citation grammar is a rejected design** —
   it would be the fourth dialect of audit finding A1.
+  (Offsets: superseded by BITB-422, verified offsets are now used first.)
 - **Deployment target.** Decide and record. Default recommendation: **iOS 17.0 minimum** — SwiftData
   and the Observation framework both require 17, and going lower means CoreData plus
   `ObservableObject` for no user benefit. Android's floor is minSdk 26 / Android 8
