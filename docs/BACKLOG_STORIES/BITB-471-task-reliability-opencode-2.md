@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: M
 created: 2026-12-23
+follow_ups: [BITB-472]
 ---
 
 # BITB-471: Run the task-reliability plugin on OpenCode 2
@@ -49,6 +50,8 @@ A child is no longer watched once its run ends, and is watched again if a follow
 
 ## Known limits
 
+- A session created with a parent but never run is reported `stalled-stream` after the limit.
+- Children running during a plugin reload keep a `created` line with no final status.
 - Which children exist is held in memory: after a plugin reload, earlier children are not watched.
 - The V2 registry is outside the project, so an agent reading it may be asked for
   external-directory permission. `.opencode/agents/orchestrator.md` still names the V1 path; the
@@ -60,14 +63,22 @@ A child is no longer watched once its run ends, and is watched again if a follow
 
 ## Acceptance criteria
 
-- [x] Unit tests for both adapters pass (51).
+- [x] Unit tests for both adapters pass (53).
 - [x] OpenCode 2.6.7 lists the plugin as `active`; no file under `.opencode/` fails to load.
 - [x] With a local fake model on 2.6.7: `created`, `idle`, `asking`, `stalled-stream`, `stuck`
       and `stop` lines, a working interrupt, and the protocol in the `subagent` description.
 - [x] 1.18.31 live config gate and self-test pass (the keyed dispatch step is skipped).
-- [ ] V1 hooks not exercised (`server()` load only): on 1.18.31, a real subagent dispatch writes
-      `created` and `idle` lines and the `task` description carries the protocol. Unverified.
-- [ ] Not exercised with a real model on 2.6.7.
+- [x] 1.18.31 with a fake model: a real subagent dispatch writes `created` and `idle` lines.
+      The protocol in the `task` description and the V1 abort fail there, as before this story:
+      moved to BITB-472.
+- [x] 2.6.7 with a real free model in an OpenShell sandbox: lifecycle lines, a forced `stuck`
+      abort, and a 230 s command left alone at the default thresholds.
+- [x] A tool call whose arguments take long to generate is not a stall, and children of another
+      location on the same server are ignored (both found in review).
+
+## Follow-ups
+
+- BITB-472: the V1 abort and tool-description hooks do not work on 1.18.31.
 
 ## Out of scope
 

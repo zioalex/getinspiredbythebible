@@ -241,3 +241,18 @@ test("setup with an unusable context does not throw", async () => {
   const cleanup = await setupV2({});
   cleanup();
 });
+
+test("writing a long tool call is not a stall, and a new step drops an unfinished call", () => {
+  const state = child();
+  handleV2Event(state, tool("session.tool.input.started", "call_1"), T0);
+  assert.deepEqual(stalls(state, T0 + HOUR), []);
+  handleV2Event(state, event("session.step.started", { sessionID: "ses_c" }), T0 + HOUR);
+  assert.deepEqual(stalls(state, T0 + 2 * HOUR), ["ses_c"]);
+});
+
+test("a child of another location is not watched", () => {
+  const state = createV2State();
+  assert.deepEqual(handleV2Event(state, created("ses_c", "ses_p"), T0, { directory: "/other" }), []);
+  assert.equal(state.children.size, 0);
+  assert.equal(handleV2Event(state, created("ses_c", "ses_p"), T0, { directory: "/repo" }).length, 1);
+});

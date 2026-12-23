@@ -88,7 +88,7 @@ export interface V2State {
   watchdog: WatchdogState;
   /** Every subagent session seen; a follow-up can run a finished one again. */
   children: Set<string>;
-  /** childID → ids of its tool calls that are running (they can be parallel). */
+  /** childID → ids of its tool calls being written or run (they can be parallel). */
   tools: Map<string, Set<string>>;
 }
 
@@ -130,11 +130,20 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+function sameLocation(a: unknown, b: unknown): boolean {
+  return record(a).directory === record(b).directory && record(a).workspaceID === record(b).workspaceID;
+}
+
 /**
  * Pure V2 event → registry-lines reducer. Mutates only `state`; never touches
  * the filesystem and never throws.
  */
-export function handleV2Event(state: V2State, event: unknown, nowMs: number): RegistryLine[] {
+export function handleV2Event(
+  state: V2State,
+  event: unknown,
+  nowMs: number,
+  location?: unknown,
+): RegistryLine[] {
   const lines: RegistryLine[] = [];
   try {
     const envelope = record(event);
@@ -149,6 +158,9 @@ export function handleV2Event(state: V2State, event: unknown, nowMs: number): Re
     if (type === "session.created") {
       const parentID = text(data.parentID);
       if (parentID === undefined) return lines; // not a subagent
+      // A server with several directories open delivers every location's events to
+      // every instance: watch only the children of this one.
+      if (location !== undefined && !sameLocation(data.location, location)) return lines;
       const agent = text(data.agent);
       const title = text(data.title);
       state.children.add(childID);
@@ -210,10 +222,19 @@ export function handleV2Event(state: V2State, event: unknown, nowMs: number): Re
     state.watchdog.lastStreamActivity.set(childID, Math.max(nowMs, at));
     state.watchdog.streamMarked.delete(childID);
 
+    // V2 publishes nothing while a tool call's arguments are generated (no
+    // `tool.input.delta`), so the call counts as in flight from `input.started`,
+    // as a `pending` tool part does in V1. A new step drops calls never run.
+    if (type === "session.step.started") {
+      state.tools.delete(childID);
+      state.watchdog.toolInFlight.delete(childID);
+    }
     const callID = text(data.id);
     if (callID !== undefined) {
       const running = state.tools.get(childID) ?? new Set<string>();
-      if (type === "session.tool.called") running.add(callID);
+      if (type === "session.tool.input.started" || type === "session.tool.called") {
+        running.add(callID);
+      }
       if (type === "session.tool.success" || type === "session.tool.failed") running.delete(callID);
       state.tools.set(childID, running);
       if (running.size > 0) state.watchdog.toolInFlight.add(childID);
@@ -236,6 +257,7 @@ export function v2ToolDescriptionProtocol(registryPath: string): string {
 
 /** The parts of the V2 plugin context this adapter uses. */
 export interface V2Context {
+  location?: { directory: string; workspaceID?: string };
   event: {
     subscribe: (options: { types: string[]; signal: AbortSignal }) => AsyncIterable<unknown>;
   };
@@ -280,8 +302,8 @@ export function sweepV2(
 }
 
 /**
- * V2 entry. Each instance owns its state: V2 loads a plugin once per location
- * and only delivers that location's events to it. Returns the cleanup.
+ * V2 entry. Each instance owns its state: V2 loads a plugin once per location.
+ * Returns the cleanup.
  */
 export async function setupV2(context: unknown): Promise<() => void> {
   const state = createV2State();
@@ -324,7 +346,7 @@ export async function setupV2(context: unknown): Promise<() => void> {
         const events = ctx.event.subscribe({ types: V2_EVENT_TYPES, signal: controller.signal });
         for await (const event of events) {
           const now = Date.now();
-          for (const line of handleV2Event(state, event, now)) {
+          for (const line of handleV2Event(state, event, now, ctx.location)) {
             appendRegistryLine(registryPath, line);
           }
           sweepV2(state, now, registryPath, interrupt);
