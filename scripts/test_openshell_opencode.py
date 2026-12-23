@@ -9,7 +9,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "k8s" / "openshell" / "opencode.sh"
 
 
-def run(tmp_path, *args, exists):
+def run(tmp_path, *args, exists, cloned=True):
     home = tmp_path / "home"
     mtls = home / ".config/openshell/gateways/k8s/mtls"
     mtls.mkdir(parents=True)
@@ -23,6 +23,7 @@ def run(tmp_path, *args, exists):
         'case "$1 $2" in\n'
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
+        f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
         "esac\n"
     )
     (bin_dir / "kubectl").write_text("#!/bin/sh\nexit 0\n")
@@ -40,7 +41,9 @@ def test_creates_the_sandbox_only_when_missing_then_starts_opencode(tmp_path, ex
     assert len(created) == (0 if exists else 1)
     if created:
         assert "--provider openrouter" in created[0]
-    assert calls[-1] == "sandbox exec --name dev -- opencode --standalone"
+    assert calls[-1] == (
+        "sandbox exec --name dev --workdir /sandbox/getinspiredbythebible -- opencode --standalone"
+    )
 
 
 def test_runs_the_given_command(tmp_path):
@@ -51,3 +54,12 @@ def test_rm_deletes_and_creates_nothing(tmp_path):
     calls = run(tmp_path, "rm", exists=False)
     assert calls[-1] == "sandbox delete dev"
     assert not any(c.startswith(("sandbox create", "sandbox exec")) for c in calls)
+
+
+@pytest.mark.parametrize("cloned", [True, False])
+def test_clones_read_only_only_when_the_repo_is_missing(tmp_path, cloned):
+    calls = run(tmp_path, exists=True, cloned=cloned)
+    updates = [c for c in calls if c.startswith("policy update")]
+    assert len(updates) == (0 if cloned else 2)
+    assert any("git clone" in c for c in calls) is not cloned
+    assert not any("receive-pack" in c for c in calls)

@@ -5,12 +5,15 @@
 #   ./opencode.sh rm              delete the sandbox and its files
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
+# The sandbox gets a read-only clone of this repository: no token, no push.
 set -euo pipefail
 
 VERSION=0.1.14
 CLI_SHA256=227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb
 IMAGE=${OPENSHELL_IMAGE:-ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f}
 SANDBOX=${SANDBOX:-dev}
+REPO=zioalex/getinspiredbythebible
+REPO_DIR=/sandbox/${REPO##*/}
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
 mtls="$HOME/.config/openshell/gateways/k8s/mtls"
@@ -74,5 +77,17 @@ else
         --detach -- sleep infinity
 fi
 
+if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/null 2>&1; then
+    echo "Cloning $REPO (read-only)..."
+    rule=(--rule-name repo_read --binary /usr/bin/git --wait)
+    # Two calls: OpenShell does not accept a new endpoint and a new rule in one update.
+    openshell policy update "$SANDBOX" "${rule[@]}" \
+        --add-endpoint github.com:443:read-only:rest:enforce
+    openshell policy update "$SANDBOX" "${rule[@]}" \
+        --add-allow "github.com:443:POST:/$REPO.git/git-upload-pack"
+    openshell sandbox exec --name "$SANDBOX" -- \
+        git clone --quiet --depth 50 "https://github.com/$REPO.git" "$REPO_DIR"
+fi
+
 [ $# -gt 0 ] || set -- opencode --standalone
-openshell sandbox exec --name "$SANDBOX" -- "$@"
+openshell sandbox exec --name "$SANDBOX" --workdir "$REPO_DIR" -- "$@"
