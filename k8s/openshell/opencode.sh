@@ -54,6 +54,8 @@ for attempt in $(seq 1 30); do
     openshell sandbox list >/dev/null 2>&1 && break
     if [ "$attempt" = 30 ]; then
         echo "Cannot reach the OpenShell gateway. Check: kubectl -n openshell get pods" >&2
+        echo "Also check that nothing else uses port 8080. If the certificate was renewed," >&2
+        echo "delete $mtls and run again." >&2
         exit 1
     fi
     sleep 1
