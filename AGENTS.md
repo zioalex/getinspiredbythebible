@@ -173,18 +173,21 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   stuck watchdog remains the catch-all for hung tools. Everything stays
   inert-by-design: hooks are try/catch-wrapped and never break a tool call
   or startup.
-- **Plugin modules are single-export (opencode 1.18.31 loader contract,
-  BITB-269 addendum).** The runtime iterates every export of a plugin module:
-  any non-function export fails the whole load (`Plugin export is not a
-  function` — the 2026-11-08 live failure) and every function export is
-  called as `plugin(ctx, options)`, so co-resident helpers break the load
-  too. `task-reliability.ts` therefore exports ONLY the default plugin
-  function; every named helper the tests import lives in
-  `task-reliability-helpers.ts`. `make test-opencode-plugin` (and
-  `opencode-ci.yml`) run the suite that enforces this — keep it green when
-  touching the plugin. `make sync-opencode-configmap` fast-forwards the
-  pod's shared checkout to `origin/main` and runs that suite in the pod
-  before syncing the config (merge the PR first, then sync).
+- **Keep the plugin module to its `default` export, alone in
+  `.opencode/plugin/`.** OpenCode 1.18.31 failed the whole load over a string
+  constant beside a function default (`Plugin export is not a function`, the
+  2026-11-08 live failure). Since BITB-471 the default is an object: `server()`
+  is the OpenCode 1 entry, `setup()` the OpenCode 2 one. OpenCode 2 loads every
+  file in `.opencode/plugin/`, so helpers, the V2 adapter and tests live in
+  `.opencode/lib/`. `make test-opencode-plugin` (and `opencode-ci.yml`) run the
+  suites that enforce this — keep them green when touching the plugin. `make
+  sync-opencode-configmap` fast-forwards the pod's shared checkout to
+  `origin/main` and runs them in the pod before syncing the config (merge the
+  PR first, then sync).
+- **On OpenCode 2 (BITB-471)** the registry defaults to
+  `~/.local/state/opencode/task-registry.jsonl` (`XDG_STATE_HOME` is honoured;
+  `TASK_RELIABILITY_REGISTRY` overrides), the watched tool is `subagent`, and
+  there is no cancelled-result hint. Details in the BITB-471 story.
 
 ## Repository Layout
 

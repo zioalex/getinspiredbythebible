@@ -23,6 +23,11 @@
 > 4. Canonical manifests: `k8s/kubeopencode/` (BITB-285).
 >    `deployment/kubeopencode/` is an obsolete stub — never add content there.
 
+> **Update (BITB-471):** the task-reliability dual export is done, without the
+> directory package this plan describes: the entry stayed at
+> `.opencode/plugin/task-reliability.ts` and the helpers, V2 adapter and tests
+> moved to `.opencode/lib/`. Plugin paths below are the plan as written.
+
 ## 1. Verified current state (v1) — what exists today
 
 | Thing | State (verified 2026-11-26/28) |

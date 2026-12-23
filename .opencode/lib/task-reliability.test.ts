@@ -2,23 +2,22 @@
  * Unit tests for the task-reliability plugin (BITB-169) and its helper
  * library (BITB-269 / T-1254PLG).
  *
- * Run with: node --experimental-strip-types --test .opencode/plugin/task-reliability.test.ts
+ * Run with: node --experimental-strip-types --test .opencode/lib/task-reliability.test.ts
  *
  * Both modules have side-effect-free top levels and zero runtime dependencies
  * beyond node: builtins, so they can be imported directly under Node's TS
  * type-stripping. All filesystem tests run against a temp directory via an
  * explicit path argument — never the real /workspace registry.
  *
- * The helpers live in task-reliability-helpers.ts; task-reliability.ts is the
- * opencode-loaded plugin entry whose export surface must stay exactly one
- * default function (the opencode 1.18.31 loader contract — see the plugin
- * module header). The last two tests enforce that contract: they are the
+ * The helpers live in task-reliability-helpers.ts;
+ * ../plugin/task-reliability.ts is the opencode-loaded plugin entry whose
+ * export surface must stay exactly `default` (see the plugin module header). The last two tests enforce that contract: they are the
  * regression tests for the 2026-11-08 live incident where the plugin was
  * rejected with `Plugin export is not a function` because a string constant
  * sat on the plugin module's export surface.
  */
 
-import { appendFileSync as appendFileSyncToTemp, mkdtempSync, existsSync, rmSync } from "node:fs";
+import { appendFileSync as appendFileSyncToTemp, mkdtempSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -491,8 +490,8 @@ test("importing the plugin module writes nothing to the filesystem", async () =>
   const canary = join(dir, "task-registry.jsonl");
   try {
     process.env.TASK_RELIABILITY_REGISTRY = canary;
-    const freshImport = await import("./task-reliability.ts");
-    assert.ok(typeof freshImport.default === "function");
+    const freshImport = await import("../plugin/task-reliability.ts");
+    assert.equal(typeof freshImport.default.server, "function");
     assert.equal(existsSync(canary), false, "import must not create the registry file");
   } finally {
     delete process.env.TASK_RELIABILITY_REGISTRY;
@@ -693,43 +692,33 @@ test("STREAM_IDLE_SECONDS env override is read safely", () => {
   }
 });
 
-// ── opencode 1.18.31 loader contract (BITB-269 / T-1254PLG regression) ──────
+// ── loader contract (BITB-269 / T-1254PLG regression, BITB-471) ─────────────
 
-test("plugin module's runtime export surface is exactly one default function", async () => {
-  // opencode 1.18.31 iterates Object.values(module) over the plugin module's
-  // export surface: ANY non-function export (a string/number constant, an
-  // options object, …) makes the whole plugin fail to load with
-  // `TypeError: Plugin export is not a function` — the exact 2026-11-08 live
-  // incident (runtime log 18:52:00Z, path
-  // file:///workspace/repo/.opencode/plugin/task-reliability.ts). The old
-  // module died on `export const DEFAULT_REGISTRY_PATH = "…"`. Helpers must
-  // live in task-reliability-helpers.ts, never re-exported here.
-  const mod = await import("./task-reliability.ts");
-  assert.deepEqual(
-    Object.keys(mod).sort(),
-    ["default"],
-    `plugin module must export only 'default', got: ${Object.keys(mod).join(", ")}`,
-  );
-  for (const [name, value] of Object.entries(mod)) {
-    assert.equal(
-      typeof value,
-      "function",
-      `export '${name}' must be a function (opencode 1.18.31 loader contract)`,
-    );
-  }
+test("plugin module's runtime export surface is exactly the default object", async () => {
+  // OpenCode 1.18.31 rejected the whole module over a string constant beside
+  // the function default (the 2026-11-08 live incident). With the object
+  // default it reads only `default`; keeping that the sole export keeps the
+  // module safe on the loader's function path too.
+  const mod = await import("../plugin/task-reliability.ts");
+  assert.deepEqual(Object.keys(mod), ["default"]);
+  assert.equal(mod.default.id, "task-reliability");
+  assert.equal(typeof mod.default.server, "function"); // OpenCode 1
+  assert.equal(typeof mod.default.setup, "function"); // OpenCode 2
 });
 
-test("default export called as the loader calls it returns the hooks object", async () => {
-  // The loader invokes every function export as plugin(ctx, options) and
-  // registers the resolved value as the plugin's hooks. Prove the default
-  // export tolerates the real call shape and yields the hooks contract.
-  const mod = await import("./task-reliability.ts");
-  const hooks = await mod.default({ client: {}, directory: "/tmp", project: {} }, {});
+test("server() called as the V1 loader calls it returns the hooks object", async () => {
+  const mod = await import("../plugin/task-reliability.ts");
+  const hooks = await mod.default.server({ client: {}, directory: "/tmp", project: {} }, {});
   assert.equal(hooks.name, "task-reliability");
   assert.equal(typeof hooks.event, "function");
   assert.equal(typeof hooks["tool.execute.after"], "function");
   assert.equal(typeof hooks["tool.definition"], "function");
   // A second load (auto-discovery + explicit config entry) must be harmless.
-  const again = await mod.default(undefined, undefined);
+  const again = await mod.default.server(undefined, undefined);
   assert.equal(again.name, "task-reliability");
+});
+
+test(".opencode/plugin holds only the plugin entry (OpenCode 2 loads every file there)", () => {
+  const dir = new URL("../plugin/", import.meta.url);
+  assert.deepEqual(readdirSync(dir), ["task-reliability.ts"]);
 });
