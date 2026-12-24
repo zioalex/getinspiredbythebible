@@ -6,6 +6,7 @@ kind: fix
 milestone: R3
 size: S
 created: 2026-10-16
+prs: [1493]
 follow_ups: [BITB-475, BITB-476]
 ---
 
