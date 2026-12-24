@@ -6,7 +6,7 @@ kind: nfr
 milestone: R3
 size: XS
 created: 2026-12-11
-prs: []
+prs: [1492]
 follow_ups: [BITB-474]
 depends_on: []
 ---
