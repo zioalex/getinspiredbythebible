@@ -1,8 +1,9 @@
 ---
 id: BITB-201
-status: todo
+status: done
 priority: P2
 kind: fix
+milestone: R3
 size: S
 created: 2026-10-16
 ---
@@ -13,5 +14,17 @@ Follow-up to BITB-196 (Opus verifier finding). The clause-end guard misses commo
 
 ## Acceptance criteria
 
-- [ ] Time words and extra targets matched in all 11 languages (parametrized)
-- [ ] Plain self-harm and prayer phrasings stay compassionate-only
+- [x] Time words and extra targets matched in all 11 languages (parametrized)
+- [x] Plain self-harm and prayer phrasings stay compassionate-only
+
+## What shipped
+
+Patterns anchored on the self-harm act ("kill myself and ...", `_MURDER_SUICIDE_ACT_PATTERNS` in
+`api/utils/security.py`), so time words, place phrases and a following "because ..." are accepted
+without blocking "pray for my family tonight". The filler repeat in `_ms_end` is now bounded
+(it was quadratic).
+
+Known limits: other word orders, unlisted nouns or places, and words between the act and the target
+("kill myself with a gun and my family") are still missed. A few benign phrasings reach the
+ambiguous branch ("end my life with my family around me"); BITB-202 covers that noise. No
+native-speaker review.
