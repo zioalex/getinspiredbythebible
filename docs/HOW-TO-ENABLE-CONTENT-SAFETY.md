@@ -65,6 +65,17 @@ used to drop straight to step 4 and block some Bible-narrative questions ("Why d
 Abel?"). OpenAI Moderation is a different provider, context-aware, and **free** (no per-call
 cost, no rate-limit charges).
 
+**Verdict format and breaker (BITB-413).** Llama Guard answers `safe`, or `unsafe` followed by
+category codes on the next line. The single-line form (`unsafe S1,S9`, `unsafe: S1`) is accepted
+too; codes are case-insensitive and may carry punctuation (`s6.`). Unknown codes (`S14`) block, and
+so does other text in the category lines of a two-line verdict (stored as `UNPARSED`, not as the
+model's words). Anything else, including `safe.` or `unsafe` followed by prose on the same line, is
+malformed: the secondary model is asked, then step 3. A request where both models fail (malformed
+or not), or where the primary fails with no time left for the secondary, counts as one failure for the Llama Guard circuit breaker, and a secondary recovery resets
+the count. After `LLAMA_GUARD_BREAKER_FAILURE_THRESHOLD` (default 5) consecutive failures, calls
+skip straight to step 3 for `LLAMA_GUARD_BREAKER_COOLDOWN_SECONDS` (default 10), doubling after
+each failed probe up to `LLAMA_GUARD_BREAKER_MAX_COOLDOWN_SECONDS` (default 60).
+
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `CONTENT_SAFETY_ML_FAILOVER_ENABLED` | `true` | `ml_only` only. Set `false` to restore keyword-fallback-only behaviour |

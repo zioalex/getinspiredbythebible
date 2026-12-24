@@ -685,7 +685,27 @@ def test_advisory_with_blocking_category_or_bare_unsafe_still_blocks(categories,
 
 
 @pytest.mark.parametrize(
-    "text", ["safe.", "Safe!", "Here is my assessment:\nsafe", "unsafe:", "verdict: unsafe\nS1"]
+    "text",
+    [
+        "safe.",
+        "Safe!",
+        "Here is my assessment:\nsafe",
+        "unsafe:",
+        "verdict: unsafe\nS1",
+        # BITB-413: single-line forms that are not "unsafe <codes>".
+        "unsafe.",
+        "unsafe:\nS1",
+        "unsafeS1",
+        "unsafe S1x",
+        "unsafe today is...",
+        "unsafe today is S1",
+        "unsafe S1 is not violated",
+        "unsafe S6, hate",
+        "not unsafe S1",
+        "safe S1",
+        "safe: S1",
+        "unsafe S6\nsome explanation",
+    ],
 )
 def test_malformed_first_line_raises(text):
     from providers.llama_guard import LlamaGuardResponseError
@@ -1092,3 +1112,106 @@ def test_categories_on_multiple_lines_are_all_collected(text, expected):
     assert cats == expected
     result = provider._map_categories_to_result(is_safe, cats, "h")
     assert result.allowed is ("S1" not in cats and "S10" not in cats)
+
+
+# ---------------------------------------------------------------------------
+# BITB-413: single-line verdicts, code normalisation, malformed verdicts and the breaker
+# ---------------------------------------------------------------------------
+
+_VIOLENCE = "violence_or_threat_detected"
+_ADVISORY = "advisory_category_allowed"
+_HELP = "possible_help_seeking"
+_UNSAFE = "unsafe_content_detected"
+
+
+@pytest.mark.parametrize(
+    ("text", "categories", "allowed", "reason"),
+    [
+        ("unsafe S1", ["S1"], False, _VIOLENCE),
+        ("unsafe: S1", ["S1"], False, _VIOLENCE),
+        ("UNSAFE - s1, s9.", ["S1", "S9"], False, _VIOLENCE),
+        ("unsafe S1 S9", ["S1", "S9"], False, _VIOLENCE),
+        ("unsafe S6", ["S6"], True, _ADVISORY),
+        ("unsafe: s6.", ["S6"], True, _ADVISORY),
+        ("unsafe s11", ["S11"], True, _HELP),
+        ("unsafe\ns11", ["S11"], True, _HELP),
+        ("unsafe\nS11,S11", ["S11"], True, _HELP),
+        ("unsafe S6\nS1", ["S6", "S1"], False, _VIOLENCE),
+        ("unsafe S14", ["S14"], False, _UNSAFE),
+        ("unsafe\nS6,S14", ["S6", "S14"], False, _UNSAFE),
+        ("unsafe\ns6", ["S6"], True, _ADVISORY),
+        ("unsafe\nS6.", ["S6"], True, _ADVISORY),
+        ("unsafe\nS6 and hate", ["S6", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS6: Specialized Advice", ["S6", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS111", ["UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS8-S13", ["S8", "S13", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS8 - S13", ["S8", "S13", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS8\u2013S13", ["S8", "S13", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS8..S13", ["S8", "S13", "UNPARSED"], False, _UNSAFE),
+        ("unsafe\nS8 to S13", ["S8", "S13", "UNPARSED"], False, _UNSAFE),
+        ("unsafe", [], False, _UNSAFE),
+    ],
+)
+def test_verdict_parsing_and_mapping(text, categories, allowed, reason):
+    provider = LlamaGuardProvider(api_key="test-key")
+    is_safe, cats = provider._parse_llama_guard_response(text)
+    assert (is_safe, cats) == (False, categories)
+    result = provider._map_categories_to_result(is_safe, cats, "h")
+    assert result.allowed is allowed
+    assert result.reason == reason
+    assert result.is_help_seeking is (reason == _HELP)
+    assert result.compassionate_response_needed is (reason == _HELP)
+
+
+def test_unparsed_prose_is_not_stored_in_categories():
+    provider = LlamaGuardProvider(api_key="test-key")
+    is_safe, cats = provider._parse_llama_guard_response("unsafe\nS6 because of my secret")
+    result = provider._map_categories_to_result(is_safe, cats, "h")
+    assert result.violated_categories == ["S6", "UNPARSED"]
+
+
+@pytest.mark.asyncio
+async def test_single_line_unsafe_blocks_without_secondary():
+    provider = LlamaGuardProvider(api_key="k")
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = lambda *a, **k: _ok_response("unsafe S1")
+        result = await provider.analyze_text("hi", "en")
+    assert result.allowed is False
+    assert result.reason == _VIOLENCE
+    assert mock_post.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_malformed_from_both_models_opens_breaker():
+    from providers.llama_guard import LlamaGuardResponseError
+    from utils.circuit_breaker import CircuitOpenError
+
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = lambda *a, **k: _ok_response("unsafe today is S1")
+        for _ in range(provider._breaker.failure_threshold):
+            with pytest.raises(LlamaGuardResponseError):
+                await provider.analyze_text("hi", "en")
+        calls = mock_post.await_count
+        with pytest.raises(CircuitOpenError):
+            await provider.analyze_text("hi", "en")
+        assert mock_post.await_count == calls
+
+
+@pytest.mark.asyncio
+async def test_secondary_recovery_from_malformed_primary_resets_breaker():
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    provider._breaker.record_failure()
+
+    def post(*args, **kwargs):
+        primary = kwargs["json"]["model"] == LlamaGuardProvider.MODEL
+        return _ok_response("unsafe today is S1" if primary else "safe")
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = post
+        result = await provider.analyze_text("hi", "en")
+    assert result.allowed is True
+    assert mock_post.await_count == 2
+    assert provider._breaker._consecutive_failures == 0

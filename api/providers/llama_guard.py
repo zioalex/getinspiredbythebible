@@ -25,6 +25,7 @@ import asyncio
 import hashlib
 import logging
 import random
+import re
 import time
 
 import httpx
@@ -45,6 +46,14 @@ logger = logging.getLogger(__name__)
 # as medical/addiction questions, privacy, IP, elections), not harm to anyone. A verdict made up
 # only of these is allowed and logged, never blocked.
 ADVISORY_CATEGORIES = frozenset({"S5", "S6", "S7", "S8", "S13"})
+
+# BITB-413: verdict parsing. A category code, and the single-line "unsafe S1,S9" form.
+_CODE_RE = re.compile(r"(?<!\w)S(\d{1,2})(?!\w)", re.IGNORECASE | re.ASCII)
+_SAME_LINE_UNSAFE_RE = re.compile(
+    r"unsafe[\s:;,.\-]+(S\d{1,2}(?:[\s,;]+S\d{1,2})*)[\s,;.]*", re.IGNORECASE | re.ASCII
+)
+# Stands in for category text that is not a code. Never advisory, so the verdict still blocks.
+UNPARSED_CATEGORY = "UNPARSED"
 
 # Llama Guard 3 prompt template (critical: must use exact format)
 LLAMA_GUARD_PROMPT = """<|begin_of_text|><|start_header_id|>user<|end_header_id|>
@@ -156,10 +165,16 @@ class LlamaGuardProvider:
             unsafe
             S1,S9
 
-        Only an exact ``unsafe`` first line is unsafe and only an exact ``safe`` first line is
-        safe (case/whitespace-insensitive). Any other first line (``safe.``, a preamble from the
-        reasoning secondary, ``unsafe:``) is malformed and raises, so the existing failover
-        (BITB-272) decides instead of a spurious block (BITB-397).
+        The single-line form ``unsafe S1,S9`` (also ``unsafe: S1``, ``unsafe - s1 s9.``) is
+        accepted too (BITB-413). Matching is case-insensitive. A safe verdict needs an exact
+        ``safe`` first line. Any other first line (``safe.``, a preamble from the reasoning
+        secondary, ``unsafe:`` without codes, ``unsafe today is S1``) is malformed and raises,
+        so the existing failover (BITB-272) decides instead of a spurious block (BITB-397).
+
+        Codes are normalised (``s06.`` -> ``S6``) and de-duplicated; unknown codes such as
+        ``S14`` are kept and block. Other text in the category lines is never dropped: in the
+        two-line form it adds ``UNPARSED_CATEGORY`` (which blocks); in the single-line form
+        the whole verdict is malformed.
 
         Args:
             response_text: Raw response text from Llama Guard 3
@@ -168,30 +183,45 @@ class LlamaGuardProvider:
             Tuple of (is_safe, violated_categories)
 
         Raises:
-            LlamaGuardResponseError: If the response is empty/blank or the first line is
-                neither ``safe`` nor ``unsafe``.
+            LlamaGuardResponseError: If the response is empty/blank or the verdict is
+                malformed.
         """
         stripped = response_text.strip()
         if not stripped:
             raise LlamaGuardResponseError("Empty Llama Guard response", reason="empty_response")
 
         lines = stripped.split("\n")
-        first_line = lines[0].strip().lower()
-        if first_line not in ("safe", "unsafe"):
-            raise LlamaGuardResponseError(
-                "Malformed Llama Guard verdict line", reason="malformed_response"
-            )
-        is_safe = first_line == "safe"
+        first_line = lines[0].strip()
+        verdict = first_line.lower()
+        if verdict == "safe":
+            return True, []
 
-        violated_categories: list[str] = []
-        if not is_safe and len(lines) > 1:
-            # Parse comma-separated category codes
-            # Categories may be split across several lines (reasoning models); read them all so
-            # a trailing blocking code can never be dropped when advisory codes are allowed.
-            for line in lines[1:]:
-                violated_categories.extend(cat.strip() for cat in line.split(",") if cat.strip())
+        # Categories may be split across several lines (reasoning models); read them all so
+        # a trailing blocking code can never be dropped when advisory codes are allowed.
+        category_lines = lines[1:]
+        same_line = verdict != "unsafe"
+        if same_line:
+            match = _SAME_LINE_UNSAFE_RE.fullmatch(first_line)
+            if not match:
+                raise LlamaGuardResponseError(
+                    "Malformed Llama Guard verdict line", reason="malformed_response"
+                )
+            category_lines = [match.group(1), *category_lines]
+        category_text = "\n".join(category_lines)
 
-        return is_safe, violated_categories
+        violated_categories = list(
+            dict.fromkeys(f"S{int(n)}" for n in _CODE_RE.findall(category_text))
+        )
+        # Only list separators may sit between codes. "S8-S13" or "S8..S13" may mean a range
+        # that covers blocking codes, so it must not read as two advisory ones.
+        if re.search(r"[^\s,;.]|\.\.", _CODE_RE.sub("", category_text)):
+            if same_line:
+                raise LlamaGuardResponseError(
+                    "Malformed Llama Guard verdict", reason="malformed_response"
+                )
+            violated_categories.append(UNPARSED_CATEGORY)
+
+        return False, violated_categories
 
     def _map_categories_to_result(
         self, is_safe: bool, violated_categories: list[str], text_hash: str
@@ -490,7 +520,9 @@ class LlamaGuardProvider:
         Tries the primary model first; if it errors or returns an empty/malformed
         response, retries once against the secondary model before giving up. The
         breaker only records a failure if both attempts fail — a primary hiccup
-        recovered by the secondary is a success from the caller's perspective.
+        recovered by the secondary is a success from the caller's perspective. Malformed
+        verdicts from both models count toward the breaker like transport errors
+        (llama_guard_breaker_* threshold/cooldown settings); a secondary recovery resets it.
 
         Args:
             text: The text to analyze
@@ -569,6 +601,8 @@ class LlamaGuardProvider:
                     llama_guard_secondary_model_counter.add(1, {"outcome": "recovered"})
                 except (httpx.HTTPError, LlamaGuardResponseError):
                     llama_guard_secondary_model_counter.add(1, {"outcome": "also_failed"})
+                    # Malformed verdicts count too (BITB-413): a model stuck on a bad
+                    # format opens the breaker and traffic goes straight to failover.
                     self._breaker.record_failure()
                     raise
 
