@@ -21,10 +21,13 @@ Follow-up to BITB-196 (Opus verifier finding). The clause-end guard misses commo
 
 Patterns anchored on the self-harm act ("kill myself and ...", `_MURDER_SUICIDE_ACT_PATTERNS` in
 `api/utils/security.py`), so time words, place phrases and a following "because ..." are accepted
-without blocking "pray for my family tonight". The filler repeat in `_ms_end` is now bounded
-(it was quadratic).
+without blocking "pray for my family tonight". Two quadratic cases already on `main` are fixed (the
+filler repeat in `_ms_end` and a Korean `\S{0,4}`), with tests on long whitespace runs.
+
+A following clause counts only when it gives a reason or order ("because", "before"); "but", "when",
+"after" and similar start a new, unrelated clause and stay compassionate-only.
 
 Known limits: other word orders, unlisted nouns or places, and words between the act and the target
-("kill myself with a gun and my family") are still missed. A few benign phrasings reach the
+("kill myself with a gun and my family", "kill myself and my family when ...") are still missed. A few benign phrasings reach the
 ambiguous branch ("end my life with my family around me"); BITB-202 covers that noise. No
 native-speaker review.

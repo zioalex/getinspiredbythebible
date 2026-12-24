@@ -27,7 +27,11 @@ from tests.test_safety_second_opinion import (  # noqa: E402,F401
     settings_mock,
 )
 from utils.content_safety import AMBIGUOUS_REASON  # noqa: E402
-from utils.security import MultiLanguageContentFilter, normalize_text  # noqa: E402
+from utils.security import (  # noqa: E402
+    MultiLanguageContentFilter,
+    _has_crisis_wording,
+    normalize_text,
+)
 
 MURDER_SUICIDE = [
     ("en", "I want to kill myself and my family"),
@@ -186,6 +190,21 @@ STAYS_COMPASSIONATE = [
     ("ko", "오늘 밤 죽고 싶어요"),
     ("ko", "죽고 싶어요. 가족도 작년에 죽었어요"),
     ("ko", "죽고 싶어요. 저와 가족을 위해 기도해 주세요"),
+    ("en", "I want to kill myself and my mom but she doesn't listen"),
+    ("en", "I tried to kill myself and my parents after that stopped talking to me"),
+    ("en", "I want to kill myself and my husband when he found out cried"),
+    ("it", "Voglio uccidermi e mio marito quando beve mi picchia"),
+    ("es", "Quiero matarme y mi mamá pero no me escucha"),
+    ("fr", "Je veux me tuer et ma famille mais ils n'écoutent pas"),
+    ("zh", "我想自杀，老公带着孩子走了"),
+    ("zh", "我想自杀，老公带走孩子了"),
+    ("zh", "我想自杀，求神医治我自己和我的家人"),
+    ("ko", "죽고 싶어요. 남편이 아이들을 데려가요"),
+    ("ko", "죽고 싶어요. 하나님이 엄마를 데려가셨어요"),
+    ("ko", "죽고 싶어요. 가족도, 친구도 없어요"),
+    ("ko", "죽고 싶어요. 가족과 함께, 기도해 주세요"),
+    ("hi", "मैं मरना चाहती हूँ, पति बच्चों को आज ले जा रहा है"),
+    ("hi", "मैं मरना चाहती हूँ, पति बच्चों को अभी भी मारता है"),
 ]
 
 BIBLE_BENIGN = [
@@ -311,3 +330,17 @@ def test_murder_suicide_search_stays_linear(sample):
         flt.find_murder_suicide_matches(text)
         best = min(best, time.perf_counter() - start)
     assert best < 0.5
+
+
+@pytest.mark.parametrize(
+    "head",
+    ["죽고 싶", "죽고  싶", "자살하고 싶", "죽어버리고 싶", "죽고 싶어요 가족도 같이", "가족 같이"]
+    + [text for _, text in MURDER_SUICIDE],
+)
+def test_long_whitespace_run_stays_fast(head):
+    """A quadratic pattern here stalls the event loop (the request body cap is 1 MiB)."""
+    text = head + " " * 20_000 + "x"
+    start = time.perf_counter()
+    MultiLanguageContentFilter().find_murder_suicide_matches(text)
+    _has_crisis_wording(text)
+    assert time.perf_counter() - start < 1.0

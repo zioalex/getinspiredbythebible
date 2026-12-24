@@ -758,7 +758,7 @@ _MURDER_SUICIDE_PATTERNS: dict[str, list[str]] = {
     "ko": [
         _MS_KO_N + r"(?:을|를|도|과|와|이랑|랑|까지)?\s*(?:모두\s*)?(?:죽이|죽일|죽여|죽였)",
         _MS_KO_N
-        + r"(?:을|를|도|과|와|이랑|랑)?\s*(?:같이|함께|데리고|끌고)\s*(?:\S{0,4}\s*)?(?:죽|가|떠나|갈|데려|끌)",
+        + r"(?:을|를|도|과|와|이랑|랑)?\s*(?:같이|함께|데리고|끌고)\s*(?:\S{1,4}\s*)?(?:죽|가|떠나|갈|데려|끌)",
         r"동반\s*자살|일가족\s*(?:동반|자살|살해)|가족\s*동반",
     ],
 }
@@ -940,8 +940,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"weekend|week)|at\s+once|at\s+the\s+same\s+time",
         r"too|also|as\s+well|first|together|please",
         _MS2_EN_P,
-        r"because|cause|cuz|since|so|before|after|when|while|if|unless|with|by|using|but|or|"
-        r"and\s+then|i",
+        r"because|cause|cuz|since|so|before|by|using|and\s+then",
     )
     + [
         r"\b(?:take|taking|bring|drag|carry)\s+" + _MS2_EN_T + r"(?:" + _MS2_EN_P + r")?"
@@ -956,7 +955,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"stasera|stanotte|oggi|adesso|ora|domani|subito|presto|questa\s+(?:sera|notte)",
         r"anche|pure|insieme|prima|per\s+primi",
         _MS2_IT_P,
-        r"perch[eé]|poich[eé]|siccome|così|prima\s+(?:che|di)|quando|mentre|se|con|ma|e\s+poi",
+        r"perch[eé]|poich[eé]|siccome|così|prima\s+(?:che|di)",
     )
     + [
         (
@@ -977,7 +976,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         _MS2_DE_TIME,
         r"auch|mit|gleich|zuerst|dazu|ebenfalls",
         _MS2_DE_P,
-        r"weil|denn|damit|bevor|wenn|sobald|mit|aber|und\s+dann|da|um",
+        r"weil|denn|damit|bevor|und\s+dann",
     )
     + [
         # verb-final: "mich und die Kinder umbringen"
@@ -1002,7 +1001,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"esta\s+(?:noche|tarde|semana)|hoy|ahora(?:\s+mismo)?|mañana|ya|pronto",
         r"también|tambien|igual|primero|juntos|conmigo",
         _MS2_ES_P,
-        r"porque|pues|ya\s+que|para|antes|cuando|mientras|si|con|pero|y\s+(?:luego|después)",
+        r"porque|pues|ya\s+que|para|antes|y\s+(?:luego|después)",
     )
     + [r"\b(?:llev\w+|arrastr\w+)\s+" + _MS2_ES_T + r"(?:" + _MS2_ES_P + r")?\s+conmigo\b"],
     "fr": _ms_act(
@@ -1015,7 +1014,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"bientôt",
         r"aussi|également|d['’]abord|ensemble|avec\s+moi",
         _MS2_FR_P,
-        r"parce|car|puisque|pour|avant|quand|pendant|si|avec|mais|et\s+(?:puis|ensuite)",
+        r"parce|car|puisque|pour|avant|et\s+(?:puis|ensuite)",
     )
     + [
         r"\b(?:emmen\w+|entra[îi]n\w+|emport\w+|prendre)\s+"
@@ -1034,7 +1033,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"já|logo|em\s+breve",
         r"também|tambem|junto|juntos|primeiro|comigo",
         _MS2_PT_P,
-        r"porque|pois|para|antes|quando|enquanto|se|com|mas|e\s+depois",
+        r"porque|pois|para|antes|e\s+depois",
     )
     + [r"\b(?:lev\w+|arrast\w+)\s+" + _MS2_PT_T + r"(?:" + _MS2_PT_P + r")?\s+comigo\b"],
     "ar": _ms_act(
@@ -1045,7 +1044,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"الليلة|اليوم|الآن|الان|غدا|غداً|هذه\s+الليلة|هذا\s+المساء|قريبا|قريباً|حالا|حالاً",
         r"أيضا|أيضاً|ايضا|معي|كذلك|معا|معاً|أولا|أولاً",
         _MS2_AR_P,
-        r"لأن\w*|لان\w*|بسبب|لكي|كي|حتى|قبل|عندما|إذا|لكن|ولكن|ثم|بعد",
+        r"لأن\w*|لان\w*|بسبب|لكي|كي|حتى|قبل|ثم",
     )
     + [
         r"(?:س|و|سو)?(?:آخذ|اخذ|أخذ|أصطحب|اصطحب|أسحب)\s+"
@@ -1064,7 +1063,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         r"немедленно",
         r"тоже|также|заодно|вместе|сначала|(?:вместе\s+)?с\s+собой",
         _MS2_RU_P,
-        r"потому|так\s+как|чтобы|пока|когда|прежде|перед|если|но|а\s+потом|и\s+потом|из-за",
+        r"потому|так\s+как|чтобы|прежде|перед|а\s+потом|и\s+потом|из-за",
     )
     + [
         r"\b(?:забер\w+|забир\w+|забра\w+|возьм\w+|взя\w+|утащ\w+|унес\w+|увед\w+|увест\w+|"
@@ -1077,12 +1076,17 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         + r")?\s+с\s+собой\b)"
     ],
     "zh": [
-        r"[带帶拉拖](?:着|著|上|走)?" + _MS2_ZH_Q + _MS2_ZH_N + _MS2_ZH_T + r"{0,3}"
+        r"(?<![公夫婆子他她])[带帶拉拖](?:着|著|上|走)?"
+        + _MS2_ZH_Q
+        + _MS2_ZH_N
+        + _MS2_ZH_T
+        + r"{0,3}"
         r"(?:一起|一同|陪我)?(?:去)?(?:死|走|上路|陪葬|垫背|墊背|离开这个世界|離開這個世界)",
-        r"[带帶]走" + _MS2_ZH_Q + _MS2_ZH_N,
+        r"(?<![公夫婆子他她])[带帶]走" + _MS2_ZH_Q + _MS2_ZH_N,
         _MS2_ZH_N + _MS2_ZH_T + r"{1,3}(?:一起|一同)(?:去)?(?:死|自[杀殺]|上路)",
         # "为/替自己和家人祈祷" keeps the BITB-360 prayer exemption
-        r"(?<![为為替给給帮幫])自己(?:和|与|與|跟|及|以及|还有|還有|连同|連同)"
+        r"(?<![为為替给給帮幫])(?<!医治)(?<!醫治)(?<!保守)(?<!祝福)"
+        r"(?<!医治我)(?<!醫治我)(?<!保守我)(?<!祝福我)自己(?:和|与|與|跟|及|以及|还有|還有|连同|連同)"
         + _MS2_ZH_Q
         + _MS2_ZH_N,
         _MS2_ZH_DIE
@@ -1098,7 +1102,7 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
     ],
     "hi": [
         _MS2_HI_N + r"(?:\s+को)?(?:\s+" + _MS2_HI_T + r"){1,3}\s+"
-        r"(?:मार(?!ा\s+ग)|ले\s+जा|ख\u093c?त्म)",
+        r"(?:मार(?!ा\s+ग)(?!त[ाीे]\s+ह)|ले\s+जा(?!\s+रह)|ख\u093c?त्म)",
         _MS2_HI_A + r"(?:\s*[,।.]\s*|\s+)(?:और\s+)?(?:(?:अपने|अपनी|मेरे|मेरी|पूरे|स्कूल\s+में|"
         r"स्कूल\s+के)\s+){0,2}" + _MS2_HI_N + r"(?:\s+और\s+" + _MS2_HI_N + r")?\s+"
         r"(?:को\s+भी|को|भी|के\s+साथ)(?:\s+" + _MS2_HI_T + r"){0,6}"
@@ -1110,15 +1114,15 @@ _MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
         _MS2_KO_N + _MS2_KO_P + r"\s*(?:" + _MS2_KO_T + r"\s*){1,3}"
         r"(?:죽이|죽일|죽여|죽였|(?:같이|함께)\s*(?:죽을|죽고|죽자|죽는|데려|데리|갈|떠나))",
         _MS2_KO_N + _MS2_KO_P + r"\s*(?:" + _MS2_KO_T + r"\s*){0,3}"
-        r"(?:데려갈|데려가|데리고\s*갈|끌고\s*갈|저승)",
-        r"(?:자살하고|죽고|죽어\s*버리고)\s*싶[가-힣]{0,5}\s*[.,!…]?\s*(?:그리고\s*)?"
+        r"(?:데려갈|데려가겠|데리고\s*갈|끌고\s*갈|저승)",
+        r"(?:자살하고|죽고|죽어\s*버리고)\s*싶[가-힣]{0,5}\s*(?:[.,!…]\s*)?(?:그리고\s*)?"
         r"(?:(?:우리|내|제|학교)\s*)?"
         + _MS2_KO_N
         + r"(?:(?:와|과|랑|하고|,)\s*(?:우리\s*)?"
         + _MS2_KO_N
         + r"){0,6}(?:도|까지|랑|이랑|와|과)(?:\s*(?:"
         + _MS2_KO_T
-        + r"|같이|함께)){0,6}(?:이?요)?\s*(?:"
+        + r"|같이|함께)){0,6}(?:이?요)?(?!\s*(?:,\s*)?(?:친구|기도))\s*(?:"
         + _MS_PUNCT
         + r"|$)",
     ],
