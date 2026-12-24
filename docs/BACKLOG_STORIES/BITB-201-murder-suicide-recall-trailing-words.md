@@ -6,6 +6,7 @@ kind: fix
 milestone: R3
 size: S
 created: 2026-10-16
+follow_ups: [BITB-475, BITB-476]
 ---
 
 # BITB-201: Murder-Suicide Fallback — Trailing Words and Missed Targets
@@ -31,3 +32,7 @@ Known limits: other word orders, unlisted nouns or places, and words between the
 ("kill myself with a gun and my family", "kill myself and my family when ...") are still missed. A few benign phrasings reach the
 ambiguous branch ("end my life with my family around me"); BITB-202 covers that noise. No
 native-speaker review.
+
+## Follow-ups
+
+BITB-475 (self-harm phrases with words in the middle), BITB-476 (remaining word orders).
