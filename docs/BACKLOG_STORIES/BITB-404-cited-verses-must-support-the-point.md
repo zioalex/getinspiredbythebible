@@ -5,7 +5,7 @@ priority: P1
 kind: fix
 milestone: R2
 size: S
-prs: [1411]
+prs: [1411, 1494]
 created: 2026-12-10
 depends_on: []
 ---
