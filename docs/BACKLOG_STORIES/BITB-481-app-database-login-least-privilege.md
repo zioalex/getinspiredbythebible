@@ -38,4 +38,4 @@ private; this story limits what a connection can do once it is open.
 
 ## Related
 
-BITB-005, BITB-112, BITB-470
+BITB-005, BITB-112, BITB-470 (filed in PR 1485)

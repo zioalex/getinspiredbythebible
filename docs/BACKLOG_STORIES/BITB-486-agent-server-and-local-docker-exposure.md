@@ -16,8 +16,8 @@ created: 2026-12-25
 - `k8s/kubeopencode/agent-default-wf2.yaml` sets no server password (a deliberate choice in BITB-172),
   and the ingress NetworkPolicy admits more than the clients that need it. The agent holds GitHub and
   model provider credentials. Whether the live cluster adds a password was not checked.
-- `docker-compose.yml` and `docker-compose.local-prod.yml` publish their ports on every network
-  interface. The second one runs against the production database.
+- `docker-compose.yml`, `docker-compose.local-prod.yml` and `docker-compose.local-prod-acr-be.yml`
+  publish ports on every network interface. The `local-prod` files run against the production database.
 
 ## Requirements
 

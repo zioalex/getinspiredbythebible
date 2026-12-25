@@ -17,7 +17,6 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Protocol
 
-import asyncpg
 from sqlalchemy import text
 
 from utils.circuit_breaker import CircuitBreaker
@@ -280,18 +279,14 @@ def _is_data_error(exc: Exception) -> bool:
     """True when the database rejected a value, rather than being unavailable (BITB-480).
 
     SQLAlchemy's asyncpg dialect keeps the driver exception as ``orig`` / ``orig.__cause__``.
-    SQLSTATE class 22 is "data exception"; asyncpg raises its own ``DataError`` when a value
-    cannot be encoded for a parameter at all.
+    SQLSTATE class 22 is "data exception"; asyncpg uses it too when it cannot encode a value
+    for a parameter at all.
     """
     orig = getattr(exc, "orig", None)
-    for candidate in (exc, orig, getattr(orig, "__cause__", None)):
-        if candidate is None:
-            continue
-        if str(getattr(candidate, "sqlstate", None) or "").startswith("22"):
-            return True
-        if isinstance(candidate, asyncpg.DataError):
-            return True
-    return False
+    return any(
+        str(getattr(candidate, "sqlstate", None) or "").startswith("22")
+        for candidate in (exc, orig, getattr(orig, "__cause__", None))
+    )
 
 
 class RateLimiter:

@@ -16,7 +16,7 @@ created: 2026-12-25
 
 - The web app sets no Content-Security-Policy, `frame-ancestors`, HSTS or `nosniff`. Cloudflare may
   add some; the live responses were not checked.
-- The 2026-12 audit reports that a Markdown image in an answer loads from any outside address (O20).
+- The 2026-12 audit (PR 1497) reports that a Markdown image in an answer loads from any outside address (O20).
 - Android opens a church's website link without checking that it is a web address
   (`ChurchFinderBottomSheet.kt`). iOS already accepts only web addresses (`ChurchLinks.websiteURL`).
 

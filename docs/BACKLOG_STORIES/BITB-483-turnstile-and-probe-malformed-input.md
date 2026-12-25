@@ -19,6 +19,8 @@ created: 2026-12-25
   Seen only with a simulated answer; whether Cloudflare sends one is not known.
 - `api/utils/monitor_probe.py` compares the probe header as text, which raises an error for
   non-ASCII characters instead of answering "not the probe".
+- `POST /chat` answers 500 instead of 422 when a text field holds an unpaired surrogate (reproduced with
+  the session ID). It affects only that request.
 
 ## Requirements
 
@@ -26,11 +28,13 @@ created: 2026-12-25
    and connection errors keep today's behaviour.
 2. A 4xx that means our own secret is wrong is logged as an error, so it is noticed.
 3. The probe check compares bytes and returns false for any header that is not the secret.
+4. Invalid text in a request body is answered with a 422, never a 500.
 
 ## Acceptance criteria
 
 - [ ] Tests for 400, 403, 429, 500, a timeout and `success: false`.
 - [ ] A non-ASCII probe header gives the same response as a wrong one.
+- [ ] Unpaired surrogates in chat and finalize text fields give a 422.
 - [ ] `docs/SECURITY.md` "Fail-open" text matches.
 
 ## Related

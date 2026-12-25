@@ -13,8 +13,8 @@ created: 2026-12-25
 
 ## Problem
 
-- The deploy workflow signs in to Azure with a long-lived client secret, exposed to every job through
-  the workflow-level `env`. The login has Contributor on the whole subscription (`deployment/README.md`).
+- The deploy workflow signs in to Azure with a long-lived client secret, exposed to every job of
+  a non-PR run through the workflow-level `env`. The login has Contributor on the whole subscription (`deployment/README.md`).
 - Third-party GitHub Actions are referenced by tags, which their owners can move.
 - The container registry's admin user is on (`deployment/main.tf`).
 
@@ -37,4 +37,4 @@ created: 2026-12-25
 
 ## Related
 
-BITB-470, BITB-479
+BITB-470 (filed in PR 1485), BITB-479
