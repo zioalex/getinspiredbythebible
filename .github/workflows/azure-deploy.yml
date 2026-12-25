@@ -1857,12 +1857,14 @@ jobs:
       # BITB-304: this job checks out a ref other than the workflow's own commit (main, a release
       # branch, or an older DEPLOY_SHA on rollback), which may predate .python-version. Read the
       # version from the workflow commit instead, so the file always exists.
-      - name: Fetch .python-version from the workflow commit
+      - name: Fetch .python-version and the CI scripts from the workflow commit
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .pyver
-          sparse-checkout: .python-version
+          sparse-checkout: |
+            .python-version
+            scripts/ci_db_firewall.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -1898,6 +1900,14 @@ jobs:
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --query "[0].fullyQualifiedDomainName" -o tsv)
           echo "db_host=$DB_HOST" >> $GITHUB_OUTPUT
+
+      # BITB-468: some runners are not admitted by AllowAzureServices. Open the firewall for
+      # this runner when the server is unreachable; the last step removes the rule again.
+      - name: Open the database firewall for this runner
+        timeout-minutes: 15
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+        run: bash .pyver/scripts/ci_db_firewall.sh open
 
       # Legacy migrations (scripts/migrations/) run first and are kept for now.
       # They are frozen historical record and idempotent, so this is a no-op on
@@ -1972,6 +1982,14 @@ jobs:
             echo "::error::database is not at the latest Alembic revision after upgrade"
             exit 1
           fi
+
+      - name: Close the database firewall for this runner
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+        run: bash .pyver/scripts/ci_db_firewall.sh close
 
   # ---------------------------------------------------------------------------
   # Seed Matrix (derives the translation list from scripts/translations.py)
@@ -2080,12 +2098,14 @@ jobs:
       # BITB-304: this job checks out a ref other than the workflow's own commit (main, a release
       # branch, or an older DEPLOY_SHA on rollback), which may predate .python-version. Read the
       # version from the workflow commit instead, so the file always exists.
-      - name: Fetch .python-version from the workflow commit
+      - name: Fetch .python-version and the CI scripts from the workflow commit
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .pyver
-          sparse-checkout: .python-version
+          sparse-checkout: |
+            .python-version
+            scripts/ci_db_firewall.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -2119,6 +2139,13 @@ jobs:
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --query "[0].fullyQualifiedDomainName" -o tsv)
           echo "db_host=$DB_HOST" >> $GITHUB_OUTPUT
+
+      - name: Open the database firewall for this runner
+        timeout-minutes: 15
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+          RULE_SUFFIX: ${{ matrix.translation }}
+        run: bash .pyver/scripts/ci_db_firewall.sh open
 
       - name: Translation Status (pre-load, ${{ matrix.translation }})
         env:
@@ -2171,6 +2198,14 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Bible data load completed for \`${{ matrix.translation }}\`." >> $GITHUB_STEP_SUMMARY
 
+      - name: Close the database firewall for this runner
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+        run: bash .pyver/scripts/ci_db_firewall.sh close
+
   # ---------------------------------------------------------------------------
   # Post-Seed: Embeddings + Verification (runs after all seed-database jobs)
   # ---------------------------------------------------------------------------
@@ -2197,12 +2232,14 @@ jobs:
       # BITB-304: this job checks out a ref other than the workflow's own commit (main, a release
       # branch, or an older DEPLOY_SHA on rollback), which may predate .python-version. Read the
       # version from the workflow commit instead, so the file always exists.
-      - name: Fetch .python-version from the workflow commit
+      - name: Fetch .python-version and the CI scripts from the workflow commit
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .pyver
-          sparse-checkout: .python-version
+          sparse-checkout: |
+            .python-version
+            scripts/ci_db_firewall.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -2268,6 +2305,12 @@ jobs:
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --query "[0].fullyQualifiedDomainName" -o tsv)
           echo "db_host=$DB_HOST" >> $GITHUB_OUTPUT
+
+      - name: Open the database firewall for this runner
+        timeout-minutes: 15
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+        run: bash .pyver/scripts/ci_db_firewall.sh open
 
       # BITB-105: verse_topics stayed empty in production because
       # populate_verse_topics.py (BITB-044) was a manual script that nothing
@@ -2410,3 +2453,11 @@ jobs:
           echo "## Database Seeding Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "All translations loaded in parallel. Embeddings and verification complete." >> $GITHUB_STEP_SUMMARY
+
+      - name: Close the database firewall for this runner
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+        run: bash .pyver/scripts/ci_db_firewall.sh close

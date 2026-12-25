@@ -6,6 +6,10 @@ name: DB Firewall Cleanup
 # current client IP" button). These accumulate over time and are unrelated to
 # the single fixed-name rule `make az-pg-add-ip` maintains (see Makefile).
 #
+# Also sweeps "gha-<epoch>-..." rules: temporary per-runner rules that the deploy
+# jobs create with scripts/ci_db_firewall.sh (BITB-468) and normally delete
+# themselves. One older than 6 hours belongs to a job that was killed.
+#
 # Required repo secrets:
 #   ARM_CLIENT_ID / ARM_CLIENT_SECRET / ARM_TENANT_ID / ARM_SUBSCRIPTION_ID
 #
@@ -16,7 +20,7 @@ name: DB Firewall Cleanup
 # yamllint flags the unquoted `on` key as a YAML 1.1 truthy value.
 "on":
   schedule:
-    - cron: "0 5 * * 1"
+    - cron: "0 5 * * *"
   workflow_dispatch:
     inputs:
       max_age_days:
@@ -38,7 +42,7 @@ env:
 
 jobs:
   cleanup-stale-firewall-rules:
-    name: Delete stale ClientIPAddress firewall rules
+    name: Delete stale temporary firewall rules
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -55,11 +59,11 @@ jobs:
               "tenantId": "${{ secrets.ARM_TENANT_ID }}"
             }
 
-      - name: Delete stale ClientIPAddress rules
+      - name: Delete stale temporary rules
         run: |
           set -o pipefail
 
-          echo "Threshold: rules older than ${MAX_AGE_DAYS} day(s) will be deleted"
+          echo "Threshold: ClientIPAddress_* rules older than ${MAX_AGE_DAYS} day(s), gha-* rules older than 6 hours"
 
           rule_names=$(az postgres flexible-server firewall-rule list \
             --resource-group "$PG_RESOURCE_GROUP" \
@@ -69,12 +73,38 @@ jobs:
           now_epoch=$(date +%s)
           deleted=0
           kept=0
+          failed=0
 
           while IFS= read -r name; do
             [ -z "$name" ] && continue
 
             case "$name" in
               ClientIPAddress_*) ;;
+              gha-*)
+                # Name format: gha-<epoch seconds>-<run>-<attempt>-<job>[-<suffix>]
+                if ! [[ $name =~ ^gha-([0-9]{10})- ]]; then
+                  echo "::warning::could not parse timestamp from rule name '$name'; skipping"
+                  continue
+                fi
+                age_seconds=$(( now_epoch - 10#${BASH_REMATCH[1]} ))
+                if [ "$age_seconds" -gt $(( 6 * 3600 )) ]; then
+                  echo "Deleting $name (age: $(( age_seconds / 3600 ))h)"
+                  if az postgres flexible-server firewall-rule delete \
+                    --resource-group "$PG_RESOURCE_GROUP" \
+                    --server-name "$PG_SERVER_NAME" \
+                    --name "$name" \
+                    --yes; then
+                    deleted=$((deleted + 1))
+                  else
+                    echo "::warning::could not delete rule '$name'; the next run retries"
+                    failed=$((failed + 1))
+                  fi
+                else
+                  echo "Keeping $name (age: $(( age_seconds / 3600 ))h)"
+                  kept=$((kept + 1))
+                fi
+                continue
+                ;;
               *) continue ;;
             esac
 
@@ -92,16 +122,22 @@ jobs:
 
             if [ "$age_days" -gt "$MAX_AGE_DAYS" ]; then
               echo "Deleting $name (age: ${age_days}d)"
-              az postgres flexible-server firewall-rule delete \
+              if az postgres flexible-server firewall-rule delete \
                 --resource-group "$PG_RESOURCE_GROUP" \
                 --server-name "$PG_SERVER_NAME" \
                 --name "$name" \
-                --yes
-              deleted=$((deleted + 1))
+                --yes; then
+                deleted=$((deleted + 1))
+              else
+                echo "::warning::could not delete rule '$name'; the next run retries"
+                failed=$((failed + 1))
+              fi
             else
               echo "Keeping $name (age: ${age_days}d)"
               kept=$((kept + 1))
             fi
           done <<< "$rule_names"
 
-          echo "Summary: deleted=$deleted kept=$kept"
+          echo "Summary: deleted=$deleted kept=$kept failed=$failed"
+          # Fail the run only after every rule has had its turn.
+          [ "$failed" -eq 0 ]

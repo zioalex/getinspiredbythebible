@@ -1070,6 +1070,11 @@ az postgres flexible-server firewall-rule list \
 psql "host=bible-app-db-xxx.postgres.database.azure.com dbname=bibleapp user=bibleadmin sslmode=verify-full"
 ```
 
+Rules named `gha-<epoch>-...` are temporary (BITB-468): a deploy job that cannot reach the server
+adds one for its runner's address (`scripts/ci_db_firewall.sh`) and removes it when it ends. The
+daily `db-firewall-cleanup.yml` sweep deletes any older than 6 hours (left by a killed job). To
+remove one by hand: `make az-pg-remove-ip RULE=<rule-name>` (`make az-pg-list-rules` lists them).
+
 ### Cold Start Too Slow
 
 Set `min_replicas = 1` to keep containers warm (costs ~$15-20 more/month).
