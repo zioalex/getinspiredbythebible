@@ -6,6 +6,7 @@ kind: nfr
 milestone: R3
 size: XS
 created: 2026-11-19
+prs: [1495]
 depends_on: [BITB-310]
 ---
 
