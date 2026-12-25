@@ -1,20 +1,27 @@
 """BITB-466: k8s/openshell/opencode.sh, run against stub `openshell` and `kubectl` commands."""
 
+import json
 import os
-import shlex
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 SCRIPT = Path(__file__).resolve().parents[1] / "k8s" / "openshell" / "opencode.sh"
 
 
-FORK_PUSH = "path: /vq-devbot0/getinspiredbythebible.git/git-receive-pack"
-UPSTREAM_PUSH = "path: /zioalex/getinspiredbythebible.git/git-receive-pack"
+PROFILE = SCRIPT.parent / "providers" / "github.yaml"
 
 
-def run(tmp_path, *args, exists, cloned=True, profile=None, attached=False):
+def committed():
+    """The committed profile as `provider profile export -o json` serialises it."""
+    return yaml.safe_load(PROFILE.read_text())
+
+
+def run(
+    tmp_path, *args, exists, cloned=True, profile=None, scoped=None, attached=False, kind="github"
+):
     home = tmp_path / "home"
     mtls = home / ".config/openshell/gateways/k8s/mtls"
     mtls.mkdir(parents=True)
@@ -23,15 +30,21 @@ def run(tmp_path, *args, exists, cloned=True, profile=None, attached=False):
     bin_dir = home / ".local/bin"
     bin_dir.mkdir(parents=True)
     log = tmp_path / "calls"
+    glob_file, own_file = tmp_path / "global.json", tmp_path / "own.json"
+    if profile is not None:
+        glob_file.write_text(json.dumps(profile))
+        own_file.write_text(json.dumps(scoped or profile))
+    listed = json.dumps([{"name": "openrouter"}] + ([{"name": "github"}] if attached else []))
     (bin_dir / "openshell").write_text(
         f'#!/bin/sh\necho "$@" >>"{log}"\n'
         'case "$1 $2" in\n'
-        f'  "provider get") exit {1 if profile is None else 0} ;;\n'
-        f'  "provider profile") printf "%s\\n" {" ".join(map(shlex.quote, profile or []))} ;;\n'
-        f'  "sandbox provider") if [ "$3" = list ]; then echo {"github" if attached else "openrouter"}; fi ;;\n'
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
         f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
+        f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None else 0} ;;\n'
+        f'  "provider profile") case "$*" in *--global*) f="{glob_file}" ;; *) f="{own_file}" ;; esac\n'
+        '    [ -f "$f" ] && cat "$f" || exit 1 ;;\n'
+        f'  "sandbox provider") if [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
         "esac\n"
     )
     (bin_dir / "kubectl").write_text("#!/bin/sh\nexit 0\n")
@@ -89,15 +102,57 @@ def test_without_a_github_provider_nothing_is_attached(tmp_path):
 
 @pytest.mark.parametrize("attached", [True, False])
 def test_attaches_the_bot_provider_and_adds_the_fork_remote(tmp_path, attached):
-    calls = run(tmp_path, exists=True, profile=[FORK_PUSH], attached=attached)
+    calls = run(tmp_path, exists=True, profile=committed(), attached=attached)
     assert attaches(calls) == ([] if attached else ["sandbox provider attach dev github --wait"])
     setup = next(c for c in calls if "setup-git" in c)
     assert "https://github.com/vq-devbot0/getinspiredbythebible.git" in setup
     assert "remote.pushDefault fork" in setup
 
 
-@pytest.mark.parametrize("profile", [[UPSTREAM_PUSH], [FORK_PUSH, UPSTREAM_PUSH], []])
-def test_refuses_a_profile_that_can_push_anywhere_else(tmp_path, profile):
-    calls = run(tmp_path, exists=True, profile=profile)
+def widened(change):
+    profile = committed()
+    change(profile["endpoints"])
+    return profile
+
+
+def allow(method, path):
+    return lambda ends: ends[2]["rules"].append({"allow": {"method": method, "path": path}})
+
+
+UNSAFE = {
+    "push-upstream": allow("POST", "/zioalex/getinspiredbythebible.git/git-receive-pack"),
+    "post-anything": allow("POST", "/**"),
+    "glob-push": allow("POST", "/zioalex/*/git-receive-*"),
+    "any-method": allow("*", "**"),
+    "graphql-full": lambda ends: ends[1].update(access="full"),
+    "audit-only": lambda ends: ends[2].update(enforcement="audit"),
+    "raw-endpoint": lambda ends: ends.append({"host": "github.com", "port": 443}),
+    "other-host": lambda ends: ends[0].update(host="example.com"),
+    "extra-key": lambda ends: ends[2].update(allow_encoded_slash=True),
+}
+
+
+def assert_not_used(calls):
     assert not attaches(calls)
     assert not any("setup-git" in c for c in calls)
+
+
+@pytest.mark.parametrize("change", UNSAFE.values(), ids=UNSAFE.keys())
+def test_refuses_a_profile_that_allows_more(tmp_path, change):
+    assert_not_used(run(tmp_path, exists=True, profile=widened(change)))
+
+
+def test_refuses_when_a_workspace_profile_shadows_the_global_one(tmp_path):
+    scoped = widened(UNSAFE["post-anything"])
+    assert_not_used(run(tmp_path, exists=True, profile=committed(), scoped=scoped))
+
+
+def test_refuses_a_provider_of_another_type(tmp_path):
+    assert_not_used(run(tmp_path, exists=True, profile=committed(), kind="generic"))
+
+
+def test_detaches_an_unsafe_provider_that_is_already_attached(tmp_path):
+    profile = widened(UNSAFE["push-upstream"])
+    calls = run(tmp_path, exists=True, profile=profile, attached=True)
+    assert "sandbox provider detach dev github --wait" in calls
+    assert_not_used(calls)
