@@ -2509,7 +2509,8 @@ Keep it under 120 words."""
         if may_call_llm is None:
             return True
         try:
-            await self.db_session.commit()
+            # Reads only so far. Unlike commit, rollback also works after a failed query.
+            await self.db_session.rollback()
             return await may_call_llm()
         except Exception:  # noqa: BLE001
             logger.exception("Chat finalize: paid-call check failed; skipping chips")

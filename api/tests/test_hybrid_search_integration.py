@@ -310,16 +310,16 @@ async def test_search_verses_text_keeps_to_the_requested_translation(seeded_repo
 async def test_finalize_releases_its_connection_before_the_paid_call_check(seeded_repo):
     """BITB-482: the check takes a connection of its own. If finalize still held one, concurrent
     requests would use up the pool, each waiting for its second connection."""
-    # A session of its own: finalize commits, and the seeded one must be rolled back.
+    # A session of its own: finalize ends its transaction, and the seeded one must stay open.
     async with AsyncSession(seeded_repo.session.bind) as session:
         service = ChatService(session, AsyncMock(), AsyncMock())
         service._llm_follow_ups = AsyncMock(return_value=([], False))
-        held_before_commit = []
-        real_commit = session.commit
+        held_before_release = []
+        real_rollback = session.rollback
 
-        async def commit():
-            held_before_commit.append(session.in_transaction())
-            await real_commit()
+        async def rollback():
+            held_before_release.append(session.in_transaction())
+            await real_rollback()
 
         held_during_check = []
 
@@ -334,13 +334,39 @@ async def test_finalize_releases_its_connection_before_the_paid_call_check(seede
             language="en",
         )
         with (
-            patch.object(session, "commit", commit),
+            patch.object(session, "rollback", rollback),
             patch.object(settings, "chat_follow_ups_enabled", True),
         ):
             await service.finalize(request, may_call_llm=may_call_llm)
 
-    assert held_before_commit == [True], "finalize did not query the database: test is void"
     assert held_during_check == [False]
+    assert held_before_release == [True], "finalize did not query the database: test is void"
+
+
+async def test_finalize_keeps_chips_after_a_failed_verse_query(seeded_repo):
+    """BITB-482: releasing the connection must also work when the transaction is broken."""
+    async with AsyncSession(seeded_repo.session.bind) as session:
+        service = ChatService(session, AsyncMock(), AsyncMock())
+        service._llm_follow_ups = AsyncMock(return_value=(["What is love?"], False))
+
+        async def broken_lookup(*args, **kwargs):
+            connection = await session.connection()
+            await connection.invalidate()  # what a dropped connection leaves behind
+            raise ConnectionError("dropped")
+
+        request = FinalizeRequest(
+            message="Tell me about love",
+            assistant_text="Love is patient (John 3:16).",
+            reason="eof",
+            language="en",
+        )
+        with (
+            patch.object(service.search_service, "get_verse", broken_lookup),
+            patch.object(settings, "chat_follow_ups_enabled", True),
+        ):
+            result = await service.finalize(request, may_call_llm=AsyncMock(return_value=True))
+
+    assert result["follow_ups"] == ["What is love?"]
 
 
 # ── BITB-096: the verse_tsv side table ────────────────────────────────────
