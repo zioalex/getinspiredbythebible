@@ -21,6 +21,7 @@ from config import settings
 
 from . import translation_registry as tr
 from .client_ip import resolve_client_ip
+from .identifiers import clean_session_id
 from .logging_config import get_logger
 from .monitor_probe import is_monitor_probe
 from .rate_limiter import get_rate_limiter, get_scoped_rate_limiter
@@ -208,7 +209,9 @@ async def require_rate_limit(request: Request) -> None:
         try:
             # Read body - FastAPI caches this
             body = await request.json()
-            session_id = body.get("session_id")
+            # Dependencies run before the body model is validated, so check the format
+            # here. A malformed id counts as absent: the IP limit still applies (BITB-480).
+            session_id = clean_session_id(body.get("session_id"))
         except Exception:
             pass  # Body parsing failed, proceed without session_id
 
@@ -251,7 +254,9 @@ async def require_rate_limit(request: Request) -> None:
         )
 
 
-def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
+def require_ip_rate_limit(
+    scope: str, per_minute: Callable[[], int] | int, *, backend: str | None = None
+):
     """
     Build a FastAPI dependency enforcing an IP-only, per-scope rate limit (BITB-298).
 
@@ -259,6 +264,9 @@ def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
     request can never consume a chat session's lifetime cap. The bucket key is namespaced by
     ``scope`` so it is independent of chat and of every other scope. ``per_minute`` may be a
     callable (e.g. ``lambda: settings.x``) so the setting is read per request.
+
+    ``backend="memory"`` is for safety-critical routes that are cheap to serve (BITB-480): the
+    limit is per replica, but the check never waits for the database or fails with it.
     """
 
     async def _dependency(request: Request) -> None:
@@ -275,7 +283,7 @@ def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
         limit = per_minute() if callable(per_minute) else per_minute
         ip_address = get_client_ip(request)
 
-        rate_limiter = get_scoped_rate_limiter(scope, limit)
+        rate_limiter = get_scoped_rate_limiter(scope, limit, backend=backend)
         allowed, reason = await rate_limiter.check_rate_limit(f"{scope}:{ip_address}")
 
         if not allowed:
