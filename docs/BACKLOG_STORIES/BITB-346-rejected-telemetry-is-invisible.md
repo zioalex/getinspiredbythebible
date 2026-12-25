@@ -1,10 +1,12 @@
 ---
 id: BITB-346
-status: todo
+status: done
 priority: P2
 kind: nfr
+milestone: R3
 size: XS
 created: 2026-11-19
+prs: [1495]
 depends_on: [BITB-310]
 ---
 
@@ -55,9 +57,13 @@ files) — so this is a guard against future drift, not a live outage.
 
 ## Acceptance criteria
 
-- [ ] Both rejection paths are observable, with bounded labels
-- [ ] Response bodies and status codes unchanged
-- [ ] A sustained `invalid_body` rate is alertable (or the query is documented)
+- [x] Both rejection paths are observable, with bounded labels
+- [x] Response bodies and status codes unchanged
+- [x] A sustained `invalid_body` rate is alertable (or the query is documented)
+
+For the third criterion we documented the query (`docs/USAGE_TRACKING.md`, "Rejected client
+telemetry") instead of adding an Azure alert, because each alert rule costs money (BITB-372).
+No alert is configured.
 
 ## Related
 

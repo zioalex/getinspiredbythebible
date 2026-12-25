@@ -251,7 +251,11 @@ async def require_rate_limit(request: Request) -> None:
         )
 
 
-def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
+def require_ip_rate_limit(
+    scope: str,
+    per_minute: Callable[[], int] | int,
+    on_rejected: Callable[[Request], None] | None = None,
+):
     """
     Build a FastAPI dependency enforcing an IP-only, per-scope rate limit (BITB-298).
 
@@ -259,6 +263,7 @@ def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
     request can never consume a chat session's lifetime cap. The bucket key is namespaced by
     ``scope`` so it is independent of chat and of every other scope. ``per_minute`` may be a
     callable (e.g. ``lambda: settings.x``) so the setting is read per request.
+    ``on_rejected``, if given, is called with the request just before the 429 is raised.
     """
 
     async def _dependency(request: Request) -> None:
@@ -284,6 +289,8 @@ def require_ip_rate_limit(scope: str, per_minute: Callable[[], int] | int):
                 ip_address=ip_address,
                 details=f"{scope}: {reason}",
             )
+            if on_rejected is not None:
+                on_rejected(request)
             raise HTTPException(
                 status_code=429,
                 detail={"error": "Rate limit exceeded", "retry_after": 60},

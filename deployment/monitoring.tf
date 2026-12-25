@@ -1358,6 +1358,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "backend_client_reject
 # (BITB-223) demoted to PT1H: actionable (debugging JS errors) but never an
 # emergency — the BITB-066 reporter also feeds client.errors_total for
 # diagnosis; checked hourly.
+# Rejected reports never reach client.errors_total (BITB-346): no alert covers them,
+# see the query in docs/USAGE_TRACKING.md ("Rejected client telemetry").
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "frontend_client_errors" {
   count                = local.alerts_enabled ? 1 : 0
   name                 = "${local.name_prefix}-frontend-client-errors"
