@@ -16,7 +16,8 @@ PROFILE = SCRIPT.parent / "providers" / "github.yaml"
 
 def committed():
     """The committed profile as `provider profile export -o json` serialises it."""
-    return yaml.safe_load(PROFILE.read_text())
+    added_by_gateway = {"resource_version": 1, "source": "custom", "scope": "platform"}
+    return {**yaml.safe_load(PROFILE.read_text()), **added_by_gateway}
 
 
 def run(
@@ -50,7 +51,7 @@ def run(
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
         f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
-        f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None else 0} ;;\n'
+        f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None or fail == "get" else 0} ;;\n'
         f'  "provider profile") case "$*" in *--global*) f="{glob_file}" ;; *) f="{own_file}" ;; esac\n'
         '    [ -f "$f" ] && cat "$f" || exit 1 ;;\n'
         f'  "sandbox provider") if [ "$3" = "{fail}" ]; then exit 1; elif [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
@@ -182,3 +183,9 @@ def test_a_failed_listing_stops_before_the_sandbox_is_opened(tmp_path):
 
 def test_refuses_when_a_profile_cannot_be_read(tmp_path):
     assert_not_used(run(tmp_path, exists=True, profile=committed(), scoped=False))
+
+
+def test_detaches_when_the_provider_lookup_fails_for_an_attached_token(tmp_path):
+    calls = run(tmp_path, exists=True, profile=committed(), attached=True, fail="get")
+    assert "sandbox provider detach dev github --wait" in calls
+    assert_not_used(calls)

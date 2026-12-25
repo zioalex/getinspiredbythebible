@@ -106,7 +106,9 @@ import hashlib, json, sys
 
 profile = json.load(sys.stdin)
 known = {"id", "display_name", "description", "category", "credentials", "endpoints", "binaries",
-         "inference_capable", "discovery"}
+         "inference_capable", "discovery",
+         # Added by the gateway to every export.
+         "resource_version", "source", "scope"}
 assert set(profile) <= known
 granted = json.dumps([profile["endpoints"], profile["binaries"]], sort_keys=True)
 assert hashlib.sha256(granted.encode()).hexdigest() == sys.argv[1]
@@ -123,13 +125,15 @@ github_provider_is_safe() {
     done
 }
 
-if openshell provider get github >/dev/null 2>&1; then
-    attached=""
-    # Assigned on its own line, so that a failed listing stops the script.
-    listed=$(openshell sandbox provider list "$SANDBOX" -o json)
-    if grep -qE '"name": *"github"' <<<"$listed"; then
-        attached=yes
-    fi
+# Look at the sandbox first: an attached token must be checked even if the provider lookup fails.
+# Assigned on its own line, so that a failed listing stops the script.
+listed=$(openshell sandbox provider list "$SANDBOX" -o json)
+attached=""
+if grep -qE '"name": *"github"' <<<"$listed"; then
+    attached=yes
+fi
+
+if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
     if github_provider_is_safe; then
         if [ -z "$attached" ]; then
             echo "Attaching the bot's GitHub token..."
