@@ -42,7 +42,10 @@ Turnstile check (`/scripture/search`, `/chat/finalize`).
 
 - One ceiling for both endpoints, counted in the shared store. A finalize request counts only when it
   needs an LLM call; monitor probes do not count.
-- While the store is down the paid calls are skipped: an uncounted call has no upper limit.
+- While the store keeps failing the paid calls are skipped: an uncounted call has no upper limit. The
+  first few failures are counted per replica in memory, like every other limit.
+- Finalize releases its database connection before the check, so many finalize requests at once
+  cannot use up the connection pool.
 - The text search fallback needs every word to match, so long questions, and Chinese text without
   spaces, often find nothing. Accepted: no screen in the web, Android or iOS app uses
   `/scripture/search` today. Revisit this if one starts to.

@@ -26,12 +26,15 @@ the local Ollama model, 1536 for Azure ``text-embedding-3-small`` in production)
 so the seeded vectors always match the schema column regardless of environment.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from chat.service import ChatService, FinalizeRequest
 from config import settings
 from scripture.database import get_async_database_url
 from scripture.models import Book, Chapter, Passage, Topic, Translation, Verse
@@ -302,6 +305,42 @@ async def test_search_verses_text_keeps_to_the_requested_translation(seeded_repo
     for code in codes:
         found = await seeded_repo.search_verses_text(query, translation=code)
         assert [(v.translation, v.text) for v in found] == [(code, verse_text)]
+
+
+async def test_finalize_releases_its_connection_before_the_paid_call_check(seeded_repo):
+    """BITB-482: the check takes a connection of its own. If finalize still held one, concurrent
+    requests would use up the pool, each waiting for its second connection."""
+    # A session of its own: finalize commits, and the seeded one must be rolled back.
+    async with AsyncSession(seeded_repo.session.bind) as session:
+        service = ChatService(session, AsyncMock(), AsyncMock())
+        service._llm_follow_ups = AsyncMock(return_value=([], False))
+        held_before_commit = []
+        real_commit = session.commit
+
+        async def commit():
+            held_before_commit.append(session.in_transaction())
+            await real_commit()
+
+        held_during_check = []
+
+        async def may_call_llm():
+            held_during_check.append(session.in_transaction())
+            return True
+
+        request = FinalizeRequest(
+            message="Tell me about love",
+            assistant_text="Love is patient (John 3:16).",
+            reason="eof",
+            language="en",
+        )
+        with (
+            patch.object(session, "commit", commit),
+            patch.object(settings, "chat_follow_ups_enabled", True),
+        ):
+            await service.finalize(request, may_call_llm=may_call_llm)
+
+    assert held_before_commit == [True], "finalize did not query the database: test is void"
+    assert held_during_check == [False]
 
 
 # ── BITB-096: the verse_tsv side table ────────────────────────────────────

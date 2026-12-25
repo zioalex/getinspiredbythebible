@@ -345,6 +345,7 @@ class ChatService:
         llm_provider: LLMProvider,
         embedding_provider: EmbeddingProvider,
     ):
+        self.db_session = db_session
         self.llm = llm_provider
         self.embedding = embedding_provider
         self.search_service = ScriptureSearchService(db_session, embedding_provider)
@@ -2467,7 +2468,7 @@ Keep it under 120 words."""
             if (
                 not trailer_present
                 and settings.chat_follow_ups_enabled
-                and (may_call_llm is None or await may_call_llm())
+                and await self._may_generate_chips(may_call_llm)
             ):
                 chips, failed = await self._llm_follow_ups(
                     req, language, stripped_tail, set(completion["verses_cited"])
@@ -2497,6 +2498,22 @@ Keep it under 120 words."""
             },
         )
         return completion
+
+    async def _may_generate_chips(self, may_call_llm: Callable[[], Awaitable[bool]] | None) -> bool:
+        """Ask ``may_call_llm`` without holding a database connection (BITB-482).
+
+        The verse lookups leave this request's connection checked out, and the check takes one
+        of its own. Holding both would let concurrent requests use up the pool while each waits
+        for its second connection. An error here costs the chips, not the verses.
+        """
+        if may_call_llm is None:
+            return True
+        try:
+            await self.db_session.commit()
+            return await may_call_llm()
+        except Exception:  # noqa: BLE001
+            logger.exception("Chat finalize: paid-call check failed; skipping chips")
+            return False
 
     async def _llm_follow_ups(
         self, req: FinalizeRequest, language: str, clean_text: str, cited: set[str]

@@ -166,7 +166,8 @@ replicas; `0` switches these paid calls off). Above it nobody gets an error:
 - finalize returns verses and citations as usual, without generated follow-up chips.
 
 Each skipped call counts in `open_paid_calls.skipped_total`, and reaching the ceiling raises the
-`open-paid-calls-ceiling` alert. While the shared store is down these paid calls are skipped too.
+`open-paid-calls-ceiling` alert. While the shared store keeps failing, these paid
+calls are skipped too; the first few failures are counted per replica in memory instead.
 
 How the limiter treats bad input and outages (BITB-480):
 

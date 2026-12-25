@@ -156,7 +156,7 @@ def search_client(limits):
 
     service.text_search = AsyncMock(side_effect=text_search)
     limits.enter_context(patch("routes.scripture.ScriptureSearchService", return_value=service))
-    app.dependency_overrides[get_db_session] = lambda: MagicMock()
+    app.dependency_overrides[get_db_session] = lambda: AsyncMock()
     app.dependency_overrides[get_embedding_provider] = lambda: MagicMock()
     app.dependency_overrides[get_llm_provider] = lambda: MagicMock()
     client = TestClient(app, client=(INGRESS, 5555))
@@ -241,7 +241,7 @@ class TestFinalizeCeiling:
     REQUEST = {"message": "Tell me about love", "assistant_text": "Love is patient."}
 
     def _service(self):
-        service = ChatService(MagicMock(), AsyncMock(), AsyncMock())
+        service = ChatService(AsyncMock(), AsyncMock(), AsyncMock())
         service._llm_follow_ups = AsyncMock(return_value=(["A chip?"], False))
         return service
 
@@ -266,6 +266,16 @@ class TestFinalizeCeiling:
             result = await self._service().finalize(request, may_call_llm=may_call)
         assert result["follow_ups"]
         may_call.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_failed_check_costs_the_chips_not_the_answer(self):
+        request = FinalizeRequest(**self.REQUEST, reason="eof", language="en")
+        with patch.object(settings, "chat_follow_ups_enabled", True):
+            result = await self._service().finalize(
+                request, may_call_llm=AsyncMock(side_effect=RuntimeError("boom"))
+            )
+        assert "follow_ups" not in result
+        assert result["truncated"] is False
 
     def test_route_shares_the_ceiling_with_search(self, search_client):
         client = TestClient(app, client=(INGRESS, 5555))

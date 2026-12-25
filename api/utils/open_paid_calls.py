@@ -5,7 +5,8 @@ upper limit however many addresses are in use. It counts in the shared rate-limi
 ceiling holds across replicas.
 
 A denied call is never an error for the caller: each endpoint answers without the paid step.
-While the store is down the paid step is skipped too, because an uncounted call is an unbounded one.
+While the store keeps failing the paid step is skipped too, because an uncounted call is an
+unbounded one. The check may take a database connection: await it without holding another.
 """
 
 from collections.abc import Awaitable, Callable
