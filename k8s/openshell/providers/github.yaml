@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
-# Adapted from OpenShell v0.1.14 providers/github.yaml (BITB-466). Adds only what a change needs:
-# push to this repository, and open or edit its pull requests over REST. No API merge is allowed (no
-# PUT, no GraphQL mutation). Push rules cannot limit which branches or tags are written, so do not
-# attach this to a sandbox until GitHub itself restricts that (see BITB-466). Use `gh api` to open a PR; `gh pr create` uses GraphQL.
+# Adapted from OpenShell v0.1.14 providers/github.yaml (BITB-466, BITB-467). Store the bot account's
+# token (vq-devbot0), which has no access to this repository: push is allowed to its fork only, and
+# pull requests are opened or edited on this repository over REST. No API merge is allowed (no PUT,
+# no GraphQL mutation). Use `gh api` to open a PR; `gh pr create` uses GraphQL.
 id: github
 display_name: GitHub
-description: GitHub API and Git operations, limited to writing to one repository
+description: GitHub API and Git operations, limited to pushing to the bot fork and opening pull requests
 category: source_control
 credentials:
   - name: api_token
@@ -43,6 +43,6 @@ endpoints:
       - allow: { method: HEAD, path: "**" }
       - allow: { method: OPTIONS, path: "**" }
       - allow: { method: POST, path: "/**/git-upload-pack" }
-      - allow: { method: POST, path: "/zioalex/getinspiredbythebible.git/git-receive-pack" }
-      - allow: { method: POST, path: "/zioalex/getinspiredbythebible/git-receive-pack" }
+      - allow: { method: POST, path: "/vq-devbot0/getinspiredbythebible.git/git-receive-pack" }
+      - allow: { method: POST, path: "/vq-devbot0/getinspiredbythebible/git-receive-pack" }
 binaries: [/usr/bin/gh, /usr/local/bin/gh, /usr/bin/git, /usr/local/bin/git]

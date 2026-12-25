@@ -125,7 +125,14 @@ permissions:
 # failure mode that BITB-096 hit. This only cancels superseded runs still
 # queued, never one already in progress.
 concurrency:
-  group: deploy-${{ github.ref }}
+  # BITB-479: a run the guard in `changes` rejects gets its own group, so it cannot
+  # cancel a queued deploy.
+  group: >-
+    ${{ (github.event_name != 'workflow_run' ||
+    (github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository))
+    && format('deploy-{0}', github.ref) || format('deploy-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -160,9 +167,14 @@ jobs:
   # Detect Changes
   # ---------------------------------------------------------------------------
   changes:
-    # Skip entirely when the test workflow failed (gates deploy on test success)
+    # Skip entirely when the test workflow failed (gates deploy on test success).
+    # BITB-479: `branches: [main]` above matches the branch NAME of the triggering run, so
+    # also require a push to this repository. Every other job depends on this one.
     if: >-
-      github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.base.outputs.all == 'true' && 'true' || steps.filter.outputs.backend }}
