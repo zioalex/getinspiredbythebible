@@ -1411,6 +1411,9 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "frontend_client_error
 # guard (>= 3 fallbacks in the long window) stops a single fallback among a
 # handful of messages from paging. (BITB-223) removed the any-fallback rule's
 # noise by sustained-window gating; this is the principled replacement.
+# (BITB-314) Both rules drop rows labelled synthetic="true" (monitor and smoke
+# probes), so neither the numerator nor the denominator counts them. Rows without
+# the label are real traffic and still count.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallback_burn_fast" {
   count                = local.alerts_enabled ? 1 : 0
   name                 = "${local.name_prefix}-content-safety-fallback-burn-fast"
@@ -1428,7 +1431,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallba
       let burn = 14.4;
       let m = customMetrics
         | where timestamp > ago(1h)
-        | where name in ("content_safety.fallback_total", "content_safety.checks_total");
+        | where name in ("content_safety.fallback_total", "content_safety.checks_total")
+        | where tostring(customDimensions["synthetic"]) != "true";
       let long_w = m
         | summarize fb = sumif(valueSum, name == "content_safety.fallback_total"),
                     chk = sumif(valueSum, name == "content_safety.checks_total");
@@ -1477,7 +1481,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallba
       let burn = 6;
       let m = customMetrics
         | where timestamp > ago(6h)
-        | where name in ("content_safety.fallback_total", "content_safety.checks_total");
+        | where name in ("content_safety.fallback_total", "content_safety.checks_total")
+        | where tostring(customDimensions["synthetic"]) != "true";
       let long_w = m
         | summarize fb = sumif(valueSum, name == "content_safety.fallback_total"),
                     chk = sumif(valueSum, name == "content_safety.checks_total");

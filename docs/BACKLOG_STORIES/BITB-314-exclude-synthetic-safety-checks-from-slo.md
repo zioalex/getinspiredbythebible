@@ -1,8 +1,9 @@
 ---
 id: BITB-314
-status: todo
+status: in-progress
 priority: P2
 kind: nfr
+milestone: R3
 size: S
 created: 2026-11-14
 ---
@@ -29,17 +30,25 @@ synthetic checks therefore skew the SLO in two ways:
 - When the ML path is down, the probe's own fallbacks count as user-facing fallbacks, which
   double-alerts on top of the `ml-safety-path` Telegram alert.
 
+## Scope (widened during implementation)
+
+The probe endpoint is not the only synthetic caller: the synthetic chat, content-safety and
+preflight monitors, the browser smoke test and live golden-set runs send the probe secret to `/api/v1/chat/stream`, which
+runs the same `ContentSafetyService.check()`. Every request with a valid probe secret on the probe
+endpoint, `/api/v1/chat` or `/api/v1/chat/stream` is labelled `synthetic=true`. The Llama Guard
+provider metrics (`providers/llama_guard.py`) still count probes, on purpose.
+
 ## Acceptance criteria
 
-- [ ] The probe endpoint marks its checks as synthetic (e.g. a `synthetic=true` metric attribute, or
+- [x] The probe endpoint marks its checks as synthetic (e.g. a `synthetic=true` metric attribute, or
       a `synthetic` argument to `check()` that skips or labels the metric increments). Real chat
       traffic is unaffected.
-- [ ] The SLO query, burn-rate alerts and workbook tiles from BITB-290 exclude synthetic checks.
+- [x] The SLO query, burn-rate alerts and workbook tiles from BITB-290 exclude synthetic checks.
       Probe health stays visible on its own (separate tile, or the `ml-safety-path` job alone).
-- [ ] Unit tests: a probe call does not change the non-synthetic counters (or labels them
+- [x] Unit tests: a probe call does not change the non-synthetic counters (or labels them
       `synthetic=true`); a normal `check()` still does. Parametrized over the 11 languages
       (en, it, de, es, fr, pt, ar, ru, zh, hi, ko), since BITB-315 probes more than `en`.
-- [ ] `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md` explains that probe checks are excluded from the SLO.
+- [x] `docs/HOW-TO-ENABLE-CONTENT-SAFETY.md` explains that probe checks are excluded from the SLO.
 - [ ] Owner step: `terraform apply` the updated alert/workbook queries.
 
 ## Depends on
