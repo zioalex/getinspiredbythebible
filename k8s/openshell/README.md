@@ -145,7 +145,14 @@ Use the token of the bot account (below), never a personal one. Import `provider
 above, then run `openshell provider create --name github --type github --from-existing` with
 `GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
 allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository, and
-no API merge. Do not attach it before the BITB-466 gate is met. Inside a sandbox, run
+no API merge.
+
+Importing does not overwrite a profile that already exists, so an older `github` profile keeps its
+old push rule. Delete the provider and the profile first
+(`openshell provider delete github`, `openshell provider profile delete github --global`), then
+import, and check the push path with `openshell provider profile export github --global`.
+
+Do not attach it before the BITB-466 gate is met. Inside a sandbox, run
 `gh auth setup-git` so that `git push` can authenticate.
 
 ## Bot account and fork

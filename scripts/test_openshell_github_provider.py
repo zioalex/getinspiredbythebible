@@ -16,6 +16,8 @@ def writes():
             allow = rule["allow"]
             if allow["method"] not in {"GET", "HEAD", "OPTIONS"}:
                 found.add((endpoint["host"], allow["method"], allow["path"]))
+        # OpenShell's default is `audit`, which only logs a violation.
+        assert endpoint["enforcement"] == "enforce"
         # An endpoint without explicit rules must be a read-only preset.
         assert endpoint.get("rules") or endpoint["access"] == "read-only"
     return found
