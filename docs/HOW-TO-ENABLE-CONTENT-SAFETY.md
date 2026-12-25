@@ -132,7 +132,15 @@ in clear text by this service. Confirm this meets your data-retention bar before
   `ContentSafetyService.check()` while content safety is enabled. It is the denominator of the
   keyword-fallback-share SLO (BITB-290): `fallback_total / checks_total`, target at most 0.5 %
   over 7 days.
-- Alerts: `content_safety_fallback_burn_fast` (Sev2, 14.4x budget over 1 h and 5 min) and
+- Synthetic monitor traffic (BITB-314): requests with a valid `X-Monitor-Probe-Secret` (the
+  content-safety probe, the synthetic monitors, the browser smoke test and live golden-set runs, on
+  `/health/content-safety-probe`, `/api/v1/chat` and `/api/v1/chat/stream`) add `synthetic="true"`
+  to the `content_safety.*` counters and `llama_guard.fallback_total`. Real traffic has no such
+  label. The SLO, both burn-rate alerts and the workbook's Content Safety tiles exclude labelled
+  rows; a separate table tile shows only them. The counters incremented inside the Llama Guard
+  provider (including `llama_guard.primary_result_total`) still count probes on purpose: they
+  measure provider health, not user impact.
+- Alerts: `content_safety_fallback_burn_fast` (Sev2, 14.4x budget over 1 h and 15 min) and
   `content_safety_fallback_burn_slow` (Sev3, 6x budget over 6 h and 30 min), each with a
   minimum of 3 fallbacks to ignore low-traffic noise. They replace the old any-fallback
   `content_safety_fallback_rate` alert. Change the target with the Terraform variable
@@ -685,8 +693,9 @@ to fail on that too.
 
 **Side effects:** the endpoint runs only the content-safety check (no chat, no LLM answer) and never
 stores the message (`record_blocked_sample` is not called). The two checks per run (every 5 minutes,
-about 576/day) are real checks and show up in the Llama Guard / fallback metrics; BITB-290 must
-account for them in the fallback-share denominator.
+about 576/day) are real checks and show up in the Llama Guard / fallback metrics. The content-safety
+counters label them `synthetic="true"` and the fallback-share SLO excludes them (BITB-314, see
+*Metrics* above); the Llama Guard provider metrics still count them.
 
 ---
 

@@ -324,6 +324,9 @@ api_access_counter = meter.create_counter(
 )
 
 # ── External dependency resilience metrics ───────────────────────────────
+# BITB-314: increments made from content safety (utils/content_safety.py and the second opinion)
+# add synthetic="true" for monitor-probe requests only; real traffic has no such attribute.
+# The counters incremented in providers/llama_guard.py are unlabelled and include probes.
 # These exist so log-based alerts can be replaced with metric-based alerts:
 # alert when the fallback rate spikes, not when ERROR logs appear.
 llama_guard_fallback_counter = meter.create_counter(
@@ -440,7 +443,7 @@ content_safety_fallback_counter = meter.create_counter(
         "local keyword-only filter instead of allowing the message through unchecked"
     ),
     unit="1",
-)  # attributes: stage (llama_guard|openai_moderation|azure), reason; keyword fallback only
+)  # attributes: stage (llama_guard|openai_moderation|azure), reason, synthetic; keyword fallback only
 # (BITB-272): llama_guard stage also carries failure_class and failover
 # (openai_moderation_failed|unconfigured|disabled). Incremented ONLY when the keyword fallback runs.
 
@@ -451,7 +454,7 @@ content_safety_checks_counter = meter.create_counter(
         "denominator of the keyword-fallback-share SLO (BITB-290)"
     ),
     unit="1",
-)  # attributes: mode (keyword_only|hybrid|ml_only)
+)  # attributes: mode (keyword_only|hybrid|ml_only), synthetic
 
 content_safety_failover_counter = meter.create_counter(
     name="content_safety.failover_total",
@@ -464,6 +467,7 @@ content_safety_failover_counter = meter.create_counter(
     unit="1",
 )  # attributes: from_stage, to_stage, outcome (decided|failed|backstop), reason, failure_class
 # (backstop: reason = violence|directed_harm|hate_speech|threat, the keyword hit's category)
+# plus synthetic (probe requests only)
 
 rate_limiter_db_error_counter = meter.create_counter(
     name="rate_limiter.db_error_total",
@@ -478,7 +482,7 @@ content_safety_second_opinion_counter = meter.create_counter(
         "messages in the keyword fallback (BITB-185 v2)"
     ),
     unit="1",
-)  # attributes: verdict (SELF_HARM|HARM_TO_OTHERS|BOTH|NEITHER|hard_violence|timeout|error|unparseable|disabled)
+)  # attributes: verdict (SELF_HARM|HARM_TO_OTHERS|BOTH|NEITHER|hard_violence|timeout|error|unparseable|disabled), synthetic
 
 rate_limiter_fallback_counter = meter.create_counter(
     name="rate_limiter.fallback_total",
