@@ -414,6 +414,17 @@ variable "rate_limit_session_max_requests" {
   default     = 10
 }
 
+variable "rate_limit_open_paid_per_minute" {
+  description = "Total paid calls per minute, all callers together, from endpoints without Turnstile: scripture search and chat finalize (BITB-482). 0 switches those paid calls off."
+  type        = number
+  default     = 60
+
+  validation {
+    condition     = var.rate_limit_open_paid_per_minute >= 0 && floor(var.rate_limit_open_paid_per_minute) == var.rate_limit_open_paid_per_minute
+    error_message = "rate_limit_open_paid_per_minute must be a whole number, 0 or more."
+  }
+}
+
 variable "content_filter_enabled" {
   description = "Enable content filtering for chat messages"
   type        = bool

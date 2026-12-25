@@ -20,7 +20,7 @@ from fastapi import Depends, HTTPException, Request
 from config import settings
 
 from . import translation_registry as tr
-from .client_ip import resolve_client_ip
+from .client_ip import rate_limit_ip_key, resolve_client_ip
 from .identifiers import clean_session_id
 from .logging_config import get_logger
 from .monitor_probe import is_monitor_probe
@@ -216,7 +216,7 @@ async def require_rate_limit(request: Request) -> None:
             pass  # Body parsing failed, proceed without session_id
 
     rate_limiter = get_rate_limiter()
-    allowed, reason = await rate_limiter.check_rate_limit(ip_address, session_id)
+    allowed, reason = await rate_limiter.check_rate_limit(rate_limit_ip_key(ip_address), session_id)
 
     if not allowed:
         # Determine violation type from reason
@@ -284,7 +284,9 @@ def require_ip_rate_limit(
         ip_address = get_client_ip(request)
 
         rate_limiter = get_scoped_rate_limiter(scope, limit, backend=backend)
-        allowed, reason = await rate_limiter.check_rate_limit(f"{scope}:{ip_address}")
+        allowed, reason = await rate_limiter.check_rate_limit(
+            f"{scope}:{rate_limit_ip_key(ip_address)}"
+        )
 
         if not allowed:
             log_security_violation(

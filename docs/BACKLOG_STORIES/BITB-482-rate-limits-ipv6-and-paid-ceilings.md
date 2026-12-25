@@ -1,6 +1,6 @@
 ---
 id: BITB-482
-status: todo
+status: in-progress
 priority: P1
 kind: nfr
 milestone: R3
@@ -30,11 +30,21 @@ Turnstile check (`/scripture/search`, `/chat/finalize`).
 
 ## Acceptance criteria
 
-- [ ] Addresses in one /64 share a limit; two different /64s do not (tests for chat and every scope).
-- [ ] IPv4 and IPv4-mapped addresses behave as today.
-- [ ] Reaching the ceiling degrades as described, in all 11 languages.
-- [ ] `docs/SECURITY.md` describes both rules (the limits table itself is BITB-347).
-- [ ] Owner step: choose the ceiling and set a spending limit on the OpenRouter key.
+- [x] Addresses in one /64 share a limit; two different /64s do not (tests for chat and every scope).
+- [x] IPv4 and IPv4-mapped addresses behave as today.
+- [x] Reaching the ceiling degrades as described, in all 11 languages.
+- [x] `docs/SECURITY.md` describes both rules (the limits table itself is BITB-347).
+- [ ] Owner step: confirm the ceiling (`rate_limit_open_paid_per_minute`, shipped as 60) and set a
+      spending limit on the OpenRouter key.
+
+## Decisions
+
+- One ceiling for both endpoints, counted in the shared store. A finalize request counts only when it
+  needs an LLM call; monitor probes do not count.
+- While the store is down the paid calls are skipped: an uncounted call has no upper limit.
+- The text search fallback needs every word to match, so long questions, and Chinese text without
+  spaces, often find nothing. Accepted: no screen in the web, Android or iOS app uses
+  `/scripture/search` today. Revisit this if one starts to.
 
 ## Related
 

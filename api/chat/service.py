@@ -10,7 +10,7 @@ import hashlib
 import re
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, AsyncIterator, Literal
 
@@ -2423,12 +2423,16 @@ Keep it under 120 words."""
             completion["corrected_message"] = clean + crisis_suffix
         return completion
 
-    async def finalize(self, req: FinalizeRequest) -> dict:
+    async def finalize(
+        self, req: FinalizeRequest, may_call_llm: Callable[[], Awaitable[bool]] | None = None
+    ) -> dict:
         """BITB-320: rebuild the ``completion`` fields for text a client already received.
 
         Never raises: anything that cannot be computed is omitted (the route returns 200).
         Verses are always resolved from the DB in the user's translation; client text is
         never echoed back as scripture. Never logs message or assistant text.
+
+        ``may_call_llm`` is awaited only when chips need an LLM call; False means no chips.
         """
         language = req.language if req.language else detect_language(req.message)
         translation = resolve_translation(req.preferred_translation, language)
@@ -2460,7 +2464,11 @@ Keep it under 120 words."""
 
         if outcome != "error" and not completion.get("follow_ups"):
             outcome = "no_chips"
-            if not trailer_present and settings.chat_follow_ups_enabled:
+            if (
+                not trailer_present
+                and settings.chat_follow_ups_enabled
+                and (may_call_llm is None or await may_call_llm())
+            ):
                 chips, failed = await self._llm_follow_ups(
                     req, language, stripped_tail, set(completion["verses_cited"])
                 )

@@ -258,6 +258,52 @@ async def test_search_verses_text_executes_against_real_db(seeded_repo):
     assert any(v.text == _VERSE_TEXT for v in verses)
 
 
+# BITB-482: (query, verse containing it) per UI language. Chinese has no spaces, so only a whole
+# run between punctuation marks matches.
+_TEXT_SEARCH_SAMPLES = {
+    "en": ("loved world", "For God so loved the world, that he gave his only Son."),
+    "it": ("amato mondo", "Dio ha tanto amato il mondo."),
+    "de": ("geliebt Welt", "Also hat Gott die Welt geliebt."),
+    "es": ("amó mundo", "De tal manera amó Dios al mundo."),
+    "fr": ("aimé monde", "Dieu a tant aimé le monde."),
+    "pt": ("amou mundo", "Deus amou o mundo."),
+    "ar": ("أحب العالم", "لأنه هكذا أحب الله العالم."),
+    "ru": ("возлюбил мир", "Ибо так возлюбил Бог мир."),
+    "zh": ("神爱世人", "神爱世人，甚至将他的独生子赐给他们。"),
+    "hi": ("जगत प्रेम", "परमेश्वर ने जगत से ऐसा प्रेम रखा।"),
+    "ko": ("세상을 사랑하사", "하나님이 세상을 이처럼 사랑하사."),
+}
+
+
+@pytest.mark.parametrize("language", sorted(_TEXT_SEARCH_SAMPLES))
+async def test_search_verses_text_keeps_to_the_requested_translation(seeded_repo, language):
+    """The search fallback must quote the user's Bible, not whichever row matches first."""
+    query, verse_text = _TEXT_SEARCH_SAMPLES[language]
+    seeded = (await seeded_repo.search_verses_text("loved the world", translation=_TRANSLATION))[0]
+    codes = ("zzfall1", "zzfall2")
+    for code in codes:
+        seeded_repo.session.add(
+            Translation(code=code, name=code, language=language, language_code=language)
+        )
+    await seeded_repo.session.flush()
+    for code in codes:
+        seeded_repo.session.add(
+            Verse(
+                book_id=seeded.book_id,
+                chapter_id=seeded.chapter_id,
+                chapter_number=3,
+                verse_number=16,
+                text=verse_text,
+                translation=code,
+            )
+        )
+    await seeded_repo.session.flush()
+
+    for code in codes:
+        found = await seeded_repo.search_verses_text(query, translation=code)
+        assert [(v.translation, v.text) for v in found] == [(code, verse_text)]
+
+
 # ── BITB-096: the verse_tsv side table ────────────────────────────────────
 # The persisted tsvector lives in `verse_tsv`, not in a `verses.text_tsv`
 # generated column. The column form rewrites the whole table under ACCESS

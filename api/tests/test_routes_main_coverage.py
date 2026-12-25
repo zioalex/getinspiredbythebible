@@ -1707,6 +1707,7 @@ class TestScriptureRoutes:
             result = await search_scripture(
                 db=mock_db,
                 embedding=mock_embedding,
+                may_embed=AsyncMock(return_value=True),
                 q="love",
                 max_verses=5,
                 max_passages=2,

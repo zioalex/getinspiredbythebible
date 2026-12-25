@@ -26,6 +26,7 @@ from utils.metrics import (
     scripture_search_counter,
     scripture_verses_returned,
 )
+from utils.open_paid_calls import PaidCallCheck, open_paid_call_check
 from utils.security import require_ip_rate_limit
 
 logger = get_logger("routes.scripture")
@@ -288,6 +289,7 @@ _search_rate_limit = require_ip_rate_limit("search", lambda: settings.rate_limit
 async def search_scripture(
     db: DbSession,
     embedding: EmbeddingProviderDep,
+    may_embed: Annotated[PaidCallCheck, Depends(open_paid_call_check("search"))],
     q: str = Query(..., min_length=2, max_length=200, description="Search query"),
     max_verses: int = Query(5, ge=1, le=20),
     max_passages: int = Query(2, ge=0, le=5),
@@ -302,12 +304,19 @@ async def search_scripture(
     - "comfort for grief"
 
     Optionally filter by translation code.
+
+    Above the total ceiling on paid calls (BITB-482) this answers with a plain text search in the
+    same translation instead: no passages and no ``similarity``.
     """
     service = ScriptureSearchService(db, embedding)
 
-    results = await service.search(
-        query=q, max_verses=max_verses, max_passages=max_passages, translation=translation
-    )
+    if await may_embed():
+        results = await service.search(
+            query=q, max_verses=max_verses, max_passages=max_passages, translation=translation
+        )
+    else:
+        verses = await service.text_search(q, max_verses, translation)
+        results = SearchResults(query=q, verses=verses, passages=[])
 
     # Record search metrics
     scripture_search_counter.add(1)

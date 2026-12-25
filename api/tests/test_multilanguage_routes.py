@@ -451,6 +451,7 @@ class TestSearchResultsLocalizedBook:
                 translation="valera",
                 db=mock_db,
                 embedding=mock_embedding,
+                may_embed=AsyncMock(return_value=True),
             )
 
         assert len(result.verses) == 1

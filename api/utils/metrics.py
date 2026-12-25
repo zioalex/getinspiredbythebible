@@ -486,6 +486,12 @@ rate_limiter_fallback_counter = meter.create_counter(
     unit="1",
 )
 
+open_paid_calls_skipped_counter = meter.create_counter(
+    name="open_paid_calls.skipped_total",
+    description="Paid calls skipped on endpoints without Turnstile; the request was answered without them (BITB-482)",
+    unit="1",
+)  # attributes: endpoint (search|chat_finalize), reason (ceiling|store_unavailable)
+
 rate_limiter_fail_closed_counter = meter.create_counter(
     name="rate_limiter.fail_closed_total",
     description="Rate-limit checks rejected because the Postgres store's circuit breaker is open (persistent DB outage) (BITB-061)",
