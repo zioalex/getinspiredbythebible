@@ -6,6 +6,7 @@ kind: nfr
 milestone: R2
 size: S
 created: 2026-12-25
+prs: [1500]
 follow_ups: [BITB-481, BITB-482, BITB-483, BITB-484, BITB-485, BITB-486, BITB-487]
 ---
 
