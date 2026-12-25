@@ -419,6 +419,12 @@ client_errors_counter = meter.create_counter(
     unit="1",
 )  # attributes: type (window_onerror|unhandledrejection|api_failure|react_render|turnstile|other)
 
+client_telemetry_rejected_counter = meter.create_counter(
+    name="client.telemetry_rejected_total",
+    description="Client telemetry reports rejected before reaching their handler (BITB-346)",
+    unit="1",
+)  # attributes: route (client_errors|client_events), reason (invalid_body|rate_limited)
+
 client_tts_events_counter = meter.create_counter(
     name="client.tts_events_total",
     description="Read-aloud client events received at /api/v1/client-events (BITB-119)",
