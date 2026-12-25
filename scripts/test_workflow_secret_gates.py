@@ -48,3 +48,29 @@ def test_every_job_using_play_or_signing_secrets_runs_in_play_store():
                 found.append(f"{path.name}:{job_name}")
                 assert job.get("environment") == "play-store", found[-1]
     assert found == ["android-promote.yml:promote", "android-publish.yml:publish"]
+
+
+def test_deploy_after_tests_runs_only_for_pushes_to_this_repository():
+    """BITB-479: workflow_run's branch filter alone also matches other repositories' `main`."""
+    jobs = load("azure-deploy.yml")["jobs"]
+    condition = " ".join(jobs["changes"]["if"].split())
+    assert condition == (
+        "github.event_name != 'workflow_run' || "
+        "(github.event.workflow_run.conclusion == 'success' && "
+        "github.event.workflow_run.event == 'push' && "
+        "github.event.workflow_run.head_repository.full_name == github.repository)"
+    )
+    for name, job in jobs.items():
+        if name == "destroy":  # workflow_dispatch only
+            continue
+        needs = job.get("needs", [])
+        assert name == "changes" or needs, name
+
+
+def test_no_other_workflow_is_triggered_by_workflow_run():
+    triggered = [
+        path.name
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        if "workflow_run" in (load(path.name).get(True) or load(path.name).get("on") or {})
+    ]
+    assert triggered == ["azure-deploy.yml"]
