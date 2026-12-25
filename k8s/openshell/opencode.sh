@@ -5,7 +5,9 @@
 #   ./opencode.sh rm              delete the sandbox and its files
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
-# The sandbox gets a read-only clone of this repository: no token, no push.
+# The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
+# token and cannot push. With one (BITB-467, the bot account) it is attached, and the clone gets a
+# `fork` remote that `git push` uses.
 set -euo pipefail
 
 VERSION=0.1.14
@@ -14,6 +16,8 @@ IMAGE=${OPENSHELL_IMAGE:-ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085
 SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
+BOT=vq-devbot0
+FORK_URL=https://github.com/$BOT/${REPO##*/}.git
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
 mtls="$HOME/.config/openshell/gateways/k8s/mtls"
@@ -90,6 +94,24 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
     openshell sandbox exec --name "$SANDBOX" -- sh -c \
         'rm -rf "$2.partial" && git clone --quiet --depth 50 "$1" "$2.partial" && mv -T "$2.partial" "$2"' \
         sh "https://github.com/$REPO.git" "$REPO_DIR"
+fi
+
+if openshell provider get github >/dev/null 2>&1; then
+    # Attach only if the stored profile can push to the bot's fork and nowhere else: a profile
+    # imported earlier keeps its old rules.
+    pushes=$(openshell provider profile export github --global | grep git-receive-pack || true)
+    if [ -n "$pushes" ] && ! grep -qv "/$BOT/" <<<"$pushes"; then
+        if ! openshell sandbox provider list "$SANDBOX" | grep -qw github; then
+            echo "Attaching the bot's GitHub token..."
+            openshell sandbox provider attach "$SANDBOX" github --wait
+        fi
+        # shellcheck disable=SC2016 # expanded inside the sandbox
+        openshell sandbox exec --name "$SANDBOX" -- sh -c \
+            'gh auth setup-git && { git -C "$1" remote get-url fork >/dev/null 2>&1 || git -C "$1" remote add fork "$2"; } && git -C "$1" config remote.pushDefault fork' \
+            sh "$REPO_DIR" "$FORK_URL"
+    else
+        echo "Not attaching the github provider: its profile does not limit push to the $BOT fork." >&2
+    fi
 fi
 
 [ $# -gt 0 ] || set -- opencode --standalone

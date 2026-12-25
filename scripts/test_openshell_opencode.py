@@ -1,6 +1,7 @@
 """BITB-466: k8s/openshell/opencode.sh, run against stub `openshell` and `kubectl` commands."""
 
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -9,7 +10,11 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "k8s" / "openshell" / "opencode.sh"
 
 
-def run(tmp_path, *args, exists, cloned=True):
+FORK_PUSH = "path: /vq-devbot0/getinspiredbythebible.git/git-receive-pack"
+UPSTREAM_PUSH = "path: /zioalex/getinspiredbythebible.git/git-receive-pack"
+
+
+def run(tmp_path, *args, exists, cloned=True, profile=None, attached=False):
     home = tmp_path / "home"
     mtls = home / ".config/openshell/gateways/k8s/mtls"
     mtls.mkdir(parents=True)
@@ -21,6 +26,9 @@ def run(tmp_path, *args, exists, cloned=True):
     (bin_dir / "openshell").write_text(
         f'#!/bin/sh\necho "$@" >>"{log}"\n'
         'case "$1 $2" in\n'
+        f'  "provider get") exit {1 if profile is None else 0} ;;\n'
+        f'  "provider profile") printf "%s\\n" {" ".join(map(shlex.quote, profile or []))} ;;\n'
+        f'  "sandbox provider") if [ "$3" = list ]; then echo {"github" if attached else "openrouter"}; fi ;;\n'
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
         f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
@@ -67,3 +75,29 @@ def test_clones_read_only_only_when_the_repo_is_missing(tmp_path, cloned):
         assert "--add-endpoint github.com:443:read-only:rest:enforce" in updates[0]
         post = "github.com:443:POST:/zioalex/getinspiredbythebible.git/git-upload-pack"
         assert updates[1].endswith(f"--add-allow {post}")
+
+
+def attaches(calls):
+    return [c for c in calls if c.startswith("sandbox provider attach")]
+
+
+def test_without_a_github_provider_nothing_is_attached(tmp_path):
+    calls = run(tmp_path, exists=True)
+    assert not attaches(calls)
+    assert not any("setup-git" in c for c in calls)
+
+
+@pytest.mark.parametrize("attached", [True, False])
+def test_attaches_the_bot_provider_and_adds_the_fork_remote(tmp_path, attached):
+    calls = run(tmp_path, exists=True, profile=[FORK_PUSH], attached=attached)
+    assert attaches(calls) == ([] if attached else ["sandbox provider attach dev github --wait"])
+    setup = next(c for c in calls if "setup-git" in c)
+    assert "https://github.com/vq-devbot0/getinspiredbythebible.git" in setup
+    assert "remote.pushDefault fork" in setup
+
+
+@pytest.mark.parametrize("profile", [[UPSTREAM_PUSH], [FORK_PUSH, UPSTREAM_PUSH], []])
+def test_refuses_a_profile_that_can_push_anywhere_else(tmp_path, profile):
+    calls = run(tmp_path, exists=True, profile=profile)
+    assert not attaches(calls)
+    assert not any("setup-git" in c for c in calls)

@@ -55,7 +55,12 @@ k8s/openshell/opencode.sh
 ```
 
 It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
-if needed, clones this repository into it (read-only: no token, no push) and opens OpenCode there.
+if needed, clones this repository into it and opens OpenCode there.
+
+Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
+adds a `fork` remote and makes `git push` go there. Open a pull request from inside the sandbox with
+`gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
+Without that provider the sandbox has no token and cannot push.
 
 **Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
 Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
