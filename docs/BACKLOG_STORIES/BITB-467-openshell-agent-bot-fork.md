@@ -29,7 +29,8 @@ Click-by-click instructions: `k8s/openshell/README.md` → *Bot account and fork
 
 ## Acceptance criteria
 
-- [ ] Owner step: a bot account with a fork of this repository and no access to this repository.
+- [x] Owner step: a bot account (`vq-devbot0`) with a fork of this repository and no write access
+      to this repository.
 - [ ] `k8s/openshell/providers/github.yaml` allows push to the fork only, and the stored token is the bot's.
 - [ ] A PR opened from the fork by the agent receives no repository secrets.
 - [ ] The owner's personal token is removed from OpenShell and revoked.

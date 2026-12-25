@@ -141,13 +141,12 @@ placeholder, not the key.
 
 ## GitHub provider
 
-Use a fine-grained token limited to this repository (Contents and Pull requests read/write; Actions
-and Commit statuses read; no Workflows). Import `providers/github.yaml` as above, then run
-`openshell provider create --name github --type github --from-existing` with `GITHUB_TOKEN` set from
-a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allows push and
-pull-request edits for this repository only, and no API merge. It cannot limit which refs are
-pushed: do not attach it before the BITB-466 gate is met. Inside a sandbox, run `gh auth setup-git`
-so that `git push` can authenticate.
+Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
+above, then run `openshell provider create --name github --type github --from-existing` with
+`GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
+allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository, and
+no API merge. Do not attach it before the BITB-466 gate is met. Inside a sandbox, run
+`gh auth setup-git` so that `git push` can authenticate.
 
 ## Bot account and fork
 
@@ -163,9 +162,9 @@ there (BITB-467). GitHub allows one free machine account next to a personal one.
 3. Still as the bot, open <https://github.com/settings/tokens/new>: name `openshell-agent`, expiry
    90 days, scope `public_repo` only (no `workflow`). Keep it in a password manager; never put it
    in a file, an issue or a chat.
-4. Before storing the token, change `providers/github.yaml` so that push is allowed to
-   `<bot>/getinspiredbythebible` only; opening pull requests stays on this repository.
-5. Store the bot's token as the `github` provider (see *GitHub provider* above; if a provider with
-   that name already exists, delete it first) and attach it to a throwaway sandbox.
+4. The bot is `vq-devbot0`; `providers/github.yaml` allows push to its fork only. For another
+   account, change the two `git-receive-pack` paths there.
+5. Store the token as the `github` provider (see *GitHub provider* above; if a provider with that
+   name already exists, delete it first) and attach it to a throwaway sandbox.
 6. Once the bot works, revoke the personal fine-grained token at
    <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.
