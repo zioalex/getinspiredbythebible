@@ -148,3 +148,24 @@ a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allo
 pull-request edits for this repository only, and no API merge. It cannot limit which refs are
 pushed: do not attach it before the BITB-466 gate is met. Inside a sandbox, run `gh auth setup-git`
 so that `git push` can authenticate.
+
+## Bot account and fork
+
+With its own account and fork, the agent pushes only to the fork and opens pull requests from
+there (BITB-467). GitHub allows one free machine account next to a personal one.
+
+1. In a private browser window, create the account at <https://github.com/signup>. Use another
+   email address (a `+bot` alias usually works) and a username that shows it is a bot. Turn on
+   two-factor authentication under **Settings → Password and authentication** and keep the
+   recovery codes.
+2. Signed in as the bot, open <https://github.com/zioalex/getinspiredbythebible/fork> and create the
+   fork under the same name. Do **not** add the bot as a collaborator on this repository.
+3. Still as the bot, open <https://github.com/settings/tokens/new>: name `openshell-agent`, expiry
+   90 days, scope `public_repo` only (no `workflow`). Keep it in a password manager; never put it
+   in a file, an issue or a chat.
+4. Before storing the token, change `providers/github.yaml` so that push is allowed to
+   `<bot>/getinspiredbythebible` only; opening pull requests stays on this repository.
+5. Store the bot's token as the `github` provider (see *GitHub provider* above; if a provider with
+   that name already exists, delete it first) and attach it to a throwaway sandbox.
+6. Once the bot works, revoke the personal fine-grained token at
+   <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.

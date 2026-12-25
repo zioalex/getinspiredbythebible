@@ -17,6 +17,8 @@ that containment does not depend on every workflow and branch rule staying corre
 
 ## Steps
 
+Click-by-click instructions: `k8s/openshell/README.md` → *Bot account and fork*.
+
 1. Create a second GitHub account and fork this repository with it.
 2. On that account, create a classic token with only the `public_repo` scope (a fine-grained token
    cannot open a pull request on a repository it does not belong to).
