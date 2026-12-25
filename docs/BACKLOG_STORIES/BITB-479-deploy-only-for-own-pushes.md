@@ -5,6 +5,7 @@ priority: P0
 kind: chore
 size: XS
 created: 2026-12-25
+prs: [1499]
 ---
 
 # BITB-479: Deploy only after pushes to this repository's main
