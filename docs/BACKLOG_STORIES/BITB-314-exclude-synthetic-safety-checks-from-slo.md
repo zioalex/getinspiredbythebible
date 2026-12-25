@@ -6,6 +6,7 @@ kind: nfr
 milestone: R3
 size: S
 created: 2026-11-14
+prs: [1496]
 ---
 
 # BITB-314: Exclude Synthetic ML-Safety Probe Checks From the Content-Safety SLO Metrics
