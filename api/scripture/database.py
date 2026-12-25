@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from config import settings
 from middleware.context import REQUEST_ID_CTX_VAR
+from utils.identifiers import clean_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -180,14 +181,14 @@ def _prepend_request_id_comment(statement: str) -> str:
 
     Lets a slow or stuck query be matched back to the request that issued it
     via ``pg_stat_activity``/server logs. The id may come from a client-supplied
-    ``X-Request-ID`` header (see ``CorrelationIDMiddleware``), so it is
-    sanitized to prevent breaking out of the comment.
+    ``X-Request-ID`` header. ``CorrelationIDMiddleware`` already allowlists it; it
+    is checked again here because this is where it becomes part of a statement.
+    An id outside the allowlist is left out, never repaired (BITB-480).
     """
-    request_id = REQUEST_ID_CTX_VAR.get("")
-    if not request_id:
+    request_id = clean_request_id(REQUEST_ID_CTX_VAR.get(""))
+    if request_id is None:
         return statement
-    safe_id = request_id.replace("*/", "").replace("\n", " ")
-    return f"/* request_id={safe_id} */ {statement}"
+    return f"/* request_id={request_id} */ {statement}"
 
 
 @event.listens_for(engine.sync_engine, "before_cursor_execute", retval=True)
