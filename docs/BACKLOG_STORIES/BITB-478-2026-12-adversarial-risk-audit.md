@@ -5,7 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-25
-prs: []
+prs: [1497]
 ---
 
 # BITB-478: 2026-12 adversarial risk audit + metrics refresh
