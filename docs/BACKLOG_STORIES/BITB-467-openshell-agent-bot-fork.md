@@ -5,7 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-23
-prs: [1498]
+prs: [1498, 1502]
 depends_on: [BITB-466]
 ---
 
@@ -31,6 +31,8 @@ Click-by-click instructions: `k8s/openshell/README.md` → *Bot account and fork
 
 - [x] Owner step: a bot account (`vq-devbot0`) with a fork of this repository and no write access
       to this repository.
-- [ ] `k8s/openshell/providers/github.yaml` allows push to the fork only, and the stored token is the bot's.
+- [x] `k8s/openshell/providers/github.yaml` allows push to the fork only, and the stored token is the bot's.
+      Checked in a sandbox: push to the fork works, push here is refused, and an API write outside
+      the rules is denied by policy.
 - [ ] A PR opened from the fork by the agent receives no repository secrets.
 - [ ] The owner's personal token is removed from OpenShell and revoked.
