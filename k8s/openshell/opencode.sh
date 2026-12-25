@@ -17,6 +17,8 @@ SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
 BOT=vq-devbot0
+# Fingerprint of the endpoints and binaries in providers/github.yaml.
+PROFILE_SHA256=603ef5d67eac2ffd9f01c569f87d7bc2a593075c354d51e4e8e6caf130d32a26
 FORK_URL=https://github.com/$BOT/${REPO##*/}.git
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
@@ -96,51 +98,36 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
         sh "https://github.com/$REPO.git" "$REPO_DIR"
 fi
 
-# Exit 0 only if the profile on stdin allows no write beyond those of providers/github.yaml.
-profile_is_limited() {
+# Exit 0 only if the profile on stdin grants exactly what providers/github.yaml grants. Comparing
+# rule by rule was fooled twice, so any difference refuses. A test keeps the fingerprint current.
+profile_is_committed() {
     python3 -I -c '
-import json, sys
+import hashlib, json, sys
 
-bot, repo = sys.argv[1:]
-name = repo.split("/")[1]
-writes = {
-    ("api.github.com", "POST", f"/repos/{repo}/pulls"),
-    ("api.github.com", "PATCH", f"/repos/{repo}/pulls/*"),
-    ("github.com", "POST", "/**/git-upload-pack"),
-    ("github.com", "POST", f"/{bot}/{name}.git/git-receive-pack"),
-    ("github.com", "POST", f"/{bot}/{name}/git-receive-pack"),
-}
-known = {"host", "port", "protocol", "access", "enforcement", "path", "rules"}
-for end in json.load(sys.stdin)["endpoints"]:
-    assert set(end) <= known and end["host"] in ("api.github.com", "github.com")
-    assert end["port"] == 443 and end["enforcement"] == "enforce"
-    assert end["protocol"] in ("rest", "graphql")
-    if "rules" not in end:
-        assert end["access"] == "read-only"
-        continue
-    assert end["protocol"] == "rest" and "access" not in end
-    for rule in end["rules"]:
-        assert set(rule) == {"allow"} and set(rule["allow"]) == {"method", "path"}
-        method, path = rule["allow"]["method"], rule["allow"]["path"]
-        assert method in ("GET", "HEAD", "OPTIONS") or (end["host"], method, path) in writes
-' "$BOT" "$REPO" 2>/dev/null
+profile = json.load(sys.stdin)
+known = {"id", "display_name", "description", "category", "credentials", "endpoints", "binaries",
+         "inference_capable", "discovery"}
+assert set(profile) <= known
+granted = json.dumps([profile["endpoints"], profile["binaries"]], sort_keys=True)
+assert hashlib.sha256(granted.encode()).hexdigest() == sys.argv[1]
+' "$PROFILE_SHA256" 2>/dev/null
 }
 
-# A provider may use a workspace profile or the global one, so every one that exists must pass.
+# A provider may use a workspace profile or the global one, so both lookups must succeed and match.
 github_provider_is_safe() {
-    local scope profile found=""
+    local scope profile
     openshell provider get github | sed 's/\x1b\[[0-9;]*m//g' | grep -qE '^ *Type: github$' || return 1
     for scope in "" --global; do
-        profile=$(openshell provider profile export github -o json ${scope:+"$scope"} 2>/dev/null) || continue
-        profile_is_limited <<<"$profile" || return 1
-        found=yes
+        profile=$(openshell provider profile export github -o json ${scope:+"$scope"}) || return 1
+        profile_is_committed <<<"$profile" || return 1
     done
-    [ -n "$found" ]
 }
 
 if openshell provider get github >/dev/null 2>&1; then
     attached=""
-    if openshell sandbox provider list "$SANDBOX" -o json | grep -qE '"name": *"github"'; then
+    # Assigned on its own line, so that a failed listing stops the script.
+    listed=$(openshell sandbox provider list "$SANDBOX" -o json)
+    if grep -qE '"name": *"github"' <<<"$listed"; then
         attached=yes
     fi
     if github_provider_is_safe; then
@@ -154,7 +141,7 @@ if openshell provider get github >/dev/null 2>&1; then
             sh "$REPO_DIR" "$FORK_URL" ||
             echo "Could not set up the fork remote; run again to retry." >&2
     else
-        echo "Not using the github provider: its profile allows more than providers/github.yaml." >&2
+        echo "Not using the github provider: its profile is not the one in providers/github.yaml." >&2
         if [ -n "$attached" ]; then
             openshell sandbox provider detach "$SANDBOX" github --wait
         fi

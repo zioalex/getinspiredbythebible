@@ -20,7 +20,15 @@ def committed():
 
 
 def run(
-    tmp_path, *args, exists, cloned=True, profile=None, scoped=None, attached=False, kind="github"
+    tmp_path,
+    *args,
+    exists,
+    cloned=True,
+    profile=None,
+    scoped=None,
+    attached=False,
+    kind="github",
+    fail="",
 ):
     home = tmp_path / "home"
     mtls = home / ".config/openshell/gateways/k8s/mtls"
@@ -33,7 +41,8 @@ def run(
     glob_file, own_file = tmp_path / "global.json", tmp_path / "own.json"
     if profile is not None:
         glob_file.write_text(json.dumps(profile))
-        own_file.write_text(json.dumps(scoped or profile))
+        if scoped is not False:
+            own_file.write_text(json.dumps(scoped or profile))
     listed = json.dumps([{"name": "openrouter"}] + ([{"name": "github"}] if attached else []))
     (bin_dir / "openshell").write_text(
         f'#!/bin/sh\necho "$@" >>"{log}"\n'
@@ -44,7 +53,7 @@ def run(
         f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None else 0} ;;\n'
         f'  "provider profile") case "$*" in *--global*) f="{glob_file}" ;; *) f="{own_file}" ;; esac\n'
         '    [ -f "$f" ] && cat "$f" || exit 1 ;;\n'
-        f'  "sandbox provider") if [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
+        f'  "sandbox provider") if [ "$3" = "{fail}" ]; then exit 1; elif [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
         "esac\n"
     )
     (bin_dir / "kubectl").write_text("#!/bin/sh\nexit 0\n")
@@ -129,6 +138,9 @@ UNSAFE = {
     "raw-endpoint": lambda ends: ends.append({"host": "github.com", "port": 443}),
     "other-host": lambda ends: ends[0].update(host="example.com"),
     "extra-key": lambda ends: ends[2].update(allow_encoded_slash=True),
+    "graphql-everywhere": lambda ends: ends[1].update(path="/**"),
+    "graphql-on-rest-path": lambda ends: ends[1].update(path="/repos/**"),
+    "graphql-without-path": lambda ends: ends[1].pop("path"),
 }
 
 
@@ -156,3 +168,17 @@ def test_detaches_an_unsafe_provider_that_is_already_attached(tmp_path):
     calls = run(tmp_path, exists=True, profile=profile, attached=True)
     assert "sandbox provider detach dev github --wait" in calls
     assert_not_used(calls)
+
+
+@pytest.mark.parametrize("extra", [{"binaries": ["/**"]}, {"files": []}], ids=["binaries", "files"])
+def test_refuses_changes_outside_the_endpoints(tmp_path, extra):
+    assert_not_used(run(tmp_path, exists=True, profile={**committed(), **extra}))
+
+
+def test_a_failed_listing_stops_before_the_sandbox_is_opened(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError):
+        run(tmp_path, exists=True, profile=committed(), fail="list")
+
+
+def test_refuses_when_a_profile_cannot_be_read(tmp_path):
+    assert_not_used(run(tmp_path, exists=True, profile=committed(), scoped=False))

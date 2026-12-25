@@ -59,7 +59,8 @@ if needed, clones this repository into it and opens OpenCode there.
 
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
 adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose
-profile allows more than `providers/github.yaml`. It cannot tell whose token is stored. Open a pull request from inside the sandbox with
+profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
+stored. Open a pull request from inside the sandbox with
 `gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
 Without that provider the sandbox has no token and cannot push.
 
