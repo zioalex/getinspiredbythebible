@@ -24,10 +24,12 @@ DB). CI's `backend-tests` job provides a service container with
 
 import asyncio
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -128,3 +130,43 @@ async def test_lifetime_cap_holds_across_concurrent_connections(rate_limit_table
                 {"ip_key": f"ip:{ip}", "sess_key": f"session:{session_id}"},
             )
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_value", ["a\x00b", 12345], ids=["server-side", "driver-side"])
+async def test_rejected_values_do_not_open_the_breaker(rate_limit_tables, bad_value):
+    """BITB-480: a value Postgres rejects is not an outage. Whatever one caller sends, the shared
+    breaker stays closed and other callers are still checked against the real store. Bypasses the
+    session-id allowlist in `require_rate_limit` on purpose: this is the second layer."""
+    limiter = RateLimiter(requests_per_minute=1000, backend="postgres")
+    victim_ip = "203.0.113.48"
+    try:
+        for _ in range(limiter._breaker.failure_threshold * 2):
+            await limiter.check_rate_limit("203.0.113.47", bad_value)
+
+        assert limiter._breaker.state == "closed"
+        assert await limiter.check_rate_limit(victim_ip) == (True, None)
+    finally:
+        url, connect_args = get_async_database_url()
+        engine = create_async_engine(url, poolclass=NullPool, connect_args=connect_args)
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("DELETE FROM rate_limit_hits WHERE limit_key IN (:a, :b)"),
+                {"a": "ip:203.0.113.47", "b": f"ip:{victim_ip}"},
+            )
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_other_store_errors_still_fail_closed():
+    """Only rejected values are exempt: any other persistent store error opens the breaker."""
+    limiter = RateLimiter(requests_per_minute=1000, backend="postgres")
+    with patch.object(
+        limiter._store,
+        "check_and_record",
+        side_effect=ProgrammingError("SELECT", {}, Exception("relation does not exist")),
+    ):
+        for _ in range(limiter._breaker.failure_threshold):
+            result = await limiter.check_rate_limit("203.0.113.49")
+    assert limiter._breaker.state == "open"
+    assert result == (False, "Rate limiter temporarily unavailable")
