@@ -74,3 +74,13 @@ def test_no_other_workflow_is_triggered_by_workflow_run():
         if "workflow_run" in (load(path.name).get(True) or load(path.name).get("on") or {})
     ]
     assert triggered == ["azure-deploy.yml"]
+
+
+def test_rejected_runs_do_not_share_the_deploy_concurrency_group():
+    workflow = load("azure-deploy.yml")
+    condition = " ".join(workflow["jobs"]["changes"]["if"].split())
+    group = " ".join(workflow["concurrency"]["group"].split())
+    assert group == (
+        f"${{{{ ({condition}) && format('deploy-{{0}}', github.ref) "
+        "|| format('deploy-skipped-{0}', github.run_id) }}"
+    )
