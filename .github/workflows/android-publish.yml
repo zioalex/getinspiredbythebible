@@ -168,7 +168,12 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: build
+          save: "false"
 
       - name: Decode keystore
         run: |

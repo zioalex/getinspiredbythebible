@@ -11,11 +11,9 @@ name: Scripts Tests (BITB-274)
     paths:
       - "scripts/**"
       - "Makefile"
-      - ".github/workflows/scripts-tests.yml"
-      # test_ios_testflight.py asserts on these (BITB-087 slice 4).
-      - ".github/workflows/ios-testflight.yml"
-      # test_ios_pick_simulator.py asserts on the app-tests job (BITB-428).
-      - ".github/workflows/ios-ci.yml"
+      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-492).
+      - ".github/workflows/**"
+      - ".github/actions/**"
       - "ios/project.yml"
       - "ios/App/VoxQuieta/Assets.xcassets/**"
       - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
@@ -25,11 +23,9 @@ name: Scripts Tests (BITB-274)
     paths:
       - "scripts/**"
       - "Makefile"
-      - ".github/workflows/scripts-tests.yml"
-      # test_ios_testflight.py asserts on these (BITB-087 slice 4).
-      - ".github/workflows/ios-testflight.yml"
-      # test_ios_pick_simulator.py asserts on the app-tests job (BITB-428).
-      - ".github/workflows/ios-ci.yml"
+      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-492).
+      - ".github/workflows/**"
+      - ".github/actions/**"
       - "ios/project.yml"
       - "ios/App/VoxQuieta/Assets.xcassets/**"
       - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
