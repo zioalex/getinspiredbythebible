@@ -5,6 +5,8 @@ priority: P2
 kind: chore
 size: M
 created: 2026-12-26
+prs: [1516]
+follow_ups: [BITB-505]
 ---
 
 # BITB-504: Bake Python 3.14 and the backend toolchain into the OpenShell sandbox image
@@ -31,27 +33,39 @@ and pre-commit only run in CI.
 - The image is rebuilt when its dependency inputs change.
 - `k8s/openshell/README.md` and `AGENTS.md` say what runs in a sandbox and what stays in CI.
 
+## Constraints
+
+- The bot account's token has no `workflow` scope, so a sandbox cannot push changes under
+  `.github/workflows/` (see the fork sync notes in `k8s/openshell/README.md`). The image build
+  context (`k8s/openshell/image`) and the image workflow stay as they are; a stronger smoke test in
+  the workflow is BITB-505, an owner change.
+- The image is built only by its workflow: the sandbox has no Docker, so the workflow's build is
+  the proof available before the sandbox runs the new image.
+
 ## Acceptance criteria
 
 - [ ] In the image, `python3 --version` reports 3.14.x for UID 1000 and `python3 -m venv` works.
-- [ ] Without network, `make venv` followed by the dependency installs of `make setup-dev`
-      succeeds from the image alone.
-- [ ] Without network, `pytest --version`, `ruff --version`, `black --version`, `mypy --version`,
-      `bandit --version` and `pre-commit --version` run from that virtualenv.
-- [ ] Without network, a database-free selection of the real backend tests passes in the image;
-      the image workflow's smoke test mounts the checkout and runs it.
-- [ ] Without network, the Python-based pre-commit hooks run, and the README lists any hook that
-      still needs the network.
-- [ ] `openshell-image.yml` also triggers on `api/requirements.txt`, `api/requirements-dev.txt`
-      and `.pre-commit-config.yaml`, and its `--network none` smoke test proves the criteria above.
+- [ ] The image build proves the offline toolchain as UID 1000: a fresh virtualenv installs
+      `api/requirements-dev.txt` and the tools `make setup-dev` installs, using only the image's
+      package store, and `pytest`, `ruff`, `black`, `mypy`, `bandit` and `pre-commit` report their
+      versions.
+- [ ] Without network, the Python-based pre-commit hooks run from the image (their environments
+      are prepared at build time), and the README lists any hook that still needs the network.
+- [ ] The dependency inputs the build needs are byte-identical copies under
+      `k8s/openshell/image/`, and a test that CI already runs fails when a copy differs from the
+      original in `api/` or at the repository root. Updating a copy rebuilds the image through
+      the workflow's existing path filter.
 - [ ] The image workflow's build and smoke test is green on the PR, and hadolint passes on the
       Dockerfile.
 - [ ] The "Sandbox image" section of `k8s/openshell/README.md` and the "When a suite can't run in
       the sandbox" paragraph of `AGENTS.md` describe the sandbox workflow: backend unit tests and
       the Python checks run locally; database, frontend, Android and iOS suites stay in CI.
 - Owner step: start the sandbox on the image tag the workflow publishes after the merge (set
-      `OPENSHELL_IMAGE` for `opencode.sh`, or update the default tag in a follow-up PR), then
-      confirm in a new session that `python3 --version` reports 3.14.
+      `OPENSHELL_IMAGE` for `opencode.sh`, or update the default tag in a follow-up PR).
+- [ ] In a sandbox on the new image, `make venv` and the dependency installs of `make setup-dev`
+      succeed without network, and a database-free selection of the backend tests passes. This is
+      checked in a new session after the owner step; it cannot run at build time because the
+      repository is not in the build context.
 
 ## Out of scope
 
@@ -63,7 +77,6 @@ and pre-commit only run in CI.
 
 ## Notes
 
-- Baked dependencies go stale when a pull request changes the dependency inputs, until the image
-  is rebuilt. The path triggers above rebuild it, and CI remains the final gate.
-- This sandbox has no Docker, so the image is built only by its workflow: the smoke test is the
-  proof.
+- Baked dependencies go stale when a pull request changes the dependency inputs without updating
+  the copies under `k8s/openshell/image/`; the guard test fails CI until the copy is updated, and
+  CI remains the final gate.
