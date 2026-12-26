@@ -132,17 +132,11 @@ runs the controller defaults.
 
 ### Config sync runbook — merge before sync (BITB-269)
 
-**Merge the PR before syncing.** The generated config loads the
-task-reliability plugin via an absolute
-`file:///workspace/repo/.opencode/plugin/task-reliability.ts` entry — a path
-into the pod's shared git checkout. That checkout is fast-forwarded to
-`origin/main` by the same target (`scripts/sync-opencode-workspace.sh`), so
-config and plugin code stay in lockstep; a pre-merge sync would pair new
-config with old plugin code — the exact cause of the 2026-11-08 live
-`failed to load plugin … error="Plugin export is not a function"` incident
-(BITB-269). The workspace update is fast-forward only: a diverged, dirty, or
-detached checkout fails loudly instead of being rewritten, and the agents'
-attached worktrees under `${WORKSPACE_DIR}/worktrees` are never touched.
+**Merge the PR before syncing.** The sync fast-forwards the pod's shared git checkout to
+`origin/main` (`scripts/sync-opencode-workspace.sh`). The update is fast-forward only: a diverged,
+dirty, or detached checkout fails loudly instead of being rewritten, and the agents' attached
+worktrees under `${WORKSPACE_DIR}/worktrees` are never touched. The config no longer names the
+task-reliability plugin by its pod path (BITB-491), so a pod no longer loads it.
 
 `make sync-opencode-configmap` runs, in order:
 
@@ -191,6 +185,9 @@ kubectl -n kubeopencode-system get configmap opencode-config \
 
 ### After the pod restart: verify the plugin actually loaded
 
+> Since BITB-491 the config no longer lists the task-reliability plugin, so a pod does not load it
+> and writes no registry. The plugin steps below apply only to older configs.
+
 The 2026-11-08 incident was found this way — check the runtime log inside
 the pod (`grep -a "failed to load plugin" /tmp/.local/share/opencode/log/opencode.log`)
 and confirm it has **no** `task-reliability` entry after the restart
@@ -229,7 +226,8 @@ with 26 green unit tests was dead on arrival in the live loader with
    every `.opencode/**`/`opencode.json`/generator/Makefile change — but run
    them locally first; a scratch boot takes seconds and the failure output
    is richer than the CI log excerpt.
-2. **Zero `failed to load plugin` for every config-listed `file://` plugin**
+2. **Zero `failed to load plugin` for every config-listed `file://` plugin and every
+   plugin in `.opencode/plugin/`**
    is a hard requirement. npm-plugin resolution failures in the scratch env
    are warnings (infra flakiness), and failures from outside the tree under
    test are attributed to the pod's `/tools/opencode.json` leak — the gate
@@ -262,8 +260,8 @@ with 26 green unit tests was dead on arrival in the live loader with
 This section describes the pod's OpenCode 1. On OpenCode 2 the registry and
 event names differ; see the BITB-472 story.
 
-The `task-reliability` plugin (loaded from the synced `opencode.json` via its
-`file://` entry) writes the dispatch registry at
+The `task-reliability` plugin (loaded by a config that lists it; the current one no
+longer does, BITB-491) writes the dispatch registry at
 `/workspace/.opencode/task-registry.jsonl` (override: `TASK_RELIABILITY_REGISTRY`)
 and runs two watchdogs over tracked subagent sessions:
 
