@@ -55,7 +55,14 @@ k8s/openshell/opencode.sh
 ```
 
 It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
-if needed, clones this repository into it (read-only: no token, no push) and opens OpenCode there.
+if needed, clones this repository into it and opens OpenCode there.
+
+Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
+adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose
+profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
+stored. Open a pull request from inside the sandbox with
+`gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
+Without that provider the sandbox has no token and cannot push.
 
 **Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
 Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
@@ -152,8 +159,9 @@ old push rule. Delete the provider and the profile first
 (`openshell provider delete github`, `openshell provider profile delete github --global`), then
 import, and check the push path with `openshell provider profile export github --global`.
 
-Do not attach it before the BITB-466 gate is met. Inside a sandbox, run
-`gh auth setup-git` so that `git push` can authenticate.
+Attach it only when it holds the bot's token: a separate account that can push only to its own
+fork is what the BITB-466 gate asks for. Inside a sandbox, run `gh auth setup-git` so that
+`git push` can authenticate.
 
 ## Bot account and fork
 
