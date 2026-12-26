@@ -488,12 +488,9 @@ test-opencode-config-live-selftest: ## Prove the gate catches the 18:51 plugin-l
 	@echo "$(BLUE)Running the live opencode config gate (self-test mode)...$(NC)"
 	@$(SCRIPT_PYTHON) scripts/test-opencode-config-live.py --self-test
 
-# BITB-269/T-1254PLG: the pod's shared checkout must be fast-forwarded in
-# lockstep with the config — the config loads the task-reliability plugin via
-# file:///workspace/repo/..., and a stale checkout made that entry load the
-# OLD plugin (live "Plugin export is not a function" failure, 2026-11-08).
-# Runs BEFORE the ConfigMap update: if the workspace sync (or the in-pod
-# plugin pre-flight tests) fails, nothing is synced. Merge the PR first.
+# BITB-269/T-1254PLG: the pod's shared checkout is fast-forwarded in lockstep with the config.
+# Runs BEFORE the ConfigMap update: if the workspace sync (or the in-pod plugin pre-flight
+# tests) fails, nothing is synced. Merge the PR first.
 sync-opencode-configmap: verify-opencode-config sync-opencode-workspace ## Update KubeOpenCode ConfigMap + pod checkout from local opencode.json (manual)
 	@echo "$(BLUE)Syncing ConfigMap opencode-config...$(NC)"
 	@kubectl create configmap opencode-config \

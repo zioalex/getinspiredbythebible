@@ -23,10 +23,11 @@ def writes():
     return found
 
 
-def test_the_only_writes_are_push_to_the_fork_and_pull_requests():
+def test_the_only_writes_are_push_to_the_fork_fork_sync_and_pull_requests():
     assert writes() == {
         ("api.github.com", "POST", f"/repos/{UPSTREAM}/pulls"),
         ("api.github.com", "PATCH", f"/repos/{UPSTREAM}/pulls/*"),
+        ("api.github.com", "POST", f"/repos/{FORK}/merge-upstream"),
         ("github.com", "POST", "/**/git-upload-pack"),
         ("github.com", "POST", f"/{FORK}.git/git-receive-pack"),
         ("github.com", "POST", f"/{FORK}/git-receive-pack"),

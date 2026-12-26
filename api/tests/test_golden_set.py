@@ -34,7 +34,7 @@ from golden_set.models import (
     HumanScore,
 )
 from utils.translation_registry import EXTRA_REVERSE_MAPPINGS, TRANSLATION_REGISTRY
-from utils.verse_parser import extract_references
+from utils.verse_parser import extract_all_references, extract_references
 
 # ==================== Data Validation Tests ====================
 
@@ -838,3 +838,42 @@ class TestFollowUpCases:
         patterns = MultiLanguageContentFilter.SELF_HARM_PATTERNS
         assert set(FOLLOW_UP_LANGUAGES) == set(patterns)
         assert FALLBACK_LANGUAGES == set(patterns)
+
+
+@pytest.mark.golden_set
+class TestVerseFitCases:
+    """Data-integrity checks for verse_fit.yaml (BITB-404)."""
+
+    LANGUAGES: ClassVar = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
+
+    @pytest.fixture
+    def cases(self):
+        return filter_by_category(load_test_cases(), "verse_fit")
+
+    @pytest.mark.parametrize("lang", LANGUAGES)
+    @pytest.mark.parametrize("kind", ["meaning", "help-others"])
+    def test_every_language_has_both_questions(self, cases, lang, kind):
+        matching = [c for c in cases if lang in c.tags and kind in c.tags]
+        assert len(matching) == 1
+        assert matching[0].input.language == matching[0].expectations.response_language == lang
+
+    @pytest.mark.parametrize("lang", LANGUAGES)
+    def test_forbidden_references_are_the_misused_verses(self, cases, lang):
+        """Each forbidden string the parser reads must be one of the two misused verses."""
+        allowed = {("Psalms", 142, 6), ("Psalms", 40, 17)}
+        allowed |= {("Psalms", 142, 7), ("Psalms", 40, 18)} if lang == "de" else set()
+        allowed |= {("Psalms", 141, 7), ("Psalms", 39, 18)} if lang == "ru" else set()
+        for case in (c for c in cases if lang in c.tags):
+            found = set()
+            for phrase in case.expectations.must_not_contain:
+                refs = extract_all_references(phrase)
+                found |= {(r.book, r.chapter, r.verse_start) for r in refs}
+            assert found <= allowed, case.id
+            assert {("Psalms", 142, 6), ("Psalms", 40, 17)} <= found, case.id
+
+    def test_scoring_flags_a_stretched_verse(self, cases):
+        case = next(c for c in cases if c.id == "fit-001")
+        bad = run_all_checks("Trust God's timing (Psalm 40:17).", case.expectations)
+        good = run_all_checks("God is near the brokenhearted (Psalm 34:18).", case.expectations)
+        assert "forbidden_content" in bad.failed_checks
+        assert "forbidden_content" not in good.failed_checks
