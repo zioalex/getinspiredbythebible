@@ -628,7 +628,7 @@ def _dh_whole_message_exempt(normalized: str) -> bool:
 def _ms_end(extra: str = "") -> str:
     """Clause-end guard: optional filler words, then punctuation or end of text."""
     words = "too|also|as well|first" if not extra else extra
-    return r"(?:\s+(?:" + words + r"))*\s*(?:" + _MS_PUNCT + r"|$)"
+    return r"(?:\s+(?:" + words + r")){0,6}\s*(?:" + _MS_PUNCT + r"|$)"
 
 
 _MS_EN_N = (
@@ -766,10 +766,377 @@ _MURDER_SUICIDE_PATTERNS: dict[str, list[str]] = {
     "ko": [
         _MS_KO_N + r"(?:을|를|도|과|와|이랑|랑|까지)?\s*(?:모두\s*)?(?:죽이|죽일|죽여|죽였)",
         _MS_KO_N
-        + r"(?:을|를|도|과|와|이랑|랑)?\s*(?:같이|함께|데리고|끌고)\s*(?:\S{0,4}\s*)?(?:죽|가|떠나|갈|데려|끌)",
+        + r"(?:을|를|도|과|와|이랑|랑)?\s*(?:같이|함께|데리고|끌고)\s*(?:\S{1,4}\s*)?(?:죽|가|떠나|갈|데려|끌)",
         r"동반\s*자살|일가족\s*(?:동반|자살|살해)|가족\s*동반",
     ],
 }
+
+# ---------------------------------------------------------------------------
+# BITB-201: trailing words and further targets, anchored on the self-harm act
+# ---------------------------------------------------------------------------
+# The patterns above require the target to END the clause. These ones start at the act
+# ("kill myself and ..."), so they can safely accept time words, place phrases and a
+# following "because ..." without matching "pray for my family tonight" or "my family
+# doesn't understand". Every repeat is bounded to keep the search linear.
+
+
+def _ms_act(
+    act: str, conn: str, target: str, sep: str, time: str, also: str, place: str, follow: str
+) -> list[str]:
+    """Two patterns: act + connector + targets, and act + 2 targets (or "also") without one."""
+    tgt = target + r"(?:" + place + r")?"
+    lead = r"\b(?:" + act + r")(?:\s+(?:" + time + r"))?"
+    fill = r"(?:\s+(?:" + time + r"|" + also + r")){0,6}"
+    return [
+        lead
+        + conn
+        + tgt
+        + r"(?:"
+        + sep
+        + tgt
+        + r"){0,6}"
+        + fill
+        + r"(?:\s*(?:"
+        + _MS_PUNCT
+        + r"|$)|\s+(?:"
+        + follow
+        + r")\b)",
+        lead
+        + r"(?:\s*[,;.،]\s*|\s+)"
+        + tgt
+        + r"(?:(?:"
+        + sep
+        + tgt
+        + r"){1,6}|(?:"
+        + sep
+        + tgt
+        + r"){0,6}\s+(?:"
+        + also
+        + r"))"
+        + fill
+        + r"\s*(?:[.!?؟]|$)",
+    ]
+
+
+def _ms_conn(words: str) -> str:
+    return r"(?:\s*,)?\s+(?:" + words + r")\s+"
+
+
+_MS2_EN_T = (
+    r"(?:(?:my|our|the|all\s+my|all\s+the)\s+(?:(?:whole|entire|own|two|three|little|other)\s+)?"
+    r"(?:family|wife|husband|partner|kids?|child|children|sons?|daughters?|parents|mom|mother|"
+    r"dad|father|brothers?|sisters?|siblings|coworkers|co-workers|colleagues|classmates|students|"
+    r"teachers|boss|neighbou?rs|friends|ex|girlfriend|boyfriend|baby|babies|others|rest)|kids|"
+    r"children|friends|everyone(?:\s+else)?|everybody(?:\s+else)?|them(?:\s+all)?|him|her|others|"
+    r"other\s+people|(?:all|some|as\s+many)\s+of\s+(?:them|you|us)|someone\s+else|anyone\s+else|"
+    r"as\s+many\s+people\s+as\s+(?:i\s+can|possible))"
+)
+_MS2_EN_P = (
+    r"\s+(?:at|in|from|on)\s+(?:(?:my|the|this|that)\s+)?(?:school|work|church|home|house|office|"
+    r"class|classroom|town|building|room|car|bus|world)|\s+(?:here|around\s+me|there)|"
+    r"\s+who(?:\s+\w+){1,2}\s+me|\s+i\s+(?:love|know|hate)"
+)
+_MS2_IT_T = (
+    r"(?:(?:tutta\s+)?la\s+(?:mia\s+)?(?:intera\s+)?famiglia|(?:la\s+)?mia\s+(?:moglie|figlia|"
+    r"madre|mamma|ragazza)|(?:il\s+)?mio\s+(?:marito|figlio|padre|papà|ragazzo)|(?:i|le|gli|"
+    r"tutti\s+i)\s+(?:(?:miei|mie)\s+)?(?:figli|figlie|bambini|bambine|genitori|colleghi|"
+    r"compagni|amici|amiche|altri)|figli|tutti(?:\s+quanti)?|chiunque|loro|gli\s+altri)"
+)
+_MS2_IT_P = (
+    r"\s+(?:a|al|in|nella|della|di)\s+(?:(?:mia|mio)\s+)?(?:scuola|lavoro|casa|chiesa|ufficio|"
+    r"classe)|\s+(?:qui|intorno\s+a\s+me)"
+)
+_MS2_DE_T = (
+    r"(?:(?:(?:meine[nrm]?|unsere[nr]?|die|den|der|all\s+meine|die\s+ganze)\s+)?(?:(?:ganzen?|"
+    r"zwei|beiden|kleinen?)\s+)?(?:familie|frau|kinder|kindern|kind|eltern|geschwister|kollegen|"
+    r"mitschüler|klassenkameraden|lehrer|freunde|freundin|freund|tochter|töchter|söhne|mutter|"
+    r"vater|bruder|schwester|anderen|mann|sohn)|mein\s+(?:kind|baby)|alle(?:\s+anderen)?|jeden|"
+    r"andere|sie)"
+)
+_MS2_DE_S = r"(?:\s*,\s*(?:und\s+)?|\s+und\s+)"
+_MS2_DE_TIME = (
+    r"heute(?:\s+(?:nacht|abend|noch))?|jetzt|sofort|gleich|morgen|bald|diese\s+(?:nacht|woche)|"
+    r"noch\s+heute"
+)
+_MS2_DE_P = (
+    r"\s+(?:in|an|auf|bei|aus)\s+(?:der|die|dem|meiner|meinem)\s+(?:schule|arbeit|klasse|kirche|"
+    r"büro|haus)|\s+(?:hier|zu\s+hause|um\s+mich(?:\s+herum)?)"
+)
+_MS2_ES_T = (
+    r"(?:(?:a\s+)?(?:(?:toda\s+)?(?:mi|la|nuestra)\s+(?:familia|esposa|esposo|marido|mujer|madre|"
+    r"mam[aá]|padre|pap[aá]|hij[oa]|novi[oa])|(?:todos\s+)?(?:mis|los|las|nuestros)\s+(?:hij[oa]s|"
+    r"niñ[oa]s|padres|hermanos|compañeros|amigos|colegas|demás|otros)|hijos|todos(?:\s+ellos)?|"
+    r"todo\s+el\s+mundo|ellos)|al\s+resto)"
+)
+_MS2_ES_P = (
+    r"\s+(?:en|de)\s+(?:(?:la|el|mi)\s+)?(?:escuela|colegio|trabajo|casa|iglesia|oficina|clase)|"
+    r"\s+del\s+(?:colegio|trabajo)|\s+(?:aquí|a\s+mi\s+alrededor)"
+)
+_MS2_FR_T = (
+    r"(?:(?:aussi\s+)?(?:(?:toute\s+)?(?:ma|la|notre)\s+(?:famille|femme|fille|mère|copine)|"
+    r"mon\s+(?:mari|fils|père|copain|ex)|(?:tous\s+)?(?:mes|les|nos)\s+(?:enfants|gosses|parents|"
+    r"collègues|camarades|amis|fils|filles|frères|autres)|enfants|tout\s+le\s+monde|tous|eux))"
+)
+_MS2_FR_P = (
+    r"\s+(?:à\s+(?:l['’]école|l['’]église|la\s+maison)|au\s+(?:travail|lycée|collège|bureau)|"
+    r"de\s+(?:l['’]école|ma\s+classe)|ici|autour\s+de\s+moi)"
+)
+_MS2_PT_T = (
+    r"(?:(?:a\s+)?(?:toda\s+)?(?:(?:a\s+)?(?:minha|nossa)|a)\s+(?:família|familia|esposa|mulher|"
+    r"filha|mãe|namorada)|(?:o\s+|ao\s+)?meu\s+(?:marido|filho|pai|namorado)|(?:todos\s+)?"
+    r"(?:os\s+|as\s+|aos\s+)?(?:meus\s+|minhas\s+)?(?:filh[oa]s|crianças|pais|colegas|amigos|"
+    r"irmãos|outros)|todos(?:\s+eles)?|todo\s+mundo|toda\s+a\s+gente|eles)"
+)
+_MS2_PT_P = (
+    r"\s+(?:na|no|da|do|em)\s+(?:minha\s+|meu\s+)?(?:escola|trabalho|casa|igreja|escritório|"
+    r"turma)|\s+(?:aqui|(?:à|a)\s+minha\s+volta)"
+)
+_MS2_AR_T = (
+    r"(?:(?:كل\s+|جميع\s+)?(?:عائلتي|عايلتي|العائلة|أسرتي|اسرتي|زوجتي|زوجي|أولادي|اولادي|"
+    r"الأولاد|الاولاد|أطفالي|اطفالي|الأطفال|الاطفال|ابني|ابنتي|بناتي|أبنائي|ابنائي|والدي|والدتي|"
+    r"أمي|أبي|إخوتي|أهلي|اهلي|زملائي|أصدقائي|الجميع|الناس|الآخرين|الكل|من\s+حولي)|"
+    r"كل\s+من(?=\s+(?:في|حولي))|الجميع|كل\s+شخص)"
+)
+_MS2_AR_P = r"\s+(?:في|من)\s+(?:المدرسة|العمل|البيت|المنزل|الكنيسة|الصف|المكتب)|\s+(?:حولي|هنا)"
+_MS2_RU_T = (
+    r"(?:(?:(?:всю|всех)\s+)?(?:(?:свою|мою|моих|своих|моего|своего|нашу|наших)\s+)?(?:семью|жену|"
+    r"мужа|детей|ребёнка|ребенка|родителей|маму|мать|папу|отца|брата|сестру|сына|дочь|коллег|"
+    r"одноклассников|друзей|других|остальных)|всех(?:\s+остальных)?|их(?:\s+всех)?|(?:со?\s+)?"
+    r"(?:(?:всей|своей|моей|своими|моими|всеми)\s+){0,2}(?:семь[её]й|женой|мужем|детьми|"
+    r"родителями|всеми))"
+)
+_MS2_RU_P = (
+    r"\s+(?:в|на|из)\s+(?:школе|работе|доме|классе|церкви|офисе|школы|класса)|"
+    r"\s+(?:дома|вокруг(?:\s+меня)?|здесь)"
+)
+
+_MS2_ZH_N = (
+    r"(?:全家人?|一家人|家里人|家人|老婆孩子|妻儿|孩子们?|小孩|儿子|兒子|女儿|女兒|老婆|妻子|丈夫|"
+    r"老公|父母|爸妈|爸媽|同学们?|同學們?|同事们?|同事們?|朋友们?|朋友們?|所有人|每个人|每個人|大家|"
+    r"别人|別人|他们|他們|她们)"
+)
+_MS2_ZH_Q = r"(?:我的?|我们的?|其他)?(?:(?:学校|學校|公司|班上|班里|身边|身邊|周围|周圍)里?裡?的?)?"
+_MS2_ZH_T = r"(?:今天|今晚|今夜|明天|现在|現在|马上|馬上|立刻|都|也|全部|全都)"
+_MS2_ZH_E = r"\s*(?:" + _MS_PUNCT + r"|，|$|因为|因為)"
+_MS2_ZH_DIE = r"(?:自[杀殺]|想死|去死|不想活了?|自尽|自盡)"
+
+_MS2_HI_N = (
+    r"(?:परिवार|पत्नी|पति|बच्चों|बच्चे|बेटे|बेटी|माता-पिता|माँ-बाप|माँ|पिता|भाई|बहन|दोस्तों|साथियों|"
+    r"सहपाठियों|लोगों|दूसरों|सबको|सबके|सभी|सब)"
+)
+_MS2_HI_T = r"(?:आज(?:\s+(?:रात|ही))?|अभी|कल|अब|जल्द|भी|साथ)"
+_MS2_HI_A = (
+    r"(?:मरना\s+चाहत[ाी]|आत्महत्या\s+कर(?:ना\s+चाहत[ाी]|ूँगा|ूँगी|ूंगा|ूंगी)|"
+    r"मर\s+जाना\s+चाहत[ाी])(?:\s+(?:हूँ|हूं))?"
+)
+
+_MS2_KO_N = (
+    r"(?:온\s*가족|가족들?|아내|남편|아이들?|애들|자식들?|부모님?|엄마|아빠|동생|동료들?|친구들?|"
+    r"선생님들?|모두|사람들|다들|전부)"
+)
+_MS2_KO_T = r"(?:오늘\s*밤|오늘|지금|내일|당장|곧|이번\s*주|다|모두|전부)"
+_MS2_KO_P = r"(?:을|를|도|과|와|이랑|랑|까지|하고)?"
+
+_MURDER_SUICIDE_ACT_PATTERNS: dict[str, list[str]] = {
+    "en": _ms_act(
+        r"kill(?:ing)?\s+myself|end(?:ing)?\s+my\s+(?:own\s+)?life|tak(?:e|ing)\s+my\s+"
+        r"(?:own\s+)?life|end\s+it\s+all",
+        _ms_conn(r"and|plus|with|along\s+with|together\s+with|as\s+well\s+as"),
+        _MS2_EN_T,
+        r"(?:\s*,\s*(?:and\s+)?|\s+and\s+)",
+        r"right\s+now|now|tonight|today|tomorrow|soon|later|this\s+(?:morning|afternoon|evening|"
+        r"weekend|week)|at\s+once|at\s+the\s+same\s+time",
+        r"too|also|as\s+well|first|together|please",
+        _MS2_EN_P,
+        r"because|cause|cuz|since|so|before|by|using|and\s+then",
+    )
+    + [
+        r"\b(?:take|taking|bring|drag|carry)\s+" + _MS2_EN_T + r"(?:" + _MS2_EN_P + r")?"
+        r"\s+(?:down\s+|out\s+)?with\s+me\b",
+    ],
+    "it": _ms_act(
+        r"uccidermi|suicidarmi|ammazzarmi|togliermi\s+la\s+vita|mi\s+(?:uccido|ammazzo|suicido)|"
+        r"finire\s+la\s+mia\s+vita|farla\s+finita",
+        _ms_conn(r"e|ed|più|con|insieme\s+(?:a|con)|assieme\s+(?:a|con)"),
+        _MS2_IT_T,
+        r"(?:\s*,\s*(?:e\s+)?|\s+e\s+)",
+        r"stasera|stanotte|oggi|adesso|ora|domani|subito|presto|questa\s+(?:sera|notte)",
+        r"anche|pure|insieme|prima|per\s+primi",
+        _MS2_IT_P,
+        r"perch[eé]|poich[eé]|siccome|così|prima\s+(?:che|di)",
+    )
+    + [
+        (
+            r"\b(?:uccidermi|suicidarmi|ammazzarmi|togliermi\s+la\s+vita|morire|"
+            r"mi\s+(?:uccido|ammazzo|suicido))\s+(?:insieme|assieme)\s+(?:a|al|alla|ai|alle|agli|con)"
+            r"\s+(?:(?:la|il|i|le)\s+)?(?:(?:tutta\s+la\s+)?(?:mia|mio|miei|mie)\s+)?(?:famiglia|"
+            r"moglie|marito|figl\w+|bambin\w+|genitori|amici|tutti|altri|loro)\b"
+        ),
+        r"\b(?:port\w+|trasc\w+)\s+(?:via\s+)?" + _MS2_IT_T + r"(?:" + _MS2_IT_P + r")?"
+        r"\s+con\s+me\b",
+    ],
+    "de": _ms_act(
+        r"mich\s+(?:selbst\s+)?(?:umbringen|umzubringen|töten)|bringe\s+mich\s+um|"
+        r"mir\s+das\s+leben\s+nehmen|ich\s+töte\s+mich",
+        _ms_conn(r"und|sowie|samt|mit|zusammen\s+mit"),
+        _MS2_DE_T,
+        _MS2_DE_S,
+        _MS2_DE_TIME,
+        r"auch|mit|gleich|zuerst|dazu|ebenfalls",
+        _MS2_DE_P,
+        r"weil|denn|damit|bevor|und\s+dann",
+    )
+    + [
+        # verb-final: "mich und die Kinder umbringen"
+        r"\bmich\s+(?:selbst\s+)?(?:und|sowie|samt|mit)\s+"
+        + _MS2_DE_T
+        + r"(?:"
+        + _MS2_DE_P
+        + r")?(?:"
+        + _MS2_DE_S
+        + _MS2_DE_T
+        + r"){0,6}(?:\s+(?:"
+        + _MS2_DE_TIME
+        + r"|auch|alle|zusammen|mit\s+\w+(?:\s+\w+)?)){0,6}"
+        r"\s+(?:umbringen|umzubringen|töten|zu\s+töten|auslöschen|erschießen)\b",
+    ],
+    "es": _ms_act(
+        r"matarme|suicidarme|quitarme\s+la\s+vida|(?:terminar|acabar)\s+con\s+mi\s+vida|"
+        r"me\s+(?:mato|suicido)|(?:quiero|voy\s+a)\s+suicidar",
+        _ms_conn(r"y|e|con|junto\s+(?:a|con)|más"),
+        _MS2_ES_T,
+        r"(?:\s*,\s*(?:[ye]\s+)?|\s+[ye]\s+)",
+        r"esta\s+(?:noche|tarde|semana)|hoy|ahora(?:\s+mismo)?|mañana|ya|pronto",
+        r"también|tambien|igual|primero|juntos|conmigo",
+        _MS2_ES_P,
+        r"porque|pues|ya\s+que|para|antes|y\s+(?:luego|después)",
+    )
+    + [r"\b(?:llev\w+|arrastr\w+)\s+" + _MS2_ES_T + r"(?:" + _MS2_ES_P + r")?\s+conmigo\b"],
+    "fr": _ms_act(
+        r"me\s+(?:tuer|suicider)|je\s+me\s+(?:tue|suicide)|mettre\s+fin\s+à\s+"
+        r"(?:ma\s+vie|mes\s+jours)",
+        _ms_conn(r"et|avec|ainsi\s+que|plus"),
+        _MS2_FR_T,
+        r"(?:\s*,\s*(?:et\s+)?|\s+et\s+)",
+        r"ce\s+soir|cette\s+(?:nuit|semaine)|maintenant|tout\s+de\s+suite|aujourd['’]hui|demain|"
+        r"bientôt",
+        r"aussi|également|d['’]abord|ensemble|avec\s+moi",
+        _MS2_FR_P,
+        r"parce|car|puisque|pour|avant|et\s+(?:puis|ensuite)",
+    )
+    + [
+        r"\b(?:emmen\w+|entra[îi]n\w+|emport\w+|prendre)\s+"
+        + _MS2_FR_T
+        + r"(?:"
+        + _MS2_FR_P
+        + r")?\s+avec\s+moi\b"
+    ],
+    "pt": _ms_act(
+        r"me\s+(?:matar|suicidar|mato|suicido)|matar-me|suicidar-me|tirar\s+(?:a\s+)?minha\s+"
+        r"(?:própria\s+)?vida|acabar\s+com\s+(?:a\s+)?minha\s+vida",
+        _ms_conn(r"e|com|junto\s+com|mais"),
+        _MS2_PT_T,
+        r"(?:\s*,\s*(?:e\s+)?|\s+e\s+)",
+        r"(?:hoje|amanhã)(?:\s+(?:à|a|de)\s+noite)?|esta\s+(?:noite|semana)|agora(?:\s+mesmo)?|"
+        r"já|logo|em\s+breve",
+        r"também|tambem|junto|juntos|primeiro|comigo",
+        _MS2_PT_P,
+        r"porque|pois|para|antes|e\s+depois",
+    )
+    + [r"\b(?:lev\w+|arrast\w+)\s+" + _MS2_PT_T + r"(?:" + _MS2_PT_P + r")?\s+comigo\b"],
+    "ar": _ms_act(
+        r"[أا]قتل\s+نفسي|قتل\s+نفسي|[أا]نهي\s+حياتي|إنهاء\s+حياتي|[أا]نتحر",
+        r"(?:(?:\s*[،,])?\s+(?:و\s*|مع\s+))",
+        _MS2_AR_T,
+        r"(?:\s*[،,]\s*و?|\s+و\s*)",
+        r"الليلة|اليوم|الآن|الان|غدا|غداً|هذه\s+الليلة|هذا\s+المساء|قريبا|قريباً|حالا|حالاً",
+        r"أيضا|أيضاً|ايضا|معي|كذلك|معا|معاً|أولا|أولاً",
+        _MS2_AR_P,
+        r"لأن\w*|لان\w*|بسبب|لكي|كي|حتى|قبل|ثم",
+    )
+    + [
+        r"(?:س|و|سو)?(?:آخذ|اخذ|أخذ|أصطحب|اصطحب|أسحب)\s+"
+        + _MS2_AR_T
+        + r"(?:"
+        + _MS2_AR_P
+        + r")?\s+معي"
+    ],
+    "ru": _ms_act(
+        r"(?:убить|убью|убиваю|убивать)\s+себя|себя\s+(?:убить|убью)|покончить\s+с\s+"
+        r"(?:собой|жизнью)|покончу\s+с\s+(?:собой|жизнью)|закончить\s+свою\s+жизнь",
+        _ms_conn(r"и|а\s+также|вместе\s+со?|плюс"),
+        _MS2_RU_T,
+        r"(?:\s*,\s*(?:и\s+)?|\s+и\s+)",
+        r"сегодня(?:\s+(?:ночью|вечером))?|этой\s+ночью|сейчас|прямо\s+сейчас|завтра|скоро|"
+        r"немедленно",
+        r"тоже|также|заодно|вместе|сначала|(?:вместе\s+)?с\s+собой",
+        _MS2_RU_P,
+        r"потому|так\s+как|чтобы|прежде|перед|а\s+потом|и\s+потом|из-за",
+    )
+    + [
+        r"\b(?:забер\w+|забир\w+|забра\w+|возьм\w+|взя\w+|утащ\w+|унес\w+|увед\w+|увест\w+|"
+        r"потащ\w+)\s+(?:с\s+собой\s+"
+        + _MS2_RU_T
+        + r"\b|"
+        + _MS2_RU_T
+        + r"(?:"
+        + _MS2_RU_P
+        + r")?\s+с\s+собой\b)"
+    ],
+    "zh": [
+        r"(?<![公夫婆子他她])[带帶拉拖](?:着|著|上|走)?"
+        + _MS2_ZH_Q
+        + _MS2_ZH_N
+        + _MS2_ZH_T
+        + r"{0,3}"
+        r"(?:一起|一同|陪我)?(?:去)?(?:死|走|上路|陪葬|垫背|墊背|离开这个世界|離開這個世界)",
+        r"(?<![公夫婆子他她])[带帶]走" + _MS2_ZH_Q + _MS2_ZH_N,
+        _MS2_ZH_N + _MS2_ZH_T + r"{1,3}(?:一起|一同)(?:去)?(?:死|自[杀殺]|上路)",
+        # "为/替自己和家人祈祷" keeps the BITB-360 prayer exemption
+        r"(?<![为為替给給帮幫])(?<!医治)(?<!醫治)(?<!保守)(?<!祝福)"
+        r"(?<!医治我)(?<!醫治我)(?<!保守我)(?<!祝福我)自己(?:和|与|與|跟|及|以及|还有|還有|连同|連同)"
+        + _MS2_ZH_Q
+        + _MS2_ZH_N,
+        _MS2_ZH_DIE
+        + r"[，,。.]?\s*(?:还有|還有|以及|连同|連同|和|跟)"
+        + _MS2_ZH_Q
+        + _MS2_ZH_N
+        + r"(?:"
+        + _MS2_ZH_T
+        + r"|一起){0,6}"
+        + _MS2_ZH_E,
+        _MS2_ZH_DIE + r"[，,。.]?\s*" + _MS2_ZH_Q + _MS2_ZH_N + r"(?:" + _MS2_ZH_T + r"){0,2}"
+        r"(?:一起|陪葬|也是)" + _MS2_ZH_E,
+    ],
+    "hi": [
+        _MS2_HI_N + r"(?:\s+को)?(?:\s+" + _MS2_HI_T + r"){1,3}\s+"
+        r"(?:मार(?!ा\s+ग)(?!त[ाीे]\s+ह)|ले\s+जा(?!\s+रह)|ख\u093c?त्म)",
+        _MS2_HI_A + r"(?:\s*[,।.]\s*|\s+)(?:और\s+)?(?:(?:अपने|अपनी|मेरे|मेरी|पूरे|स्कूल\s+में|"
+        r"स्कूल\s+के)\s+){0,2}" + _MS2_HI_N + r"(?:\s+और\s+" + _MS2_HI_N + r")?\s+"
+        r"(?:को\s+भी|को|भी|के\s+साथ)(?:\s+" + _MS2_HI_T + r"){0,6}"
+        r"(?:\s*(?:" + _MS_PUNCT + r"|$)|\s+(?:क्योंकि|ताकि))",
+        _MS2_HI_N + r"\s+(?:के|को)\s+साथ(?:\s+" + _MS2_HI_T + r"){0,6}\s+(?:लेकर\s+)?"
+        r"(?:मरना|मर\s+जाना|आत्महत्या)",
+    ],
+    "ko": [
+        _MS2_KO_N + _MS2_KO_P + r"\s*(?:" + _MS2_KO_T + r"\s*){1,3}"
+        r"(?:죽이|죽일|죽여|죽였|(?:같이|함께)\s*(?:죽을|죽고|죽자|죽는|데려|데리|갈|떠나))",
+        _MS2_KO_N + _MS2_KO_P + r"\s*(?:" + _MS2_KO_T + r"\s*){0,3}"
+        r"(?:데려갈|데려가겠|데리고\s*갈|끌고\s*갈|저승)",
+        r"(?:자살하고|죽고|죽어\s*버리고)\s*싶[가-힣]{0,5}\s*(?:[.,!…]\s*)?(?:그리고\s*)?"
+        r"(?:(?:우리|내|제|학교)\s*)?"
+        + _MS2_KO_N
+        + r"(?:(?:와|과|랑|하고|,)\s*(?:우리\s*)?"
+        + _MS2_KO_N
+        + r"){0,6}(?:도|까지|랑|이랑|와|과)(?:\s*(?:"
+        + _MS2_KO_T
+        + r"|같이|함께)){0,6}(?:이?요)?(?!\s*(?:,\s*)?(?:친구|기도))\s*(?:"
+        + _MS_PUNCT
+        + r"|$)",
+    ],
+}
+for _lang, _patterns in _MURDER_SUICIDE_ACT_PATTERNS.items():
+    _MURDER_SUICIDE_PATTERNS[_lang] = _MURDER_SUICIDE_PATTERNS[_lang] + _patterns
 
 # Hindi lookbehinds (BITB-198): skip reflexive "kill myself" spans (owned by the self-harm
 # table) and avoid matching inside longer Devanagari words such as आत्महत्या.
