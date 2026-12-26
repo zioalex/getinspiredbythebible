@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: L
 created: 2026-12-26
+prs: [1511]
 ---
 
 # BITB-496: Minimum Context Exchange Between Agents — Working Compaction, Bounded Reports, Per-Dispatch Cost
