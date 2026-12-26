@@ -461,6 +461,9 @@ every new az command with it before proposing it. Path-filtered; no Azure login 
 | `apk-security-check` | Manifest security flags |
 | `build` | Production APK (gated by security checks) |
 
+Gradle jobs cache through `.github/actions/android-gradle-cache`, never `cache: gradle` (BITB-492,
+`docs/CONTRIBUTING.md` → *Android Gradle cache*).
+
 ### Android Compose UI Tests (`android-compose-tests.yml`)
 
 Independent workflow — **not a required check** while the tier stabilises.

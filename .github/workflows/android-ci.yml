@@ -8,6 +8,7 @@ on:
       - "android/**"
       - "tests/**"
       - ".github/workflows/android-ci.yml"
+      - ".github/actions/android-gradle-cache/**"
   push:
     # No paths filter on main: every commit landing on main must produce an
     # Android-CI verdict so release-please (workflow_run-gated) and the
@@ -89,7 +90,11 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: unit
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -128,7 +133,11 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: lint
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -183,7 +192,11 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: compile
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -225,7 +238,11 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: emulator
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -323,7 +340,12 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: emulator
+          save: "false"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -379,7 +401,12 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: build
+          fresh: "true"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew

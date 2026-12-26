@@ -1,0 +1,95 @@
+name: Android Gradle cache
+description: >-
+  Restores (and, for one job per scope, saves) the Gradle caches and the Robolectric Android jars.
+
+# Why not setup-java `cache: gradle` (BITB-492): it gives every job the same key. The first job to finish saved the
+# cache and an existing key is never saved again, so the libraries only other jobs needed were downloaded on every run
+# until Maven Central answered 429. Each kind of job now has its own scope, and exactly one job saves each scope.
+# Usage rules: docs/CONTRIBUTING.md -> "Android Gradle cache".
+
+inputs:
+  scope:
+    description: Cache scope (unit, lint, compile, emulator, build)
+    required: true
+  save:
+    description: '"false" for jobs that only restore the scope'
+    required: false
+    default: "true"
+  fresh:
+    description: >-
+      "true" when the saved cache must not start from one built for older Gradle files. The nightly CVE scan reads the
+      jars of the `build` scope, so jars that were upgraded away must not stay in it.
+    required: false
+    default: "false"
+
+# The restore-keys lines cannot be wrapped: each line of the block is one key prefix.
+# yamllint disable rule:line-length
+runs:
+  using: composite
+  steps:
+    # Robolectric downloads one Android jar per SDK level used by the tests, so a new level needs a new key.
+    - name: Read Robolectric SDK levels
+      id: sdk
+      shell: bash
+      run: |
+        levels=$({ find android/app/src/test -name '*.kt' -type f -exec cat {} + 2>/dev/null || true; } \
+          | tr '\n' ' ' \
+          | { grep -oE '\bsdk[[:space:]]*=[[:space:]]*\[[^]]*\]' || true; } \
+          | { grep -oE '[0-9]+' || true; } \
+          | sort -un \
+          | paste -sd- -)
+        echo "levels=${levels:-none}" >> "$GITHUB_OUTPUT"
+
+    # The three cache steps need the same `path` list: the cache version is a hash of it.
+    - name: Look for an existing cache
+      id: lookup
+      uses: actions/cache/restore@v6
+      with:
+        lookup-only: true
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: >-
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*',
+          'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml',
+          'android/gradle.properties') }}-sdk${{ steps.sdk.outputs.levels }}
+        restore-keys: |
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml', 'android/gradle.properties') }}
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-
+
+    # Saves in its post step when the job succeeds. A pull request saves only when nothing at all matched, so that
+    # dependency PRs do not push the caches of main out of the repository's 10 GB limit.
+    - name: Restore and save the cache
+      if: >-
+        inputs.save == 'true' && (github.ref == 'refs/heads/main' || steps.lookup.outputs.cache-matched-key == '')
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: >-
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*',
+          'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml',
+          'android/gradle.properties') }}-sdk${{ steps.sdk.outputs.levels }}
+        restore-keys: |
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml', 'android/gradle.properties') }}
+          ${{ inputs.fresh != 'true' && format('android-gradle-v1-{0}-{1}-', runner.os, inputs.scope) || '' }}
+
+    - name: Restore the cache
+      if: >-
+        !(inputs.save == 'true' && (github.ref == 'refs/heads/main' || steps.lookup.outputs.cache-matched-key == ''))
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: >-
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*',
+          'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml',
+          'android/gradle.properties') }}-sdk${{ steps.sdk.outputs.levels }}
+        restore-keys: |
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml', 'android/gradle.properties') }}
+          android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-
