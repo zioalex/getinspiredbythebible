@@ -550,7 +550,7 @@ kubectl -n kubeopencode-system describe agent default-wf2
 ## Fallback resilience
 
 Every agent uses a **2-hop fallback chain** (free first, paid last, BITB-173)
-that ends on OpenRouter. The `opencode-runtime-fallback@0.2.4` plugin retries on
+that ends on OpenRouter. The `opencode-runtime-fallback@0.3.1` plugin retries on
 `[400, 401, 402, 403, 429, 500, 502, 503, 504]` (auth/quota 4xx included, so a
 provider returning "subscription exhausted" still fails over) with
 `max_fallback_attempts: 2`:
