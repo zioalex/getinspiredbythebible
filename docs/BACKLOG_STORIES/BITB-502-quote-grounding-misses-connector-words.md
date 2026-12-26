@@ -7,7 +7,7 @@ milestone: R2
 size: M
 prs: [1514, 1522]
 created: 2026-12-26
-follow_ups: [BITB-509]
+follow_ups: [BITB-509, BITB-512]
 depends_on: []
 ---
 
@@ -106,3 +106,4 @@ No setting to switch it off.
 ## Follow-ups
 
 - BITB-509: citation styles that are not recognised.
+- BITB-512: the live quote check can overwrite prayers and correct verses.
