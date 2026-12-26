@@ -1,5 +1,5 @@
 ---
-id: BITB-497
+id: BITB-499
 status: todo
 priority: P2
 kind: spike
@@ -8,9 +8,10 @@ created: 2026-12-26
 prs: [1512]
 ---
 
-# BITB-497: Per-Agent Instruction Selection in OpenCode 2 — Spike
+# BITB-499: Per-Agent Instruction Selection in OpenCode 2 — Spike
 
-**Follow-up to:** BITB-496 (minimum context exchange between agents)
+**Follow-up to:** BITB-498 (minimum context exchange between agents)
+**Renumbered:** from BITB-497 to BITB-499 on 2026-12-26, because PR #1510 claimed that ID first.
 
 ## Problem
 
