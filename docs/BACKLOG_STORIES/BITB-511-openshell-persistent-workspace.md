@@ -1,5 +1,5 @@
 ---
-id: BITB-510
+id: BITB-511
 status: in-review
 priority: P2
 kind: chore
@@ -9,7 +9,7 @@ prs: [1520]
 depends_on: [BITB-466]
 ---
 
-# BITB-510: Keep the OpenShell sandbox workspace, and so the OpenCode sessions, when the sandbox is deleted
+# BITB-511: Keep the OpenShell sandbox workspace, and so the OpenCode sessions, when the sandbox is deleted
 
 ## Problem
 

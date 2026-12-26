@@ -64,7 +64,7 @@ def run(
         f'  "sandbox provider") if [ "$3" = "{fail}" ]; then exit 1; elif [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
         "esac\n"
     )
-    # BITB-510: the workspace volume. pvc: True when `get pvc` finds it.
+    # BITB-511: the workspace volume. pvc: True when `get pvc` finds it.
     (bin_dir / "kubectl").write_text(
         "#!/bin/sh\n"
         f'echo "$*" >>"{tmp_path / "kubectl"}"\n'
@@ -359,7 +359,7 @@ def test_an_existing_sandbox_makes_no_lookups_and_prints_no_notice(tmp_path):
     assert "already exists" not in (tmp_path / "out").read_text()
 
 
-# BITB-510: /sandbox is a PVC that outlives the sandbox (the clone and OpenCode's sessions live in it).
+# BITB-511: /sandbox is a PVC that outlives the sandbox (the clone and OpenCode's sessions live in it).
 def kubectl_calls(tmp_path):
     log = tmp_path / "kubectl"
     # The port-forward to the gateway is not about the volume.

@@ -5,7 +5,7 @@
 #   ./opencode.sh bash            run something else in the sandbox
 #   ./opencode.sh rm              delete the sandbox; its workspace volume (the clone, OpenCode's
 #                                 sessions) is kept and reused by the next sandbox of that name
-#   ./opencode.sh rm --purge      delete the sandbox and its workspace volume (BITB-510)
+#   ./opencode.sh rm --purge      delete the sandbox and its workspace volume (BITB-511)
 #   ./opencode.sh --image <ref> ...   image for a NEW sandbox (OPENSHELL_IMAGE=<ref> does the same;
 #                                 default: the newest image published from main, BITB-506)
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
@@ -124,7 +124,7 @@ latest_image() {
     echo "ghcr.io/$image_path:$version-$sha"
 }
 
-# BITB-510: the sandbox's own workspace volume is deleted with it, so /sandbox is a PVC that is
+# BITB-511: the sandbox's own workspace volume is deleted with it, so /sandbox is a PVC that is
 # created here and never owned by the sandbox. The gateway admits it through its label.
 ensure_workspace_pvc() {
     if kubectl -n "$NAMESPACE" get pvc "$WORKSPACE_PVC" >/dev/null 2>&1; then
@@ -272,7 +272,7 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
 fi
 
 # The image links ~/.cache/pre-commit to its baked hook environments, but a new, empty workspace
-# volume hides that link (BITB-510). Idempotent; a failure is only a warning.
+# volume hides that link (BITB-511). Idempotent; a failure is only a warning.
 # shellcheck disable=SC2016 # expanded inside the sandbox
 openshell sandbox exec --name "$SANDBOX" -- sh -c \
     'mkdir -p "$HOME/.cache" && ln -sfn /usr/local/share/pre-commit-cache "$HOME/.cache/pre-commit"' ||
