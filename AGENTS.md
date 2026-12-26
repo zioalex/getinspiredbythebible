@@ -82,6 +82,14 @@ change the outcome (which platform, desired behaviour) via `AskUserQuestion`,
 and file the bug as a `BITB-NNN` story *before* delegating the build — never as
 a GitHub Issue.
 
+**OpenShell sandbox (BITB-504).** The sandbox image (`k8s/openshell/image`) bakes in Python 3.14, an
+offline wheelhouse for `api/requirements-dev.txt` and the dev tools, and the pre-commit hook
+environments. Backend unit tests that need no database, `ruff`, `black`, `mypy`, `bandit` and
+`pre-commit` run there (`make venv`, then `pip install -r api/requirements-dev.txt`; `pip` is
+offline by design). The database, frontend, Android and iOS suites stay in CI. When you change
+`api/requirements*.txt` or `.pre-commit-config.yaml`, update the copies in `k8s/openshell/image/`
+(`api/tests/test_openshell_image_inputs.py` fails otherwise).
+
 **When a suite can't run in the sandbox** (e.g. Android Gradle can't fetch the
 AGP plugin behind the agent proxy), both Build and Verify must say so
 explicitly. The verifier compensates with a deeper static review, and the PR's
