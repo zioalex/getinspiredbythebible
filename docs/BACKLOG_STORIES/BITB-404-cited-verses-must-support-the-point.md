@@ -5,7 +5,7 @@ priority: P1
 kind: fix
 milestone: R2
 size: S
-prs: [1411]
+prs: [1411, 1494]
 created: 2026-12-10
 depends_on: []
 ---
@@ -44,8 +44,8 @@ Psalm 40:17 for "trust God's timing".
 - Rule added to the system prompt ("Cite only verses that fit") and to the search-context block.
 - Compassionate addendum keeps Psalm 34:18, 46:1, Matthew 11:28, Isaiah 41:10 but only as a
   fallback when no retrieved verse fits and the verse matches the user's situation.
-- Golden set not extended: `api/search_eval/data/retrieval_golden_set.json` is a retrieval-only
-  set (`relevant_refs` / `irrelevant_refs` scored on retrieved verses); it has no schema for
-  forbidden patterns in the generated answer text. Misuse of a verse in an answer needs an
-  answer-level (live LLM) eval, which does not exist yet.
-- Owner step: record the live pass rate before and after with a live LLM run.
+- Golden set: `api/golden_set/test_cases/verse_fit.yaml` (22 cases, 2 questions x 11 languages)
+  fails an answer that cites Psalm 142:6 or 40:17. It does not judge other verses; read the saved
+  answers.
+- Owner step: after merge, dispatch **Golden Set Live** with category `verse_fit` and record the
+  pass rate here. The "before" rate needs an API built from the commit before #1411.
