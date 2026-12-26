@@ -26,12 +26,15 @@ the local Ollama model, 1536 for Azure ``text-embedding-3-small`` in production)
 so the seeded vectors always match the schema column regardless of environment.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from chat.service import ChatService, FinalizeRequest
 from config import settings
 from scripture.database import get_async_database_url
 from scripture.models import Book, Chapter, Passage, Topic, Translation, Verse
@@ -256,6 +259,114 @@ async def test_search_verses_text_executes_against_real_db(seeded_repo):
     verses = await seeded_repo.search_verses_text(query="loved the world")
     assert verses, "text search returned no rows from the real DB"
     assert any(v.text == _VERSE_TEXT for v in verses)
+
+
+# BITB-482: (query, verse containing it) per UI language. Chinese has no spaces, so only a whole
+# run between punctuation marks matches.
+_TEXT_SEARCH_SAMPLES = {
+    "en": ("loved world", "For God so loved the world, that he gave his only Son."),
+    "it": ("amato mondo", "Dio ha tanto amato il mondo."),
+    "de": ("geliebt Welt", "Also hat Gott die Welt geliebt."),
+    "es": ("amó mundo", "De tal manera amó Dios al mundo."),
+    "fr": ("aimé monde", "Dieu a tant aimé le monde."),
+    "pt": ("amou mundo", "Deus amou o mundo."),
+    "ar": ("أحب العالم", "لأنه هكذا أحب الله العالم."),
+    "ru": ("возлюбил мир", "Ибо так возлюбил Бог мир."),
+    "zh": ("神爱世人", "神爱世人，甚至将他的独生子赐给他们。"),
+    "hi": ("जगत प्रेम", "परमेश्वर ने जगत से ऐसा प्रेम रखा।"),
+    "ko": ("세상을 사랑하사", "하나님이 세상을 이처럼 사랑하사."),
+}
+
+
+@pytest.mark.parametrize("language", sorted(_TEXT_SEARCH_SAMPLES))
+async def test_search_verses_text_keeps_to_the_requested_translation(seeded_repo, language):
+    """The search fallback must quote the user's Bible, not whichever row matches first."""
+    query, verse_text = _TEXT_SEARCH_SAMPLES[language]
+    seeded = (await seeded_repo.search_verses_text("loved the world", translation=_TRANSLATION))[0]
+    codes = ("zzfall1", "zzfall2")
+    for code in codes:
+        seeded_repo.session.add(
+            Translation(code=code, name=code, language=language, language_code=language)
+        )
+    await seeded_repo.session.flush()
+    for code in codes:
+        seeded_repo.session.add(
+            Verse(
+                book_id=seeded.book_id,
+                chapter_id=seeded.chapter_id,
+                chapter_number=3,
+                verse_number=16,
+                text=verse_text,
+                translation=code,
+            )
+        )
+    await seeded_repo.session.flush()
+
+    for code in codes:
+        found = await seeded_repo.search_verses_text(query, translation=code)
+        assert [(v.translation, v.text) for v in found] == [(code, verse_text)]
+
+
+async def test_finalize_releases_its_connection_before_the_paid_call_check(seeded_repo):
+    """BITB-482: the check takes a connection of its own. If finalize still held one, concurrent
+    requests would use up the pool, each waiting for its second connection."""
+    # A session of its own: finalize ends its transaction, and the seeded one must stay open.
+    async with AsyncSession(seeded_repo.session.bind) as session:
+        service = ChatService(session, AsyncMock(), AsyncMock())
+        service._llm_follow_ups = AsyncMock(return_value=([], False))
+        held_before_release = []
+        real_rollback = session.rollback
+
+        async def rollback():
+            held_before_release.append(session.in_transaction())
+            await real_rollback()
+
+        held_during_check = []
+
+        async def may_call_llm():
+            held_during_check.append(session.in_transaction())
+            return True
+
+        request = FinalizeRequest(
+            message="Tell me about love",
+            assistant_text="Love is patient (John 3:16).",
+            reason="eof",
+            language="en",
+        )
+        with (
+            patch.object(session, "rollback", rollback),
+            patch.object(settings, "chat_follow_ups_enabled", True),
+        ):
+            await service.finalize(request, may_call_llm=may_call_llm)
+
+    assert held_during_check == [False]
+    assert held_before_release == [True], "finalize did not query the database: test is void"
+
+
+async def test_finalize_keeps_chips_after_a_failed_verse_query(seeded_repo):
+    """BITB-482: releasing the connection must also work when the transaction is broken."""
+    async with AsyncSession(seeded_repo.session.bind) as session:
+        service = ChatService(session, AsyncMock(), AsyncMock())
+        service._llm_follow_ups = AsyncMock(return_value=(["What is love?"], False))
+
+        async def broken_lookup(*args, **kwargs):
+            connection = await session.connection()
+            await connection.invalidate()  # what a dropped connection leaves behind
+            raise ConnectionError("dropped")
+
+        request = FinalizeRequest(
+            message="Tell me about love",
+            assistant_text="Love is patient (John 3:16).",
+            reason="eof",
+            language="en",
+        )
+        with (
+            patch.object(service.search_service, "get_verse", broken_lookup),
+            patch.object(settings, "chat_follow_ups_enabled", True),
+        ):
+            result = await service.finalize(request, may_call_llm=AsyncMock(return_value=True))
+
+    assert result["follow_ups"] == ["What is love?"]
 
 
 # ── BITB-096: the verse_tsv side table ────────────────────────────────────

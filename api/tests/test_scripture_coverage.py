@@ -1001,9 +1001,11 @@ class TestScriptureSearchServiceTextSearch:
         service.repo = AsyncMock()
         service.repo.search_verses_text = AsyncMock(return_value=[mock_verse])
 
-        results = await service.text_search("возлюбил")
+        results = await service.text_search("возлюбил", translation="synodal")
 
+        service.repo.search_verses_text.assert_awaited_once_with("возлюбил", 20, "synodal")
         assert len(results) == 1
+        assert results[0].translation == "synodal"
         assert results[0].localized_book == "Иоанн"
 
     @pytest.mark.asyncio

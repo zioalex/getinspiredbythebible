@@ -5,6 +5,7 @@ Chat API routes.
 import asyncio
 import json
 import time
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -24,6 +25,7 @@ from utils.metrics import (
     chat_stream_client_disconnected_counter,
     chat_stream_counter,
 )
+from utils.open_paid_calls import PaidCallCheck, open_paid_call_check
 from utils.security import check_content_filter, require_ip_rate_limit, require_rate_limit
 from utils.session_tracker import track_session
 from utils.turnstile import require_turnstile
@@ -247,11 +249,12 @@ async def chat_finalize(
     db: DbSession,
     llm: LLMProviderDep,
     embedding: EmbeddingProviderDep,
+    may_call_llm: Annotated[PaidCallCheck, Depends(open_paid_call_check("chat_finalize"))],
 ):
     """Recover chips + verse references for a reply whose `completion` event never arrived."""
     service = ChatService(db, llm, embedding)
     try:
-        return await service.finalize(request)
+        return await service.finalize(request, may_call_llm=may_call_llm)
     except Exception:  # noqa: BLE001 - recovery degrades to an empty 200, never a 5xx
         logger.exception("Chat finalize failed")
         return {

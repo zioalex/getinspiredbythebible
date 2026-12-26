@@ -188,6 +188,13 @@ variables:
       (BITB-320)
     default: "10"
 
+  RATE_LIMIT_OPEN_PAID_PER_MINUTE:
+    required_in: remote
+    description:
+      Total paid calls per minute, all callers together, from endpoints without Turnstile (/scripture/search and
+      /chat/finalize); above it they answer without the paid step, 0 switches those paid calls off (BITB-482)
+    default: "60"
+
   RATE_LIMIT_FEEDBACK_PER_MINUTE:
     required_in: none
     description: Max POST /feedback requests per IP per minute, independent of the chat limits (BITB-298)

@@ -154,6 +154,21 @@ one resolver, `api/utils/client_ip.py` (BITB-297). Headers are client-forgeable,
 | Per session/minute | 10 | `RATE_LIMIT_REQUESTS_PER_SESSION_MINUTE` |
 | Session lifetime | 100 | `RATE_LIMIT_SESSION_MAX_REQUESTS` |
 
+Who counts as one caller (BITB-482): an IPv4 address, or an IPv6 `/64` network, because one IPv6
+connection normally owns a whole `/64`. Turnstile, the logs and the local-only gate keep the full address.
+
+Total ceiling on paid calls (BITB-482): `/scripture/search` and `/chat/finalize` can cost money and have no
+Turnstile check, so all callers together share `RATE_LIMIT_OPEN_PAID_PER_MINUTE` (default 60, across
+replicas; `0` switches these paid calls off). Above it nobody gets an error:
+
+- search answers with a plain text search in the requested translation. It needs every word to match, so
+  long questions, and Chinese text without spaces, often return no verses;
+- finalize returns verses and citations as usual, without generated follow-up chips.
+
+Each skipped call counts in `open_paid_calls.skipped_total`, and reaching the ceiling raises the
+`open-paid-calls-ceiling` alert. While the shared store keeps failing, these paid
+calls are skipped too; the first few failures are counted per replica in memory instead.
+
 How the limiter treats bad input and outages (BITB-480):
 
 - A session ID outside the allowed format counts as no session ID; the per-IP limit still applies.
@@ -265,6 +280,7 @@ RATE_LIMIT_ENABLED=true
 RATE_LIMIT_REQUESTS_PER_MINUTE=20
 RATE_LIMIT_REQUESTS_PER_SESSION_MINUTE=10
 RATE_LIMIT_SESSION_MAX_REQUESTS=100
+RATE_LIMIT_OPEN_PAID_PER_MINUTE=60
 
 # Content Filtering
 CONTENT_FILTER_ENABLED=true
