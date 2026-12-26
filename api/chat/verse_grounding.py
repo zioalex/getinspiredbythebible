@@ -116,9 +116,12 @@ class Correction:
     # Only meaningful for reason == "paraphrased": True when the canonical-text
     # append landed before a closing bracket (nested-parens artifact). BITB-053.
     bracketed: bool = False
-    # False when the issue was only detected, not corrected in the text — i.e.
-    # a "paraphrased" detection under paraphrase_mode="detect". BITB-053.
+    # False when the issue was only detected, not corrected in the text — a
+    # "paraphrased" detection under paraphrase_mode="detect" (BITB-053), or any
+    # loose pairing (BITB-502).
     applied: bool = True
+    # True for a mismatch on a loose pairing (BITB-502): log-only, never edits.
+    loose: bool = False
 
 
 def _ref_keys(ref: VerseReference) -> list[tuple[str, int, int]]:
@@ -275,6 +278,56 @@ def _apply_paraphrase_grounding(
         )
 
 
+def _resolved_passages(canonical_by_key: dict[tuple[str, int, int], str]) -> list[str]:
+    """Every resolved verse, plus each run of consecutive verses joined."""
+    passages: list[str] = []
+    run: list[str] = []
+    previous: tuple[str, int, int] | None = None
+    for key in sorted(canonical_by_key):
+        if previous and key == (previous[0], previous[1], previous[2] + 1):
+            run.append(canonical_by_key[key])
+            passages.append(" ".join(run))
+        else:
+            run = [canonical_by_key[key]]
+        passages.append(canonical_by_key[key])
+        previous = key
+    return passages
+
+
+def _checkable_quotes(
+    text: str, canonical_by_key: dict[tuple[str, int, int], str], language: str | None
+) -> list[InlineQuote]:
+    """Inline quotes grounding acts on.
+
+    A loose pairing (BITB-502) is not certain enough to act on when its reference
+    has no canonical text, or when the quote is faithful to any other resolved
+    verse: it then belongs to that one.
+    """
+    passages = _resolved_passages(canonical_by_key)
+    return [
+        q
+        for q in extract_inline_quotes(text, language)
+        if not q.loose
+        or (
+            _canonical_text(q.reference, canonical_by_key)
+            and (
+                _classify(q.quoted_text, _canonical_text(q.reference, canonical_by_key), True)
+                is None
+                or all(_classify(q.quoted_text, p, True) is not None for p in passages)
+            )
+        )
+    ]
+
+
+def _canonical_by_key(resolved_verses: list) -> dict[tuple[str, int, int], str]:
+    return {(v.book.lower(), v.chapter, v.verse): v.text for v in resolved_verses}
+
+
+def count_checked_quotes(text: str, resolved_verses: list, language: str | None = None) -> int:
+    """Number of inline quotes in ``text`` that grounding compares or reports."""
+    return len(_checkable_quotes(text, _canonical_by_key(resolved_verses), language))
+
+
 def ground_response(
     text: str,
     resolved_verses: list,
@@ -285,6 +338,11 @@ def ground_response(
     paraphrase_mode: ParaphraseMode = "append",
 ) -> tuple[str, list[Correction]]:
     """Correct fabricated/mismatched inline verse quotes in ``text``.
+
+    A quote paired only loosely (introduced by connecting words, BITB-502) is
+    log-only: a mismatch is reported with ``applied=False`` and ``loose=True``,
+    and the text is never changed. ``corrected_quote`` then holds the canonical
+    text it was compared with.
 
     Args:
         text: The full LLM response.
@@ -314,11 +372,8 @@ def ground_response(
         (corrected_text, corrections). ``corrected_text`` is ``text`` unchanged
         when nothing needed fixing.
     """
-    quotes = extract_inline_quotes(text)
-
-    canonical_by_key: dict[tuple[str, int, int], str] = {}
-    for v in resolved_verses:
-        canonical_by_key[(v.book.lower(), v.chapter, v.verse)] = v.text
+    canonical_by_key = _canonical_by_key(resolved_verses)
+    quotes = _checkable_quotes(text, canonical_by_key, language)
 
     corrections: list[Correction] = []
     # (start, end, replacement) edits, applied right-to-left so offsets stay valid.
@@ -332,6 +387,21 @@ def ground_response(
         canonical = _canonical_text(q.reference, canonical_by_key)
         in_context = any(k in context_refs for k in _ref_keys(q.reference))
         reason = _classify(q.quoted_text, canonical, in_context)
+        if q.loose:
+            # The pairing is too uncertain to edit on. The reference is not marked
+            # handled, so pass 2 treats it as if the quote had not been paired.
+            if reason is not None:
+                corrections.append(
+                    Correction(
+                        reference=str(q.reference),
+                        reason=reason,
+                        original_quote=q.quoted_text,
+                        corrected_quote=canonical,
+                        applied=False,
+                        loose=True,
+                    )
+                )
+            continue
         if reason is None:
             # Quote is faithful — still mark as handled so paraphrase pass skips it.
             handled_ref_keys.add(

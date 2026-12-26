@@ -7,7 +7,7 @@ milestone: R2
 size: M
 prs: [1514]
 created: 2026-12-26
-follow_ups: [BITB-503]
+follow_ups: [BITB-509]
 depends_on: []
 ---
 
@@ -32,28 +32,39 @@ not verse quotations. Examples of introductions that are missed: `we read, "`,
 
 ## Spec (owner decisions, 2026-12-26)
 
-**Behaviour.** A quotation introduced by connecting words after a reference is compared with the
-verse text in the user's translation. On a mismatch it is replaced with the real verse only when the
-quote directly follows the reference in the same sentence and is long. Short phrases and uncertain
-pairings are left alone. Pairings the checker already finds behave as they do today.
+**Behaviour: log-only (owner decision 2026-12-26).** A quotation introduced by connecting words
+after a reference is compared with the verse text in the user's translation. A mismatch is counted
+(`chat.verse_grounding.loose_mismatches`) and logged; the answer is never changed. Only long quotes
+that follow the reference in the same sentence are compared. Short phrases and uncertain pairings
+are ignored. Pairings the checker already finds behave as they do today.
+
+This replaces the earlier decision to rewrite such quotes: two checks found that a correct quote
+could be overwritten with the wrong verse.
+
+**Word guards (chosen by the owner, 2026-12-26).** A loose pairing is skipped when a negation,
+prayer, saying-of-the-user or feeling word introduces the quote. They reduce but do not remove
+the risk of pairing a non-verse quote.
 
 **Non-functional.** All 11 languages; CJK and fullwidth punctuation, Arabic RTL, Devanagari and
 German `Johannes 3,16` included. Backend only: the web and Android apps have no quote grounding.
 No new database lookups beyond the cited verses.
 
-**Out of scope.** Citation styles the parsers do not recognise at all (BITB-503). Looser matching
+**Out of scope.** Citation styles the parsers do not recognise at all (BITB-509). Looser matching
 for a quote that comes before its reference.
 
 ## Acceptance criteria
 
-- [ ] A long quotation introduced by connecting words right after a reference is detected, with a
+- [x] A long quotation introduced by connecting words right after a reference is detected, with a
       parametrized test in all 11 languages built from real answer phrasings.
-- [ ] A mismatched one is replaced with the selected translation's verse text; a faithful or partial
-      quote is unchanged.
-- [ ] Short quoted phrases, a quote in another sentence or list item, and a quote with a second
+- [x] A mismatch with the selected translation's verse is counted and logged, and the answer is
+      not changed (streaming and non-streaming), with a test in all 11 languages; a faithful or
+      partial quote is not reported.
+- [x] Short quoted phrases, a quote in another sentence or list item, and a quote with a second
       reference in between are left unchanged, with tests.
-- [ ] Integration test through `chat()` / `chat_stream()`: the fit-021 sentence is resolved and
-      corrected to the selected translation's Joshua 1:9.
+- [x] Integration test through `chat()` / `chat_stream()`: the fit-021 sentence is compared with
+      the selected translation's Joshua 1:9, counted, and returned unchanged.
+- [ ] Owner step: decide on replacement after reviewing the logged mismatches and the
+      alternative-solutions analysis.
 
 ## Plan
 
@@ -65,10 +76,20 @@ not accepted by `_QUOTE_INTRO_GAP`, and it requires a colon or comma at the end.
    at most 40 characters and has no sentence terminator, newline, semicolon, quote mark or digit,
    and the quoted text is long (at least 30 characters, or 12 when it contains Han characters).
 2. `api/chat/verse_grounding.py`: a loose pairing with no canonical text is ignored (never stripped
-   or noticed). A mismatched one is replaced like any other.
+   or noticed). A mismatched one is reported with `applied=False` and never edits the text.
 3. Tests: parser and grounding tests in 11 languages, negatives, and integration through `chat()`
    and `chat_stream()`.
 
+## Known gaps before any replace mode
+
+- Partial later citations (`Rom. 8:28`, `Romans 8`, `8장 28절`) are not recognised, so a correct
+  quote of the later verse is paired with the earlier reference and logged as a mismatch.
+- A numbered book is blocked when its author is named: `In 1 Peter 5:7, Peter tells us "…"` is
+  not paired, because `Peter` reads as another book.
+- Word-guard stems collide across languages (the Italian `sent…` stem also matches `sentido`).
+- The Arabic guard `تقول ل` can also match a citation form (the verse "says to").
+- Separately, the unchanged strict rule can bind a quote to a later reference.
+
 ## Follow-ups
 
-- BITB-503: citation styles that are not recognised.
+- BITB-509: citation styles that are not recognised.
