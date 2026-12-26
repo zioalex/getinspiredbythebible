@@ -5,6 +5,7 @@ priority: P2
 kind: spike
 size: S
 created: 2026-12-26
+prs: [1512]
 ---
 
 # BITB-497: Per-Agent Instruction Selection in OpenCode 2 — Spike
