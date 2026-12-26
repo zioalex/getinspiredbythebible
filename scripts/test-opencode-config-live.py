@@ -556,7 +556,7 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
     else:
         log(
             "      no file:// entries in the committed config; the plugins in "
-            ".opencode/plugin/ loaded with zero failures"
+            ".opencode/plugin/ logged no load failures"
         )
     results.append(True)
     return listed

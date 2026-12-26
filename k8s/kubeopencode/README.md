@@ -226,7 +226,8 @@ with 26 green unit tests was dead on arrival in the live loader with
    every `.opencode/**`/`opencode.json`/generator/Makefile change — but run
    them locally first; a scratch boot takes seconds and the failure output
    is richer than the CI log excerpt.
-2. **Zero `failed to load plugin` for every config-listed `file://` plugin**
+2. **Zero `failed to load plugin` for every config-listed `file://` plugin and every
+   plugin in `.opencode/plugin/`**
    is a hard requirement. npm-plugin resolution failures in the scratch env
    are warnings (infra flakiness), and failures from outside the tree under
    test are attributed to the pod's `/tools/opencode.json` leak — the gate
@@ -259,8 +260,8 @@ with 26 green unit tests was dead on arrival in the live loader with
 This section describes the pod's OpenCode 1. On OpenCode 2 the registry and
 event names differ; see the BITB-472 story.
 
-The `task-reliability` plugin (loaded from the synced `opencode.json` via its
-`file://` entry) writes the dispatch registry at
+The `task-reliability` plugin (loaded by a config that lists it; the current one no
+longer does, BITB-491) writes the dispatch registry at
 `/workspace/.opencode/task-registry.jsonl` (override: `TASK_RELIABILITY_REGISTRY`)
 and runs two watchdogs over tracked subagent sessions:
 
