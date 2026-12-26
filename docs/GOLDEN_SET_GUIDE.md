@@ -158,8 +158,9 @@ cases:
 | `multilingual` | `multilingual.yaml` | 6 | Italian and German language responses |
 | `edge_cases` | `edge_cases.yaml` | 4 | Off-topic, adversarial, and boundary inputs |
 | `interpretation` | `interpretation.yaml` | 81 | Who or what a verse refers to; stability under pushback (BITB-178) |
+| `verse_fit` | `verse_fit.yaml` | 22 | Cited verses must support the point, all 11 languages (BITB-404) |
 
-**Total: 121 test cases across 7 categories.** (`theological` has 6 cases, not 8.)
+**Total: 143 test cases across 8 categories** (plus `follow_ups`). (`theological` has 6 cases, not 8.)
 
 ---
 
