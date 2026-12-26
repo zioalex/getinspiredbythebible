@@ -156,8 +156,9 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
             'gh auth setup-git && { git -C "$1" remote get-url fork >/dev/null 2>&1 || git -C "$1" remote add fork "$2"; } && git -C "$1" config remote.pushDefault fork' \
             sh "$REPO_DIR" "$FORK_URL" ||
             echo "Could not set up the fork remote; run again to retry." >&2
-        # GitHub's own fork sync: unlike a git push of main, it needs no `workflow` scope for
-        # upstream changes to .github/workflows (unproven, BITB-500). It fails (409) on a merge conflict.
+        # GitHub's own fork sync. With the bot's token it is refused (422) when the fork lacks a
+        # change under .github/workflows (BITB-500); sync-bot-fork.yml covers those after each
+        # merge (BITB-503). It fails (409) on a merge conflict.
         openshell sandbox exec --name "$SANDBOX" -- gh api --silent -X POST \
             "repos/$BOT/${REPO##*/}/merge-upstream" -f branch=main ||
             echo "Could not sync the fork's main with $REPO; see k8s/openshell/README.md." >&2

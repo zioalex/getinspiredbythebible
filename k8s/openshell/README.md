@@ -188,19 +188,32 @@ there (BITB-467). GitHub allows one free machine account next to a personal one.
 
 ## Fork sync and CI on the bot's pull requests
 
-**Fork sync (BITB-500).** The bot's token has no `workflow` scope, so GitHub refuses a `git push`
-that brings changes to `.github/workflows/` into the fork, and a branch based on a newer `main`
-than the fork's can be refused for the same reason. GitHub's own fork sync is expected to work
-without that scope; this is not yet proven (an owner step on BITB-500). `opencode.sh` runs it on
-every start; inside the sandbox, run it before starting a new branch:
+**Fork sync (BITB-500, BITB-503).** The bot's token has no `workflow` scope, so GitHub refuses
+both a `git push` and GitHub's own fork sync (`merge-upstream`, HTTP 422) whenever they would bring
+a change under `.github/workflows/` into the fork (tested 2026-12-26). A branch based on a newer
+`main` than the fork's can be refused for the same reason. Two things keep the fork current:
+
+- `.github/workflows/sync-bot-fork.yml` syncs the fork's `main` after every merge to `main`, and
+  on demand (Actions → **Sync bot fork** → **Run workflow**). It uses the repository secret
+  `BOT_FORK_SYNC_TOKEN`: a fine-grained token created by `vq-devbot0` at
+  <https://github.com/settings/personal-access-tokens/new>, repository access limited to
+  `vq-devbot0/getinspiredbythebible`, permissions **Contents** and **Workflows** read and write,
+  nothing else. It never goes into the sandbox, so the agent still cannot change workflow files.
+  When it expires, create a new one the same way and replace the secret; record the new expiry
+  in `docs/secrets-inventory.yaml`.
+- `opencode.sh` also runs the sync with the bot's own token on every start; that covers every
+  change except workflow files. Inside the sandbox, the same command is:
 
 ```bash
 gh api -X POST repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main
 ```
 
 It fails with 409 on a merge conflict; if the fork's `main` has commits of its own, it adds a merge
-commit there. Keep work on branches, never on the fork's `main`. After changing `providers/github.yaml`, re-import the profile (see *GitHub
-provider*): the gateway keeps the old one, and `opencode.sh` then refuses to use the provider.
+commit there. Keep work on branches, never on the fork's `main`. After changing
+`providers/github.yaml`, re-import the profile (see *GitHub provider*): the gateway keeps the old
+one, and `opencode.sh` then refuses to use the provider. Detach it from every sandbox first
+(`openshell sandbox provider detach dev github --wait`): a provider still attached cannot be
+deleted.
 
 **CI without manual approval.** GitHub holds the workflows of a fork pull request at
 **Approve and run** while its author is a first-time contributor. The loosest setting skips this
