@@ -49,6 +49,7 @@ from utils.metrics import (
     content_safety_second_opinion_counter,
     llama_guard_fallback_counter,
 )
+from utils.monitor_probe import is_synthetic_request
 from utils.security import MultiLanguageContentFilter
 
 # BITB-198: these tables only match Cyrillic/Han/Devanagari/Hangul, so they are safe to check
@@ -59,6 +60,16 @@ _UNIQUE_SCRIPT_VIOLENCE_LANGS = ("ru", "zh", "hi", "ko")
 logger = get_logger(__name__)
 
 AMBIGUOUS_REASON = "self_harm_with_violence (fallback)"
+
+
+def _count(counter, attributes: dict[str, str]) -> None:
+    """Add 1 to a counter, labelling monitor-probe traffic ``synthetic="true"`` (BITB-314).
+
+    Real traffic gets no extra attribute. Every counter increment in this module goes here.
+    """
+    if is_synthetic_request():
+        attributes = {**attributes, "synthetic": "true"}
+    counter.add(1, attributes)
 
 
 def _classify_llama_guard_failure(e: Exception) -> str:
@@ -486,14 +497,14 @@ class ContentSafetyService:
         if result.reason != AMBIGUOUS_REASON:
             return result
         if not settings.content_safety_second_opinion_enabled:
-            content_safety_second_opinion_counter.add(1, {"verdict": "disabled"})
+            _count(content_safety_second_opinion_counter, {"verdict": "disabled"})
             return result
 
         from utils.security import normalize_text
 
         if self._hard_violence_outside(normalize_text(text)):
             # Explosives / terror / massacre next to self-harm: never overridable (H1)
-            content_safety_second_opinion_counter.add(1, {"verdict": "hard_violence"})
+            _count(content_safety_second_opinion_counter, {"verdict": "hard_violence"})
             return result
 
         from utils.safety_second_opinion import classify_self_harm_vs_violence
@@ -632,7 +643,7 @@ class ContentSafetyService:
             # Anything else (programmer error, ValueError, etc.) propagates.
             reason = _classify_llama_guard_failure(e)
             failure_class = classify_failure_class(e)
-            llama_guard_fallback_counter.add(1, {"reason": reason, "failure_class": failure_class})
+            _count(llama_guard_fallback_counter, {"reason": reason, "failure_class": failure_class})
             logger.warning("Llama Guard unavailable (%s/%s): %s", reason, failure_class, e)
             return await self._ml_failover(text, language, start, reason, failure_class)
 
@@ -671,11 +682,11 @@ class ContentSafetyService:
                     "failure_class": failure_class,
                 }
                 if result is not None:
-                    content_safety_failover_counter.add(1, {**labels, "outcome": "decided"})
+                    _count(content_safety_failover_counter, {**labels, "outcome": "decided"})
                     result.reason = f"{result.reason} (failover)"
                     result.failover = True
                     return result
-                content_safety_failover_counter.add(1, {**labels, "outcome": "failed"})
+                _count(content_safety_failover_counter, {**labels, "outcome": "failed"})
                 logger.warning(
                     "ML failover hop %s failed (%s)",
                     stage,
@@ -683,8 +694,8 @@ class ContentSafetyService:
                 )
                 from_stage = stage
                 failover = f"{stage}_failed"
-        content_safety_fallback_counter.add(
-            1,
+        _count(
+            content_safety_fallback_counter,
             {
                 "stage": "llama_guard",
                 "reason": reason,
@@ -821,8 +832,8 @@ class ContentSafetyService:
             "directed_harm": "directed_harm",
             "hate_speech": "hate_speech",
         }.get(_map_reason_to_category(fb.reason), "threat")
-        content_safety_failover_counter.add(
-            1,
+        _count(
+            content_safety_failover_counter,
             {
                 "from_stage": "openai_moderation",
                 "to_stage": "keyword_list",
@@ -860,13 +871,15 @@ class ContentSafetyService:
         result, error = await self._try_openai_moderation(text, language, start)
         if result is None:
             if error is None:
-                content_safety_fallback_counter.add(
-                    1, {"stage": "openai_moderation", "reason": "provider_unavailable"}
+                _count(
+                    content_safety_fallback_counter,
+                    {"stage": "openai_moderation", "reason": "provider_unavailable"},
                 )
             else:
                 reason = type(error).__name__.lower()
-                content_safety_fallback_counter.add(
-                    1, {"stage": "openai_moderation", "reason": reason}
+                _count(
+                    content_safety_fallback_counter,
+                    {"stage": "openai_moderation", "reason": reason},
                 )
                 logger.warning("OpenAI Moderation API unavailable, falling back: %s", error)
             return await self._keyword_fallback(text, language, start)
@@ -909,7 +922,7 @@ class ContentSafetyService:
             return ContentSafetyCheckResult(allowed=True, reason="disabled", decided_by="disabled")
 
         # BITB-290: denominator of the keyword-fallback-share SLO (one per screened message)
-        content_safety_checks_counter.add(1, {"mode": settings.content_safety_mode})
+        _count(content_safety_checks_counter, {"mode": settings.content_safety_mode})
 
         start = time.monotonic()
 
@@ -938,7 +951,7 @@ class ContentSafetyService:
                 return azure_result
             if azure_error is not None:
                 reason = type(azure_error).__name__.lower()
-                content_safety_fallback_counter.add(1, {"stage": "azure", "reason": reason})
+                _count(content_safety_fallback_counter, {"stage": "azure", "reason": reason})
                 logger.warning(
                     "Azure Content Safety API unavailable, falling back to keyword filter: %s",
                     azure_error,
