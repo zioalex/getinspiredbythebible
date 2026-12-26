@@ -59,7 +59,7 @@ if needed, clones this repository into it and opens OpenCode there. On later run
 the clone to the latest `main`, unless the clone is on another branch or has local edits.
 
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
-adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose
+adds a `fork` remote, makes `git push` go there and syncs the fork's `main` with this repository. It refuses, and detaches, a provider whose
 profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
 stored. Open a pull request from inside the sandbox with
 `gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
@@ -152,8 +152,9 @@ placeholder, not the key.
 Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
 above, then run `openshell provider create --name github --type github --from-existing` with
 `GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
-allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository, and
-no API merge.
+allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository,
+syncing the fork with this repository (`merge-upstream`, BITB-500), and no API merge into this
+repository.
 
 Importing does not overwrite a profile that already exists, so an older `github` profile keeps its
 old push rule. Delete the provider and the profile first
@@ -184,3 +185,34 @@ there (BITB-467). GitHub allows one free machine account next to a personal one.
    name already exists, delete it first) and attach it to a throwaway sandbox.
 6. Once the bot works, revoke the personal fine-grained token at
    <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.
+
+## Fork sync and CI on the bot's pull requests
+
+**Fork sync (BITB-500).** The bot's token has no `workflow` scope, so GitHub refuses a `git push`
+that brings changes to `.github/workflows/` into the fork, and a branch based on a newer `main`
+than the fork's can be refused for the same reason. GitHub's own fork sync is expected to work
+without that scope; this is not yet proven (an owner step on BITB-500). `opencode.sh` runs it on
+every start; inside the sandbox, run it before starting a new branch:
+
+```bash
+gh api -X POST repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main
+```
+
+It fails with 409 on a merge conflict; if the fork's `main` has commits of its own, it adds a merge
+commit there. Keep work on branches, never on the fork's `main`. After changing `providers/github.yaml`, re-import the profile (see *GitHub
+provider*): the gateway keeps the old one, and `opencode.sh` then refuses to use the provider.
+
+**CI without manual approval.** GitHub holds the workflows of a fork pull request at
+**Approve and run** while its author is a first-time contributor. The loosest setting skips this
+only for accounts that are not new to GitHub, and the bot's account is new. It ends once one of the
+author's pull requests is merged.
+
+1. Open <https://github.com/zioalex/getinspiredbythebible/settings/actions>. Under
+   **Approval for running fork pull request workflows from contributors**, choose
+   **Require approval for first-time contributors** (not *all external contributors*) and save.
+2. Approve the runs on one bot pull request, review it and merge it.
+3. The next pull request from `vq-devbot0` runs its workflows without approval. Jobs in the
+   `pr-secrets` environment still wait for your review, and fork pull requests still get no secrets.
+
+Fork pull requests are not labelled with their kind (`pr-kind.yml` labels same-repository pull
+requests only, BITB-501).

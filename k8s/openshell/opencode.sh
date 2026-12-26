@@ -7,8 +7,8 @@
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
 # The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
-# token and cannot push. With one (BITB-467, the bot account) it is attached, and the clone gets a
-# `fork` remote that `git push` uses.
+# token and cannot push. With one (BITB-467, the bot account) it is attached, the clone gets a
+# `fork` remote that `git push` uses, and the fork's main is synced with this repository (BITB-500).
 set -euo pipefail
 
 VERSION=0.1.14
@@ -19,7 +19,7 @@ REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
 BOT=vq-devbot0
 # Fingerprint of the endpoints and binaries in providers/github.yaml.
-PROFILE_SHA256=603ef5d67eac2ffd9f01c569f87d7bc2a593075c354d51e4e8e6caf130d32a26
+PROFILE_SHA256=edf284a1398c16bd398987ef2b42b7bdeba998a092bef3077a44931bdca2e65c
 FORK_URL=https://github.com/$BOT/${REPO##*/}.git
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
@@ -156,6 +156,11 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
             'gh auth setup-git && { git -C "$1" remote get-url fork >/dev/null 2>&1 || git -C "$1" remote add fork "$2"; } && git -C "$1" config remote.pushDefault fork' \
             sh "$REPO_DIR" "$FORK_URL" ||
             echo "Could not set up the fork remote; run again to retry." >&2
+        # GitHub's own fork sync: unlike a git push of main, it needs no `workflow` scope for
+        # upstream changes to .github/workflows (unproven, BITB-500). It fails (409) on a merge conflict.
+        openshell sandbox exec --name "$SANDBOX" -- gh api --silent -X POST \
+            "repos/$BOT/${REPO##*/}/merge-upstream" -f branch=main ||
+            echo "Could not sync the fork's main with $REPO; see k8s/openshell/README.md." >&2
     else
         echo "Not using the github provider: its profile is not the one in providers/github.yaml." >&2
         if [ -n "$attached" ]; then

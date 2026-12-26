@@ -50,7 +50,8 @@ def run(
         'case "$1 $2" in\n'
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
-        f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
+        f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;;\n'
+        f'    *merge-upstream*) exit {1 if fail == "sync" else 0} ;; esac ;;\n'
         f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None or fail == "get" else 0} ;;\n'
         f'  "provider profile") case "$*" in *--global*) f="{glob_file}" ;; *) f="{own_file}" ;; esac\n'
         '    [ -f "$f" ] && cat "$f" || exit 1 ;;\n'
@@ -108,6 +109,7 @@ def test_without_a_github_provider_nothing_is_attached(tmp_path):
     calls = run(tmp_path, exists=True)
     assert not attaches(calls)
     assert not any("setup-git" in c for c in calls)
+    assert not syncs(calls)
 
 
 @pytest.mark.parametrize("attached", [True, False])
@@ -117,6 +119,17 @@ def test_attaches_the_bot_provider_and_adds_the_fork_remote(tmp_path, attached):
     setup = next(c for c in calls if "setup-git" in c)
     assert "https://github.com/vq-devbot0/getinspiredbythebible.git" in setup
     assert "remote.pushDefault fork" in setup
+    assert syncs(calls) == [
+        "sandbox exec --name dev -- gh api --silent -X POST "
+        "repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main"
+    ]
+    # After the token is attached, before OpenCode starts.
+    assert calls.index(setup) < calls.index(syncs(calls)[0]) < len(calls) - 1
+
+
+def test_a_failed_fork_sync_does_not_stop_the_start(tmp_path):
+    calls = run(tmp_path, exists=True, profile=committed(), attached=True, fail="sync")
+    assert calls[-1].endswith("-- opencode --standalone")
 
 
 def widened(change):
@@ -145,9 +158,14 @@ UNSAFE = {
 }
 
 
+def syncs(calls):
+    return [c for c in calls if "merge-upstream" in c]
+
+
 def assert_not_used(calls):
     assert not attaches(calls)
     assert not any("setup-git" in c for c in calls)
+    assert not syncs(calls)
 
 
 @pytest.mark.parametrize("change", UNSAFE.values(), ids=UNSAFE.keys())
