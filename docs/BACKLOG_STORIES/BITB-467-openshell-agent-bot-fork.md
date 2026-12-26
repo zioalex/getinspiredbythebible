@@ -1,6 +1,6 @@
 ---
 id: BITB-467
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
@@ -37,4 +37,4 @@ Click-by-click instructions: `k8s/openshell/README.md` → *Bot account and fork
 - [x] A PR opened from the fork by the agent receives no repository secrets.
       Checked with draft PR 1503 (closed, not merged): the Azure credentials were empty even in the
       approved `pr-secrets` job, and `OPENROUTER_API_KEY` was empty in the integration tests.
-- [ ] The owner's personal token is removed from OpenShell and revoked.
+- [x] The owner's personal token is removed from OpenShell and revoked.
