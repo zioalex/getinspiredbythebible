@@ -1,11 +1,11 @@
 ---
 id: BITB-503
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1515]
+prs: [1515, 1517]
 depends_on: [BITB-500]
 ---
 
@@ -40,6 +40,8 @@ and a fork's schedules stop after 60 days without activity.
 - [x] Owner step: `BOT_FORK_SYNC_TOKEN` created (fork only, Contents and Workflows read and write)
       and saved as a repository secret.
 - [x] The workflow's triggers, permissions, secret and API call are pinned by tests.
-- [ ] After this PR merges (it adds a workflow file), the push run brings it into the fork's `main`:
-      `vq-devbot0/getinspiredbythebible` `main` equals this repository's `main`.
+- [x] After this PR merges (it adds a workflow file), the push run brings it into the fork's `main`:
+      `vq-devbot0/getinspiredbythebible` `main` equals this repository's `main`. Checked 2026-12-26:
+      the push run for merge commit `ae593a0` logged "merge_type: fast-forward - Successfully
+      fetched and fast-forwarded from upstream zioalex:main", and both `main` branches point at it.
 - [x] Owner step: record the token's expiry date in `docs/secrets-inventory.yaml` (2027-12-26, one year).
