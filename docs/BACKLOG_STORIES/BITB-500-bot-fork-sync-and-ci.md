@@ -1,6 +1,6 @@
 ---
 id: BITB-500
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
@@ -57,8 +57,9 @@ Two gaps left after BITB-467 before the OpenShell agent can work on its own:
       fork-only token (BITB-503).
 - [x] Owner step: Settings → Actions → General → fork pull request approval set to
       *Require approval for first-time contributors*.
-- [ ] Owner step: one bot pull request approved and merged (done: 1511, 1512); the next one runs
-      its workflows without approval.
+- [x] Owner step: one bot pull request approved and merged (done: 1511, 1512); the next one runs
+      its workflows without approval. Checked 2026-12-26: PR 1516 from `vq-devbot0` ran 15
+      workflows with no run held at **Approve and run**.
 
 ## Follow-ups
 
