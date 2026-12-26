@@ -27,7 +27,12 @@ from config import (
     settings,
 )
 
-__all__ = ["DEFAULT_TRUSTED_PROXY_CIDRS", "CLOUDFLARE_CIDRS", "resolve_client_ip"]
+__all__ = [
+    "DEFAULT_TRUSTED_PROXY_CIDRS",
+    "CLOUDFLARE_CIDRS",
+    "rate_limit_ip_key",
+    "resolve_client_ip",
+]
 
 UNKNOWN = "unknown"
 INVALID = "invalid"
@@ -117,6 +122,18 @@ def resolve_client_ip(request: Request) -> str:
         if cf is not None and not _in(cf, trusted):
             return str(cf)
     return str(cloudflare_hop)
+
+
+def rate_limit_ip_key(client_ip: str) -> str:
+    """The key per-IP limits count ``client_ip`` under (BITB-482).
+
+    An IPv6 connection normally owns a whole /64, so its addresses share one key, e.g.
+    ``2001:db8:1:2::/64``. IPv4 (also IPv4-mapped IPv6) and non-address values are unchanged.
+    """
+    ip = _parse_ip(client_ip)
+    if isinstance(ip, ipaddress.IPv6Address):
+        return str(ipaddress.IPv6Network((int(ip), 64), strict=False))
+    return str(ip) if ip is not None else client_ip
 
 
 def was_forwarded(request: Request) -> bool:
