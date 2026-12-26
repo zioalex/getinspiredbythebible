@@ -1,5 +1,5 @@
 ---
-id: BITB-492
+id: BITB-494
 status: done
 priority: P3
 kind: chore
@@ -8,7 +8,7 @@ created: 2026-12-26
 prs: [1508]
 ---
 
-# BITB-492: Update the sandbox clone when the start script runs
+# BITB-494: Update the sandbox clone when the start script runs
 
 ## Problem
 
