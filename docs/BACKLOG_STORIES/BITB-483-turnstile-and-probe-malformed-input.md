@@ -6,6 +6,7 @@ kind: nfr
 milestone: R3
 size: S
 created: 2026-12-25
+prs: [1509]
 follow_ups: [BITB-495]
 ---
 
