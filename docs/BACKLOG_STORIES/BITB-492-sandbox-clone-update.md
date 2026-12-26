@@ -5,7 +5,7 @@ priority: P3
 kind: chore
 size: XS
 created: 2026-12-26
-prs: []
+prs: [1508]
 ---
 
 # BITB-492: Update the sandbox clone when the start script runs
