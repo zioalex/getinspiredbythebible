@@ -21,15 +21,22 @@ one independently revocable.
 
 Bypass is fail-closed: if both secrets are unset/empty, the header is ignored
 regardless of value.
+
+Probe requests are also marked for metrics (BITB-314): routes that run the content-safety
+check depend on :func:`mark_synthetic_probe`, and the content-safety counters then carry
+``synthetic="true"`` so the SLO queries can exclude monitor traffic.
 """
 
 import hmac
+from contextvars import ContextVar
 
 from fastapi import Request
 
 from config import settings
 
 PROBE_HEADER = "X-Monitor-Probe-Secret"  # noqa: S105 - header name, not a secret
+
+_synthetic_request: ContextVar[bool] = ContextVar("synthetic_request", default=False)
 
 
 def is_monitor_probe(request: Request) -> bool:
@@ -45,3 +52,18 @@ def is_monitor_probe(request: Request) -> bool:
         if expected and hmac.compare_digest(expected, provided):
             return True
     return False
+
+
+async def mark_synthetic_probe(request: Request) -> None:
+    """FastAPI dependency: record whether this request is a synthetic probe (BITB-314).
+
+    Always sets the flag, ``False`` included, so nothing leaks between requests sharing a
+    context. Must stay ``async``: a sync dependency runs in a threadpool and its ``set()``
+    would be lost.
+    """
+    _synthetic_request.set(is_monitor_probe(request))
+
+
+def is_synthetic_request() -> bool:
+    """True while serving a request marked as a synthetic monitor probe."""
+    return _synthetic_request.get()
