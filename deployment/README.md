@@ -852,6 +852,7 @@ debug_mode                     = false  # MUST be false in production
 log_level                      = "INFO"
 rate_limit_enabled             = true
 rate_limit_requests_per_minute = 20
+rate_limit_open_paid_per_minute = 60 # search + chat finalize, all callers together
 content_filter_enabled         = true
 max_message_length             = 500
 ```
