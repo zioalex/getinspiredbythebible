@@ -122,3 +122,26 @@ def test_workbook_has_failover_outcome_tile() -> None:
         "content_safety.failover_total" in q and 'customDimensions["outcome"]' in q
         for q in _workbook_queries()
     )
+
+
+_REAL_TRAFFIC = 'tostring(customDimensions["synthetic"]) != "true"'
+
+
+@pytest.mark.parametrize("name", sorted(_BURN_RULES))
+def test_burn_rule_excludes_synthetic_probes(name: str) -> None:
+    """BITB-314: the filter is on the shared `m` set, so both windows use it."""
+    body = _RULES[name]
+    shared = re.search(r"let m = customMetrics\n(.*?);\n", body, re.DOTALL)
+    assert shared and f"| where {_REAL_TRAFFIC}" in shared.group(1)
+
+
+def test_workbook_content_safety_tiles_exclude_synthetic_probes() -> None:
+    tiles = [q for q in _workbook_queries() if '"content_safety.' in q]
+    synthetic = [q for q in tiles if 'customDimensions["synthetic"]) == "true"' in q]
+    real = [q for q in tiles if q not in synthetic]
+    assert len(real) == 4
+    for query in real:
+        assert f"| where {_REAL_TRAFFIC}" in query
+    assert len(synthetic) == 1
+    assert "content_safety.checks_total" in synthetic[0]
+    assert "content_safety.fallback_total" in synthetic[0]
