@@ -554,8 +554,8 @@ BITB-065). If none fired, verify `TF_VAR_ALERT_EMAIL` / `TELEGRAM_CHAT_ID` are s
 
 ### Tracing a single request by its correlation ID
 
-Every API response carries an `X-Request-ID` header (a client-supplied value is echoed back
-verbatim; otherwise the `CorrelationIDMiddleware` generates a UUID v4). Use it to pull every trace of
+Every API response carries an `X-Request-ID` header. A client-supplied value is kept if it has at most
+64 letters, digits, `.`, `_` or `-`; otherwise the `CorrelationIDMiddleware` generates a UUID v4 (BITB-480). Use it to pull every trace of
 that one request back out of logs, traces, and the database:
 
 - **Console / Container App logs** — every log line includes the ID in brackets
