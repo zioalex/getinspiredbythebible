@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # One command to get OpenCode running in an OpenShell sandbox (BITB-466).
 #   ./opencode.sh                 open OpenCode (sets everything up on the first run)
+#                                 and updates an existing clone when that is safe
 #   ./opencode.sh bash            run something else in the sandbox
 #   ./opencode.sh rm              delete the sandbox and its files
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
 # The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
-# token and cannot push. With one (BITB-467, the bot account) it is attached, and the clone gets a
-# `fork` remote that `git push` uses.
+# token and cannot push. With one (BITB-467, the bot account) it is attached, the clone gets a
+# `fork` remote that `git push` uses, and the fork's main is synced with this repository (BITB-500).
 set -euo pipefail
 
 VERSION=0.1.14
@@ -18,7 +19,7 @@ REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
 BOT=vq-devbot0
 # Fingerprint of the endpoints and binaries in providers/github.yaml.
-PROFILE_SHA256=603ef5d67eac2ffd9f01c569f87d7bc2a593075c354d51e4e8e6caf130d32a26
+PROFILE_SHA256=edf284a1398c16bd398987ef2b42b7bdeba998a092bef3077a44931bdca2e65c
 FORK_URL=https://github.com/$BOT/${REPO##*/}.git
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
@@ -96,6 +97,17 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
     openshell sandbox exec --name "$SANDBOX" -- sh -c \
         'rm -rf "$2.partial" && git clone --quiet --depth 50 "$1" "$2.partial" && mv -T "$2.partial" "$2"' \
         sh "https://github.com/$REPO.git" "$REPO_DIR"
+else
+    # Fast-forward only, and only a main without local edits: work in progress is never touched.
+    # shellcheck disable=SC2016 # expanded inside the sandbox
+    update='cd "$1" || exit 1
+if [ "$(git symbolic-ref --quiet --short HEAD)" != main ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Not updating the clone: it is not on a main without local edits."
+elif ! { git fetch --quiet origin main && git merge --quiet --ff-only FETCH_HEAD; }; then
+    echo "Could not update the clone; it is left as it was."
+fi'
+    openshell sandbox exec --name "$SANDBOX" -- sh -c "$update" sh "$REPO_DIR" ||
+        echo "Could not update the clone; continuing with it as it is."
 fi
 
 # Exit 0 only if the profile on stdin grants exactly what providers/github.yaml grants. Comparing
@@ -144,6 +156,12 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
             'gh auth setup-git && { git -C "$1" remote get-url fork >/dev/null 2>&1 || git -C "$1" remote add fork "$2"; } && git -C "$1" config remote.pushDefault fork' \
             sh "$REPO_DIR" "$FORK_URL" ||
             echo "Could not set up the fork remote; run again to retry." >&2
+        # GitHub's own fork sync. With the bot's token it is refused (422) when the fork lacks a
+        # change under .github/workflows (BITB-500); sync-bot-fork.yml covers those after each
+        # merge (BITB-503). It fails (409) on a merge conflict.
+        openshell sandbox exec --name "$SANDBOX" -- gh api --silent -X POST \
+            "repos/$BOT/${REPO##*/}/merge-upstream" -f branch=main ||
+            echo "Could not sync the fork's main with $REPO; see k8s/openshell/README.md." >&2
     else
         echo "Not using the github provider: its profile is not the one in providers/github.yaml." >&2
         if [ -n "$attached" ]; then
