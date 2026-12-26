@@ -34,6 +34,7 @@ def run(
     kind="github",
     fail="",
     curl="ok",
+    pvc=True,
     env=None,
 ):
     home = tmp_path / "home"
@@ -63,7 +64,14 @@ def run(
         f'  "sandbox provider") if [ "$3" = "{fail}" ]; then exit 1; elif [ "$3" = list ]; then echo \'{listed}\'; fi ;;\n'
         "esac\n"
     )
-    (bin_dir / "kubectl").write_text("#!/bin/sh\nexit 0\n")
+    # BITB-507: the workspace volume. pvc: True when `get pvc` finds it.
+    (bin_dir / "kubectl").write_text(
+        "#!/bin/sh\n"
+        f'echo "$*" >>"{tmp_path / "kubectl"}"\n'
+        f'case "$*" in *"apply -f -"*) cat >"{tmp_path / "applied"}" ;; esac\n'
+        f'case "$*" in *"get pvc"*) exit {0 if pvc else 1} ;; esac\n'
+        "exit 0\n"
+    )
     # BITB-506: the lookups of the newest image. curl: ok | api (GitHub fails) | version | unpublished
     (bin_dir / "curl").write_text(
         "#!/bin/sh\n"
@@ -349,3 +357,87 @@ def test_an_existing_sandbox_makes_no_lookups_and_prints_no_notice(tmp_path):
     run(tmp_path, exists=True)
     assert not (tmp_path / "curls").exists()
     assert "already exists" not in (tmp_path / "out").read_text()
+
+
+# BITB-507: /sandbox is a PVC that outlives the sandbox (the clone and OpenCode's sessions live in it).
+def kubectl_calls(tmp_path):
+    log = tmp_path / "kubectl"
+    # The port-forward to the gateway is not about the volume.
+    lines = log.read_text().splitlines() if log.exists() else []
+    return [c for c in lines if "port-forward" not in c]
+
+
+def test_a_new_sandbox_mounts_its_own_writable_pvc_over_sandbox(tmp_path):
+    calls = run(tmp_path, exists=False, pvc=True)
+    created = next(c for c in calls if c.startswith("sandbox create"))
+    config = json.loads(created.split("--driver-config-json ")[1].split(" --detach")[0])
+    kubernetes = config["kubernetes"]
+    claim = kubernetes["volumes"][0]
+    assert claim["persistent_volume_claim"] == {"claim_name": "workspace-dev", "read_only": False}
+    (mount,) = kubernetes["containers"]["agent"]["volume_mounts"]
+    assert mount == {"name": claim["name"], "mount_path": "/sandbox", "read_only": False}
+    assert not any(c.startswith("apply") or " apply " in c for c in kubectl_calls(tmp_path))
+
+
+def test_a_missing_pvc_is_created_with_the_label_the_gateway_admits(tmp_path):
+    run(tmp_path, exists=False, pvc=False)
+    assert any("-n openshell apply -f -" in c for c in kubectl_calls(tmp_path))
+    pvc = yaml.safe_load((tmp_path / "applied").read_text())
+    assert pvc["kind"] == "PersistentVolumeClaim"
+    assert pvc["metadata"]["name"] == "workspace-dev"
+    assert pvc["metadata"]["labels"] == {"openshell.ai/sandbox-attachable": "true"}
+    assert pvc["spec"]["accessModes"] == ["ReadWriteOnce"]
+    assert pvc["spec"]["resources"]["requests"]["storage"] == "10Gi"
+
+
+def test_the_sandbox_name_namespace_and_size_choose_the_pvc(tmp_path):
+    env = {"SANDBOX": "x", "OPENSHELL_NAMESPACE": "ns", "OPENSHELL_WORKSPACE_SIZE": "3Gi"}
+    calls = run(tmp_path, exists=False, pvc=False, env=env)
+    assert any("-n ns apply -f -" in c for c in kubectl_calls(tmp_path))
+    pvc = yaml.safe_load((tmp_path / "applied").read_text())
+    assert pvc["metadata"]["name"] == "workspace-x"
+    assert pvc["spec"]["resources"]["requests"]["storage"] == "3Gi"
+    assert '"claim_name":"workspace-x"' in next(c for c in calls if c.startswith("sandbox create"))
+
+
+def test_an_existing_sandbox_neither_creates_nor_checks_the_pvc(tmp_path):
+    run(tmp_path, exists=True, pvc=False)
+    assert kubectl_calls(tmp_path) == []
+
+
+def test_rm_keeps_the_workspace_volume(tmp_path):
+    calls = run(tmp_path, "rm", exists=True)
+    assert calls == ["gateway list", "sandbox list", "sandbox delete dev"]
+    assert not any("delete pvc" in c for c in kubectl_calls(tmp_path))
+    assert "Kept the workspace volume workspace-dev" in (tmp_path / "out").read_text()
+
+
+def test_rm_purge_deletes_the_sandbox_then_its_volume(tmp_path):
+    calls = run(tmp_path, "rm", "--purge", exists=True)
+    assert calls[-1] == "sandbox delete dev"
+    assert kubectl_calls(tmp_path) == ["-n openshell delete pvc workspace-dev --ignore-not-found"]
+
+
+def test_rm_refuses_an_unknown_option_and_deletes_nothing(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError) as raised:
+        run(tmp_path, "rm", "--all", exists=True)
+    assert raised.value.returncode == 2
+    assert "only --purge" in raised.value.stderr
+
+
+def test_the_pre_commit_cache_link_is_restored_before_opencode_starts(tmp_path):
+    calls = run(tmp_path, exists=True)
+    link = [i for i, c in enumerate(calls) if "pre-commit-cache" in c]
+    assert len(link) == 1
+    assert link[0] < len(calls) - 1
+    assert "ln -sfn /usr/local/share/pre-commit-cache" in calls[link[0]]
+
+
+def test_values_enable_driver_config_and_admit_the_label_opencode_sh_sets():
+    values = yaml.safe_load((SCRIPT.parent / "values.yaml").read_text())
+    kubernetes = values["server"]["drivers"]["kubernetes"]
+    assert kubernetes["allowDriverConfig"] is True
+    assert kubernetes["resourceAdmission"] == {
+        "enabled": True,
+        "requiredLabels": {"openshell.ai/sandbox-attachable": "true"},
+    }

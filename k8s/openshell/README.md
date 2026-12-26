@@ -70,7 +70,8 @@ k8s/openshell/opencode.sh --image ghcr.io/zioalex/openshell-opencode:<tag>
 
 `OPENSHELL_IMAGE=<ref> k8s/openshell/opencode.sh` does the same, and `--image` wins. The image only
 applies when the sandbox is created: to move an existing sandbox to a new image, run
-`k8s/openshell/opencode.sh rm` first (this deletes its files).
+`k8s/openshell/opencode.sh rm` first. The workspace volume stays (see *Workspace volume*), so
+the clone and the OpenCode sessions carry over to the new image.
 
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
 adds a `fork` remote, makes `git push` go there and syncs the fork's `main` with this repository. It refuses, and detaches, a provider whose
@@ -80,8 +81,37 @@ stored. Open a pull request from inside the sandbox with
 Without that provider the sandbox has no token and cannot push.
 
 **Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
-Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
+Pick a `:free` model with `/models` if you do not want to be charged. The sandbox stays until `k8s/openshell/opencode.sh rm`; its files stay until `rm --purge`.
 The manual steps below only start an empty sandbox.
+
+## Workspace volume (BITB-507)
+
+OpenShell gives each sandbox a volume for `/sandbox` and deletes it with the sandbox, which took
+the clone, uncommitted work and OpenCode's sessions (`~/.local/share/opencode`) with it.
+`opencode.sh` therefore creates a PVC of its own, `workspace-<sandbox>` (10Gi, `ReadWriteOnce`,
+label `openshell.ai/sandbox-attachable: "true"`) in the `openshell` namespace, and mounts it over
+`/sandbox` when it creates the sandbox. It is not owned by the sandbox, so:
+
+- `opencode.sh rm` deletes the sandbox and keeps the volume; the next `opencode.sh` makes a new
+  sandbox with the same name on it and finds the clone and the sessions.
+- `opencode.sh rm --purge` deletes the volume too (the only way to start from nothing).
+- Back up the data with the node's volume backups; a PVC is not a backup.
+- `OPENSHELL_NAMESPACE` and `OPENSHELL_WORKSPACE_SIZE` change the namespace and the size of a volume
+  that does not exist yet. A volume's size is not changed afterwards by the script.
+
+**One-time gateway change.** The gateway refuses caller-chosen mounts by default. `values.yaml` turns
+them on (`server.drivers.kubernetes.allowDriverConfig`) and admits only a PVC that has the label
+above. Apply it once, from this directory:
+
+```bash
+helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell --version 0.1.14 -n openshell -f values.yaml --wait
+```
+
+A sandbox that already exists keeps its own volume: run `opencode.sh rm` once, then `opencode.sh`
+(that last `rm` still deletes the old sandbox's files, so push what you need first).
+
+The volume replaces the image's `/sandbox`, so the script restores the one thing the image keeps
+there, the `~/.cache/pre-commit` link to the baked hook environments, on every start.
 
 For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
 

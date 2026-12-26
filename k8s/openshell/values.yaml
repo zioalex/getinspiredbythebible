@@ -11,6 +11,16 @@ server:
   # (owned by 1000), so workspace-init failed. 1000 is the image's own user.
   sandboxUid: 1000
   sandboxGid: 1000
+  # BITB-507: lets opencode.sh mount a PVC of its own over /sandbox, so that the clone and
+  # OpenCode's sessions outlive the sandbox. A PVC is admitted only when it carries the label
+  # below; this single-user trial has one workspace, so the label is not tied to its name.
+  drivers:
+    kubernetes:
+      allowDriverConfig: true
+      resourceAdmission:
+        enabled: true
+        requiredLabels:
+          openshell.ai/sandbox-attachable: "true"
 gatewayConfig:
   openshell.gateway:
     # Off by default on Kubernetes; needed for the web UI URL (phase 4). The

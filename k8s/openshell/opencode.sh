@@ -3,11 +3,15 @@
 #   ./opencode.sh                 open OpenCode (sets everything up on the first run)
 #                                 and updates an existing clone when that is safe
 #   ./opencode.sh bash            run something else in the sandbox
-#   ./opencode.sh rm              delete the sandbox and its files
+#   ./opencode.sh rm              delete the sandbox; its workspace volume (the clone, OpenCode's
+#                                 sessions) is kept and reused by the next sandbox of that name
+#   ./opencode.sh rm --purge      delete the sandbox and its workspace volume (BITB-507)
 #   ./opencode.sh --image <ref> ...   image for a NEW sandbox (OPENSHELL_IMAGE=<ref> does the same;
 #                                 default: the newest image published from main, BITB-506)
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
+# /sandbox is a PVC of its own, workspace-<name> in OPENSHELL_NAMESPACE (default: openshell), created
+# on first use (size: OPENSHELL_WORKSPACE_SIZE, default 10Gi). Needs the gateway setting in values.yaml.
 # The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
 # token and cannot push. With one (BITB-467, the bot account) it is attached, the clone gets a
 # `fork` remote that `git push` uses, and the fork's main is synced with this repository (BITB-500).
@@ -31,6 +35,9 @@ SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
 BOT=vq-devbot0
+NAMESPACE=${OPENSHELL_NAMESPACE:-openshell}
+WORKSPACE_PVC=workspace-$SANDBOX
+WORKSPACE_SIZE=${OPENSHELL_WORKSPACE_SIZE:-10Gi}
 # Fingerprint of the endpoints and binaries in providers/github.yaml.
 PROFILE_SHA256=edf284a1398c16bd398987ef2b42b7bdeba998a092bef3077a44931bdca2e65c
 FORK_URL=https://github.com/$BOT/${REPO##*/}.git
@@ -117,8 +124,39 @@ latest_image() {
     echo "ghcr.io/$image_path:$version-$sha"
 }
 
+# BITB-507: the sandbox's own workspace volume is deleted with it, so /sandbox is a PVC that is
+# created here and never owned by the sandbox. The gateway admits it through its label.
+ensure_workspace_pvc() {
+    if kubectl -n "$NAMESPACE" get pvc "$WORKSPACE_PVC" >/dev/null 2>&1; then
+        return
+    fi
+    echo "Creating the workspace volume $WORKSPACE_PVC ($WORKSPACE_SIZE)..."
+    kubectl -n "$NAMESPACE" apply -f - <<EOF
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: $WORKSPACE_PVC
+  labels:
+    openshell.ai/sandbox-attachable: "true"
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: $WORKSPACE_SIZE
+EOF
+}
+
 if [ "${1:-}" = rm ]; then
+    if [ -n "${2:-}" ] && [ "$2" != --purge ]; then
+        echo "Unknown option for rm: $2 (only --purge is accepted)." >&2
+        exit 2
+    fi
     openshell sandbox delete "$SANDBOX"
+    if [ "${2:-}" = --purge ]; then
+        kubectl -n "$NAMESPACE" delete pvc "$WORKSPACE_PVC" --ignore-not-found
+    else
+        echo "Kept the workspace volume $WORKSPACE_PVC; 'rm --purge' deletes it too."
+    fi
     exit
 fi
 
@@ -139,8 +177,12 @@ else
     else
         echo "Using the sandbox image: $IMAGE"
     fi
+    ensure_workspace_pvc
+    # A mount at /sandbox replaces the sandbox's own workspace volume. The mount must be writable
+    # (read-only is the default).
+    driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"workspace","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"workspace","mount_path":"/sandbox","read_only":false}]}}}}' "$WORKSPACE_PVC")
     openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
-        --detach -- sleep infinity
+        --driver-config-json "$driver_config" --detach -- sleep infinity
 fi
 
 if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/null 2>&1; then
@@ -228,6 +270,13 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
         fi
     fi
 fi
+
+# The image links ~/.cache/pre-commit to its baked hook environments, but a new, empty workspace
+# volume hides that link (BITB-507). Idempotent; a failure is only a warning.
+# shellcheck disable=SC2016 # expanded inside the sandbox
+openshell sandbox exec --name "$SANDBOX" -- sh -c \
+    'mkdir -p "$HOME/.cache" && ln -sfn /usr/local/share/pre-commit-cache "$HOME/.cache/pre-commit"' ||
+    echo "Could not restore the pre-commit cache link; pre-commit hooks may not work offline." >&2
 
 [ $# -gt 0 ] || set -- opencode --standalone
 openshell sandbox exec --name "$SANDBOX" --workdir "$REPO_DIR" -- "$@"
