@@ -67,4 +67,3 @@ From reading the saved answers (a judgement, not an automated check):
   Epaphroditus's illness), fit-016 (ru, Galatians 5:22, fruit of the Spirit).
 - fit-021 (ko) shows a quotation for Joshua 1:9 that is not the text of that verse. Grounding did
   not correct it: BITB-502.
-
