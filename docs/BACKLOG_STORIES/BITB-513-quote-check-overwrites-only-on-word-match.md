@@ -1,5 +1,5 @@
 ---
-id: BITB-512
+id: BITB-513
 status: todo
 priority: P1
 kind: fix
@@ -10,7 +10,7 @@ created: 2026-12-27
 depends_on: [BITB-502]
 ---
 
-# BITB-512: The Quote Check Can Overwrite Prayers and Correct Verses
+# BITB-513: The Quote Check Can Overwrite Prayers and Correct Verses
 
 ## Problem
 
