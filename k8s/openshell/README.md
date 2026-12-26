@@ -84,7 +84,7 @@ Without that provider the sandbox has no token and cannot push.
 Pick a `:free` model with `/models` if you do not want to be charged. The sandbox stays until `k8s/openshell/opencode.sh rm`; its files stay until `rm --purge`.
 The manual steps below only start an empty sandbox.
 
-## Workspace volume (BITB-507)
+## Workspace volume (BITB-510)
 
 OpenShell gives each sandbox a volume for `/sandbox` and deletes it with the sandbox, which took
 the clone, uncommitted work and OpenCode's sessions (`~/.local/share/opencode`) with it.
