@@ -25,6 +25,7 @@ from utils.metrics import (
     chat_stream_client_disconnected_counter,
     chat_stream_counter,
 )
+from utils.monitor_probe import mark_synthetic_probe
 from utils.open_paid_calls import PaidCallCheck, open_paid_call_check
 from utils.security import check_content_filter, require_ip_rate_limit, require_rate_limit
 from utils.session_tracker import track_session
@@ -78,6 +79,7 @@ class _StreamProgress:
     "",
     response_model=ChatResponse,
     dependencies=[
+        Depends(mark_synthetic_probe),
         Depends(require_turnstile),
         Depends(require_rate_limit),
         Depends(check_content_filter),
@@ -142,6 +144,7 @@ async def chat(
 @router.post(
     "/stream",
     dependencies=[
+        Depends(mark_synthetic_probe),
         Depends(require_turnstile),
         Depends(require_rate_limit),
         Depends(check_content_filter),
