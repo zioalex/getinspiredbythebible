@@ -1,0 +1,49 @@
+# Web Framework
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+
+# Database
+sqlalchemy[asyncio]==2.1.10
+alembic==1.20.1
+asyncpg==0.32.0
+psycopg2-binary==2.9.13
+pgvector==0.5.1
+
+# HTTP Client (for LLM providers)
+httpx==0.29.0
+aiohttp==3.14.5
+
+# Anthropic (for Claude provider - optional)
+anthropic==0.125.0
+
+# OpenAI (for OpenRouter provider - optional)
+openai==1.109.1
+
+# Azure Monitor (Application Insights via OpenTelemetry)
+# azure-monitor-opentelemetry pins its opentelemetry-sdk and instrumentation
+# versions exactly, so we let it manage those transitive dependencies.
+# NOTE: keep this >= 1.8.9. 1.8.8 pinned opentelemetry-instrumentation-fastapi==0.61b0,
+# whose _get_route_details does `route.path` on every app.routes entry and crashes on the
+# `_IncludedRouter` object that FastAPI 0.137 / starlette 1.3.1 now stores there
+# ('_IncludedRouter' object has no attribute 'path' → HTTP 500 on every CORS preflight).
+# 1.8.9 pulls 0.64b0, which handles _IncludedRouter. See BITB-064.
+azure-monitor-opentelemetry==1.8.13
+
+# Azure Content Safety (for multi-language harm detection)
+azure-ai-contentsafety==1.0.0
+
+# Utilities
+python-dotenv==1.2.4
+# NOTE: numpy has no direct imports in this repo, but stays pinned here.
+# 1.26.4 was a hard blocker for Python 3.13+ images: its wheels stop at cp312
+# and its sdist cannot be built on newer CPython (PR #1240). 2.5.4 ships
+# cp312-cp315 wheels.
+numpy==2.5.5
+lingua-language-detector==2.2.0
+pyyaml>=6.0.5
+
+# CORS
+python-multipart==0.0.36
