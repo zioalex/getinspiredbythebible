@@ -21,7 +21,7 @@ documents the model tiering held in that generated `agent` section (primary
 | failure-forecaster | `openrouter/deepseek/deepseek-v3.2-exp` | `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | `openrouter/z-ai/glm-5.3` | PAID primary, free‑first‑paid‑last |
 | seo-auditor | `openrouter/deepseek/deepseek-v3.2-exp` | `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | `openrouter/z-ai/glm-5.3` | PAID primary, free‑first‑paid‑last |
 
-Fallbacks are served by the `opencode-runtime-fallback@0.2.4` plugin, configured
+Fallbacks are served by the `opencode-runtime-fallback@0.3.1` plugin, configured
 in the generated `opencode.json` (retry on
 `[400, 401, 402, 403, 429, 500, 502, 503, 504]` — auth/quota 4xx included so an
 exhausted-subscription provider still fails over, **2 attempts**, 120 s cooldown,

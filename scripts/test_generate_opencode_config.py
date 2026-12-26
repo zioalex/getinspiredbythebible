@@ -81,7 +81,7 @@ BUILTINS = ("build", "plan", "general", "explore", "compaction", "title", "summa
 # allowlist — extending it is a deliberate model-policy decision.
 LLAMA_MECHANICAL_LANES = ("i18n-qa", "verse-parity-keeper")
 LLAMA_MODEL = "llama-cpp/gemma-4-26b"
-PLUGIN_NAME = "opencode-runtime-fallback@0.2.4"
+PLUGIN_NAME = "opencode-runtime-fallback@0.3.1"
 
 
 @pytest.fixture(scope="module")
