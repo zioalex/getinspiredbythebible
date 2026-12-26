@@ -1,5 +1,5 @@
 ---
-id: BITB-496
+id: BITB-498
 status: todo
 priority: P2
 kind: chore
@@ -8,10 +8,14 @@ created: 2026-12-26
 prs: [1511]
 ---
 
-# BITB-496: Minimum Context Exchange Between Agents — Working Compaction, Bounded Reports, Per-Dispatch Cost
+# BITB-498: Minimum Context Exchange Between Agents — Working Compaction, Bounded Reports, Per-Dispatch Cost
 
 **Follow-up to:** BITB-286 (session cost retrospective), BITB-287 (process and cost tooling)
 **Investigated:** 2026-12-26 (orchestrator session, verifier dispatch `[T-CMP01A]`)
+**Workflow:** the automation account pushes to its fork and opens PRs from there (owner
+decision, 2026-12-26)
+**Renumbered:** from BITB-496 to BITB-498 on 2026-12-26, because PR #1510 claimed
+that ID first.
 
 ## Problem
 
@@ -36,7 +40,7 @@ ignored by the runtime. Four gaps, in the order they are built:
    although the runtime database already records each child session's parent, tokens and cost.
 
 The remaining gap — every agent session starts with the full `AGENTS.md` — is the spike
-BITB-497, filed alongside this story. Its outcome decides how that gap is closed.
+BITB-499, filed alongside this story. Its outcome decides how that gap is closed.
 
 ## Baseline (measured 2026-12-26 on OpenCode 2.6.7)
 
@@ -114,13 +118,10 @@ investigation.
       share of instructions, cost per dispatch)
 - [ ] All suites pass: generator suite, plugin suite, live-config gate, `make pre-commit`
 - [ ] Follow-ups found while building are filed as stories before each PR is opened
-- [ ] Owner step: the automation account `vq-devbot0` has write access to the repository, so the
-      branches of this story can be pushed and its PRs opened from branches (push was refused
-      with 403 on 2026-12-26)
 
 ## Out of Scope
 
-- Per-agent instruction selection (BITB-497)
+- Per-agent instruction selection (BITB-499)
 - The model matrix and the fallback chain (BITB-279, BITB-491)
 - The size of the orchestrator's own prompt
 - Claude Code's configuration
