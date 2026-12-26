@@ -6,7 +6,7 @@ kind: nfr
 milestone: R3
 size: M
 created: 2026-12-25
-prs: [1501]
+prs: [1501, 1525]
 ---
 
 # BITB-482: Per-IP Limits Hold for IPv6, and Paid Endpoints Have a Total Ceiling
