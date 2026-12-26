@@ -1,6 +1,6 @@
 ---
 id: BITB-482
-status: in-progress
+status: done
 priority: P1
 kind: nfr
 milestone: R3
@@ -35,8 +35,9 @@ Turnstile check (`/scripture/search`, `/chat/finalize`).
 - [x] IPv4 and IPv4-mapped addresses behave as today.
 - [x] Reaching the ceiling degrades as described, in all 11 languages.
 - [x] `docs/SECURITY.md` describes both rules (the limits table itself is BITB-347).
-- [ ] Owner step: confirm the ceiling (`rate_limit_open_paid_per_minute`, shipped as 60) and set a
-      spending limit on the OpenRouter key.
+- [x] Owner step: confirm the ceiling (`rate_limit_open_paid_per_minute`, shipped as 60) and set a
+      spending limit on the OpenRouter key. Done 2026-12-26: the owner set the spending limit and read
+      `RATE_LIMIT_OPEN_PAID_PER_MINUTE` = 60 on the deployed backend.
 
 ## Decisions
 
