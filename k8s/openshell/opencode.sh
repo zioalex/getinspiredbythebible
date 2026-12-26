@@ -1,19 +1,39 @@
 #!/usr/bin/env bash
 # One command to get OpenCode running in an OpenShell sandbox (BITB-466).
 #   ./opencode.sh                 open OpenCode (sets everything up on the first run)
+#                                 and updates an existing clone when that is safe
 #   ./opencode.sh bash            run something else in the sandbox
 #   ./opencode.sh rm              delete the sandbox and its files
+#   ./opencode.sh --image <ref> ...   image for a NEW sandbox (OPENSHELL_IMAGE=<ref> does the same;
+#                                 default: the newest image published from main, BITB-506)
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
-# The sandbox gets a read-only clone of this repository: no token, no push.
+# The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
+# token and cannot push. With one (BITB-467, the bot account) it is attached, the clone gets a
+# `fork` remote that `git push` uses, and the fork's main is synced with this repository (BITB-500).
 set -euo pipefail
 
 VERSION=0.1.14
 CLI_SHA256=227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb
-IMAGE=${OPENSHELL_IMAGE:-ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f}
+# Last known image: used when the newest one cannot be found.
+FALLBACK_IMAGE=ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f
+if [ "${1:-}" = --image ]; then
+    [ -n "${2:-}" ] || { echo "--image needs an image reference." >&2; exit 2; }
+    IMAGE=$2
+    shift 2
+elif [[ "${1:-}" == --image=?* ]]; then
+    IMAGE=${1#--image=}
+    shift
+else
+    IMAGE=${OPENSHELL_IMAGE:-}
+fi
 SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
+BOT=vq-devbot0
+# Fingerprint of the endpoints and binaries in providers/github.yaml.
+PROFILE_SHA256=edf284a1398c16bd398987ef2b42b7bdeba998a092bef3077a44931bdca2e65c
+FORK_URL=https://github.com/$BOT/${REPO##*/}.git
 export PATH="$HOME/.local/bin:$PATH"
 export OPENSHELL_GATEWAY=k8s
 mtls="$HOME/.config/openshell/gateways/k8s/mtls"
@@ -64,6 +84,39 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 
+# The tag of the newest image that openshell-image.yml published from main: the workflow tags it
+# <OpenCode version>-<commit sha>, and runs for pushes to main that change k8s/openshell/image.
+# Prints the image; on failure says why on stderr and returns 1.
+latest_image() {
+    local image_path="${REPO%%/*}/openshell-opencode" sha version token accept
+    sha=$(curl -sf --max-time 20 \
+        "https://api.github.com/repos/$REPO/commits?sha=main&path=k8s/openshell/image&per_page=1" |
+        python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["sha"])' 2>/dev/null) || sha=""
+    if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "Could not look up the newest image commit on GitHub." >&2
+        return 1
+    fi
+    version=$(curl -sf --max-time 20 \
+        "https://raw.githubusercontent.com/$REPO/$sha/k8s/openshell/image/Dockerfile" |
+        sed -n 's/^ARG OPENCODE_VERSION=//p') || version=""
+    if [[ ! "$version" =~ ^[0-9][0-9.]*$ ]]; then
+        echo "Could not read the OpenCode version of image commit ${sha:0:12}." >&2
+        return 1
+    fi
+    token=$(curl -sf --max-time 20 "https://ghcr.io/token?scope=repository:$image_path:pull" |
+        python3 -I -c 'import json, sys; print(json.load(sys.stdin)["token"])' 2>/dev/null) || token=""
+    accept="application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json"
+    accept+=",application/vnd.docker.distribution.manifest.list.v2+json"
+    accept+=",application/vnd.docker.distribution.manifest.v2+json"
+    if [ -z "$token" ] || ! curl -sfI --max-time 20 -H "Authorization: Bearer $token" \
+        -H "Accept: $accept" \
+        "https://ghcr.io/v2/$image_path/manifests/$version-$sha" >/dev/null; then
+        echo "The image for ${sha:0:12} is not in the registry (yet): its publish job may still be running." >&2
+        return 1
+    fi
+    echo "ghcr.io/$image_path:$version-$sha"
+}
+
 if [ "${1:-}" = rm ]; then
     openshell sandbox delete "$SANDBOX"
     exit
@@ -72,7 +125,20 @@ fi
 if openshell sandbox get "$SANDBOX" >/dev/null 2>&1; then
     # A no-op for a running sandbox; wakes a stopped one.
     openshell sandbox start "$SANDBOX" >/dev/null 2>&1 || true
+    if [ -n "$IMAGE" ]; then
+        echo "Sandbox $SANDBOX already exists, so --image/OPENSHELL_IMAGE is ignored; run '$0 rm' first." >&2
+    fi
 else
+    if [ -z "$IMAGE" ]; then
+        if IMAGE=$(latest_image); then
+            echo "Using the newest sandbox image: $IMAGE"
+        else
+            IMAGE=$FALLBACK_IMAGE
+            echo "Using the last known sandbox image instead: $IMAGE (choose one with --image)." >&2
+        fi
+    else
+        echo "Using the sandbox image: $IMAGE"
+    fi
     openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
         --detach -- sleep infinity
 fi
@@ -90,6 +156,77 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
     openshell sandbox exec --name "$SANDBOX" -- sh -c \
         'rm -rf "$2.partial" && git clone --quiet --depth 50 "$1" "$2.partial" && mv -T "$2.partial" "$2"' \
         sh "https://github.com/$REPO.git" "$REPO_DIR"
+else
+    # Fast-forward only, and only a main without local edits: work in progress is never touched.
+    # shellcheck disable=SC2016 # expanded inside the sandbox
+    update='cd "$1" || exit 1
+if [ "$(git symbolic-ref --quiet --short HEAD)" != main ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Not updating the clone: it is not on a main without local edits."
+elif ! { git fetch --quiet origin main && git merge --quiet --ff-only FETCH_HEAD; }; then
+    echo "Could not update the clone; it is left as it was."
+fi'
+    openshell sandbox exec --name "$SANDBOX" -- sh -c "$update" sh "$REPO_DIR" ||
+        echo "Could not update the clone; continuing with it as it is."
+fi
+
+# Exit 0 only if the profile on stdin grants exactly what providers/github.yaml grants. Comparing
+# rule by rule was fooled twice, so any difference refuses. A test keeps the fingerprint current.
+profile_is_committed() {
+    python3 -I -c '
+import hashlib, json, sys
+
+profile = json.load(sys.stdin)
+known = {"id", "display_name", "description", "category", "credentials", "endpoints", "binaries",
+         "inference_capable", "discovery",
+         # Added by the gateway to every export.
+         "resource_version", "source", "scope"}
+assert set(profile) <= known
+granted = json.dumps([profile["endpoints"], profile["binaries"]], sort_keys=True)
+assert hashlib.sha256(granted.encode()).hexdigest() == sys.argv[1]
+' "$PROFILE_SHA256" 2>/dev/null
+}
+
+# A provider may use a workspace profile or the global one, so both lookups must succeed and match.
+github_provider_is_safe() {
+    local scope profile
+    openshell provider get github | sed 's/\x1b\[[0-9;]*m//g' | grep -qE '^ *Type: github$' || return 1
+    for scope in "" --global; do
+        profile=$(openshell provider profile export github -o json ${scope:+"$scope"}) || return 1
+        profile_is_committed <<<"$profile" || return 1
+    done
+}
+
+# Look at the sandbox first: an attached token must be checked even if the provider lookup fails.
+# Assigned on its own line, so that a failed listing stops the script.
+listed=$(openshell sandbox provider list "$SANDBOX" -o json)
+attached=""
+if grep -qE '"name": *"github"' <<<"$listed"; then
+    attached=yes
+fi
+
+if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
+    if github_provider_is_safe; then
+        if [ -z "$attached" ]; then
+            echo "Attaching the bot's GitHub token..."
+            openshell sandbox provider attach "$SANDBOX" github --wait
+        fi
+        # shellcheck disable=SC2016 # expanded inside the sandbox
+        openshell sandbox exec --name "$SANDBOX" -- sh -c \
+            'gh auth setup-git && { git -C "$1" remote get-url fork >/dev/null 2>&1 || git -C "$1" remote add fork "$2"; } && git -C "$1" config remote.pushDefault fork' \
+            sh "$REPO_DIR" "$FORK_URL" ||
+            echo "Could not set up the fork remote; run again to retry." >&2
+        # GitHub's own fork sync. With the bot's token it is refused (422) when the fork lacks a
+        # change under .github/workflows (BITB-500); sync-bot-fork.yml covers those after each
+        # merge (BITB-503). It fails (409) on a merge conflict.
+        openshell sandbox exec --name "$SANDBOX" -- gh api --silent -X POST \
+            "repos/$BOT/${REPO##*/}/merge-upstream" -f branch=main ||
+            echo "Could not sync the fork's main with $REPO; see k8s/openshell/README.md." >&2
+    else
+        echo "Not using the github provider: its profile is not the one in providers/github.yaml." >&2
+        if [ -n "$attached" ]; then
+            openshell sandbox provider detach "$SANDBOX" github --wait
+        fi
+    fi
 fi
 
 [ $# -gt 0 ] || set -- opencode --standalone

@@ -32,10 +32,8 @@ Empirically verified opencode 1.18.31 behaviors this gate depends on
   plugin failures with paths OUTSIDE the tree under test are attributed to
   that leak and reported as warnings, never as gate failures.
 * opencode auto-discovers `.opencode/plugin/*` from the instance directory
-  (cwd). Tree-scoped plugin failures are strict failures when the plugin is
-  config-listed; failures from NOT-listed tree plugins are loud warnings
-  (their strict enforcement activates once the config lists them —
-  BITB-269 / PR #1254).
+  (cwd). A failure of a plugin in this tree's .opencode/plugin/, or of a
+  config-listed one, is a strict failure; other tree plugins only warn.
 * Plugin entries must be 2-element `[name, options]` tuples; a 1-element
   entry is a fatal config error ("Missing key plugin.1.1"). A BARE STRING
   entry is valid too: the committed config (since #1254) lists the
@@ -372,7 +370,8 @@ def classify_load_failures(log_text: str, listed_file_urls: list) -> tuple:
     """Classify every `failed to load plugin` line.
 
     - config-listed file:// entry (this tree)        -> strict failure
-    - not-listed tree plugin (auto-discovered)       -> loud warning
+    - this tree's .opencode/plugin/ (auto-discovered)-> strict failure
+    - other not-listed tree plugin                   -> loud warning
     - outside the tree (pod /tools/opencode.json leak)-> warning, attributed
     - npm-resolved entry                              -> warning (infra flakiness
       != our code; the deployed pod resolves it in its own long-lived boot)
@@ -386,11 +385,11 @@ def classify_load_failures(log_text: str, listed_file_urls: list) -> tuple:
             local = path[len("file://") :]
             if local in listed_names:
                 strict.append(line + " [config-listed plugin: STRICT]")
+            elif local.startswith(str(REPO_ROOT / ".opencode" / "plugin") + "/"):
+                strict.append(line + " [auto-discovered repo plugin: STRICT]")
             elif local.startswith(str(REPO_ROOT) + "/"):
                 warns.append(
-                    line + " [auto-discovered tree plugin, NOT config-listed — "
-                    "strict enforcement activates when the config lists it "
-                    "(BITB-269/PR #1254)]"
+                    line + " [tree plugin outside .opencode/plugin/, NOT config-listed]"
                 )
             else:
                 warns.append(
@@ -524,7 +523,7 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
     diagnostics) — actually returns the rewritten file:// urls."""
     log(
         "[7/8] scratch live boot: zero 'failed to load plugin' for every "
-        "config-listed file:// plugin entry"
+        "repo plugin (config-listed or in .opencode/plugin/)"
     )
     committed = json.loads((REPO_ROOT / "opencode.json").read_text())
     scratch = make_scratch("normal")
@@ -546,7 +545,7 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
         for s in strict:
             log(f"      [FAIL] {s}")
         raise GateError(
-            f"{len(strict)} config-listed plugin(s) failed the live loader "
+            f"{len(strict)} repo plugin(s) failed the live loader "
             f"(scratch: {scratch})"
         )
     if listed:
@@ -556,9 +555,8 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
         )
     else:
         log(
-            "      no file:// plugin entries in the committed config — "
-            "the zero-failure assertion is vacuous (strict scope is "
-            "config-listed entries)"
+            "      no file:// entries in the committed config; the plugins in "
+            ".opencode/plugin/ logged no load failures"
         )
     results.append(True)
     return listed
@@ -642,8 +640,9 @@ def dispatch_check(binary: str, results: list, keep_dirs: list, dispatch_mode: s
     # file:// plugin (task-reliability writes the registry; on a config
     # without it — current main — there is nothing to assert yet).
     listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
+    discovered = (REPO_ROOT / ".opencode" / "plugin" / "task-reliability.ts").is_file()
     registry_path = scratch / "registry.jsonl"
-    if listed:
+    if listed or discovered:
         lines = [
             json.loads(x) for x in registry_path.read_text().splitlines() if x.strip()
         ]
@@ -668,10 +667,8 @@ def dispatch_check(binary: str, results: list, keep_dirs: list, dispatch_mode: s
         log(f"      registry: created + idle lines recorded for {', '.join(child_ids)}")
     else:
         log(
-            "      NOTE: registry-line assertion N/A — the committed config "
-            "carries no file:// plugin (task-reliability is not listed "
-            "until BITB-269 / PR #1254 merges); child create/complete was "
-            "asserted from the runtime log instead"
+            "      NOTE: registry-line assertion N/A — no task-reliability plugin; "
+            "child create/complete was asserted from the runtime log instead"
         )
     results.append(True)
 
