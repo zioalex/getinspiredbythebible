@@ -4,6 +4,8 @@
 #                                 and updates an existing clone when that is safe
 #   ./opencode.sh bash            run something else in the sandbox
 #   ./opencode.sh rm              delete the sandbox and its files
+#   ./opencode.sh --image <ref> ...   image for a NEW sandbox (OPENSHELL_IMAGE=<ref> does the same;
+#                                 default: the newest image published from main, BITB-506)
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
 # The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
@@ -13,7 +15,18 @@ set -euo pipefail
 
 VERSION=0.1.14
 CLI_SHA256=227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb
-IMAGE=${OPENSHELL_IMAGE:-ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f}
+# Last known image: used when the newest one cannot be found.
+FALLBACK_IMAGE=ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f
+if [ "${1:-}" = --image ]; then
+    [ -n "${2:-}" ] || { echo "--image needs an image reference." >&2; exit 2; }
+    IMAGE=$2
+    shift 2
+elif [[ "${1:-}" == --image=?* ]]; then
+    IMAGE=${1#--image=}
+    shift
+else
+    IMAGE=${OPENSHELL_IMAGE:-}
+fi
 SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
 REPO_DIR=/sandbox/${REPO##*/}
@@ -71,6 +84,39 @@ for attempt in $(seq 1 30); do
     sleep 1
 done
 
+# The tag of the newest image that openshell-image.yml published from main: the workflow tags it
+# <OpenCode version>-<commit sha>, and runs for pushes to main that change k8s/openshell/image.
+# Prints the image; on failure says why on stderr and returns 1.
+latest_image() {
+    local image_path="${REPO%%/*}/openshell-opencode" sha version token accept
+    sha=$(curl -sf --max-time 20 \
+        "https://api.github.com/repos/$REPO/commits?sha=main&path=k8s/openshell/image&per_page=1" |
+        python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["sha"])' 2>/dev/null) || sha=""
+    if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "Could not look up the newest image commit on GitHub." >&2
+        return 1
+    fi
+    version=$(curl -sf --max-time 20 \
+        "https://raw.githubusercontent.com/$REPO/$sha/k8s/openshell/image/Dockerfile" |
+        sed -n 's/^ARG OPENCODE_VERSION=//p') || version=""
+    if [[ ! "$version" =~ ^[0-9][0-9.]*$ ]]; then
+        echo "Could not read the OpenCode version of image commit ${sha:0:12}." >&2
+        return 1
+    fi
+    token=$(curl -sf --max-time 20 "https://ghcr.io/token?scope=repository:$image_path:pull" |
+        python3 -I -c 'import json, sys; print(json.load(sys.stdin)["token"])' 2>/dev/null) || token=""
+    accept="application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json"
+    accept+=",application/vnd.docker.distribution.manifest.list.v2+json"
+    accept+=",application/vnd.docker.distribution.manifest.v2+json"
+    if [ -z "$token" ] || ! curl -sfI --max-time 20 -H "Authorization: Bearer $token" \
+        -H "Accept: $accept" \
+        "https://ghcr.io/v2/$image_path/manifests/$version-$sha" >/dev/null; then
+        echo "The image for ${sha:0:12} is not in the registry (yet): its publish job may still be running." >&2
+        return 1
+    fi
+    echo "ghcr.io/$image_path:$version-$sha"
+}
+
 if [ "${1:-}" = rm ]; then
     openshell sandbox delete "$SANDBOX"
     exit
@@ -79,7 +125,20 @@ fi
 if openshell sandbox get "$SANDBOX" >/dev/null 2>&1; then
     # A no-op for a running sandbox; wakes a stopped one.
     openshell sandbox start "$SANDBOX" >/dev/null 2>&1 || true
+    if [ -n "$IMAGE" ]; then
+        echo "Sandbox $SANDBOX already exists, so --image/OPENSHELL_IMAGE is ignored; run '$0 rm' first." >&2
+    fi
 else
+    if [ -z "$IMAGE" ]; then
+        if IMAGE=$(latest_image); then
+            echo "Using the newest sandbox image: $IMAGE"
+        else
+            IMAGE=$FALLBACK_IMAGE
+            echo "Using the last known sandbox image instead: $IMAGE (choose one with --image)." >&2
+        fi
+    else
+        echo "Using the sandbox image: $IMAGE"
+    fi
     openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
         --detach -- sleep infinity
 fi
