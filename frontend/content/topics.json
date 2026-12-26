@@ -1,0 +1,881 @@
+{
+  "topics": {
+    "anxiety": [
+      {
+        "book": "Philippians",
+        "chapter": 4,
+        "verseStart": 6,
+        "verseEnd": 7
+      },
+      {
+        "book": "1 Peter",
+        "chapter": 5,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Matthew",
+        "chapter": 6,
+        "verseStart": 34,
+        "verseEnd": 34
+      },
+      {
+        "book": "Matthew",
+        "chapter": 6,
+        "verseStart": 25,
+        "verseEnd": 27
+      },
+      {
+        "book": "Psalms",
+        "chapter": 94,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 41,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      {
+        "book": "John",
+        "chapter": 14,
+        "verseStart": 27,
+        "verseEnd": 27
+      },
+      {
+        "book": "Psalms",
+        "chapter": 55,
+        "verseStart": 22,
+        "verseEnd": 22
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 12,
+        "verseStart": 25,
+        "verseEnd": 25
+      },
+      {
+        "book": "Psalms",
+        "chapter": 46,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 26,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "2 Thessalonians",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": 16
+      }
+    ],
+    "peace": [
+      {
+        "book": "John",
+        "chapter": 14,
+        "verseStart": 27,
+        "verseEnd": 27
+      },
+      {
+        "book": "John",
+        "chapter": 16,
+        "verseStart": 33,
+        "verseEnd": 33
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 26,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "Philippians",
+        "chapter": 4,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Romans",
+        "chapter": 5,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Colossians",
+        "chapter": 3,
+        "verseStart": 15,
+        "verseEnd": 15
+      },
+      {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Numbers",
+        "chapter": 6,
+        "verseStart": 24,
+        "verseEnd": 26
+      },
+      {
+        "book": "Romans",
+        "chapter": 15,
+        "verseStart": 13,
+        "verseEnd": 13
+      },
+      {
+        "book": "Matthew",
+        "chapter": 5,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "Psalms",
+        "chapter": 29,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      {
+        "book": "Matthew",
+        "chapter": 11,
+        "verseStart": 28,
+        "verseEnd": 29
+      }
+    ],
+    "forgiveness": [
+      {
+        "book": "1 John",
+        "chapter": 1,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "Ephesians",
+        "chapter": 4,
+        "verseStart": 32,
+        "verseEnd": 32
+      },
+      {
+        "book": "Colossians",
+        "chapter": 3,
+        "verseStart": 13,
+        "verseEnd": 13
+      },
+      {
+        "book": "Matthew",
+        "chapter": 6,
+        "verseStart": 14,
+        "verseEnd": 15
+      },
+      {
+        "book": "Psalms",
+        "chapter": 103,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 1,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Micah",
+        "chapter": 7,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Luke",
+        "chapter": 6,
+        "verseStart": 37,
+        "verseEnd": 37
+      },
+      {
+        "book": "Acts",
+        "chapter": 3,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      {
+        "book": "Psalms",
+        "chapter": 32,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      {
+        "book": "Matthew",
+        "chapter": 18,
+        "verseStart": 21,
+        "verseEnd": 22
+      },
+      {
+        "book": "Mark",
+        "chapter": 11,
+        "verseStart": 25,
+        "verseEnd": 25
+      }
+    ],
+    "anger": [
+      {
+        "book": "Ephesians",
+        "chapter": 4,
+        "verseStart": 26,
+        "verseEnd": 27
+      },
+      {
+        "book": "James",
+        "chapter": 1,
+        "verseStart": 19,
+        "verseEnd": 20
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 15,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 29,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      {
+        "book": "Psalms",
+        "chapter": 37,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Ecclesiastes",
+        "chapter": 7,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 14,
+        "verseStart": 29,
+        "verseEnd": 29
+      },
+      {
+        "book": "Colossians",
+        "chapter": 3,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 16,
+        "verseStart": 32,
+        "verseEnd": 32
+      },
+      {
+        "book": "Romans",
+        "chapter": 12,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      {
+        "book": "Ephesians",
+        "chapter": 4,
+        "verseStart": 31,
+        "verseEnd": 31
+      },
+      {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 4,
+        "verseEnd": 4
+      }
+    ],
+    "loneliness": [
+      {
+        "book": "Deuteronomy",
+        "chapter": 31,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      {
+        "book": "Psalms",
+        "chapter": 27,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 41,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      {
+        "book": "Matthew",
+        "chapter": 28,
+        "verseStart": 20,
+        "verseEnd": 20
+      },
+      {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Hebrews",
+        "chapter": 13,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      {
+        "book": "John",
+        "chapter": 14,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Psalms",
+        "chapter": 25,
+        "verseStart": 16,
+        "verseEnd": 16
+      },
+      {
+        "book": "Joshua",
+        "chapter": 1,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 43,
+        "verseStart": 2,
+        "verseEnd": 2
+      },
+      {
+        "book": "Romans",
+        "chapter": 8,
+        "verseStart": 38,
+        "verseEnd": 39
+      },
+      {
+        "book": "Psalms",
+        "chapter": 139,
+        "verseStart": 7,
+        "verseEnd": 10
+      }
+    ],
+    "trust": [
+      {
+        "book": "Proverbs",
+        "chapter": 3,
+        "verseStart": 5,
+        "verseEnd": 6
+      },
+      {
+        "book": "Psalms",
+        "chapter": 56,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 26,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      {
+        "book": "Jeremiah",
+        "chapter": 17,
+        "verseStart": 7,
+        "verseEnd": 8
+      },
+      {
+        "book": "Psalms",
+        "chapter": 9,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      {
+        "book": "Psalms",
+        "chapter": 37,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      {
+        "book": "Psalms",
+        "chapter": 20,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Nahum",
+        "chapter": 1,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Hebrews",
+        "chapter": 11,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Psalms",
+        "chapter": 62,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Psalms",
+        "chapter": 28,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Romans",
+        "chapter": 15,
+        "verseStart": 13,
+        "verseEnd": 13
+      }
+    ],
+    "fear": [
+      {
+        "book": "Isaiah",
+        "chapter": 41,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      {
+        "book": "2 Timothy",
+        "chapter": 1,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "Psalms",
+        "chapter": 23,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      {
+        "book": "Psalms",
+        "chapter": 27,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Joshua",
+        "chapter": 1,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "1 John",
+        "chapter": 4,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Psalms",
+        "chapter": 56,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "Deuteronomy",
+        "chapter": 31,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 43,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      {
+        "book": "John",
+        "chapter": 14,
+        "verseStart": 27,
+        "verseEnd": 27
+      },
+      {
+        "book": "Psalms",
+        "chapter": 118,
+        "verseStart": 6,
+        "verseEnd": 6
+      }
+    ],
+    "hope": [
+      {
+        "book": "Jeremiah",
+        "chapter": 29,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      {
+        "book": "Romans",
+        "chapter": 15,
+        "verseStart": 13,
+        "verseEnd": 13
+      },
+      {
+        "book": "Romans",
+        "chapter": 8,
+        "verseStart": 28,
+        "verseEnd": 28
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 40,
+        "verseStart": 31,
+        "verseEnd": 31
+      },
+      {
+        "book": "Psalms",
+        "chapter": 42,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      {
+        "book": "Hebrews",
+        "chapter": 6,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      {
+        "book": "Lamentations",
+        "chapter": 3,
+        "verseStart": 22,
+        "verseEnd": 23
+      },
+      {
+        "book": "Romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      {
+        "book": "1 Peter",
+        "chapter": 1,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "Psalms",
+        "chapter": 33,
+        "verseStart": 22,
+        "verseEnd": 22
+      },
+      {
+        "book": "Romans",
+        "chapter": 12,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      {
+        "book": "Hebrews",
+        "chapter": 10,
+        "verseStart": 23,
+        "verseEnd": 23
+      }
+    ],
+    "love": [
+      {
+        "book": "John",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": 16
+      },
+      {
+        "book": "1 Corinthians",
+        "chapter": 13,
+        "verseStart": 4,
+        "verseEnd": 7
+      },
+      {
+        "book": "1 John",
+        "chapter": 4,
+        "verseStart": 7,
+        "verseEnd": 8
+      },
+      {
+        "book": "Romans",
+        "chapter": 8,
+        "verseStart": 38,
+        "verseEnd": 39
+      },
+      {
+        "book": "1 John",
+        "chapter": 4,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      {
+        "book": "John",
+        "chapter": 15,
+        "verseStart": 12,
+        "verseEnd": 13
+      },
+      {
+        "book": "Romans",
+        "chapter": 5,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Zephaniah",
+        "chapter": 3,
+        "verseStart": 17,
+        "verseEnd": 17
+      },
+      {
+        "book": "1 John",
+        "chapter": 3,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Colossians",
+        "chapter": 3,
+        "verseStart": 14,
+        "verseEnd": 14
+      },
+      {
+        "book": "Jeremiah",
+        "chapter": 31,
+        "verseStart": 3,
+        "verseEnd": 3
+      }
+    ],
+    "grief": [
+      {
+        "book": "Matthew",
+        "chapter": 5,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Revelation",
+        "chapter": 21,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      {
+        "book": "Psalms",
+        "chapter": 147,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "John",
+        "chapter": 11,
+        "verseStart": 25,
+        "verseEnd": 26
+      },
+      {
+        "book": "2 Corinthians",
+        "chapter": 1,
+        "verseStart": 3,
+        "verseEnd": 4
+      },
+      {
+        "book": "1 Thessalonians",
+        "chapter": 4,
+        "verseStart": 13,
+        "verseEnd": 14
+      },
+      {
+        "book": "Psalms",
+        "chapter": 73,
+        "verseStart": 26,
+        "verseEnd": 26
+      },
+      {
+        "book": "John",
+        "chapter": 16,
+        "verseStart": 22,
+        "verseEnd": 22
+      },
+      {
+        "book": "Romans",
+        "chapter": 8,
+        "verseStart": 18,
+        "verseEnd": 18
+      },
+      {
+        "book": "Psalms",
+        "chapter": 30,
+        "verseStart": 5,
+        "verseEnd": 5
+      }
+    ],
+    "guidance": [
+      {
+        "book": "Proverbs",
+        "chapter": 3,
+        "verseStart": 5,
+        "verseEnd": 6
+      },
+      {
+        "book": "Psalms",
+        "chapter": 32,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "James",
+        "chapter": 1,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      {
+        "book": "Psalms",
+        "chapter": 119,
+        "verseStart": 105,
+        "verseEnd": 105
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 30,
+        "verseStart": 21,
+        "verseEnd": 21
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 16,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "Psalms",
+        "chapter": 25,
+        "verseStart": 4,
+        "verseEnd": 5
+      },
+      {
+        "book": "Jeremiah",
+        "chapter": 33,
+        "verseStart": 3,
+        "verseEnd": 3
+      },
+      {
+        "book": "John",
+        "chapter": 16,
+        "verseStart": 13,
+        "verseEnd": 13
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 58,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      {
+        "book": "Proverbs",
+        "chapter": 2,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      {
+        "book": "Psalms",
+        "chapter": 37,
+        "verseStart": 23,
+        "verseEnd": 23
+      }
+    ],
+    "patience": [
+      {
+        "book": "Romans",
+        "chapter": 12,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      {
+        "book": "Galatians",
+        "chapter": 6,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      {
+        "book": "James",
+        "chapter": 1,
+        "verseStart": 2,
+        "verseEnd": 4
+      },
+      {
+        "book": "Isaiah",
+        "chapter": 40,
+        "verseStart": 31,
+        "verseEnd": 31
+      },
+      {
+        "book": "Psalms",
+        "chapter": 27,
+        "verseStart": 14,
+        "verseEnd": 14
+      },
+      {
+        "book": "Lamentations",
+        "chapter": 3,
+        "verseStart": 25,
+        "verseEnd": 26
+      },
+      {
+        "book": "Romans",
+        "chapter": 8,
+        "verseStart": 25,
+        "verseEnd": 25
+      },
+      {
+        "book": "Ecclesiastes",
+        "chapter": 7,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      {
+        "book": "Galatians",
+        "chapter": 5,
+        "verseStart": 22,
+        "verseEnd": 23
+      },
+      {
+        "book": "Psalms",
+        "chapter": 37,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      {
+        "book": "James",
+        "chapter": 5,
+        "verseStart": 7,
+        "verseEnd": 8
+      },
+      {
+        "book": "Colossians",
+        "chapter": 1,
+        "verseStart": 11,
+        "verseEnd": 11
+      }
+    ]
+  },
+  "overrides": {}
+}

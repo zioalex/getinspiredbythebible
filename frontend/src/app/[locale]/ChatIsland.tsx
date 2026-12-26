@@ -181,6 +181,34 @@ export default function ChatIsland({
   }, []);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // BITB-301: the topic landing pages link here with `?prompt=<text>`. Read it
+  // once on mount, prefill the composer WITHOUT sending, and always strip the
+  // parameter (keeping any other params and the hash) so a reload or a shared
+  // URL does not replay it. Values longer than the server's message limit are
+  // ignored (but still stripped). Uses `window` rather than useSearchParams so
+  // the page stays statically renderable.
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("prompt")) return;
+      const prompt = (url.searchParams.get("prompt") ?? "").trim();
+      url.searchParams.delete("prompt");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+      if (prompt && prompt.length <= maxMessageLength) {
+        setInput(prompt);
+        textareaRef.current?.focus();
+      }
+    } catch {
+      // Malformed URL / blocked history API: skip the prefill, never break the chat.
+    }
+    // Mount-only by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Smart auto-scroll state
   const [isUserNearBottom, setIsUserNearBottom] = useState(true);
   const messagesContainerRef = useRef<HTMLDivElement>(null);

@@ -300,7 +300,8 @@
     "changelog": "Changelog",
     "getApp": "Get the app",
     "about": "About",
-    "supportUs": "Support us"
+    "supportUs": "Support us",
+    "topics": "Topics"
   },
   "App": {
     "metaTitle": "Get the Vox Quieta App",
@@ -367,7 +368,8 @@
     "introBody": "Depression and mental health struggles affect so many people. Vox Quieta was built to be simple, accessible, and deeply rooted in Scripture — a gentle companion for moments of struggle, not a replacement for therapy or pastoral care.",
     "introPrimaryCta": "Read more",
     "introSecondaryCta": "Continue",
-    "introDismissLabel": "Close"
+    "introDismissLabel": "Close",
+    "topicsLink": "Browse Bible verses by topic"
   },
   "Tester": {
     "metaTitle": "Become a Beta Tester",
@@ -439,5 +441,93 @@
     "title": "Page not found",
     "body": "Sorry, we could not find the page you were looking for.",
     "backHome": "Back to home"
+  },
+  "Topics": {
+    "index": {
+      "metaTitle": "Bible verses by topic",
+      "h1": "Bible verses by topic",
+      "metaDescription": "Find Bible verses for anxiety, grief, loneliness, hope and more. Pick a topic, read scripture in a trusted translation, then talk it over with Vox Quieta.",
+      "intro": "Whatever you are carrying today, the Bible has something to say about it. Choose a topic below to read a handful of well-loved verses, then bring your questions to the chat."
+    },
+    "topics": {
+      "anxiety": {
+        "name": "Anxiety",
+        "h1": "Bible verses about anxiety",
+        "metaDescription": "Bible verses about anxiety: comfort when worry and racing thoughts crowd in. Read each passage in a trusted translation, then talk it over with Vox Quieta.",
+        "intro": "Worry can follow us into every quiet moment. These verses have comforted people for thousands of years, and they are here for you to read slowly."
+      },
+      "peace": {
+        "name": "Peace",
+        "h1": "Bible verses about peace",
+        "metaDescription": "Bible verses about peace: calm words for a restless mind and a troubled heart. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Peace is not only the absence of trouble; the Bible describes it as a gift that can settle a restless heart. Read these verses at your own pace and let them quiet you."
+      },
+      "forgiveness": {
+        "name": "Forgiveness",
+        "h1": "Bible verses about forgiveness",
+        "metaDescription": "Bible verses about forgiveness: forgiving those who hurt you and receiving mercy yourself. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Forgiveness is hard, whether we are giving it or longing to receive it. These passages speak of a mercy that begins with God and makes room for us to start again."
+      },
+      "anger": {
+        "name": "Anger",
+        "h1": "Bible verses about anger",
+        "metaDescription": "Bible verses about anger: cooling a heated heart and choosing gentle words. Read each passage in a trusted translation, then talk it over with Vox Quieta.",
+        "intro": "Anger is a human feeling, and the Bible does not pretend otherwise. These verses offer wisdom for slowing down, choosing our words and letting go of what weighs us down."
+      },
+      "loneliness": {
+        "name": "Loneliness",
+        "h1": "Bible verses about loneliness",
+        "metaDescription": "Bible verses about loneliness: God's nearness in the long hours when you feel alone. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Feeling alone can be one of the heaviest things to carry. These verses remind us that God stays close, even when no one else seems to notice."
+      },
+      "trust": {
+        "name": "Trust",
+        "h1": "Bible verses about trust",
+        "metaDescription": "Bible verses about trust: handing an uncertain future over to God. Read each passage in a trusted translation, then talk it over with Vox Quieta.",
+        "intro": "Trusting is difficult when the future is unclear. These passages invite us to lean on God one step at a time instead of understanding everything first."
+      },
+      "fear": {
+        "name": "Fear",
+        "h1": "Bible verses about fear",
+        "metaDescription": "Bible verses about fear: courage for frightening seasons and uncertain days. Read each passage in a trusted translation, then talk it over with Vox Quieta.",
+        "intro": "Fear can make the world feel very small. These verses speak of a God who walks with us through the darkest valleys and says: do not be afraid."
+      },
+      "hope": {
+        "name": "Hope",
+        "h1": "Bible verses about hope",
+        "metaDescription": "Bible verses about hope: a reason to keep going when you feel discouraged. Read each passage in a trusted translation, then talk it over with Vox Quieta.",
+        "intro": "Hope is what carries us when circumstances will not change quickly. These passages point to a future held by God and a strength that is renewed day by day."
+      },
+      "love": {
+        "name": "Love",
+        "h1": "Bible verses about love",
+        "metaDescription": "Bible verses about love: God's love for you and how to love those around you. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Love is at the heart of the Bible, from the first page to the last. These verses describe the love God has for us and the love we are invited to share."
+      },
+      "grief": {
+        "name": "Grief",
+        "h1": "Bible verses about grief",
+        "metaDescription": "Bible verses about grief: gentle comfort in loss, mourning and missing someone. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Grief takes its own time, and there is no right way to mourn. These verses offer gentle comfort and the promise that God is near to the brokenhearted."
+      },
+      "guidance": {
+        "name": "Guidance",
+        "h1": "Bible verses about guidance",
+        "metaDescription": "Bible verses about guidance: light for big decisions and the next step you cannot see. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "When a decision is too big to make alone, many people turn to scripture. These verses speak of a God who lights the path and shows the way, one step at a time."
+      },
+      "patience": {
+        "name": "Patience",
+        "h1": "Bible verses about patience",
+        "metaDescription": "Bible verses about patience: how to wait well when things are slow to change. Read the verses, then talk them over with Vox Quieta.",
+        "intro": "Waiting is rarely easy, and patience grows slowly. These passages encourage us to keep going, trusting that good things take time and that we are not forgotten."
+      }
+    },
+    "talkAboutThis": "Talk about this",
+    "talkPrompt": "I would like to talk about \"{topic}\" and what the Bible says about it.",
+    "otherTopics": "Other topics",
+    "translationLabel": "Verses from the {name}",
+    "breadcrumbHome": "Home",
+    "breadcrumbTopics": "Topics"
   }
 }

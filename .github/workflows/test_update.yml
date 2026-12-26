@@ -78,6 +78,10 @@ jobs:
         run: |
           python3 scripts/generate_localized_book_map.py --check
 
+      - name: Guard — locale translation map stays generated (BITB-301)
+        run: |
+          python3 scripts/generate_locale_translations.py --check
+
       - name: Guard — prod Application Insights must remain enabled (BITB-055)
         run: |
           # Prevent someone from accidentally disabling the alert layer by setting

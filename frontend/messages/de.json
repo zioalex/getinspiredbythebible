@@ -300,7 +300,8 @@
     "changelog": "Changelog",
     "getApp": "App holen",
     "about": "Über uns",
-    "supportUs": "Unterstütze uns"
+    "supportUs": "Unterstütze uns",
+    "topics": "Themen"
   },
   "App": {
     "metaTitle": "Die Vox-Quieta-App holen",
@@ -367,7 +368,8 @@
     "introBody": "Depressionen und psychische Belastungen betreffen so viele Menschen. Vox Quieta wurde geschaffen, um einfach, zugänglich und in der Schrift verwurzelt zu sein — ein sanfter Begleiter in schweren Momenten, kein Ersatz für Therapie oder Seelsorge.",
     "introPrimaryCta": "Mehr erfahren",
     "introSecondaryCta": "Weiter",
-    "introDismissLabel": "Schließen"
+    "introDismissLabel": "Schließen",
+    "topicsLink": "Bibelverse nach Thema entdecken"
   },
   "Tester": {
     "metaTitle": "Beta-Tester werden",
@@ -439,5 +441,93 @@
     "title": "Seite nicht gefunden",
     "body": "Entschuldigung, die gesuchte Seite wurde nicht gefunden.",
     "backHome": "Zurück zur Startseite"
+  },
+  "Topics": {
+    "index": {
+      "metaTitle": "Bibelverse nach Thema",
+      "h1": "Bibelverse nach Thema",
+      "metaDescription": "Finde Bibelverse zu Sorgen, Trauer, Einsamkeit, Hoffnung und mehr. Wähle ein Thema, lies in einer verlässlichen Übersetzung und sprich mit Vox Quieta.",
+      "intro": "Was auch immer du heute trägst: Die Bibel hat dazu etwas zu sagen. Wähle unten ein Thema, lies einige vertraute Verse und bring dann deine Fragen in den Chat."
+    },
+    "topics": {
+      "anxiety": {
+        "name": "Sorgen",
+        "h1": "Bibelverse über Sorgen",
+        "metaDescription": "Bibelverse über Sorgen: Trost, wenn Sorgen und kreisende Gedanken überhandnehmen. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Sorgen begleiten uns oft bis in die stillsten Momente. Diese Verse trösten Menschen seit Jahrtausenden und laden dich ein, sie in Ruhe zu lesen."
+      },
+      "peace": {
+        "name": "Frieden",
+        "h1": "Bibelverse über Frieden",
+        "metaDescription": "Bibelverse über Frieden: Ruhe für ein unruhiges Herz. Lies jede Stelle in einer vertrauenswürdigen Übersetzung und sprich dann mit Vox Quieta darüber.",
+        "intro": "Frieden ist mehr als die Abwesenheit von Problemen: Die Bibel beschreibt ihn als Geschenk, das ein unruhiges Herz zur Ruhe bringen kann. Lies diese Verse in deinem eigenen Tempo."
+      },
+      "forgiveness": {
+        "name": "Vergebung",
+        "h1": "Bibelverse über Vergebung",
+        "metaDescription": "Bibelverse über Vergebung: anderen vergeben und selbst Barmherzigkeit empfangen. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Vergeben ist schwer, ob wir es schenken oder uns danach sehnen, es zu empfangen. Diese Texte sprechen von einer Barmherzigkeit, die bei Gott beginnt und uns einen Neuanfang ermöglicht."
+      },
+      "anger": {
+        "name": "Wut",
+        "h1": "Bibelverse über Wut",
+        "metaDescription": "Bibelverse über Wut: ein erhitztes Herz beruhigen und freundliche Worte wählen. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Wut ist ein menschliches Gefühl, und die Bibel tut nicht so, als wäre es anders. Diese Verse schenken Weisheit, um innezuhalten, Worte zu wählen und Schweres loszulassen."
+      },
+      "loneliness": {
+        "name": "Einsamkeit",
+        "h1": "Bibelverse über Einsamkeit",
+        "metaDescription": "Bibelverse über Einsamkeit: Gottes Nähe in den langen Stunden, in denen du dich allein fühlst. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Sich allein zu fühlen kann eine der schwersten Lasten sein. Diese Verse erinnern daran, dass Gott nahe bleibt, auch wenn sonst niemand es zu bemerken scheint."
+      },
+      "trust": {
+        "name": "Vertrauen",
+        "h1": "Bibelverse über Vertrauen",
+        "metaDescription": "Bibelverse über Vertrauen: eine ungewisse Zukunft in Gottes Hände legen. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Vertrauen fällt schwer, wenn die Zukunft unklar ist. Diese Texte laden uns ein, uns Schritt für Schritt auf Gott zu stützen, ohne zuerst alles verstehen zu müssen."
+      },
+      "fear": {
+        "name": "Angst",
+        "h1": "Bibelverse über Angst",
+        "metaDescription": "Bibelverse über Angst: Mut für beängstigende Zeiten und unsichere Tage. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Angst kann die Welt sehr eng machen. Diese Verse sprechen von einem Gott, der mit uns durch die dunkelsten Täler geht und sagt: Fürchte dich nicht."
+      },
+      "hope": {
+        "name": "Hoffnung",
+        "h1": "Bibelverse über Hoffnung",
+        "metaDescription": "Bibelverse über Hoffnung: ein Grund weiterzugehen, wenn du entmutigt bist. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Hoffnung trägt uns, wenn sich Umstände nicht schnell ändern. Diese Texte weisen auf eine Zukunft in Gottes Hand und eine Kraft, die jeden Tag neu wird."
+      },
+      "love": {
+        "name": "Liebe",
+        "h1": "Bibelverse über Liebe",
+        "metaDescription": "Bibelverse über Liebe: Gottes Liebe zu dir und wie wir andere lieben können. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Die Liebe steht im Mittelpunkt der Bibel, von der ersten bis zur letzten Seite. Diese Verse beschreiben Gottes Liebe zu uns und die Liebe, die wir weitergeben dürfen."
+      },
+      "grief": {
+        "name": "Trauer",
+        "h1": "Bibelverse über Trauer",
+        "metaDescription": "Bibelverse über Trauer: sanfter Trost bei Verlust, Trauer und Vermissen. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Trauer braucht ihre eigene Zeit, und es gibt keinen richtigen Weg zu trauern. Diese Verse schenken sanften Trost und die Zusage, dass Gott den zerbrochenen Herzen nahe ist."
+      },
+      "guidance": {
+        "name": "Orientierung",
+        "h1": "Bibelverse für Orientierung und Führung",
+        "metaDescription": "Bibelverse für Orientierung und Führung: Licht für große Entscheidungen und den nächsten Schritt. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Wenn eine Entscheidung zu groß ist, um sie allein zu treffen, wenden sich viele der Bibel zu. Diese Verse sprechen von einem Gott, der den Weg erhellt, Schritt für Schritt."
+      },
+      "patience": {
+        "name": "Geduld",
+        "h1": "Bibelverse über Geduld",
+        "metaDescription": "Bibelverse über Geduld: gut warten, wenn sich Dinge nur langsam ändern. Lies die Verse und sprich mit Vox Quieta darüber.",
+        "intro": "Warten ist selten leicht, und Geduld wächst langsam. Diese Texte ermutigen uns weiterzugehen, im Vertrauen darauf, dass Gutes Zeit braucht und wir nicht vergessen sind."
+      }
+    },
+    "talkAboutThis": "Darüber sprechen",
+    "talkPrompt": "Ich möchte über das Thema „{topic}“ sprechen und darüber, was die Bibel dazu sagt.",
+    "otherTopics": "Weitere Themen",
+    "translationLabel": "Verse aus der {name}",
+    "breadcrumbHome": "Startseite",
+    "breadcrumbTopics": "Themen"
   }
 }
