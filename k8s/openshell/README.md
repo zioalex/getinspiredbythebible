@@ -125,11 +125,49 @@ kubectl delete ns openshell && kubectl delete -f agent-sandbox-v1.0.15.yaml
 
 ## Sandbox image
 
-`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python, running as UID 1000
+`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python 3.14, running as UID 1000
 with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on PRs that touch the image or the workflow and, on
 `main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. The package is public, so the cluster needs no
 pull secret. `values.yaml` sets the sandbox UID to 1000 to match the image; with the chart default
 (10001) the sandbox fails with `WorkspaceInitFailed`.
+
+### Python toolchain (BITB-504)
+
+The sandbox network policy denies PyPI, so the image carries everything the backend checks need
+(sizes: about 250 MB of wheels, 650 MB of hook environments):
+
+- `python3` is Python 3.14 (a standalone build in `/usr/local/python`, first on `PATH`), so `make venv`
+  and `make setup-dev` build a working virtualenv.
+- `/etc/pip.conf` points `pip` at `/usr/local/share/wheelhouse` with no index: the wheels for
+  `api/requirements-dev.txt` and the tools `make setup-dev` installs unpinned (`dev-tools.txt`).
+  `pip install` of anything else fails with "No matching distribution".
+- `/usr/local/share/pre-commit-cache` holds the hook environments for `.pre-commit-config.yaml`
+  (Python and Node hooks), prepared at build time; `~/.cache/pre-commit` links to it.
+
+Everything sits under `/usr/local` and is read-only: OpenShell's default filesystem policy makes
+only `/usr` (and `/lib`, `/bin`, `/etc`) readable, and `openshell sandbox exec` sessions do not
+inherit the image's `ENV`, so the settings are files, not variables.
+
+The build proves this as UID 1000, with a clean environment, no index and a closed proxy: a fresh virtualenv installs
+both requirement sets, the tool versions print, and `pre-commit run` passes on a sample file.
+
+The build context cannot see the repository, so `requirements.txt`, `requirements-dev.txt` and
+`pre-commit-config.yaml` in `image/` are byte-identical copies of `api/requirements.txt`,
+`api/requirements-dev.txt` and `.pre-commit-config.yaml`, and `dev-tools.txt` lists the tools
+the Makefile installs. `api/tests/test_openshell_image_inputs.py` (backend CI) fails when a copy
+differs. Update a copy with `cp`, e.g. `cp api/requirements.txt k8s/openshell/image/requirements.txt`;
+the image workflow then rebuilds. The guard test runs in the backend job, which a pull request that only edits `k8s/openshell/image/` or only a root original does not trigger; CI for those changes is the image workflow. A baked wheelhouse is a snapshot: a dependency bump is not
+available in a sandbox until the image is rebuilt and the sandbox restarted, and CI stays the final
+gate.
+
+What runs in a sandbox: backend unit tests that need no database (`make venv`, the installs of
+`make setup-dev`, `pytest`), `ruff`, `black`, `mypy`, `bandit` and `pre-commit`. What still needs
+the network or another host: the database-backed tests (no PostgreSQL with pgvector), the
+frontend suite (npm registry), Android (Gradle downloads), iOS (macOS) and the `eslint` hook
+(needs `frontend/node_modules`). `hadolint-docker` is excluded in the config and `az-lint` skips
+itself without the `az` CLI. `make setup-dev` itself ends with
+`npm install`, which fails offline: run its steps individually (`make venv`, then the two
+`pip install` lines).
 
 ## OpenRouter provider
 
