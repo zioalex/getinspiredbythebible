@@ -1,11 +1,11 @@
 ---
 id: BITB-510
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: XS
 created: 2026-12-26
-prs: []
+prs: [1524]
 follow_ups: []
 depends_on: [BITB-465]
 ---
