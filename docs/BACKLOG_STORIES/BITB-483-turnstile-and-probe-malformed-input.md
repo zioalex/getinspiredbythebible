@@ -1,11 +1,12 @@
 ---
 id: BITB-483
-status: todo
+status: done
 priority: P2
 kind: nfr
 milestone: R3
 size: S
 created: 2026-12-25
+follow_ups: [BITB-495]
 ---
 
 # BITB-483: Turnstile and Probe Checks Treat Malformed Input as Invalid, Not as an Outage
@@ -32,10 +33,23 @@ created: 2026-12-25
 
 ## Acceptance criteria
 
-- [ ] Tests for 400, 403, 429, 500, a timeout and `success: false`.
-- [ ] A non-ASCII probe header gives the same response as a wrong one.
-- [ ] Unpaired surrogates in chat and finalize text fields give a 422.
-- [ ] `docs/SECURITY.md` "Fail-open" text matches.
+- [x] Tests for 400, 403, 429, 500, a timeout and `success: false`.
+- [x] A non-ASCII probe header gives the same response as a wrong one.
+- [x] Unpaired surrogates in chat and finalize text fields give a 422.
+- [x] `docs/SECURITY.md` "Fail-open" text matches.
+
+## What the build found
+
+- The 500 had two causes. FastAPI's own 422 answer failed while echoing the invalid input, on every
+  route with a body (also for `NaN`). And four chat fields had no text check at all.
+- PostgreSQL cannot store NUL characters, so they gave a 500 on feedback and contact. Now a 422.
+- `region` is still dropped, never rejected. The other chat fields are rejected as required above, so
+  a crisis message sent with an unpaired surrogate in its history or translation code gets a 422 and
+  no crisis card. No client code was found that produces such text.
+
+## Follow-ups
+
+- BITB-495: an oversized `response_time_ms` gives a 500 on feedback
 
 ## Related
 

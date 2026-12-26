@@ -368,12 +368,12 @@ async def check_content_filter(request: Request) -> None:
     try:
         body = await request.json()
         message = body.get("message", "")
-        session_id = body.get("session_id")
+        session_id = clean_session_id(body.get("session_id"))
     except Exception:
         return  # Can't parse body, let validation handle it
 
-    if not message:
-        return  # Empty message will be caught by validation
+    if not isinstance(message, str) or not message:
+        return  # Empty or non-text message will be caught by validation
 
     content_filter = get_content_filter()
     allowed, violation_type, reason = content_filter.check(message)
