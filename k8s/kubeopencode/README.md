@@ -136,7 +136,7 @@ runs the controller defaults.
 `origin/main` (`scripts/sync-opencode-workspace.sh`). The update is fast-forward only: a diverged,
 dirty, or detached checkout fails loudly instead of being rewritten, and the agents' attached
 worktrees under `${WORKSPACE_DIR}/worktrees` are never touched. The config no longer names the
-task-reliability plugin by its pod path (BITB-488), so a pod no longer loads it.
+task-reliability plugin by its pod path (BITB-491), so a pod no longer loads it.
 
 `make sync-opencode-configmap` runs, in order:
 

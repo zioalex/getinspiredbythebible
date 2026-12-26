@@ -150,7 +150,7 @@ one-liners may skip the relay, but still need tests where behaviour changes.
 - **The task-reliability plugin watches for stuck children (BITB-269).**
   OpenCode loads it from the checkout's `.opencode/plugin/`; `opencode.json`
   does not list it (the absolute path the KubeOpenCode pod needed was removed,
-  BITB-488). On top of the BITB-169 registry it
+  BITB-491). On top of the BITB-169 registry it
   records `question.asked` bus events for subagent sessions as
   `status: "asking"` lines and, when a tracked child shows no activity for
   `TASK_RELIABILITY_STUCK_SECONDS` (default 1200s), appends one

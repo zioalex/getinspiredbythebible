@@ -109,7 +109,7 @@ PLUGIN = [
     ],
     # The task-reliability plugin is not listed: OpenCode finds it in the checkout's
     # .opencode/plugin/. The absolute entry that the retired KubeOpenCode pod needed failed
-    # to load everywhere else (BITB-488).
+    # to load everywhere else (BITB-491).
 ]
 
 # BITB-363: the privately-hosted llama.cpp server as an OPT-IN provider —

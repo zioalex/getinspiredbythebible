@@ -274,7 +274,7 @@ def test_top_level_model_and_plugin_present(config):
 
 
 def test_no_plugin_is_loaded_from_an_absolute_path(config):
-    """BITB-488: an absolute path exists on one machine only and fails to load on the others."""
+    """BITB-491: an absolute path exists on one machine only and fails to load on the others."""
     plugins = [e[0] if isinstance(e, list) else e for e in config["plugin"]]
     assert plugins, "the fallback plugin must still be configured"
     assert not [p for p in plugins if p.startswith(("file:", "/"))]

@@ -1,5 +1,5 @@
 ---
-id: BITB-488
+id: BITB-491
 status: done
 priority: P3
 kind: chore
@@ -9,7 +9,7 @@ prs: [1506]
 follow_ups: [BITB-489, BITB-490]
 ---
 
-# BITB-488: Remove the pod-only plugin path from opencode.json
+# BITB-491: Remove the pod-only plugin path from opencode.json
 
 ## Problem
 
