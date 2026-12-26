@@ -24,7 +24,7 @@ from scripture.database import async_session_factory
 from utils.content_safety import get_content_safety_service
 from utils.local_only import require_local_access
 from utils.logging_config import get_logger
-from utils.monitor_probe import is_monitor_probe
+from utils.monitor_probe import is_monitor_probe, mark_synthetic_probe
 
 logger = get_logger(__name__)
 
@@ -355,7 +355,7 @@ def require_monitor_probe(request: Request) -> None:
 @router.post(
     "/content-safety-probe",
     include_in_schema=False,
-    dependencies=[Depends(require_monitor_probe)],
+    dependencies=[Depends(require_monitor_probe), Depends(mark_synthetic_probe)],
 )
 async def content_safety_probe(body: ContentSafetyProbeRequest):
     """Run ONE content-safety check and report which stage decided (BITB-291).
