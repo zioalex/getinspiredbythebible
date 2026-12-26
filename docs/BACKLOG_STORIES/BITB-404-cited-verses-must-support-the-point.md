@@ -5,8 +5,9 @@ priority: P1
 kind: fix
 milestone: R2
 size: S
-prs: [1411, 1494]
+prs: [1411, 1494, 1514]
 created: 2026-12-10
+follow_ups: [BITB-502]
 depends_on: []
 ---
 
@@ -49,3 +50,20 @@ Psalm 40:17 for "trust God's timing".
   answers.
 - Owner step: after merge, dispatch **Golden Set Live** with category `verse_fit` and record the
   pass rate here. The "before" rate needs an API built from the commit before #1411.
+
+## Live result (2026-12-26)
+
+**Golden Set Live**, category `verse_fit`, run `live-20261226-103028-b86335`, production,
+`openrouter/meta-llama/llama-3.3-70b-instruct`: **22/22 passed (100%)**, 0 blocked, 0 errored.
+This is the "after" rate. No "before" rate was measured, so the golden-set criterion stays unticked.
+
+What the pass rate covers: no answer contained Psalm 142:6 or 40:17 in the spellings the cases list.
+The response-language check was skipped in this runner.
+
+From reading the saved answers (a judgement, not an automated check):
+
+- Weak or stretched citations: fit-007 (es, 2 Corinthians 7:10, godly sorrow leading to
+  repentance), fit-008 (es, Job 16:5, Job answering his friends), fit-013 (ar, Philippians 2:27,
+  Epaphroditus's illness), fit-016 (ru, Galatians 5:22, fruit of the Spirit).
+- fit-021 (ko) shows a quotation for Joshua 1:9 that is not the text of that verse. Grounding did
+  not correct it: BITB-502.
