@@ -1,0 +1,8 @@
+ruff
+black
+mypy
+bandit
+isort
+safety
+detect-secrets
+pre-commit
