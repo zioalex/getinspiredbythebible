@@ -185,6 +185,9 @@ kubectl -n kubeopencode-system get configmap opencode-config \
 
 ### After the pod restart: verify the plugin actually loaded
 
+> Since BITB-491 the config no longer lists the task-reliability plugin, so a pod does not load it
+> and writes no registry. The plugin steps below apply only to older configs.
+
 The 2026-11-08 incident was found this way — check the runtime log inside
 the pod (`grep -a "failed to load plugin" /tmp/.local/share/opencode/log/opencode.log`)
 and confirm it has **no** `task-reliability` entry after the restart

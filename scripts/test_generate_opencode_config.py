@@ -82,9 +82,6 @@ BUILTINS = ("build", "plan", "general", "explore", "compaction", "title", "summa
 LLAMA_MECHANICAL_LANES = ("i18n-qa", "verse-parity-keeper")
 LLAMA_MODEL = "llama-cpp/gemma-4-26b"
 PLUGIN_NAME = "opencode-runtime-fallback@0.2.4"
-# BITB-269: absolute in-pod path to the task-reliability plugin source
-# (only the generated opencode.json is synced into the ConfigMap — see the
-# PLUGIN comment in the generator for the full load-path rationale).
 
 
 @pytest.fixture(scope="module")

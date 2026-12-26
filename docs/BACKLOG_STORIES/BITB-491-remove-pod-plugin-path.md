@@ -27,5 +27,5 @@ plugin. The owner no longer uses the pod.
 - BITB-489: retire the rest of the KubeOpenCode deployment.
 - BITB-490: regenerating the config can add a stray `_cached_at` field.
 
-The live-config gate (`make test-opencode-config-live`) load-checks only plugins the config lists, so
-it no longer load-checks task-reliability. The unit tests (`make test-opencode-plugin`) still do.
+The live-config gate (`make test-opencode-config-live`) now treats a load failure of any plugin in
+`.opencode/plugin/` as a failure, so task-reliability is still load-checked without being listed.
