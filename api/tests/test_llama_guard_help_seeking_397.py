@@ -289,6 +289,22 @@ async def test_other_advisory_codes_reach_llm(monkeypatch, entry, verdict):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("entry", ENTRIES)
+@pytest.mark.parametrize("verdict", ["unsafe S6", "unsafe\ns6", "unsafe\nS6."])
+@pytest.mark.parametrize("language,message", FIRST)
+async def test_advisory_verdict_formats_reach_llm(monkeypatch, entry, verdict, language, message):
+    """BITB-413: single-line, lowercase and punctuated codes are read like ``unsafe\\nS6``."""
+    _settings(monkeypatch)
+    service = _service()
+    post, calls = _http(verdict)
+    with post, _patched(service, ContentSafetyService()):
+        result, llm_called, _ = await _run(entry, service, language, message)
+    assert calls["openrouter"] == 1 and calls["moderation"] == 0
+    assert llm_called and _answered(entry, result)
+    assert not _has_card(entry, result)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("entry", ENTRIES)
 @pytest.mark.parametrize("language,message", FIRST)
 async def test_malformed_verdict_fails_over_instead_of_blocking(
     monkeypatch, entry, language, message
