@@ -222,7 +222,7 @@ jobs:
               - 'frontend/**'
             scripts:
               - 'scripts/**'
-            # These paths decide whether the `run-migrations` job runs at all (BITB-510).
+            # These paths decide whether the `run-migrations` job runs at all (BITB-512).
             # The diff base is the last successful deploy (BITB-465), so a migration that
             # landed in a cancelled run is still seen here. scripts/migrations/** is frozen
             # historical record but still re-run idempotently; api/alembic/** is the current
@@ -1835,7 +1835,7 @@ jobs:
   # function ensures this job evaluates even if an upstream job was skipped.
   run-migrations:
     needs: [changes]
-    # BITB-510: on a main (workflow_run) deploy this runs only when a migration path changed
+    # BITB-512: on a main (workflow_run) deploy this runs only when a migration path changed
     # since the last SUCCESSFUL deploy (`changes.outputs.migration_scripts`, BITB-465 base), so
     # a deploy with nothing to migrate skips the approval wait and the install/login steps.
     # A migration cannot be lost to a cancelled run: the base only advances on a successful

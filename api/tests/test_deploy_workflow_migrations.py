@@ -67,7 +67,7 @@ def test_a_path_filter_watches_alembic_versions():
     committed revision matched no filter and was never applied."""
     filters = _changes_filters()
     watched = {glob for globs in filters.values() for glob in globs}
-    # BITB-510: `api/alembic/**` is the broader glob that also covers the versions directory.
+    # BITB-512: `api/alembic/**` is the broader glob that also covers the versions directory.
     assert watched & {_ALEMBIC_VERSIONS_GLOB, "api/alembic/**"}, (
         f"No path filter watches {_ALEMBIC_VERSIONS_GLOB!r}. A committed Alembic "
         f"revision would silently never deploy. Watched globs: {sorted(watched)}"
@@ -75,7 +75,7 @@ def test_a_path_filter_watches_alembic_versions():
 
 
 def test_run_migrations_runs_only_when_a_migration_path_changed():
-    """BITB-510: a deploy with nothing to migrate skips the job. The gate is the
+    """BITB-512: a deploy with nothing to migrate skips the job. The gate is the
     `migration_scripts` filter, diffed against the last successful deploy (BITB-465),
     so a migration carried by a cancelled run still triggers it. Manual deploys
     always run it."""
@@ -112,7 +112,7 @@ def test_run_migrations_requires_passing_tests():
 
 
 def test_deploy_proceeds_with_migrations_skipped_only_when_none_were_needed():
-    """BITB-510: `skipped` is fine only when the filter said no migration was due,
+    """BITB-512: `skipped` is fine only when the filter said no migration was due,
     and never when `changes` itself did not succeed. Failed/cancelled still block."""
     condition = _load_workflow()["jobs"]["deploy"]["if"]
     assert "needs.run-migrations.result == 'success'" in condition

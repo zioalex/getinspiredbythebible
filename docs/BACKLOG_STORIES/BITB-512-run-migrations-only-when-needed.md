@@ -1,5 +1,5 @@
 ---
-id: BITB-510
+id: BITB-512
 status: done
 priority: P2
 kind: chore
@@ -10,7 +10,7 @@ follow_ups: []
 depends_on: [BITB-465]
 ---
 
-# BITB-510: Run the migration job only when a migration is due
+# BITB-512: Run the migration job only when a migration is due
 
 ## Problem
 
