@@ -154,6 +154,14 @@ one resolver, `api/utils/client_ip.py` (BITB-297). Headers are client-forgeable,
 | Per session/minute | 10 | `RATE_LIMIT_REQUESTS_PER_SESSION_MINUTE` |
 | Session lifetime | 100 | `RATE_LIMIT_SESSION_MAX_REQUESTS` |
 
+How the limiter treats bad input and outages (BITB-480):
+
+- A session ID outside the allowed format counts as no session ID; the per-IP limit still applies.
+- If the shared Postgres store keeps failing, chat and the other limited routes answer `429` until it
+  recovers. A value that Postgres merely rejects does not count as a failure.
+- `POST /crisis-resources` has its own per-IP limit, counted in memory per replica, so a database
+  problem never blocks the lookup of a crisis line.
+
 **Error Response (429):**
 
 ```json
@@ -201,6 +209,7 @@ All inputs are validated before processing.
 | Request body max | 1 MiB (larger requests get `413` `request_too_large`) | `MAX_REQUEST_BODY_BYTES` |
 | Session ID format | Alphanumeric + `-_` | Regex pattern |
 | Session ID max length | 64 chars | Hardcoded |
+| `X-Request-ID` | At most 64 letters, digits, `.`, `_`, `-` (anything else is replaced by a new UUID) | Hardcoded |
 
 ## CORS Configuration
 

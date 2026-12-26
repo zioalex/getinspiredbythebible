@@ -275,6 +275,20 @@ class PostgresStore:
         }
 
 
+def _is_data_error(exc: Exception) -> bool:
+    """True when the database rejected a value, rather than being unavailable (BITB-480).
+
+    SQLAlchemy's asyncpg dialect keeps the driver exception as ``orig`` / ``orig.__cause__``.
+    SQLSTATE class 22 is "data exception"; asyncpg uses it too when it cannot encode a value
+    for a parameter at all.
+    """
+    orig = getattr(exc, "orig", None)
+    return any(
+        str(getattr(candidate, "sqlstate", None) or "").startswith("22")
+        for candidate in (exc, orig, getattr(orig, "__cause__", None))
+    )
+
+
 class RateLimiter:
     """
     Public entry point used by `api/utils/security.py` — signature and
@@ -287,6 +301,9 @@ class RateLimiter:
     CLOSED (`rate_limiter.fail_closed_total`) rather than silently allowing
     every request through — the fail-open behavior this story exists to
     close.
+
+    BITB-480: a value the database rejects is not an outage, so it never
+    counts toward the breaker.
     """
 
     def __init__(
@@ -355,7 +372,8 @@ class RateLimiter:
             self._breaker.record_success()
             return result
         except Exception as e:
-            self._breaker.record_failure()
+            if not _is_data_error(e):
+                self._breaker.record_failure()
             rate_limiter_db_error_counter.add(1, {"reason": type(e).__name__.lower()})
             logger.warning(
                 "Rate limiter Postgres store failed (%s) — falling back to in-memory store",
@@ -397,19 +415,25 @@ def get_rate_limiter() -> RateLimiter:
 # BITB-298: one IP-only limiter per scope (search, feedback, contact, church, ...). Each has its
 # own per-minute cap and its own store, and callers prefix the key with the scope, so a scope's
 # bucket can never be shared with chat (`ip:<ip>`) or with another scope.
-_scoped_rate_limiters: dict[tuple[str, int], RateLimiter] = {}
+_scoped_rate_limiters: dict[tuple[str, int, str], RateLimiter] = {}
 
 
-def get_scoped_rate_limiter(scope: str, per_minute: int) -> RateLimiter:
-    """Get or create the IP-only limiter for ``scope`` with a ``per_minute`` cap."""
-    key = (scope, per_minute)
+def get_scoped_rate_limiter(
+    scope: str, per_minute: int, *, backend: str | None = None
+) -> RateLimiter:
+    """Get or create the IP-only limiter for ``scope`` with a ``per_minute`` cap.
+
+    ``backend`` overrides ``settings.rate_limit_backend`` for this scope.
+    """
+    from config import settings
+
+    backend = backend or settings.rate_limit_backend
+    key = (scope, per_minute, backend)
     limiter = _scoped_rate_limiters.get(key)
     if limiter is None:
-        from config import settings
-
         limiter = RateLimiter(
             requests_per_minute=per_minute,
-            backend=settings.rate_limit_backend,
+            backend=backend,
         )
         _scoped_rate_limiters[key] = limiter
     return limiter

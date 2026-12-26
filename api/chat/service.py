@@ -47,6 +47,7 @@ from utils.crisis_resources import (
     resolve_country,
 )
 from utils.db_retry import is_disconnection_error, run_with_disconnect_retry
+from utils.identifiers import SESSION_ID_MAX_LENGTH, SESSION_ID_PATTERN
 from utils.language import (
     detect_language,
     detect_language_confident,
@@ -187,7 +188,7 @@ class ChatRequest(BaseModel):
     include_search: bool = True  # Whether to search scripture first
     preferred_translation: str | None = None  # User's preferred translation code
     session_id: str | None = Field(
-        default=None, max_length=64, pattern=r"^[a-zA-Z0-9\-_]+$"
+        default=None, max_length=SESSION_ID_MAX_LENGTH, pattern=SESSION_ID_PATTERN
     )  # Optional session identifier for tracking
     language: str | None = Field(
         default=None, max_length=10
@@ -241,7 +242,9 @@ class FinalizeRequest(BaseModel):
     conversation_history: list[ConversationMessage] = []
     preferred_translation: str | None = None
     language: str | None = Field(default=None, max_length=10)
-    session_id: str | None = Field(default=None, max_length=64, pattern=r"^[a-zA-Z0-9\-_]+$")
+    session_id: str | None = Field(
+        default=None, max_length=SESSION_ID_MAX_LENGTH, pattern=SESSION_ID_PATTERN
+    )
     message_id: str | None = Field(default=None, max_length=64)
     reason: Literal["eof", "error_event", "network_error", "timeout"]
     platform: Literal["web", "android", "ios"] = "web"
