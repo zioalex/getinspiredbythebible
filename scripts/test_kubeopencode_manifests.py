@@ -289,8 +289,9 @@ def test_persistence_has_no_hardcoded_storage_class(persistence):
 # ── BITB-169: task-reliability plugin ────────────────────────────────────────
 
 PLUGIN_FILE = REPO_ROOT / ".opencode" / "plugin" / "task-reliability.ts"
-PLUGIN_HELPERS_FILE = REPO_ROOT / ".opencode" / "plugin" / "task-reliability-helpers.ts"
-PLUGIN_TEST_FILE = REPO_ROOT / ".opencode" / "plugin" / "task-reliability.test.ts"
+PLUGIN_HELPERS_FILE = REPO_ROOT / ".opencode" / "lib" / "task-reliability-helpers.ts"
+PLUGIN_TEST_FILE = REPO_ROOT / ".opencode" / "lib" / "task-reliability.test.ts"
+PLUGIN_V2_TEST_FILE = REPO_ROOT / ".opencode" / "lib" / "task-reliability-v2.test.ts"
 PLUGIN_REGISTRY_DEFAULT = "/workspace/.opencode/task-registry.jsonl"
 
 
@@ -302,7 +303,7 @@ def test_task_reliability_plugin_file():
     function` (the 2026-11-08 live incident), and every function export is
     called as plugin(ctx, options) — so co-resident helpers break the load
     too. The plugin module must therefore carry exactly one runtime export
-    (the default function) and import its helpers from the sibling module.
+    (the default object, BITB-472) and import its helpers from ../lib/.
     """
     assert PLUGIN_FILE.is_file(), (
         f"{PLUGIN_FILE.relative_to(REPO_ROOT)} is missing -- the task-reliability "
@@ -314,13 +315,14 @@ def test_task_reliability_plugin_file():
         r"^export\s+(?!type\b|interface\b)(\S+)", text, re.MULTILINE
     )
     assert runtime_exports == ["default"], (
-        f"{PLUGIN_FILE.relative_to(REPO_ROOT)} must export exactly one default "
-        f"function (opencode 1.18.31 loader contract); found: {runtime_exports}"
+        f"{PLUGIN_FILE.relative_to(REPO_ROOT)} must export only its default "
+        f"(opencode 1.18.31 loader contract); found: {runtime_exports}"
     )
     for needle in (
         "tool.execute.after",
         "tool.definition",
         "task-reliability-helpers.ts",
+        "setup: setupV2",  # OpenCode 2 entry (BITB-472)
     ):
         assert needle in text, (
             f"{PLUGIN_FILE.relative_to(REPO_ROOT)} must contain {needle!r} -- "
@@ -368,7 +370,13 @@ def test_task_reliability_plugin_helpers_run():
     if node is None:
         pytest.skip("node is not available on this runner")
     result = subprocess.run(
-        [node, "--experimental-strip-types", "--test", str(PLUGIN_TEST_FILE)],
+        [
+            node,
+            "--experimental-strip-types",
+            "--test",
+            str(PLUGIN_TEST_FILE),
+            str(PLUGIN_V2_TEST_FILE),
+        ],
         capture_output=True,
         text=True,
         cwd=str(REPO_ROOT),
@@ -447,6 +455,16 @@ def test_agent_image_pinned_with_pull_secret(agent_yaml):
         f"{agent_yaml.name} pins a private-package agentImage without the "
         f"{GHCR_PULL_NAME} pull secret -- pods fail image pull with 401"
     )
+
+
+@pytest.mark.parametrize("name", ["agent-default-wf2.yaml", "agent-default-wf3.yaml"])
+def test_agent_resources_are_pinned(name):
+    """BITB-461: a cold boot was OOMKilled at the controller default 4Gi limit."""
+    spec = yaml.safe_load((REPO_ROOT / "k8s" / "kubeopencode" / name).read_text())["spec"]
+    assert spec["podSpec"]["resources"] == {
+        "requests": {"cpu": "500m", "memory": "1Gi"},
+        "limits": {"memory": "6Gi"},
+    }
 
 
 def test_wf3_agent_matches_wf2_shape(agent_spec, wf3_agent_spec):

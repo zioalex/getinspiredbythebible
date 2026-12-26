@@ -32,10 +32,8 @@ Empirically verified opencode 1.18.31 behaviors this gate depends on
   plugin failures with paths OUTSIDE the tree under test are attributed to
   that leak and reported as warnings, never as gate failures.
 * opencode auto-discovers `.opencode/plugin/*` from the instance directory
-  (cwd). Tree-scoped plugin failures are strict failures when the plugin is
-  config-listed; failures from NOT-listed tree plugins are loud warnings
-  (their strict enforcement activates once the config lists them —
-  BITB-269 / PR #1254).
+  (cwd). A failure of a plugin in this tree's .opencode/plugin/, or of a
+  config-listed one, is a strict failure; other tree plugins only warn.
 * Plugin entries must be 2-element `[name, options]` tuples; a 1-element
   entry is a fatal config error ("Missing key plugin.1.1"). A BARE STRING
   entry is valid too: the committed config (since #1254) lists the
@@ -77,6 +75,7 @@ import time
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 AGENTS_DIR = REPO_ROOT / ".opencode" / "agents"
 PLUGIN_DIR = REPO_ROOT / ".opencode" / "plugin"
+PLUGIN_LIB_DIR = REPO_ROOT / ".opencode" / "lib"
 # BITB-285: the canonical Agent manifest lives in k8s/kubeopencode/ (owner
 # ruling 2026-11-09); the deployment/kubeopencode/ copy was removed after a
 # verified zero-drift twin-check.
@@ -371,7 +370,8 @@ def classify_load_failures(log_text: str, listed_file_urls: list) -> tuple:
     """Classify every `failed to load plugin` line.
 
     - config-listed file:// entry (this tree)        -> strict failure
-    - not-listed tree plugin (auto-discovered)       -> loud warning
+    - this tree's .opencode/plugin/ (auto-discovered)-> strict failure
+    - other not-listed tree plugin                   -> loud warning
     - outside the tree (pod /tools/opencode.json leak)-> warning, attributed
     - npm-resolved entry                              -> warning (infra flakiness
       != our code; the deployed pod resolves it in its own long-lived boot)
@@ -385,11 +385,11 @@ def classify_load_failures(log_text: str, listed_file_urls: list) -> tuple:
             local = path[len("file://") :]
             if local in listed_names:
                 strict.append(line + " [config-listed plugin: STRICT]")
+            elif local.startswith(str(REPO_ROOT / ".opencode" / "plugin") + "/"):
+                strict.append(line + " [auto-discovered repo plugin: STRICT]")
             elif local.startswith(str(REPO_ROOT) + "/"):
                 warns.append(
-                    line + " [auto-discovered tree plugin, NOT config-listed — "
-                    "strict enforcement activates when the config lists it "
-                    "(BITB-269/PR #1254)]"
+                    line + " [tree plugin outside .opencode/plugin/, NOT config-listed]"
                 )
             else:
                 warns.append(
@@ -492,9 +492,9 @@ def tooling_assertions(results: list) -> None:
     results.append(True)
 
     log("[6/8] node plugin suite passes (if plugin files exist)")
-    tests = sorted(PLUGIN_DIR.glob("*.test.ts")) if PLUGIN_DIR.exists() else []
+    tests = sorted(PLUGIN_LIB_DIR.glob("*.test.ts")) if PLUGIN_LIB_DIR.exists() else []
     if not tests:
-        log("      SKIP: no .opencode/plugin/*.test.ts present")
+        log("      SKIP: no .opencode/lib/*.test.ts present")
     else:
         if shutil.which("node") is None:
             raise GateError(
@@ -523,7 +523,7 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
     diagnostics) — actually returns the rewritten file:// urls."""
     log(
         "[7/8] scratch live boot: zero 'failed to load plugin' for every "
-        "config-listed file:// plugin entry"
+        "repo plugin (config-listed or in .opencode/plugin/)"
     )
     committed = json.loads((REPO_ROOT / "opencode.json").read_text())
     scratch = make_scratch("normal")
@@ -545,7 +545,7 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
         for s in strict:
             log(f"      [FAIL] {s}")
         raise GateError(
-            f"{len(strict)} config-listed plugin(s) failed the live loader "
+            f"{len(strict)} repo plugin(s) failed the live loader "
             f"(scratch: {scratch})"
         )
     if listed:
@@ -555,9 +555,8 @@ def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
         )
     else:
         log(
-            "      no file:// plugin entries in the committed config — "
-            "the zero-failure assertion is vacuous (strict scope is "
-            "config-listed entries)"
+            "      no file:// entries in the committed config; the plugins in "
+            ".opencode/plugin/ logged no load failures"
         )
     results.append(True)
     return listed
@@ -641,8 +640,9 @@ def dispatch_check(binary: str, results: list, keep_dirs: list, dispatch_mode: s
     # file:// plugin (task-reliability writes the registry; on a config
     # without it — current main — there is nothing to assert yet).
     listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
+    discovered = (REPO_ROOT / ".opencode" / "plugin" / "task-reliability.ts").is_file()
     registry_path = scratch / "registry.jsonl"
-    if listed:
+    if listed or discovered:
         lines = [
             json.loads(x) for x in registry_path.read_text().splitlines() if x.strip()
         ]
@@ -667,10 +667,8 @@ def dispatch_check(binary: str, results: list, keep_dirs: list, dispatch_mode: s
         log(f"      registry: created + idle lines recorded for {', '.join(child_ids)}")
     else:
         log(
-            "      NOTE: registry-line assertion N/A — the committed config "
-            "carries no file:// plugin (task-reliability is not listed "
-            "until BITB-269 / PR #1254 merges); child create/complete was "
-            "asserted from the runtime log instead"
+            "      NOTE: registry-line assertion N/A — no task-reliability plugin; "
+            "child create/complete was asserted from the runtime log instead"
         )
     results.append(True)
 
@@ -701,85 +699,31 @@ def normal_mode(binary: str, args) -> int:
 # --------------------------------------------------------------- self-test
 
 
-RELATIVE_IMPORT_RE = re.compile(r'from\s+"(\./[^"]+)"')
-
-
-def copy_import_closure(source: pathlib.Path, dest_dir: pathlib.Path) -> list:
-    """Copy `source` into `dest_dir` plus its same-dir relative imports.
-
-    Since #1254 the committed plugin splits its helpers into
-    task-reliability-helpers.ts (opencode 1.18.31 single-export loader
-    contract), so a canary copy of the plugin file ALONE cannot resolve its
-    `./task-reliability-helpers.ts` import: the loader would fail with a
-    module-resolution error — a different failure class than the 18:51 bug
-    the self-test must reproduce. Copying the transitive same-dir closure
-    makes the injected non-function export the ONLY load defect in the
-    canary. Returns the copied files.
-    """
-    copied: list = []
-    seen: set = set()
-    queue = [source]
-    while queue:
-        current = queue.pop()
-        if current in seen:
-            continue
-        seen.add(current)
-        text = current.read_text()
-        (dest_dir / current.name).write_text(text)
-        copied.append(dest_dir / current.name)
-        for m in RELATIVE_IMPORT_RE.finditer(text):
-            dep = current.parent / m.group(1)
-            if dep.exists() and dep not in seen:
-                queue.append(dep)
-    return copied
-
-
 def self_test(binary: str, args) -> int:
     """Regression-prove the gate itself: inject the exact 18:51 bug.
 
-    Copies the first available plugin (config-listed file:// entry, else the
-    tree's first .opencode/plugin/*.ts) together with its same-dir
-    relative-import closure (helpers), appends
-    `export const CANARY_LOAD_BREAKER = "x";` — a non-function export, the
-    exact class of defect that slipped past 26 green unit tests on
-    2026-11-08 18:51 — points a scratch config entry at the copy, boots, and
-    REQUIRES the gate's detection to fire. The self-test PASSES only if the
-    injected bug is CAUGHT.
+    Writes a canary plugin with the defect that slipped past 26 green unit
+    tests on 2026-11-08 18:51 (a function default export plus a non-function
+    export), points a scratch config entry at it, boots, and REQUIRES the
+    gate's detection to fire. The self-test PASSES only if the injected bug
+    is CAUGHT.
+
+    The canary is its own module, not a copy of the repo's plugin: since
+    BITB-472 the plugin's default export is an object with `server()`, and
+    opencode then reads only that export, so an extra constant on a copy of
+    it no longer fails the load (verified on 1.18.31).
     """
     config = json.loads((REPO_ROOT / "opencode.json").read_text())
-    listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
-    source = None
-    if listed:
-        source = pathlib.Path(rewrite_file_url(listed[0])[len("file://") :])
-    elif PLUGIN_DIR.exists():
-        candidates = [
-            p
-            for p in sorted(PLUGIN_DIR.glob("*.ts"))
-            if not p.name.endswith(".test.ts")
-        ]
-        source = candidates[0] if candidates else None
-    if source is None or not source.exists():
-        log(
-            "SELF-TEST FAILED: nothing to self-test with — no config-listed "
-            "file:// plugin and no .opencode/plugin/*.ts in the tree"
-        )
-        return EXIT_FAIL
 
     scratch = make_scratch("selftest")
     canary_dir = scratch / "canary"
     canary_dir.mkdir(parents=True, exist_ok=True)
-    copied = copy_import_closure(source, canary_dir)
-    canary = canary_dir / source.name
+    canary = canary_dir / "canary-plugin.ts"
     canary.write_text(
-        canary.read_text() + '\nexport const CANARY_LOAD_BREAKER = "x";\n'
+        "export default async () => ({});\n"
+        'export const CANARY_LOAD_BREAKER = "x";\n'
     )
-    log(f"self-test: injected the 18:51 bug into a copy at {canary}")
-    if len(copied) > 1:
-        log(
-            "self-test: copied the plugin's relative-import closure "
-            + "(single-export loader contract, #1254): "
-            + ", ".join(str(p) for p in copied)
-        )
+    log(f"self-test: wrote the 18:51 bug into a canary plugin at {canary}")
 
     cfg = json.loads(json.dumps(config))
     cfg.setdefault("plugin", []).append(["file://" + str(canary), {}])

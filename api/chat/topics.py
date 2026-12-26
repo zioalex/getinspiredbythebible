@@ -5,7 +5,9 @@ Maps common keywords/phrases to biblical topic names for fast,
 keyword-based topic detection. No LLM or NLP required.
 """
 
+import re
 import time
+from functools import lru_cache
 
 from utils.logging_config import get_logger
 
@@ -33,6 +35,7 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
             "ansia",
             "preoccupato",
             "preoccupazione",
+            "preoccupazioni",
             "stressato",
             "stress",
             "nervoso",
@@ -44,6 +47,7 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
             "angst",
             "besorgt",
             "sorge",
+            "sorgenvoll",
             "gestresst",
             "stress",
             "nervös",
@@ -396,6 +400,7 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
         "en": [
             "trust",
             "faith",
+            "faithfulness",
             "believe",
             "belief",
             "confidence",
@@ -722,6 +727,7 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
         "es": [
             "dolor",
             "duelo",
+            "luto",
             "pérdida",
             "tristeza",
             "triste",
@@ -985,6 +991,174 @@ TOPIC_KEYWORDS_BY_LANGUAGE: dict[str, dict[str, list[str]]] = {
             "مباركة",
         ],
     },
+    "suffering": {
+        # BITB-405: bare ambiguous words ("trial", "prova", "prueba", "prüfung",
+        # "leiden", "leid") are deliberately absent: they also mean a court
+        # trial / to try / evidence / an exam / to stand someone / "I'm sorry".
+        # The genuine senses are covered by specific words and phrases.
+        "en": [
+            "suffer",
+            "suffering",
+            "suffered",
+            "sufferings",
+            "hardship",
+            "affliction",
+            "afflicted",
+            "pain",
+            "pains",
+            "painful",
+            "trials of life",
+            "going through trials",
+            "through trials",
+            "tribulation",
+            "why does god allow",
+            "why does god let",
+            "why would god allow",
+        ],
+        "it": [
+            "sofferenza",
+            "sofferenze",
+            "soffriamo",
+            "soffrono",
+            "soffrire",
+            "soffro",
+            "soffre",
+            "sofferto",
+            "soffrendo",
+            "dolore",
+            "dolori",
+            "afflizione",
+            "tribolazione",
+            "messo alla prova",
+            "mette alla prova",
+            "prove della vita",
+            "perché dio permette",
+            "perché dio lascia",
+        ],
+        "de": [
+            "leid der welt",
+            "viel leid",
+            "so viel leid",
+            "das leid",
+            "dieses leid",
+            "mein leid",
+            "dein leid",
+            "durch leid",
+            "warum leid",
+            "warum leiden",
+            "das leiden",
+            "dem leiden",
+            "mein leiden",
+            "meinem leiden",
+            "dein leiden",
+            "deinem leiden",
+            "unser leiden",
+            "ich leide",
+            "leidet",
+            "leidend",
+            "gelitten",
+            "schmerz",
+            "schmerzen",
+            "trübsal",
+            "bedrängnis",
+            "prüfungen des lebens",
+            "prüfungen im leben",
+            "schwere prüfung",
+            "harte prüfung",
+            "warum gibt es leid",
+            "leid zulassen",
+            "mit leid um",
+            "leid und elend",
+            "wir leiden",
+            "müssen wir leiden",
+            "warum leiden wir",
+            "warum lässt gott zu",
+            "warum lässt gott",
+        ],
+        "es": [
+            "sufrimiento",
+            "sufrir",
+            "sufro",
+            "sufre",
+            "sufrimos",
+            "sufriendo",
+            "sufrido",
+            "dolor",
+            "aflicción",
+            "aflicciones",
+            "tribulación",
+            "tribulaciones",
+            "pruebas de la vida",
+            "prueba de fe",
+            "pasando por pruebas",
+            "puesto a prueba",
+            "por qué dios permite",
+            "por qué dios deja",
+        ],
+        "fr": [
+            "souffrance",
+            "souffrir",
+            "souffre",
+            "souffert",
+            "souffrant",
+            "douleur",
+            "affliction",
+            "tribulation",
+            "souffrons",
+            "épreuves de la vie",
+            "traverser une épreuve",
+            "traverse une épreuve",
+            "dans l'épreuve",
+            "une dure épreuve",
+            "pourquoi dieu permet",
+            "pourquoi dieu laisse",
+        ],
+        "pt": [
+            "sofrimento",
+            "sofrer",
+            "sofro",
+            "sofre",
+            "sofrido",
+            "sofrendo",
+            "dor",
+            "dores",
+            "aflição",
+            "aflições",
+            "tribulação",
+            "tribulações",
+            "provação",
+            "provações",
+            "por que deus permite",
+            "por que deus deixa",
+        ],
+        # Arabic is matched as a plain substring (clitics attach to the word),
+        # so a keyword must not sit inside a common word: "وجع" is inside
+        # "وجعل" (and he made) and "شدة" inside "بشدة" (strongly), hence the
+        # longer forms below (BITB-405).
+        "ar": [
+            "معاناة",
+            "معانات",
+            "يعاني",
+            "أعاني",
+            "نعاني",
+            "تعاني",
+            "في ضيق",
+            "ضيقات",
+            "الوجع",
+            "أوجاع",
+            "ألم شديد",
+            "ألما شديدا",
+            "أشعر بالألم",
+            "يسمح الله بالألم",
+            "الآلام",
+            "أتألم",
+            "تتألم",
+            "يتألم",
+            "محنة",
+            "ابتلاء",
+            "لماذا يسمح الله",
+        ],
+    },
 }
 
 # Language codes with keyword coverage, in a stable canonical order.
@@ -1007,7 +1181,7 @@ def canonical_topics() -> frozenset[str]:
     """Return the canonical topic-id vocabulary (BITB-103).
 
     Single source of truth for anything that needs to validate a topic id
-    against "the 13 topics this app knows about" — e.g. the golden-set
+    against "the 14 topics this app knows about" — e.g. the golden-set
     schema (``search_eval.models.GoldenCase.topics``) — without duplicating
     this list by hand.
     """
@@ -1034,38 +1208,58 @@ def _flatten(by_language: dict[str, dict[str, list[str]]]) -> dict[str, list[str
     return flattened
 
 
-# Maps topic names to lists of keywords/phrases across 7 languages (EN, IT,
-# DE, ES, FR, PT, AR), flattened from TOPIC_KEYWORDS_BY_LANGUAGE for callers
-# (e.g. detect_topics below) that only need "does any keyword match".
+# Maps topic names to lists of keywords/phrases across the 7 topic languages
+# (EN, IT, DE, ES, FR, PT, AR), flattened from TOPIC_KEYWORDS_BY_LANGUAGE. NOT
+# used for query-time matching any more (BITB-405: detect_topics matches the
+# request language only); kept as a language-agnostic keyword vocabulary, e.g.
+# for retrieval_misses' expansion-term allowlist.
 TOPIC_KEYWORD_MAP: dict[str, list[str]] = _flatten(TOPIC_KEYWORDS_BY_LANGUAGE)
 
 
-def detect_topics(message: str) -> list[str]:
-    """
-    Detect biblical topics in user message using keyword matching.
+@lru_cache(maxsize=len(SUPPORTED_TOPIC_LANGUAGES))
+def _query_matchers(language: str) -> dict[str, re.Pattern[str]]:
+    """Per-language topic matchers for user queries, built once per language.
 
-    Fast O(n*k) keyword scan — no LLM or NLP required.
-    Typical runtime: <1ms for normal messages.
+    Lazy import: ``chat.topic_tagging`` imports this module at load time.
+    ``denylist={}`` because ``CORPUS_KEYWORD_DENYLIST`` is calibrated for verse
+    text and must not shrink the query vocabulary (BITB-405).
+    """
+    from chat.topic_tagging import build_topic_matchers
+
+    return build_topic_matchers(language, denylist={})
+
+
+def detect_topics(message: str, language: str | None) -> list[str]:
+    """
+    Detect biblical topics in a user message using whole-word keyword matching.
+
+    Only the keywords of ``language`` are checked, with the same whole-word +
+    bounded-suffix matcher used for corpus tagging (Arabic: substring). This
+    stops a keyword of one language firing inside a word of another (Spanish
+    "fe" inside English "suffering", BITB-405). No LLM or NLP required.
 
     Args:
         message: User's message text
+        language: Request language code ("en", "it", "pt-BR", ...). A language
+            without topic keywords (ru, zh, hi, ko, None, unknown) yields [].
 
     Returns:
-        List of detected topic names (may be empty)
+        Sorted list of detected topic names (may be empty)
     """
     start_time = time.monotonic()
-    message_lower = message.lower()
+    code = (language or "").replace("_", "-").split("-")[0].lower()
     detected: list[str] = []
+    if code in SUPPORTED_TOPIC_LANGUAGES:
+        from chat.topic_tagging import match_topics
 
-    for topic, keywords in TOPIC_KEYWORD_MAP.items():
-        if any(keyword in message_lower for keyword in keywords):
-            detected.append(topic)
+        detected = match_topics(message, code, _query_matchers(code))
 
     elapsed_ms = (time.monotonic() - start_time) * 1000
     logger.debug(
         "Topic detection completed",
         extra={
             "message_length": len(message),
+            "language": code,
             "detected_topics": detected,
             "elapsed_ms": round(elapsed_ms, 2),
         },

@@ -68,7 +68,8 @@ export function normalizeCrisisResources(raw: unknown): CrisisResources {
 export function usableWebUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const candidate = raw.trim();
-  if (candidate === "") return null;
+  // URL() also accepts "https:example.org", which as an href would be a relative link.
+  if (!/^https?:\/\//i.test(candidate)) return null;
   try {
     const url = new URL(candidate);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;

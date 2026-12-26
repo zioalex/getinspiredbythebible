@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from OpenShell v0.1.14 providers/github.yaml (BITB-466, BITB-467). Store the bot account's
+# token (vq-devbot0), which has no access to this repository: push is allowed to its fork only, and
+# pull requests are opened or edited on this repository over REST, and the fork's branches can be
+# synced with this repository (merge-upstream, BITB-500). No API merge into this repository is
+# allowed (no PUT, no GraphQL mutation). Use `gh api` to open a PR; `gh pr create` uses GraphQL.
+id: github
+display_name: GitHub
+description: GitHub API and Git operations, limited to pushing to the bot fork and opening pull requests
+category: source_control
+credentials:
+  - name: api_token
+    description: GitHub token
+    env_vars: [GITHUB_TOKEN, GH_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_token]
+endpoints:
+  - host: api.github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/repos/zioalex/getinspiredbythebible/pulls" }
+      - allow: { method: PATCH, path: "/repos/zioalex/getinspiredbythebible/pulls/*" }
+      - allow: { method: POST, path: "/repos/vq-devbot0/getinspiredbythebible/merge-upstream" }
+  - host: api.github.com
+    port: 443
+    path: /graphql
+    protocol: graphql
+    access: read-only
+    enforcement: enforce
+  - host: github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/**/git-upload-pack" }
+      - allow: { method: POST, path: "/vq-devbot0/getinspiredbythebible.git/git-receive-pack" }
+      - allow: { method: POST, path: "/vq-devbot0/getinspiredbythebible/git-receive-pack" }
+binaries: [/usr/bin/gh, /usr/local/bin/gh, /usr/bin/git, /usr/local/bin/git]

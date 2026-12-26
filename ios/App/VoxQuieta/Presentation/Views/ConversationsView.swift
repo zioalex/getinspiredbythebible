@@ -25,45 +25,14 @@ struct ConversationsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(model.items) { item in
-                    Button {
-                        onSelect(item.id)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                                .font(.body)
-                                .foregroundStyle(Theme.onBackground)
-                                .lineLimit(2)
-                            Text(item.updatedAt, format: .dateTime.month().day().hour().minute())
-                                .font(.caption)
-                                .foregroundStyle(Theme.onSurfaceVariant)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .listRowBackground(Theme.surface)
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            model.delete(id: item.id)
-                        } label: {
-                            Label(L10n.delete, systemImage: "trash")
-                        }
-                    }
+            ConversationList(
+                model: model,
+                selectedId: nil,
+                onSelect: { id in
+                    onSelect(id)
+                    dismiss()
                 }
-                .onDelete { offsets in
-                    model.delete(at: offsets)
-                }
-            }
-            .overlay {
-                if model.items.isEmpty {
-                    Text(L10n.conversationsEmpty)
-                        .foregroundStyle(Theme.onSurfaceVariant)
-                        .multilineTextAlignment(.center)
-                        .padding()
-                }
-            }
+            )
             .vqList()
             .navigationTitle(L10n.conversationsTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -92,5 +61,88 @@ struct ConversationsView: View {
         .sheet(isPresented: $showSettings) {
             makeSettings()
         }
+    }
+}
+
+/// The rows of the conversation list, shared by the history sheet and the iPad sidebar: swipe to
+/// delete and the empty text. `selectedId` marks the open conversation (sidebar only).
+@MainActor
+struct ConversationList: View {
+    let model: ConversationsViewModel
+    let selectedId: String?
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        List {
+            ForEach(model.items) { item in
+                Button {
+                    onSelect(item.id)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title)
+                            .font(.body)
+                            .foregroundStyle(Theme.onBackground)
+                            .lineLimit(2)
+                        Text(item.updatedAt, format: .dateTime.month().day().hour().minute())
+                            .font(.caption)
+                            .foregroundStyle(Theme.onSurfaceVariant)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .listRowBackground(item.id == selectedId ? Theme.primaryContainer : Theme.surface)
+                .accessibilityAddTraits(item.id == selectedId ? .isSelected : [])
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        model.delete(id: item.id)
+                    } label: {
+                        Label(L10n.delete, systemImage: "trash")
+                    }
+                }
+            }
+            .onDelete { offsets in
+                model.delete(at: offsets)
+            }
+        }
+        .overlay {
+            if model.items.isEmpty {
+                Text(L10n.conversationsEmpty)
+                    .foregroundStyle(Theme.onSurfaceVariant)
+                    .multilineTextAlignment(.center)
+                    .padding()
+            }
+        }
+    }
+}
+
+/// The conversation list as the iPad's left pane (BITB-428): the same rows, with Settings and New
+/// chat in the toolbar and no Done button. It belongs inside the pane's own `NavigationStack`.
+@MainActor
+struct ConversationsSidebar: View {
+    let model: ConversationsViewModel
+    let selectedId: String?
+    let onSelect: (String) -> Void
+    let onNewChat: () -> Void
+    let onOpenSettings: () -> Void
+
+    var body: some View {
+        ConversationList(model: model, selectedId: selectedId, onSelect: onSelect)
+            .vqList()
+            .navigationTitle(L10n.conversationsTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .vqNavigationBar()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { onOpenSettings() } label: {
+                        Label(L10n.settings, systemImage: "gearshape")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { onNewChat() } label: {
+                        Label(L10n.newChat, systemImage: "square.and.pencil")
+                    }
+                }
+            }
+            .onAppear { model.reload() }
     }
 }

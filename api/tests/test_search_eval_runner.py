@@ -229,7 +229,7 @@ class TestTopicBoosted:
         service.search_hybrid_boosted.assert_awaited_once()
         service.search_hybrid.assert_not_awaited()
         _, kwargs = service.search_hybrid_boosted.call_args
-        assert kwargs["boost_topics"] == detect_topics("I'm anxious") == ["anxiety"]
+        assert kwargs["boost_topics"] == detect_topics("I'm anxious", "en") == ["anxiety"]
         assert kwargs["topic_boost_factor"] == settings.topic_boost_factor
         assert kwargs["max_passages"] == 0
         assert result.retrieved == ["Psalm 23:1"]
@@ -282,7 +282,7 @@ class TestTopicBoosted:
     @pytest.mark.asyncio
     async def test_untagged_query_falls_back_to_plain_hybrid(self):
         query = "What does Genesis chapter one verse one say"
-        assert detect_topics(query) == []
+        assert detect_topics(query, "en") == []
         service = _fake_search_service(hybrid_refs=["Genesis 1:1"])
         result = await run_query(
             _case(query=query),

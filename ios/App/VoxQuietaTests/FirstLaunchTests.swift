@@ -370,6 +370,34 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertFalse(store.isKnown(.input), "an empty frame is not a frame")
     }
 
+    // MARK: Tour in layouts without every target (BITB-428)
+
+    func testTourFlowWalksOnlyTheStepsItWasGiven() {
+        var flow = TourFlow(steps: [.history, .input])
+        XCTAssertEqual(flow.stepCount, 2)
+        XCTAssertEqual(flow.step, .history)
+        flow.next()
+        XCTAssertEqual(flow.step, .input)
+        XCTAssertTrue(flow.isLastStep)
+        flow.next()
+        XCTAssertEqual(flow.outcome, .completed)
+    }
+
+    func testTourFlowWithNoStepsFallsBackToAllFour() {
+        let flow = TourFlow(steps: [])
+        XCTAssertEqual(flow.stepCount, 4)
+        XCTAssertEqual(flow.step, .history)
+    }
+
+    func testAvailableStepsKeepTheCanonicalOrderAndDropUnknownTargets() {
+        XCTAssertEqual(TourGate.availableSteps(known: [.input, .history]), [.history, .input])
+        XCTAssertEqual(
+            TourGate.availableSteps(known: [.language, .bibleVersion, .input, .history]),
+            [.history, .bibleVersion, .language, .input]
+        )
+        XCTAssertEqual(TourGate.availableSteps(known: []), TourTarget.allCases)
+    }
+
     // MARK: Strings and links
 
     func testOverlayStringsResolveInEveryLanguage() {

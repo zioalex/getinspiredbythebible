@@ -175,6 +175,12 @@ class BlockedMessageSample(Base):
     session_id_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hit_count: Mapped[int] = mapped_column(Integer, default=1)
     reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # BITB-399 provenance: which safety layer blocked the (most recent) turn carrying this
+    # text, why, the Llama Guard S-codes, and the chat message id (joins feedback.message_id).
+    decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    violated_categories: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    message_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True, index=True)
 
     __table_args__ = (Index("ix_blocked_message_samples_stage_created", "stage", "created_at"),)
 

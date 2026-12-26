@@ -83,7 +83,16 @@ async def test_record_blocked_sample_dedup_increments_hit_count(monkeypatch):
     # policy promises blocked-message records are kept "up to 30 days".
     update_stmt = db.execute.await_args_list[1].args[0]
     updated_columns = {col.name for col in update_stmt._values}
-    assert updated_columns == {"hit_count"}
+    # BITB-399: ...and refreshes the provenance of the most recent turn.
+    assert updated_columns == {
+        "hit_count",
+        "message_id",
+        "decided_by",
+        "reason",
+        "violated_categories",
+    }
+    assert "expires_at" not in updated_columns
+    assert "session_id_hash" not in updated_columns
 
 
 @pytest.mark.asyncio
@@ -183,3 +192,75 @@ async def test_purge_expired_blocked_samples_rollback_returns_zero_on_error():
 
     assert result == 0
     db.rollback.assert_awaited_once()
+
+
+def _insert_db():
+    select_result = MagicMock(scalar_one_or_none=MagicMock(return_value=None))
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=select_result)
+    db.commit = AsyncMock()
+    db.add = MagicMock()
+    return db
+
+
+@pytest.mark.asyncio
+async def test_record_blocked_sample_stores_provenance_on_insert(monkeypatch):
+    import uuid
+
+    monkeypatch.setattr(settings, "blocked_sample_capture_enabled", True)
+    db = _insert_db()
+    mid = uuid.uuid4()
+    with patch("scripture.database.async_session_factory", _async_session_factory_returning(db)):
+        await record_blocked_sample(
+            message="m",
+            stage="content_safety",
+            decided_by="llama_guard",
+            reason="unsafe",
+            violated_categories=["S11", "S6"],
+            message_id=str(mid),
+        )
+    added = db.add.call_args.args[0]
+    assert added.decided_by == "llama_guard"
+    assert added.reason == "unsafe"
+    assert added.violated_categories == ["S11", "S6"]
+    assert added.message_id == mid
+
+
+@pytest.mark.asyncio
+async def test_record_blocked_sample_dedup_values_are_latest_turn(monkeypatch):
+    import uuid
+
+    monkeypatch.setattr(settings, "blocked_sample_capture_enabled", True)
+    existing_row = MagicMock(id=7, hit_count=2)
+    select_result = MagicMock(scalar_one_or_none=MagicMock(return_value=existing_row))
+    db = MagicMock()
+    db.execute = AsyncMock(side_effect=[select_result, MagicMock()])
+    db.commit = AsyncMock()
+    mid = uuid.uuid4()
+    with patch("scripture.database.async_session_factory", _async_session_factory_returning(db)):
+        await record_blocked_sample(
+            message="m", stage="content_safety", decided_by="keyword_fallback", message_id=str(mid)
+        )
+    values = {c.name: v.value for c, v in db.execute.await_args_list[1].args[0]._values.items()}
+    assert values["message_id"] == mid
+    assert values["decided_by"] == "keyword_fallback"
+    assert values["hit_count"] == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["not-a-uuid", "", None, 123])
+async def test_record_blocked_sample_invalid_message_id_becomes_none(monkeypatch, bad):
+    monkeypatch.setattr(settings, "blocked_sample_capture_enabled", True)
+    db = _insert_db()
+    with patch("scripture.database.async_session_factory", _async_session_factory_returning(db)):
+        await record_blocked_sample(message="m", stage="content_safety", message_id=bad)
+    assert db.add.call_args.args[0].message_id is None
+
+
+@pytest.mark.asyncio
+async def test_record_blocked_sample_truncates_reason(monkeypatch):
+    monkeypatch.setattr(settings, "blocked_sample_capture_enabled", True)
+    db = _insert_db()
+    with patch("scripture.database.async_session_factory", _async_session_factory_returning(db)):
+        await record_blocked_sample(message="m", stage="content_safety", reason="r" * 250)
+    assert len(db.add.call_args.args[0].reason) == 100

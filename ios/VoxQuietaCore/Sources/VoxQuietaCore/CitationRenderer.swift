@@ -36,9 +36,11 @@ public enum MessageSegment: Equatable, Sendable {
 
 /// Turns a message plus the server's `citations` spans into segments.
 ///
-/// Each span is located by a literal substring search for its `text`, taking the match
-/// numbered by its `occurrence`. The server's UTF-16 offsets are deliberately not used, so
-/// emoji and other surrogate pairs earlier in the message cannot shift anything. Nothing here
+/// A span is located by the server's UTF-16 `start` / `end` offsets when the message holds
+/// exactly its `text` there (BITB-422): the server does not count every copy of a reference
+/// (code spans, links, comments), so only the offsets say which copy it meant. A span whose
+/// offsets are missing or do not verify is located by a literal substring search for `text`,
+/// taking the match numbered by its `occurrence`, like the web client. Nothing here
 /// interprets the message to find verse references: the server is the only source of them.
 ///
 /// Anything unusable degrades to plain text without crashing or duplicating text: absent or
@@ -51,14 +53,21 @@ public enum CitationRenderer {
             return [.text(message)]
         }
 
-        // The server counts `occurrence` among the spans it returns, and those never overlap.
-        // So resolve longest text first (ties: earlier in the input) and let a match that
-        // overlaps an already-resolved range count for nothing.
+        // First every span whose offsets verify, so the text search below can avoid them.
+        var found: [(range: Range<String.Index>, index: Int, span: CitationSpan)] = []
         var order: [(index: Int, span: CitationSpan)] = []
         for (index, span) in citations.enumerated() {
-            if span.text.isEmpty || span.occurrence < 0 { continue }
-            order.append((index: index, span: span))
+            if span.text.isEmpty { continue }
+            if let range = verifiedRange(of: span, in: message) {
+                found.append((range: range, index: index, span: span))
+            } else if span.occurrence >= 0 {
+                order.append((index: index, span: span))
+            }
         }
+
+        // The server counts `occurrence` among the spans it returns, and those never overlap.
+        // So search for the longest text first (ties: earlier in the input) and let a match
+        // that overlaps an already-resolved range count for nothing.
         order.sort { first, second in
             let firstLength = first.span.text.unicodeScalars.count
             let secondLength = second.span.text.unicodeScalars.count
@@ -66,7 +75,6 @@ public enum CitationRenderer {
             return first.index < second.index
         }
 
-        var found: [(range: Range<String.Index>, span: CitationSpan)] = []
         for item in order {
             // Only spans with a different text shadow this one: same-text spans (occurrence 0,
             // 1, ...) are counted among themselves, exactly like the server does.
@@ -77,10 +85,17 @@ public enum CitationRenderer {
                 in: message,
                 excluding: taken
             ) else { continue }
-            found.append((range: range, span: item.span))
+            found.append((range: range, index: item.index, span: item.span))
         }
+        // Same start: the longer range wins, then the earlier input.
         found.sort { first, second in
-            return first.range.lowerBound < second.range.lowerBound
+            if first.range.lowerBound != second.range.lowerBound {
+                return first.range.lowerBound < second.range.lowerBound
+            }
+            if first.range.upperBound != second.range.upperBound {
+                return first.range.upperBound > second.range.upperBound
+            }
+            return first.index < second.index
         }
 
         var result: [MessageSegment] = []
@@ -108,6 +123,24 @@ public enum CitationRenderer {
             result.append(.text(String(message[cursor..<message.endIndex])))
         }
         return result
+    }
+
+    /// The range at the span's UTF-16 offsets, or nil unless both are in bounds, neither
+    /// splits a surrogate pair and the message holds exactly the span's `text` there.
+    static func verifiedRange(of span: CitationSpan, in message: String) -> Range<String.Index>? {
+        let units = message.utf16
+        guard let start = span.start, let end = span.end,
+              start >= 0, start < end, end <= units.count else {
+            return nil
+        }
+        let lower = units.index(units.startIndex, offsetBy: start)
+        let upper = units.index(lower, offsetBy: end - start)
+        guard lower.samePosition(in: message.unicodeScalars) != nil,
+              upper.samePosition(in: message.unicodeScalars) != nil,
+              units[lower..<upper].elementsEqual(span.text.utf16) else {
+            return nil
+        }
+        return lower..<upper
     }
 
     /// Finds the `occurrence`-th (zero-based) literal match of `needle` in `message`,

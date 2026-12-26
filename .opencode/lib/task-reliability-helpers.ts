@@ -19,9 +19,10 @@
  *         path=file:///workspace/repo/.opencode/plugin/task-reliability.ts
  *         error="Plugin export is not a function"
  *
- * So `task-reliability.ts` (the module the loader imports) exports EXACTLY
- * ONE runtime export — `default`, the plugin entry function — and every
- * named helper lives here instead, where the loader never looks. The
+ * So `../plugin/task-reliability.ts` (the module the loader imports) exports
+ * EXACTLY ONE runtime export — `default` — and every named helper lives here
+ * instead, where no loader looks (BITB-472 moved this file out of
+ * `.opencode/plugin/`, which OpenCode 2 loads file by file). The
  * working `opencode-runtime-fallback@0.2.4` plugin uses the same shape: its
  * dist/index.js ends with `export { OpenCodeFallbackPlugin as default }`
  * and nothing else. Both facts were verified empirically against the live

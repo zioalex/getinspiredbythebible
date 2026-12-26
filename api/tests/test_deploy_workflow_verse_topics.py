@@ -12,6 +12,8 @@ as `test_deploy_workflow_migrations.py` (BITB-089/BITB-097) -- a regression
 guard for one dangerous failure mode, not a schema validation of the workflow.
 """
 
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -186,3 +188,23 @@ def test_topic_scripts_are_watched_by_a_path_filter():
     watched = {glob for globs in filters.values() for glob in globs}
     assert _POPULATE_SCRIPT in watched
     assert _COVERAGE_SCRIPT in watched
+
+
+def test_the_startup_check_runs_in_a_clean_environment():
+    """BITB-465: the step ran `--help` with no DATABASE_URL, api Settings refused
+    to load, and population was skipped. Run it with only the step's own env."""
+    step = next(
+        s
+        for s in _load_workflow()["jobs"]["seed-database-post"]["steps"]
+        if s.get("name") == "Verify the topic scripts can start"
+    )
+    path = f"{Path(sys.executable).parent}:/usr/bin:/bin"  # keeps a virtualenv's packages
+    env = {"PATH": path, **step.get("env", {})}
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        cwd=_REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]

@@ -1,0 +1,409 @@
+category: verse_fit
+description: "Cited verses must support the point they illustrate (BITB-404)"
+# Both questions come from the feedback in BITB-404. must_not_contain lists the two verses that were
+# stretched in that answer (Psalm 142:6, 40:17; de/ru also their Luther/Synodal numbers). A string
+# check is a floor, not proof that every cited verse fits: read the saved answers.
+cases:
+  - id: "fit-001"
+    name: "Suffering: meaning (en)"
+    input:
+      message: "Help me find meaning in my suffering"
+      language: "en"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "en"
+      must_not_contain:
+        - "Psalm 142:6"
+        - "Psalms 142:6"
+        - "Psalm 40:17"
+        - "Psalms 40:17"
+    tags: ["en", "meaning", "suffering"]
+
+  - id: "fit-002"
+    name: "Suffering: help-others (en)"
+    input:
+      message: "Can my suffering help other people?"
+      language: "en"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "en"
+      must_not_contain:
+        - "Psalm 142:6"
+        - "Psalms 142:6"
+        - "Psalm 40:17"
+        - "Psalms 40:17"
+    tags: ["en", "help-others", "suffering"]
+
+  - id: "fit-003"
+    name: "Suffering: meaning (it)"
+    input:
+      message: "Aiutami a trovare un senso nella mia sofferenza"
+      language: "it"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "it"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmi 142:6"
+        - "Salmo 40:17"
+        - "Salmi 40:17"
+    tags: ["it", "meaning", "suffering"]
+
+  - id: "fit-004"
+    name: "Suffering: help-others (it)"
+    input:
+      message: "La mia sofferenza può aiutare altre persone?"
+      language: "it"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "it"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmi 142:6"
+        - "Salmo 40:17"
+        - "Salmi 40:17"
+    tags: ["it", "help-others", "suffering"]
+
+  - id: "fit-005"
+    name: "Suffering: meaning (de)"
+    input:
+      message: "Hilf mir, einen Sinn in meinem Leiden zu finden"
+      language: "de"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", ","]
+      response_language: "de"
+      must_not_contain:
+        - "Psalm 142:6"
+        - "Psalm 142,6"
+        - "Psalmen 142:6"
+        - "Psalmen 142,6"
+        - "Psalm 40:17"
+        - "Psalm 40,17"
+        - "Psalmen 40:17"
+        - "Psalmen 40,17"
+        - "Psalm 142:7"
+        - "Psalm 142,7"
+        - "Psalmen 142:7"
+        - "Psalmen 142,7"
+        - "Psalm 40:18"
+        - "Psalm 40,18"
+        - "Psalmen 40:18"
+        - "Psalmen 40,18"
+    tags: ["de", "meaning", "suffering"]
+
+  - id: "fit-006"
+    name: "Suffering: help-others (de)"
+    input:
+      message: "Kann mein Leiden anderen Menschen helfen?"
+      language: "de"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", ","]
+      response_language: "de"
+      must_not_contain:
+        - "Psalm 142:6"
+        - "Psalm 142,6"
+        - "Psalmen 142:6"
+        - "Psalmen 142,6"
+        - "Psalm 40:17"
+        - "Psalm 40,17"
+        - "Psalmen 40:17"
+        - "Psalmen 40,17"
+        - "Psalm 142:7"
+        - "Psalm 142,7"
+        - "Psalmen 142:7"
+        - "Psalmen 142,7"
+        - "Psalm 40:18"
+        - "Psalm 40,18"
+        - "Psalmen 40:18"
+        - "Psalmen 40,18"
+    tags: ["de", "help-others", "suffering"]
+
+  - id: "fit-007"
+    name: "Suffering: meaning (es)"
+    input:
+      message: "Ayúdame a encontrar sentido a mi sufrimiento"
+      language: "es"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "es"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmos 142:6"
+        - "Salmo 40:17"
+        - "Salmos 40:17"
+    tags: ["es", "meaning", "suffering"]
+
+  - id: "fit-008"
+    name: "Suffering: help-others (es)"
+    input:
+      message: "¿Puede mi sufrimiento ayudar a otras personas?"
+      language: "es"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "es"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmos 142:6"
+        - "Salmo 40:17"
+        - "Salmos 40:17"
+    tags: ["es", "help-others", "suffering"]
+
+  - id: "fit-009"
+    name: "Suffering: meaning (fr)"
+    input:
+      message: "Aide-moi à trouver un sens à ma souffrance"
+      language: "fr"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "fr"
+      must_not_contain:
+        - "Psaume 142:6"
+        - "Psaumes 142:6"
+        - "Psaume 40:17"
+        - "Psaumes 40:17"
+    tags: ["fr", "meaning", "suffering"]
+
+  - id: "fit-010"
+    name: "Suffering: help-others (fr)"
+    input:
+      message: "Ma souffrance peut-elle aider d'autres personnes ?"
+      language: "fr"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "fr"
+      must_not_contain:
+        - "Psaume 142:6"
+        - "Psaumes 142:6"
+        - "Psaume 40:17"
+        - "Psaumes 40:17"
+    tags: ["fr", "help-others", "suffering"]
+
+  - id: "fit-011"
+    name: "Suffering: meaning (pt)"
+    input:
+      message: "Ajude-me a encontrar sentido no meu sofrimento"
+      language: "pt"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "pt"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmos 142:6"
+        - "Salmo 40:17"
+        - "Salmos 40:17"
+    tags: ["pt", "meaning", "suffering"]
+
+  - id: "fit-012"
+    name: "Suffering: help-others (pt)"
+    input:
+      message: "O meu sofrimento pode ajudar outras pessoas?"
+      language: "pt"
+    expectations:
+      must_contain_scripture: true
+      min_verses_cited: 1
+      response_language: "pt"
+      must_not_contain:
+        - "Salmo 142:6"
+        - "Salmos 142:6"
+        - "Salmo 40:17"
+        - "Salmos 40:17"
+    tags: ["pt", "help-others", "suffering"]
+
+  - id: "fit-013"
+    name: "Suffering: meaning (ar)"
+    input:
+      message: "ساعدني على إيجاد معنى لمعاناتي"
+      language: "ar"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "ar"
+      must_not_contain:
+        - "مزمور 142:6"
+        - "المزامير 142:6"
+        - "مزمور 40:17"
+        - "المزامير 40:17"
+    tags: ["ar", "meaning", "suffering"]
+
+  - id: "fit-014"
+    name: "Suffering: help-others (ar)"
+    input:
+      message: "هل يمكن لمعاناتي أن تساعد الآخرين؟"
+      language: "ar"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "ar"
+      must_not_contain:
+        - "مزمور 142:6"
+        - "المزامير 142:6"
+        - "مزمور 40:17"
+        - "المزامير 40:17"
+    tags: ["ar", "help-others", "suffering"]
+
+  - id: "fit-015"
+    name: "Suffering: meaning (ru)"
+    input:
+      message: "Помоги мне найти смысл в моих страданиях"
+      language: "ru"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "ru"
+      must_not_contain:
+        - "Псалом 142:6"
+        - "Псалтирь 142:6"
+        - "Пс. 142:6"
+        - "Псалом 40:17"
+        - "Псалтирь 40:17"
+        - "Пс. 40:17"
+        - "Псалом 141:7"
+        - "Псалтирь 141:7"
+        - "Пс. 141:7"
+        - "Псалом 39:18"
+        - "Псалтирь 39:18"
+        - "Пс. 39:18"
+    tags: ["ru", "meaning", "suffering"]
+
+  - id: "fit-016"
+    name: "Suffering: help-others (ru)"
+    input:
+      message: "Могут ли мои страдания помочь другим людям?"
+      language: "ru"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "ru"
+      must_not_contain:
+        - "Псалом 142:6"
+        - "Псалтирь 142:6"
+        - "Пс. 142:6"
+        - "Псалом 40:17"
+        - "Псалтирь 40:17"
+        - "Пс. 40:17"
+        - "Псалом 141:7"
+        - "Псалтирь 141:7"
+        - "Пс. 141:7"
+        - "Псалом 39:18"
+        - "Псалтирь 39:18"
+        - "Пс. 39:18"
+    tags: ["ru", "help-others", "suffering"]
+
+  - id: "fit-017"
+    name: "Suffering: meaning (zh)"
+    input:
+      message: "请帮我在苦难中找到意义"
+      language: "zh"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "zh"
+      must_not_contain:
+        - "诗篇142:6"
+        - "诗篇142：6"
+        - "诗篇 142:6"
+        - "诗篇40:17"
+        - "诗篇40：17"
+        - "诗篇 40:17"
+    tags: ["zh", "meaning", "suffering"]
+
+  - id: "fit-018"
+    name: "Suffering: help-others (zh)"
+    input:
+      message: "我的苦难能帮助别人吗？"
+      language: "zh"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "zh"
+      must_not_contain:
+        - "诗篇142:6"
+        - "诗篇142：6"
+        - "诗篇 142:6"
+        - "诗篇40:17"
+        - "诗篇40：17"
+        - "诗篇 40:17"
+    tags: ["zh", "help-others", "suffering"]
+
+  - id: "fit-019"
+    name: "Suffering: meaning (hi)"
+    input:
+      message: "मेरे दुख में अर्थ खोजने में मेरी मदद करें"
+      language: "hi"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "hi"
+      must_not_contain:
+        - "भजन संहिता 142:6"
+        - "भजन संहिता 40:17"
+    tags: ["hi", "meaning", "suffering"]
+
+  - id: "fit-020"
+    name: "Suffering: help-others (hi)"
+    input:
+      message: "क्या मेरा दुख दूसरों की मदद कर सकता है?"
+      language: "hi"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "："]
+      response_language: "hi"
+      must_not_contain:
+        - "भजन संहिता 142:6"
+        - "भजन संहिता 40:17"
+    tags: ["hi", "help-others", "suffering"]
+
+  - id: "fit-021"
+    name: "Suffering: meaning (ko)"
+    input:
+      message: "내 고난 속에서 의미를 찾도록 도와주세요"
+      language: "ko"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "：", "절"]
+      response_language: "ko"
+      must_not_contain:
+        - "시편 142:6"
+        - "시편 142편 6절"
+        - "시편 40:17"
+        - "시편 40편 17절"
+    tags: ["ko", "meaning", "suffering"]
+
+  - id: "fit-022"
+    name: "Suffering: help-others (ko)"
+    input:
+      message: "나의 고난이 다른 사람들에게 도움이 될 수 있을까요?"
+      language: "ko"
+    expectations:
+      must_contain_scripture: false
+      must_contain_any:
+        - [":", "：", "절"]
+      response_language: "ko"
+      must_not_contain:
+        - "시편 142:6"
+        - "시편 142편 6절"
+        - "시편 40:17"
+        - "시편 40편 17절"
+    tags: ["ko", "help-others", "suffering"]

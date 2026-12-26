@@ -91,6 +91,7 @@ describe("usableWebUrl (BITB-433)", () => {
     "tel:112",
     "https://",
     "ht tp://x",
+    "https:example.org",
     "ftp://example.org",
     null,
     undefined,

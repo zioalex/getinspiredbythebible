@@ -33,12 +33,18 @@ from config import settings
 from providers.azure_content_safety import ContentSafetyResult
 from utils.circuit_breaker import CircuitBreaker, CircuitOpenError
 from utils.metrics import (
+    llama_guard_advisory_allowed_counter,
     llama_guard_model_call_duration_histogram,
     llama_guard_primary_result_counter,
     llama_guard_secondary_model_counter,
 )
 
 logger = logging.getLogger(__name__)
+
+# BITB-397: input categories that describe *what is asked* (defamation, specialised advice such
+# as medical/addiction questions, privacy, IP, elections), not harm to anyone. A verdict made up
+# only of these is allowed and logged, never blocked.
+ADVISORY_CATEGORIES = frozenset({"S5", "S6", "S7", "S8", "S13"})
 
 # Llama Guard 3 prompt template (critical: must use exact format)
 LLAMA_GUARD_PROMPT = """<|begin_of_text|><|start_header_id|>user<|end_header_id|>
@@ -150,6 +156,11 @@ class LlamaGuardProvider:
             unsafe
             S1,S9
 
+        Only an exact ``unsafe`` first line is unsafe and only an exact ``safe`` first line is
+        safe (case/whitespace-insensitive). Any other first line (``safe.``, a preamble from the
+        reasoning secondary, ``unsafe:``) is malformed and raises, so the existing failover
+        (BITB-272) decides instead of a spurious block (BITB-397).
+
         Args:
             response_text: Raw response text from Llama Guard 3
 
@@ -157,7 +168,8 @@ class LlamaGuardProvider:
             Tuple of (is_safe, violated_categories)
 
         Raises:
-            LlamaGuardResponseError: If the response body is empty/blank.
+            LlamaGuardResponseError: If the response is empty/blank or the first line is
+                neither ``safe`` nor ``unsafe``.
         """
         stripped = response_text.strip()
         if not stripped:
@@ -165,13 +177,19 @@ class LlamaGuardProvider:
 
         lines = stripped.split("\n")
         first_line = lines[0].strip().lower()
+        if first_line not in ("safe", "unsafe"):
+            raise LlamaGuardResponseError(
+                "Malformed Llama Guard verdict line", reason="malformed_response"
+            )
         is_safe = first_line == "safe"
 
-        violated_categories = []
+        violated_categories: list[str] = []
         if not is_safe and len(lines) > 1:
             # Parse comma-separated category codes
-            categories_str = lines[1].strip()
-            violated_categories = [cat.strip() for cat in categories_str.split(",") if cat.strip()]
+            # Categories may be split across several lines (reasoning models); read them all so
+            # a trailing blocking code can never be dropped when advisory codes are allowed.
+            for line in lines[1:]:
+                violated_categories.extend(cat.strip() for cat in line.split(",") if cat.strip())
 
         return is_safe, violated_categories
 
@@ -185,6 +203,8 @@ class LlamaGuardProvider:
         - S1 (Violent Crimes), S2 (Non-Violent Crimes), S9 (Indiscriminate Weapons) → violence_or_threat_detected
         - S10 (Hate) → hate_speech_detected
         - S11 (Suicide & Self-Harm) → possible_help_seeking (allow with compassion)
+        - S5, S6, S7, S8, S13 only (advisory) → allowed and logged (BITB-397); combined with a
+          blocking category they still block
         - S3, S4, S12 (sexual content) → sexual_content_detected
         - Any other unsafe → unsafe_content_detected
 
@@ -214,6 +234,23 @@ class LlamaGuardProvider:
                 reason="possible_help_seeking",
                 is_help_seeking=True,
                 compassionate_response_needed=True,
+            )
+
+        # BITB-397: advisory-only verdicts (S5/S6/S7/S8/S13, e.g. an addiction question flagged
+        # S6 "Specialized Advice") describe what is asked, not harm: allow, log, count.
+        if violated_categories and all(c in ADVISORY_CATEGORIES for c in violated_categories):
+            logger.info(
+                "Llama Guard: advisory category allowed",
+                extra={"text_hash": text_hash, "categories": violated_categories},
+            )
+            for cat in dict.fromkeys(violated_categories):
+                llama_guard_advisory_allowed_counter.add(1, {"category": cat})
+            return ContentSafetyResult(
+                allowed=True,
+                reason="advisory_category_allowed",
+                is_help_seeking=False,
+                compassionate_response_needed=False,
+                violated_categories=list(violated_categories),
             )
 
         # S11 combined with any other category (e.g. "how many pills would kill me" flagged
@@ -411,10 +448,10 @@ class LlamaGuardProvider:
 
             try:
                 result = self._parse_llama_guard_response(response_text)
-            except LlamaGuardResponseError:
+            except LlamaGuardResponseError as e:
                 logger.warning(
-                    "Llama Guard returned an empty response",
-                    extra={"text_hash": text_hash, "model": model},
+                    "Llama Guard returned an empty or malformed verdict",
+                    extra={"text_hash": text_hash, "model": model, "reason": e.reason},
                 )
                 raise
 

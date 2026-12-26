@@ -150,6 +150,8 @@ jobs:
 
   publish:
     name: Build & Publish AAB
+    # BITB-466: signing and Play secrets belong in this environment, so that a tag alone cannot use them.
+    environment: play-store
     runs-on: ubuntu-latest
     needs: [verify-release-gate]
     # `needs` skips dependents when the dep itself is skipped (workflow_dispatch

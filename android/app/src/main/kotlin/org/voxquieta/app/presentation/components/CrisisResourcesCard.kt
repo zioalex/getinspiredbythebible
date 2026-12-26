@@ -263,7 +263,7 @@ private fun CrisisLineRow(line: CrisisLine, launch: (Intent) -> Unit) {
                     Text("${stringResource(R.string.crisis_text)} $sms")
                 }
             }
-            line.url?.takeIf { it.isNotBlank() }?.let { url ->
+            line.usableUrl?.let { url ->
                 TextButton(
                     onClick = { launch(viewUrlIntent(url)) },
                     modifier = Modifier.heightIn(min = MinTarget),

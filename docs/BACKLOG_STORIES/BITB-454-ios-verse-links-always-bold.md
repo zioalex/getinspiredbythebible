@@ -18,5 +18,7 @@ The iPhone bolded only references the model had marked.
 
 ## Acceptance criteria
 
-- [ ] Every citation link on iOS is bold, with or without `**` in the answer, in all 11 languages (unit test).
+- [x] Every citation link on iOS is bold, with or without `**` in the answer, in all 11 languages (unit test).
 - [ ] Owner step: confirm on TestFlight that verse links are bold in several languages.
+
+Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).

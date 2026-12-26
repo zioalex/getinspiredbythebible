@@ -5,16 +5,6 @@ import XCTest
 /// copies and shares, the voice per language and the labels in every language.
 @MainActor
 final class MessageActionRailTests: XCTestCase {
-    @MainActor private final class FakeSpeechEngine: SpeechEngine {
-        var onFinish: (@MainActor () -> Void)?
-        private(set) var calls: [String] = []
-
-        func speak(_ text: String, languageTag: String) { calls.append("speak:\(languageTag):\(text)") }
-        func pause() { calls.append("pause") }
-        func resume() { calls.append("resume") }
-        func stop() { calls.append("stop") }
-    }
-
     private let languages = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
 
     private func makeController() -> (SpeechController, FakeSpeechEngine) {

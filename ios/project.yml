@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    TARGETED_DEVICE_FAMILY: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
@@ -49,8 +49,18 @@ targets:
         # BITB-429 slice P1: the 11 UI languages, so iOS lists them in the app's own Settings
         # screen and follows the device language.
         CFBundleLocalizations: [en, it, de, es, fr, pt, ar, ru, zh, hi, ko]
+        # iPhone stays portrait only; the iPad supports all four orientations and Split View / Slide
+        # Over (BITB-428). An iPad-capable build must declare all four iPad orientations and must
+        # not set UIRequiresFullScreen, or App Store Connect rejects it (first TestFlight upload,
+        # 2026-12-18); `scripts/ios_testflight.py check-device-family` checks the archive.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: false
         ITSAppUsesNonExemptEncryption: false
         VQ_API_BASE_URL: "$(API_BASE_URL)"
         VQ_TURNSTILE_SITE_KEY: "$(TURNSTILE_SITE_KEY)"
@@ -59,10 +69,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.voxquieta.app
         PRODUCT_NAME: VoxQuieta
-        # iPhone only. Also set on the target (not just project-wide) so nothing can widen it:
-        # an iPad-capable build fails App Store Connect validation unless it supports all four
-        # orientations (first TestFlight upload, 2026-12-18).
-        TARGETED_DEVICE_FAMILY: "1"
+        # Universal since BITB-428 (1 = iPhone, 2 = iPad). Also set on the target (not just
+        # project-wide) so nothing can narrow or widen it silently: an iPad-capable build must
+        # declare all four iPad orientations (see the Info.plist properties above).
+        TARGETED_DEVICE_FAMILY: "1,2"
         # BITB-087 slice 4: App Store Connect rejects a build without an app icon.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # BITB-437: the brown accent (light) and light-blue accent (dark) of Android's theme.

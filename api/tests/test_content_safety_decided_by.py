@@ -106,6 +106,14 @@ async def test_llama_guard_decides(monkeypatch, allowed):
     assert (result.decided_by, result.failover) == ("llama_guard", False)
 
 
+async def test_llama_guard_ml_only_keeps_violated_categories(monkeypatch):
+    """BITB-399: the ml_only branch no longer drops the S-codes."""
+    _settings(monkeypatch)
+    lg = _provider(ContentSafetyResult(allowed=False, reason="r", violated_categories=["S1"]))
+    result = await _service(monkeypatch, lg=lg).check(DEFAULT_BENIGN, "en")
+    assert result.violated_categories == ["S1"]
+
+
 async def test_llama_guard_block_in_keyword_only_mode(monkeypatch):
     _settings(monkeypatch, content_safety_mode="keyword_only")
     lg = _provider(ContentSafetyResult(allowed=False, reason="unsafe"))

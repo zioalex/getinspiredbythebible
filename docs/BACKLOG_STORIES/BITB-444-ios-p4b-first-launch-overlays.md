@@ -25,9 +25,11 @@ Slice P4b-2 of BITB-429.
 ## Acceptance criteria
 
 - [x] Show-once logic tested (`LaunchModals.resolve` truth table, coordinator launches, tour gate and state machine); bundled notes complete in 11 languages (`scripts/test_generate_ios_whats_new.py` fails when the newest `release-notes/<version>/` lacks one).
-- [ ] macOS CI green (the Swift was written without a compiler; CI is the first compile).
+- [x] macOS CI green (the Swift was written without a compiler; CI is the first compile).
 - [ ] Owner step: try the About intro, the tour and What's New on a TestFlight install and compare with Android (spotlight cutout positions over the toolbar buttons, VoiceOver, Dynamic Type, Arabic).
 - [ ] Owner step: to see them again, delete the app and reinstall (the flags live in UserDefaults), or use Settings > About > Show app tour again for the tour.
+
+Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
 ## Decisions
 

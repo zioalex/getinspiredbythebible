@@ -161,6 +161,8 @@ fun ChatScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) viewModel.pauseSpeaking()
+            // BITB-471: a limit reached an hour or more ago is gone when the user comes back.
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshSessionState()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -206,6 +208,14 @@ fun ChatScreen(
     // index (the previous add(index, …) pattern could throw
     // IndexOutOfBoundsException if a later composable reported bounds first).
     val tourTargetSlots = remember { mutableStateListOf<SpotlightTarget?>(null, null, null, null) }
+
+    // BITB-471: the limit also expires while its actions stay on screen.
+    LaunchedEffect(uiState.isSessionLimitReached) {
+        while (uiState.isSessionLimitReached) {
+            kotlinx.coroutines.delay(60_000)
+            viewModel.refreshSessionState()
+        }
+    }
 
     // Load existing conversation when navigated to a specific one.
     // Guard for the "new" route: only start a fresh conversation when the ViewModel

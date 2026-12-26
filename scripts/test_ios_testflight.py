@@ -814,20 +814,114 @@ def test_xcode_app_name_regex_is_ascii_only(tmp_path):
         mod.pick_xcode(tmp_path)
 
 
-def test_project_yml_pins_iphone_only_on_the_app_target():
+def test_project_yml_declares_iphone_and_ipad():
     spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
-    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1"
+    assert spec["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1,2"
     app = spec["targets"]["VoxQuieta"]["settings"]["base"]
-    assert app["TARGETED_DEVICE_FAMILY"] == "1"
+    assert app["TARGETED_DEVICE_FAMILY"] == "1,2"
 
 
-def test_workflow_rejects_an_ipad_capable_archive_before_export(workflow):
+def test_project_yml_declares_four_ipad_orientations_and_multitasking():
+    spec = yaml.safe_load((ROOT / "ios" / "project.yml").read_text())
+    props = spec["targets"]["VoxQuieta"]["info"]["properties"]
+    assert props["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait"]
+    assert sorted(props["UISupportedInterfaceOrientations~ipad"]) == sorted(mod.IPAD_ORIENTATIONS)
+    assert len(props["UISupportedInterfaceOrientations~ipad"]) == 4
+    assert props["UIRequiresFullScreen"] is False
+
+
+def _universal_info():
+    return {
+        "UIDeviceFamily": [1, 2],
+        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS),
+        "UIRequiresFullScreen": False,
+    }
+
+
+def _write_plist(path, info, fmt=plistlib.FMT_BINARY):
+    path.write_bytes(plistlib.dumps(info, fmt=fmt))
+    return path
+
+
+def test_check_device_family_accepts_a_universal_archive(tmp_path, capsys):
+    plist = _write_plist(tmp_path / "Info.plist", _universal_info())
+    code, out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 0, err
+    assert "ok:" in out and err == ""
+
+
+def test_check_device_family_accepts_an_xml_plist_without_the_full_screen_key(tmp_path, capsys):
+    info = _universal_info()
+    del info["UIRequiresFullScreen"]
+    plist = _write_plist(tmp_path / "Info.plist", info, fmt=plistlib.FMT_XML)
+    code, _out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 0, err
+
+
+def _without(key):
+    info = _universal_info()
+    del info[key]
+    return info
+
+
+def _with(**changes):
+    info = _universal_info()
+    info.update(changes)
+    return info
+
+
+@pytest.mark.parametrize(
+    ("info", "fragment"),
+    [
+        (_with(UIDeviceFamily=[1]), "does not contain 2"),
+        (_with(UIDeviceFamily=[2]), "does not contain 1"),
+        (_without("UISupportedInterfaceOrientations~ipad"), "UISupportedInterfaceOrientations~ipad"),
+        (
+            _with(**{"UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS[:3])}),
+            "UIInterfaceOrientationLandscapeRight",
+        ),
+        (_with(UIRequiresFullScreen=True), "UIRequiresFullScreen"),
+        (
+            _with(
+                UISupportedInterfaceOrientations=[
+                    "UIInterfaceOrientationPortrait",
+                    "UIInterfaceOrientationLandscapeLeft",
+                ]
+            ),
+            "portrait only",
+        ),
+    ],
+)
+def test_check_device_family_rejects_an_archive_app_store_connect_would_refuse(
+    tmp_path, capsys, info, fragment
+):
+    plist = _write_plist(tmp_path / "Info.plist", info)
+    code, out, err = run(["check-device-family", str(plist)], {}, capsys)
+    assert code == 1
+    assert out == ""
+    assert any(line.startswith("error:") and fragment in line for line in err.splitlines()), err
+
+
+def test_check_device_family_fails_on_a_missing_or_unreadable_file(tmp_path, capsys):
+    code, _out, err = run(["check-device-family", str(tmp_path / "missing.plist")], {}, capsys)
+    assert code == 1
+    assert "error:" in err
+    junk = tmp_path / "junk.plist"
+    junk.write_bytes(b"not a property list")
+    code, _out, err = run(["check-device-family", str(junk)], {}, capsys)
+    assert code == 1
+    assert "error:" in err
+
+
+def test_workflow_requires_ipad_support_before_export(workflow):
     steps = workflow["jobs"]["testflight"]["steps"]
     names = [st["name"] for st in steps]
     check = names.index("Check device family")
     assert names.index("Archive") < check < names.index("Export (and upload unless dry run)")
     script = steps[check]["run"]
-    assert "UIDeviceFamily" in script and "exit 1" in script
+    assert "scripts/ios_testflight.py check-device-family" in script
+    assert "VoxQuieta.app/Info.plist" in script
 
 
 def test_whats_new_notes_are_generated_before_the_project(workflow):

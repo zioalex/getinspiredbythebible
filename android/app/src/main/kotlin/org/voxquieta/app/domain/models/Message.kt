@@ -39,6 +39,12 @@ data class Message(
      * Continue. Persisted in Room (`interrupted`) so it survives live re-emission and reloads.
      */
     val isInterrupted: Boolean = false,
+    /** BITB-398: LLM model from the SSE metadata event. In-memory only (feedback metadata). */
+    val model: String? = null,
+    /** BITB-398: ms from sending the request to the end of the stream. In-memory only. */
+    val responseTimeMs: Int? = null,
+    /** BITB-398: session the answer was produced in. In-memory only. */
+    val sessionId: String? = null,
 ) {
     enum class Role { USER, ASSISTANT }
 }

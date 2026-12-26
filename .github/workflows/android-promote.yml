@@ -52,6 +52,8 @@ permissions:
 jobs:
   promote:
     name: Promote build between tracks
+    # BITB-466: the Play key lives in this environment.
+    environment: play-store
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

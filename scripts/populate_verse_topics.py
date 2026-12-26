@@ -160,7 +160,7 @@ def select_targets(
 
 
 async def load_topic_ids(conn: asyncpg.Connection) -> dict[str, int]:
-    """Return ``{topic_name: topic_id}`` for the 13 topics the keyword map
+    """Return ``{topic_name: topic_id}`` for the topics the keyword map
     covers. Raises if any of them is missing from the ``topics`` table —
     that would mean migration 004 hasn't run."""
     rows = await conn.fetch("SELECT id, name FROM topics")

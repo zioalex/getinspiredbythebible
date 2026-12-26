@@ -21,7 +21,7 @@
 #   n/a       — does not apply to this client (decision or by construction; note says why)
 
 schema_version: 1
-updated: "2026-11-08"
+updated: "2026-12-20"
 
 clients:
   api:
@@ -41,7 +41,7 @@ clients:
     repo_path: ios/
     status: planned
     story: BITB-087
-    description: SwiftUI client (BITB-087), iPhone-only, iOS 17+; TestFlight internal builds (unreleased, so the client stays planned).
+    description: SwiftUI client (BITB-087), iPhone and iPad (BITB-428), iOS 17+; TestFlight internal builds (unreleased, so the client stays planned).
 
 contracts:
   - id: chat-stream-sse
@@ -531,7 +531,8 @@ capabilities:
           Slice P3. Deliberate difference from Android: "Cited" is the server's structured resolved_verses of the
           conversation's replies, never a client regex over the answer text (no verse parser on iOS, BITB-087);
           "All Related" is scripture_context unioned with the cited verses, de-duplicated by book/chapter/verse.
-          Both lists are stored on each finished reply and re-derived on load.
+          Both lists are stored on each finished reply and re-derived on load. In the wide iPad layout
+          (BITB-428) a row opens the chapter in the reader pane instead of a nested sheet.
 
   - id: chapter-reading
     title: Chapter reading view
@@ -565,7 +566,46 @@ capabilities:
           Slice P3. The chapter loads on open in the selected translation, as on Android. Deliberate difference:
           the whole cited range is highlighted and scrolled into view (Android highlights the first verse only).
           Chapters that were opened are cached as files for offline reading (Android and web have no such cache).
-          Previous/next chapter and the offline cache on all clients: BITB-435.
+          Previous/next chapter and the offline cache on all clients: BITB-435. The wide iPad layout's
+          reader pane (BITB-428) has previous/next chapter and re-loads when the translation changes; the
+          sheet is unchanged, and the other clients and real chapter counts remain BITB-435.
+
+  - id: large-screen-layout
+    title: Adaptive large-screen layout (tablet / iPad)
+    description: >-
+      On a wide window the conversation list stays on screen beside the chat, and a verse reader pane
+      shows the tapped reference's chapter beside the conversation; narrower windows keep the
+      single-screen layout with the reader as a sheet (BITB-428).
+    kind: capability
+    tier: 2
+    origin:
+      source: story
+      story: BITB-428
+    parity:
+      api:
+        status: n/a
+      web:
+        status: absent
+        note: >-
+          The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a
+          modal (ChapterModal.tsx); there is no persistent multi-pane layout.
+      android:
+        status: absent
+        note: >-
+          Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.
+      ios:
+        status: synced
+        evidence:
+          - ios/App/VoxQuieta/Presentation/Support/AdaptiveLayout.swift
+          - ios/App/VoxQuieta/Presentation/ViewModels/ChatShellModel.swift
+          - ios/App/VoxQuieta/Presentation/Views/ReaderPaneView.swift
+          - ios/App/VoxQuieta/Presentation/Views/ChatScreen.swift
+          - ios/App/VoxQuietaTests/AdaptiveLayoutTests.swift
+          - ios/App/VoxQuietaTests/ChatShellModelTests.swift
+        story: BITB-428
+        note: >-
+          Compact, medium and wide layouts follow the window width and size class (Split View and Slide
+          Over re-flow without losing the open chat). Owner steps on a real iPad are still open.
 
   - id: conversation-history
     title: Conversation history, offline-readable
@@ -952,13 +992,30 @@ capabilities:
         status: synced
         evidence:
           - frontend/src/components/CrisisResourcesCard.tsx
+          - frontend/src/lib/crisisResources.ts
+          - frontend/src/components/CrisisResourcesCard.test.tsx
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       android:
         status: synced
         evidence:
           - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCard.kt
           - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/ChatRequestDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/remote/models/CrisisResourcesDto.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/streaming/EventSourceParser.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/data/local/mappers/MessageEntityMapper.kt
+          - android/app/src/main/kotlin/org/voxquieta/app/domain/models/CrisisResources.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/streaming/EventSourceParserTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/database/MessageEntityMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/repositories/ChatMapperTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/domain/CrisisResourcesTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/presentation/components/CrisisResourcesCardComposeTest.kt
         story: BITB-255
+        note: >-
+          Per-field payload decode and line-link validation (http(s) with a host) match on all three clients since
+          BITB-443.
       ios:
         status: synced
         evidence:

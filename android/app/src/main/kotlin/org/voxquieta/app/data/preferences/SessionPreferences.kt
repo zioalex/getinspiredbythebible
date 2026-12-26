@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
 import java.util.UUID
@@ -22,7 +23,15 @@ import javax.inject.Singleton
 class SessionPreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
+    /** Wall clock in milliseconds; replaced by tests. */
+    internal var now: () -> Long = System::currentTimeMillis
+
     companion object {
+        /** BITB-471: the server forgets a session after about an hour idle. */
+        const val SESSION_EXPIRY_MS = 60 * 60 * 1_000L
+
+        /** When the last counted message was counted (BITB-471). */
+        private val INTERACTION_AT_KEY = longPreferencesKey("interaction_count_updated_at")
         private val SESSION_ID_KEY = stringPreferencesKey("session_id")
         private val INTERACTION_COUNT_KEY = intPreferencesKey("interaction_count")
         private val CRISIS_REGION_OVERRIDE_KEY = stringPreferencesKey("crisis_region_override")
@@ -51,9 +60,40 @@ class SessionPreferences @Inject constructor(
     suspend fun getInteractionCount(): Int =
         dataStore.data.first()[INTERACTION_COUNT_KEY] ?: 0
 
-    /** Persists the interaction count for the current session. */
+    /**
+     * Persists the interaction count for the current session and, in the same atomic edit, when
+     * it was counted.
+     */
     suspend fun setInteractionCount(count: Int) {
-        dataStore.edit { prefs -> prefs[INTERACTION_COUNT_KEY] = count }
+        dataStore.edit { prefs ->
+            prefs[INTERACTION_COUNT_KEY] = count
+            if (count > 0) {
+                prefs[INTERACTION_AT_KEY] = now()
+            } else {
+                prefs.remove(INTERACTION_AT_KEY)
+            }
+        }
+    }
+
+    /**
+     * BITB-471: when the last counted message is [SESSION_EXPIRY_MS] or more old (or has no
+     * timestamp), issues a new session id and zeroes the count in one atomic edit.
+     *
+     * @return true when it did.
+     */
+    suspend fun expireStaleSession(): Boolean {
+        var expired = false
+        dataStore.edit { prefs ->
+            val count = prefs[INTERACTION_COUNT_KEY] ?: 0
+            val countedAt = prefs[INTERACTION_AT_KEY]
+            expired = count > 0 && (countedAt == null || now() - countedAt !in 0 until SESSION_EXPIRY_MS)
+            if (expired) {
+                prefs[SESSION_ID_KEY] = UUID.randomUUID().toString()
+                prefs[INTERACTION_COUNT_KEY] = 0
+                prefs.remove(INTERACTION_AT_KEY)
+            }
+        }
+        return expired
     }
 
     /**
@@ -82,6 +122,7 @@ class SessionPreferences @Inject constructor(
         dataStore.edit { prefs ->
             prefs[SESSION_ID_KEY] = newId
             prefs[INTERACTION_COUNT_KEY] = 0
+            prefs.remove(INTERACTION_AT_KEY)
         }
         return newId
     }

@@ -15,7 +15,7 @@ struct VerseSheet: View {
 
     var body: some View {
         NavigationStack {
-            content
+            ChapterReaderContent(model: model)
                 .navigationTitle(model.target.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -29,15 +29,23 @@ struct VerseSheet: View {
         .presentationDetents([.medium, .large])
         .task { await model.load() }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
+/// The chapter reader's body: a spinner, the chapter, or the failure with a retry. Shared by the
+/// sheet and the iPad reader pane (BITB-428).
+@MainActor
+struct ChapterReaderContent: View {
+    let model: VerseSheetViewModel
+
+    var body: some View {
         switch model.state {
         case .loading:
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded(let chapter):
+            // A new chapter, translation or cited verse remounts the reader, so it scrolls again.
             ChapterReaderView(chapter: chapter)
+                .id(chapter.header + "|" + chapter.translationLabel + "|" + String(chapter.scrollTarget ?? 0))
         case .failed(let kind):
             VStack(spacing: 12) {
                 Text(kind == .offline ? L10n.errorOffline : L10n.verseFailed)
@@ -55,7 +63,7 @@ struct VerseSheet: View {
 }
 
 @MainActor
-private struct ChapterReaderView: View {
+struct ChapterReaderView: View {
     let chapter: ChapterContent
 
     var body: some View {

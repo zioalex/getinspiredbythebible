@@ -115,4 +115,67 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.interactionCount, 0)
         XCTAssertEqual(AppPreferences(defaults: defaults).interactionCount, 0)
     }
+
+    // MARK: Session expiry (BITB-471)
+
+    func testACountYoungerThanAnHourIsKept() {
+        let clock = TestClock()
+        let preferences = TestSupport.makePreferences(clock: clock)
+        let session = preferences.currentSessionId()
+        preferences.setInteractionCount(9)
+
+        clock.advance(AppPreferences.sessionExpiry - 1)
+
+        XCTAssertFalse(preferences.expireStaleSession())
+        XCTAssertEqual(preferences.interactionCount, 9)
+        XCTAssertEqual(preferences.currentSessionId(), session)
+    }
+
+    func testACountAnHourOldStartsANewSession() {
+        let clock = TestClock()
+        let defaults = TestSupport.makeDefaults()
+        let preferences = TestSupport.makePreferences(defaults: defaults, clock: clock)
+        let session = preferences.currentSessionId()
+        preferences.setInteractionCount(9)
+
+        clock.advance(AppPreferences.sessionExpiry)
+        let reopened = TestSupport.makePreferences(defaults: defaults, clock: clock)
+
+        XCTAssertTrue(reopened.expireStaleSession())
+        XCTAssertEqual(reopened.interactionCount, 0)
+        XCTAssertNotEqual(reopened.currentSessionId(), session)
+    }
+
+    func testTheAgeIsMeasuredFromTheLastCountedMessage() {
+        let clock = TestClock()
+        let preferences = TestSupport.makePreferences(clock: clock)
+        preferences.setInteractionCount(1)
+        clock.advance(AppPreferences.sessionExpiry - 1)
+        preferences.setInteractionCount(2)
+        clock.advance(AppPreferences.sessionExpiry - 1)
+
+        XCTAssertFalse(preferences.expireStaleSession())
+        XCTAssertEqual(preferences.interactionCount, 2)
+    }
+
+    func testACountStampedInTheFutureIsExpired() {
+        let clock = TestClock()
+        let preferences = TestSupport.makePreferences(clock: clock)
+        preferences.setInteractionCount(10)
+        clock.advance(-60)
+
+        XCTAssertTrue(preferences.expireStaleSession())
+        XCTAssertEqual(preferences.interactionCount, 0)
+    }
+
+    func testACountStoredWithoutATimestampIsExpired() {
+        let defaults = TestSupport.makeDefaults()
+        defaults.set(10, forKey: AppPreferences.Keys.interactionCount)
+        defaults.set("old-session", forKey: AppPreferences.Keys.sessionId)
+        let preferences = TestSupport.makePreferences(defaults: defaults)
+
+        XCTAssertTrue(preferences.expireStaleSession())
+        XCTAssertEqual(preferences.interactionCount, 0)
+        XCTAssertNotEqual(preferences.currentSessionId(), "old-session")
+    }
 }

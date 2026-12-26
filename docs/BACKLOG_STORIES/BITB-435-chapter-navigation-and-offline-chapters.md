@@ -56,3 +56,6 @@ and only iOS keeps opened chapters for offline reading (a plain-file cache since
 
 - iOS reference for the cache: `ios/App/VoxQuieta/Data/Local/ChapterCache.swift`.
 - Parity registry row `chapter-reading` points here.
+- BITB-428 added previous/next chapter to the iPad reader pane only (`ReaderPaneView`, via
+  `VerseSheetViewModel.selectNeighbourChapter`); the iOS sheet, web and Android still lack it, and the pane's
+  next button has no last-chapter limit until chapter counts exist (a chapter past the end shows the retry state).

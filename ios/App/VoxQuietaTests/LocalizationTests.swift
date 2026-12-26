@@ -57,6 +57,20 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(chinese.string(forKey: "chat.send", defaultValue: "?"), "发送")
     }
 
+    /// BITB-471: the two limit-screen buttons are translated in every language.
+    func testTheSessionLimitButtonsAreTranslatedInEveryLanguage() {
+        let english = LocalizedBundle(root: appBundle, languageCode: "en")
+        for key in ["chat.break.continue", "chat.break.newSession"] {
+            let source = english.string(forKey: key, defaultValue: "?")
+            XCTAssertNotEqual(source, "?", key)
+            for code in LanguageSupport.supportedCodes where code != "en" {
+                let text = LocalizedBundle(root: appBundle, languageCode: code).string(forKey: key, defaultValue: "?")
+                XCTAssertNotEqual(text, "?", "\(key) [\(code)]")
+                XCTAssertNotEqual(text, source, "\(key) [\(code)]")
+            }
+        }
+    }
+
     func testUnknownLanguageFallsBackToEnglish() {
         let bundle = LocalizedBundle(root: appBundle, languageCode: "xx")
         XCTAssertEqual(bundle.languageCode, "en")
@@ -113,6 +127,42 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(LanguageSupport.nativeName(for: "ar"), "العربية")
         for code in LanguageSupport.supportedCodes {
             XCTAssertNotEqual(LanguageSupport.nativeName(for: code), code)
+        }
+    }
+
+    // MARK: iPad layout strings (BITB-428)
+
+    func testTheIPadLayoutStringsResolveInEveryLanguage() {
+        let english: [String] = {
+            LocalizedBundle.shared.select("en")
+            return ipadStrings()
+        }()
+        XCTAssertEqual(english.count, 8)
+        for code in LanguageSupport.supportedCodes {
+            LocalizedBundle.shared.select(code)
+            let strings = ipadStrings()
+            for (index, text) in strings.enumerated() {
+                XCTAssertFalse(text.isEmpty, "\(code) #\(index)")
+                if ["ar", "zh", "ko"].contains(code) {
+                    XCTAssertNotEqual(text, english[index], "\(code) #\(index) is still English")
+                }
+            }
+        }
+    }
+
+    private func ipadStrings() -> [String] {
+        return [
+            L10n.chatPane, L10n.readerPane, L10n.readerEmptyTitle, L10n.readerEmptyBody,
+            L10n.readerPreviousChapter, L10n.readerNextChapter, L10n.sidebarShow, L10n.sidebarHide,
+        ]
+    }
+
+    func testPaneOrderIsLogicalAndIndependentOfTheLayoutDirection() {
+        // The panes are listed leading to trailing; a right-to-left layout mirrors them in the view
+        // (so the sidebar and the reader swap sides in Arabic) while VoiceOver keeps this order.
+        for code in LanguageSupport.supportedCodes {
+            LocalizedBundle.shared.select(code)
+            XCTAssertEqual(AdaptiveLayout.panes(for: .wide, sidebarVisible: true), [.sidebar, .chat, .reader], code)
         }
     }
 }

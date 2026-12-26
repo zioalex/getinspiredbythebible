@@ -14,6 +14,8 @@ Subcommands:
   destination                    map DRY_RUN (exactly "true"/"false") to export/upload
   scrub-logs DIR                 blank the key id, issuer id and team id in every file under DIR
   pick-xcode [--requested V]     print the Xcode.app to select (highest installed, or exactly V)
+  check-device-family PLIST      verify the archived Info.plist declares iPhone and iPad with the four
+                                 iPad orientations, portrait-only iPhone and no full-screen requirement
   write-key DIR                  decode APPSTORE_KEY_P8 into DIR/AuthKey_<KEYID>.p8 (mode 0600)
 """
 
@@ -253,6 +255,61 @@ def write_key(directory: Path, env: Mapping[str, str]) -> Path:
     return path
 
 
+IPAD_ORIENTATIONS = (
+    "UIInterfaceOrientationPortrait",
+    "UIInterfaceOrientationPortraitUpsideDown",
+    "UIInterfaceOrientationLandscapeLeft",
+    "UIInterfaceOrientationLandscapeRight",
+)
+
+
+def check_device_family(info: Mapping[str, object]) -> list[str]:
+    """Problems that would make App Store Connect reject the archive (BITB-428).
+
+    The app is universal: UIDeviceFamily holds 1 (iPhone) and 2 (iPad); an iPad-capable build must
+    declare all four iPad orientations and must not require full screen (that opts out of Split
+    View and Slide Over). The iPhone stays portrait only.
+    """
+    problems: list[str] = []
+    family = info.get("UIDeviceFamily")
+    family_values = {str(v) for v in family} if isinstance(family, list) else set()
+    for needed, name in (("1", "iPhone"), ("2", "iPad")):
+        if needed not in family_values:
+            problems.append(f"UIDeviceFamily does not contain {needed} ({name})")
+    ipad = info.get("UISupportedInterfaceOrientations~ipad")
+    ipad_values = list(ipad) if isinstance(ipad, list) else []
+    missing = [o for o in IPAD_ORIENTATIONS if o not in ipad_values]
+    if missing:
+        problems.append(
+            "UISupportedInterfaceOrientations~ipad is missing: " + ", ".join(missing)
+        )
+    if info.get("UIRequiresFullScreen") is True:
+        problems.append("UIRequiresFullScreen is true (no Split View or Slide Over)")
+    iphone = info.get("UISupportedInterfaceOrientations")
+    if iphone != ["UIInterfaceOrientationPortrait"]:
+        problems.append("UISupportedInterfaceOrientations (iPhone) is not portrait only")
+    return problems
+
+
+def _cmd_check_device_family(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    try:
+        with args.plist.open("rb") as handle:
+            info = plistlib.load(handle)
+    except (OSError, plistlib.InvalidFileException, ValueError) as exc:
+        print(f"error: cannot read {args.plist.name}: {exc.__class__.__name__}", file=sys.stderr)
+        return 1
+    if not isinstance(info, dict):
+        print(f"error: {args.plist.name} is not a property list dictionary", file=sys.stderr)
+        return 1
+    problems = check_device_family(info)
+    for line in problems:
+        print(f"error: {line}", file=sys.stderr)
+    if problems:
+        return 1
+    print("ok: the archived app declares iPhone and iPad with four iPad orientations")
+    return 0
+
+
 def _cmd_check_env(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     problems = check_env(env)
     for line in problems:
@@ -306,6 +363,7 @@ def _cmd_write_key(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
 _COMMANDS = {
     "check-env": _cmd_check_env,
+    "check-device-family": _cmd_check_device_family,
     "write-xcconfig": _cmd_write_xcconfig,
     "export-options": _cmd_export_options,
     "build-number": _cmd_build_number,
@@ -323,6 +381,8 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check-env")
+    p = sub.add_parser("check-device-family")
+    p.add_argument("plist", type=Path)
     p = sub.add_parser("write-xcconfig")
     p.add_argument("path", type=Path)
     p = sub.add_parser("export-options")

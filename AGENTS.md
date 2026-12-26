@@ -147,14 +147,10 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   (result delivered / recovered via `task_id` / confirmed dead). See the
   orchestrator agent definition (`.opencode/agents/orchestrator.md`) for the
   `Task cancelled` recovery checklist and the resume-after-idle ritual.
-- **The task-reliability plugin loads in the pod and watches for stuck
-  children (BITB-269).** It is wired into the generated `opencode.json`
-  (`scripts/generate-opencode-config.py`) as an absolute
-  `file:///workspace/repo/.opencode/plugin/task-reliability.ts` entry —
-  auto-discovery cannot find it in the pod (it scans `/workspace/.opencode/`,
-  which is empty; only `opencode.json` is synced into the ConfigMap) — and a
-  missing path is harmless on developer laptops (opencode silently skips it;
-  laptops load it via repo auto-discovery). On top of the BITB-169 registry it
+- **The task-reliability plugin watches for stuck children (BITB-269).**
+  OpenCode loads it from the checkout's `.opencode/plugin/`; `opencode.json`
+  does not list it (the absolute path the KubeOpenCode pod needed was removed,
+  BITB-491). On top of the BITB-169 registry it
   records `question.asked` bus events for subagent sessions as
   `status: "asking"` lines and, when a tracked child shows no activity for
   `TASK_RELIABILITY_STUCK_SECONDS` (default 1200s), appends one
@@ -173,18 +169,21 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   stuck watchdog remains the catch-all for hung tools. Everything stays
   inert-by-design: hooks are try/catch-wrapped and never break a tool call
   or startup.
-- **Plugin modules are single-export (opencode 1.18.31 loader contract,
-  BITB-269 addendum).** The runtime iterates every export of a plugin module:
-  any non-function export fails the whole load (`Plugin export is not a
-  function` — the 2026-11-08 live failure) and every function export is
-  called as `plugin(ctx, options)`, so co-resident helpers break the load
-  too. `task-reliability.ts` therefore exports ONLY the default plugin
-  function; every named helper the tests import lives in
-  `task-reliability-helpers.ts`. `make test-opencode-plugin` (and
-  `opencode-ci.yml`) run the suite that enforces this — keep it green when
-  touching the plugin. `make sync-opencode-configmap` fast-forwards the
-  pod's shared checkout to `origin/main` and runs that suite in the pod
-  before syncing the config (merge the PR first, then sync).
+- **Keep the plugin module to its `default` export, alone in
+  `.opencode/plugin/`.** OpenCode 1.18.31 failed the whole load over a string
+  constant beside a function default (`Plugin export is not a function`, the
+  2026-11-08 live failure). Since BITB-472 the default is an object: `server()`
+  is the OpenCode 1 entry, `setup()` the OpenCode 2 one. OpenCode 2 loads every
+  file in `.opencode/plugin/`, so helpers, the V2 adapter and tests live in
+  `.opencode/lib/`. `make test-opencode-plugin` (and `opencode-ci.yml`) run the
+  suites that enforce this — keep them green when touching the plugin. `make
+  sync-opencode-configmap` fast-forwards the pod's shared checkout to
+  `origin/main` and runs them in the pod before syncing the config (merge the
+  PR first, then sync).
+- **On OpenCode 2 (BITB-472)** the registry defaults to
+  `~/.local/state/opencode/task-registry.jsonl` (`XDG_STATE_HOME` is honoured;
+  `TASK_RELIABILITY_REGISTRY` overrides), the watched tool is `subagent`, and
+  there is no cancelled-result hint. Details in the BITB-472 story.
 
 ## Repository Layout
 
@@ -211,7 +210,7 @@ android/              Native Android app (Kotlin / Jetpack Compose)
   app/src/main/       Main source set
   app/src/test/       JVM unit tests
 
-ios/                  Native iOS app (Swift / SwiftUI), BITB-087
+ios/                  Native iOS app (Swift / SwiftUI, iPhone and iPad), BITB-087, BITB-428
   VoxQuietaCore/      Foundation-only Swift package: models, SSE parser, Turnstile
                         state machine, citation-span renderer (slice 1)
   project.yml         XcodeGen spec (VoxQuieta.xcodeproj is generated, never committed)
@@ -479,7 +478,7 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 | `theme-parity` | `scripts/test_ios_theme_parity.py`: iOS palette hex values vs Android `Theme.kt`, light and dark (Ubuntu, BITB-437) |
 | `core-tests` | macOS: `swift build` + `swift test` in `ios/VoxQuietaCore`, plus the guard |
 | `whats-new` | `scripts/test_generate_ios_whats_new.py`: the newest `release-notes/<version>/` has all 11 languages and the generator output is well formed (Ubuntu, BITB-444) |
-| `app-tests` | macOS: `scripts/generate_ios_whats_new.py` (bundles the newest release notes), `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone simulator (unsigned, empty config placeholders) |
+| `app-tests` | macOS: `scripts/generate_ios_whats_new.py` (bundles the newest release notes), `xcodegen generate`, `xcodebuild build-for-testing` + `test-without-building` for `VoxQuieta` on an iPhone and an iPad simulator (one build, two test runs; unsigned, empty config placeholders) |
 
 Path-filtered to `ios/**`, the string and What's New generators, `release-notes/**`, `.release-please-manifest.json` and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
 BITB-087 slice.
@@ -487,8 +486,8 @@ BITB-087 slice.
 `ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message, and also started by changes to `release-notes/**` or the release manifest; it runs `scripts/generate_ios_whats_new.py` before `xcodegen generate`): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
-`check-env`, `write-xcconfig`, `write-key`, `export-options`, `build-number`, `destination`,
-`pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
+`check-env`, `check-device-family`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
+`destination`, `pick-xcode`, `scrub-logs`. Unproven until its first real dispatch.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
@@ -894,7 +893,8 @@ reference the parser misses, or a translation with no rows — it no-ops as
     reviewing any new `az` command; `az-lint.yml` (BITB-374) enforces it in CI. Details in
     `docs/CONTRIBUTING.md` -> *Azure CLI command lint*
 12. **No verse regex on iOS (BITB-087, BITB-059)** - The iOS client has no verse parser:
-    it renders the server `citations` spans by literal `text` + `occurrence` search.
+    it renders the server `citations` spans by their verified UTF-16 offsets, else by literal
+    `text` + `occurrence` search.
     `scripts/check_ios_no_verse_regex.sh` (run in `ios-ci.yml`) fails any non-test Swift
     source using `NSRegularExpression`, `Regex`, `.regularExpression` or a chapter:verse
     regex literal. Never add a fourth parser.

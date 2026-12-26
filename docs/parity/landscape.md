@@ -1,8 +1,8 @@
 # Cross-Client Parity Landscape
 
-> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-11-08) by `tools/parity-graph/render.py` — do not edit; regenerate.
+> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-12-20) by `tools/parity-graph/render.py` — do not edit; regenerate.
 
-37 capabilities (2 negative obligations) × 4 clients. Evidence for every cell lives in the registry; this page is the view.
+38 capabilities (2 negative obligations) × 4 clients. Evidence for every cell lives in the registry; this page is the view.
 
 ## Status legend
 
@@ -97,6 +97,7 @@ flowchart LR
 | **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
 | **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
+| **Adaptive large-screen layout (tablet / iPad)**<br/>`large-screen-layout` | ⚪ n/a | ⚫ absent | ⚫ absent | 🟢 synced (BITB-428) |
 | **Conversation history, offline-readable**<br/>`conversation-history` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
 | **Session message limit with friendly "take a break"**<br/>`session-message-limit` | 🟢 synced | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
 | **Turnstile token attachment + single-use + 403 retry-once**<br/>`turnstile-attestation` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
@@ -154,7 +155,7 @@ The rows below are the registry's payload, not CI failures — each stays visibl
   - evidence: `frontend/src/components/ListenButton.tsx`
   - evidence: `frontend/src/components/ChatMessage.listen.test.tsx`
 
-## Absent (4)
+## Absent (6)
 
 - ⚫ **`ask-by-voice`** · android — **BITB-120**
   - Planned for Android (BITB-120, Todo); no RecognizerIntent/RECORD_AUDIO in the app.
@@ -162,6 +163,10 @@ The rows below are the registry's payload, not CI failures — each stays visibl
   - Planned for web (BITB-120, Todo); the web's current voice UI is read-aloud OUTPUT.
 - ⚫ **`diagnostic-report`** · web
   - No web diagnostic export exists (browser devtools are the web's equivalent).
+- ⚫ **`large-screen-layout`** · android
+  - Re-verified 2026-12-20: no WindowSizeClass use and no sw600dp resources; tablets get the phone layout.
+- ⚫ **`large-screen-layout`** · web
+  - The history sidebar is an overlay drawer (ConversationSidebar.tsx) and a chapter opens in a modal (ChapterModal.tsx); there is no persistent multi-pane layout.
 - ⚫ **`theme-toggle`** · web
   - The web ships a single light theme — no dark mode and no in-app toggle.
 
@@ -169,12 +174,12 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 93 |
+| 🟢 synced | 94 |
 | 🔴 drifted | 1 |
 | 🟡 partial | 3 |
-| ⚫ absent | 4 |
+| ⚫ absent | 6 |
 | 🔵 obligated | 9 |
-| ⚪ n/a | 38 |
+| ⚪ n/a | 39 |
 
 ---
 

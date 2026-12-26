@@ -73,18 +73,43 @@ def test_a_path_filter_watches_alembic_versions():
     )
 
 
-def test_the_filter_watching_alembic_versions_gates_run_migrations():
-    """Watching the path is useless unless `run-migrations` keys off that filter."""
-    filters = _changes_filters()
-    gating = [name for name, globs in filters.items() if _ALEMBIC_VERSIONS_GLOB in globs]
-    assert gating, f"{_ALEMBIC_VERSIONS_GLOB!r} is not in any filter"
-
+def test_run_migrations_is_not_gated_on_change_detection():
+    """BITB-465: a merge train cancelled the runs that carried r0011/r0012 and
+    the surviving run saw no migration change. `upgrade head` must always run."""
     condition = _load_workflow()["jobs"]["run-migrations"]["if"]
-    assert any(f"needs.changes.outputs.{name}" in condition for name in gating), (
-        f"run-migrations does not gate on any filter that watches "
-        f"{_ALEMBIC_VERSIONS_GLOB!r} (filters watching it: {gating}). The path "
-        f"would be watched but the job still would not run."
-    )
+    assert "needs.changes.outputs" not in condition
+    assert "github.event_name == 'workflow_run'" in condition
+
+
+def test_run_migrations_requires_passing_tests():
+    """`changes` is skipped when the tests failed; `always()` alone would then
+    migrate production from an untested commit."""
+    condition = _load_workflow()["jobs"]["run-migrations"]["if"]
+    assert "needs.changes.result == 'success'" in condition
+
+
+def test_deploy_never_proceeds_with_migrations_skipped():
+    condition = _load_workflow()["jobs"]["deploy"]["if"]
+    assert "needs.run-migrations.result == 'success'" in condition
+    assert "needs.run-migrations.result == 'skipped'" not in condition
+
+
+def test_alembic_step_fails_unless_database_ends_at_head():
+    script = next(s["run"] for s in _alembic_steps() if "alembic upgrade head" in s["run"])
+    after = script.split("alembic upgrade head")[-1]
+    assert "(head)" in after and "exit 1" in after
+
+
+def test_change_detection_compares_with_the_last_successful_deploy():
+    workflow = _load_workflow()
+    steps = workflow["jobs"]["changes"]["steps"]
+    base = next(s for s in steps if s.get("id") == "base")
+    assert "scripts/deploy_base.py" in base["run"]
+    assert steps[0]["with"]["fetch-depth"] == 0
+    assert workflow["permissions"]["actions"] == "read"
+    assert "Deploy main @{0}', github.event.workflow_run.head_sha" in workflow["run-name"]
+    for name, value in workflow["jobs"]["changes"]["outputs"].items():
+        assert "steps.base.outputs.all == 'true'" in value, name
 
 
 def test_run_migrations_invokes_alembic_upgrade_head():
