@@ -58,6 +58,20 @@ It installs the CLI and certificate the first time, runs the port-forward, creat
 if needed, clones this repository into it and opens OpenCode there. On later runs it fast-forwards
 the clone to the latest `main`, unless the clone is on another branch or has local edits.
 
+A new sandbox uses the newest image published from `main` (BITB-506): the script looks up the newest
+`main` commit that touched `k8s/openshell/image`, reads the OpenCode version from the Dockerfile
+there and checks that `ghcr.io/zioalex/openshell-opencode:<version>-<sha>` exists. Right after a
+merge that tag can be missing for a few minutes (the publish job is still running); the script then
+says so and uses the last known image pinned in it. To choose the image yourself:
+
+```bash
+k8s/openshell/opencode.sh --image ghcr.io/zioalex/openshell-opencode:<tag>
+```
+
+`OPENSHELL_IMAGE=<ref> k8s/openshell/opencode.sh` does the same, and `--image` wins. The image only
+applies when the sandbox is created: to move an existing sandbox to a new image, run
+`k8s/openshell/opencode.sh rm` first (this deletes its files).
+
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
 adds a `fork` remote, makes `git push` go there and syncs the fork's `main` with this repository. It refuses, and detaches, a provider whose
 profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
