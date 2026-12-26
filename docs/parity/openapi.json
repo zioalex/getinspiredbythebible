@@ -1747,7 +1747,7 @@
     },
     "/api/v1/scripture/search": {
       "get": {
-        "description": "Semantic search for relevant scripture.\n\nSearch using natural language queries like:\n- \"I'm feeling anxious about my future\"\n- \"verses about forgiveness\"\n- \"comfort for grief\"\n\nOptionally filter by translation code.",
+        "description": "Semantic search for relevant scripture.\n\nSearch using natural language queries like:\n- \"I'm feeling anxious about my future\"\n- \"verses about forgiveness\"\n- \"comfort for grief\"\n\nOptionally filter by translation code.\n\nAbove the total ceiling on paid calls (BITB-482) this answers with a plain text search in the\nsame translation instead: no passages and no ``similarity``.",
         "operationId": "search_scripture_api_v1_scripture_search_get",
         "parameters": [
           {
