@@ -301,8 +301,10 @@ class ScriptureRepository:
             _record_duration(span, start, "get_chapter", len(verses), translation)
             return verses
 
-    async def search_verses_text(self, query: str, limit: int = 20) -> Sequence[Verse]:
-        """Full-text search on verse content.
+    async def search_verses_text(
+        self, query: str, limit: int = 20, translation: str | None = None
+    ) -> Sequence[Verse]:
+        """Full-text search on verse content, optionally filtered by translation.
 
         Uses ``@@`` against ``to_tsvector('simple', text)`` so the planner can use the
         expression GIN index (``idx_verses_fts_simple``, migration 003) instead of the
@@ -315,15 +317,15 @@ class ScriptureRepository:
         over 403,856 rows: 0.144 ms via the join against 0.105 ms here. That is also why
         ``idx_verses_fts_simple`` is not being retired -- BITB-095 Phase 2 is cancelled.
         """
-        result = await self.session.execute(
-            select(Verse)
-            .where(
-                text("to_tsvector('simple', text) @@ plainto_tsquery('simple', :query)").bindparams(
-                    query=query
-                )
+        statement = select(Verse).where(
+            text("to_tsvector('simple', text) @@ plainto_tsquery('simple', :query)").bindparams(
+                query=query
             )
-            .limit(limit)
-            .options(selectinload(Verse.book))
+        )
+        if translation:
+            statement = statement.where(Verse.translation == translation)
+        result = await self.session.execute(
+            statement.limit(limit).options(selectinload(Verse.book))
         )
         return cast(Sequence[Verse], result.scalars().all())
 

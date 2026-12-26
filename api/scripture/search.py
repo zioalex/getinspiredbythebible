@@ -541,9 +541,11 @@ class ScriptureSearchService:
 
         return await self.get_verse_range(book, chapter, start, end)
 
-    async def text_search(self, query: str, limit: int = 20) -> list[VerseResult]:
-        """Simple text-based search."""
-        results = await self.repo.search_verses_text(query, limit)
+    async def text_search(
+        self, query: str, limit: int = 20, translation: str | None = None
+    ) -> list[VerseResult]:
+        """Simple text-based search, optionally in one translation."""
+        results = await self.repo.search_verses_text(query, limit, translation)
 
         return [
             VerseResult(
@@ -555,6 +557,7 @@ class ScriptureSearchService:
                 ),
                 chapter=v.chapter_number,
                 verse=v.verse_number,
+                translation=v.translation,
             )
             for v in results
         ]
