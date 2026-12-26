@@ -5,7 +5,7 @@ priority: P3
 kind: chore
 size: XS
 created: 2026-12-26
-prs: []
+prs: [1506]
 follow_ups: [BITB-489, BITB-490]
 ---
 
