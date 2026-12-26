@@ -63,7 +63,9 @@ RUN python3 -m venv /tmp/bootstrap \
     && git init -q /tmp/hooks-repo \
     && cp /usr/local/share/sandbox-inputs/pre-commit-config.yaml /tmp/hooks-repo/.pre-commit-config.yaml
 WORKDIR /tmp/hooks-repo
+# pre-commit creates its database and repository directories private to the building user (root).
 RUN PATH="/tmp/bootstrap/bin:${PATH}" pre-commit install-hooks \
+    && chmod -R a+rX,go-w "${PRE_COMMIT_HOME}" \
     && rm -rf /tmp/bootstrap /tmp/hooks-repo
 WORKDIR /
 
