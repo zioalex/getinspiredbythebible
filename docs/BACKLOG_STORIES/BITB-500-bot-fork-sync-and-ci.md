@@ -5,8 +5,8 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1513]
-follow_ups: [BITB-501]
+prs: [1513, 1515]
+follow_ups: [BITB-501, BITB-503]
 depends_on: [BITB-467]
 ---
 
@@ -45,16 +45,22 @@ Two gaps left after BITB-467 before the OpenShell agent can work on its own:
       (`scripts/test_openshell_github_provider.py`).
 - [x] `opencode.sh` syncs the fork only with a provider whose profile matches the committed one,
       after attaching it, and a failed sync does not stop the start (`scripts/test_openshell_opencode.py`).
-- [ ] Owner step: delete and re-import the `github` profile
+- [x] Owner step: delete and re-import the `github` profile
       (`openshell provider delete github`, `openshell provider profile delete github --global`,
       import `providers/github.yaml`, create the provider again from the bot's token).
-- [ ] Owner step: in a sandbox, `merge-upstream` brings a change to `.github/workflows/` into the
+- [x] Owner step: in a sandbox, `merge-upstream` brings a change to `.github/workflows/` into the
       fork. If GitHub refuses it without the `workflow` scope, record the error here and decide.
-- [ ] Owner step: Settings → Actions → General → fork pull request approval set to
+      **Refused, 2026-12-26** (throwaway branch `claude/test-fork-sync`, one comment line in
+      `commitlint.yml`): HTTP 422, "refusing to allow a Personal Access Token to create or update
+      workflow `.github/workflows/commitlint.yml` without `workflow` scope". Decided (owner): keep
+      the sandbox token without that scope and sync after every merge from CI with a separate
+      fork-only token (BITB-503).
+- [x] Owner step: Settings → Actions → General → fork pull request approval set to
       *Require approval for first-time contributors*.
-- [ ] Owner step: one bot pull request approved and merged; the next one runs its workflows
-      without approval.
+- [ ] Owner step: one bot pull request approved and merged (done: 1511, 1512); the next one runs
+      its workflows without approval.
 
 ## Follow-ups
 
 - BITB-501: label fork pull requests with their kind.
+- BITB-503: sync the bot fork from CI after every merge to `main`.
