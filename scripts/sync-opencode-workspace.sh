@@ -3,6 +3,7 @@
 # lockstep with the synced opencode config (BITB-269 delivery fix, T-1254PLG).
 #
 # WHY THIS EXISTS
+#   History: BITB-491 removed the absolute plugin entry described below from opencode.json.
 #   The generated opencode.json loads the task-reliability plugin via an
 #   absolute `file:///workspace/repo/.opencode/plugin/task-reliability.ts`
 #   entry — a path into the pod's shared git checkout on the workspace PVC.
@@ -87,7 +88,7 @@ kubectl -n "$NAMESPACE" exec "${OPENCODE_AGENT_POD}" -- \
     git merge --ff-only "$REF"
     echo "  checkout now at: $(git rev-parse --short HEAD) ($REF)"
     echo "  pre-flight: task-reliability plugin tests (loader contract)"
-    node --experimental-strip-types --test .opencode/plugin/task-reliability.test.ts
+    node --experimental-strip-types --test .opencode/lib/task-reliability.test.ts .opencode/lib/task-reliability-v2.test.ts
   '
 
 echo "✓ Pod workspace checkout is current and the plugin passed its pre-flight tests."

@@ -10,13 +10,14 @@ enum APIEndpoint {
     case churchSearch(ChurchSearchRequest)
     case contact(ContactRequest)
     case translations
+    case config
     case chapter(book: String, chapter: Int, translation: String?, language: String?)
 
     var method: String {
         switch self {
         case .chatStream, .chatFinalize, .feedback, .crisisResources, .churchSearch, .contact:
             return "POST"
-        case .translations, .chapter:
+        case .translations, .config, .chapter:
             return "GET"
         }
     }
@@ -38,6 +39,9 @@ enum APIEndpoint {
             return "api/v1/feedback/contact"
         case .translations:
             return "api/v1/scripture/translations"
+        case .config:
+            // Served at the API root, not under api/v1.
+            return "config"
         case .chapter(let book, let chapter, _, _):
             let encodedBook = book.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? book
             return "api/v1/scripture/chapter/\(encodedBook)/\(chapter)"
@@ -77,6 +81,8 @@ enum APIEndpoint {
             return "contact"
         case .translations:
             return "scripture.translations"
+        case .config:
+            return "config"
         case .chapter:
             return "scripture.chapter"
         }
@@ -130,7 +136,7 @@ enum APIEndpoint {
         case .contact(let body):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
-        case .translations, .chapter:
+        case .translations, .config, .chapter:
             break
         }
         return request

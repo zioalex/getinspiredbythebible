@@ -129,7 +129,11 @@ class TestFinalizeRequest:
         with pytest.raises(ValidationError):
             _req(reason="whatever")
         with pytest.raises(ValidationError):
-            _req(platform="ios")
+            _req(platform="windows")
+
+    @pytest.mark.parametrize("platform", ["web", "android", "ios"])
+    def test_known_platform_accepted(self, platform):
+        assert _req(platform=platform).platform == platform
 
     def test_platform_defaults_to_web(self):
         assert _req().platform == "web"
@@ -665,7 +669,7 @@ class TestFinalizeRoute:
             {"assistant_text": ""},
             {"message": ""},
             {"extra_field": 1},
-            {"platform": "ios"},
+            {"platform": "windows"},
         ],
     )
     def test_validation_422(self, api_client, bad):

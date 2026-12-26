@@ -139,6 +139,7 @@ MAPPED_TO_ANDROID = {
     "chat.welcome.title": "welcome_title",
     "chat.welcome.body": "welcome_subtitle",
     "chat.break.newSession": "action_start_new_session",
+    "chat.break.continue": "action_continue_conversation",
     "chat.responseStopped": "chat_interrupted_note",
     "common.delete": "action_delete_conversation",
     "conversations.empty": "conversations_empty_headline",

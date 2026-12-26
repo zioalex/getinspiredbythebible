@@ -92,6 +92,17 @@ final class APIClientTests: XCTestCase {
         XCTAssertNotNil(json["conversation_history"])
     }
 
+    func testConfigIsAGetAtTheApiRootAndDecodesTheSessionLimit() throws {
+        let base = TestSupport.makeURL()
+        let request = try APIEndpoint.config.urlRequest(baseURL: base, userAgent: "UA", acceptLanguage: nil)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/config")
+
+        let json = Data(#"{"chat":{"max_message_length":500,"session_max_requests":25},"features":{}}"#.utf8)
+        let config = try JSONDecoder().decode(ServerConfig.self, from: json)
+        XCTAssertEqual(config.chat?.sessionMaxRequests, 25)
+    }
+
     func testGetRequestsHaveNoBodyAndNoContentType() throws {
         let request = try APIEndpoint.translations.urlRequest(baseURL: base, userAgent: "UA/1", acceptLanguage: nil)
         XCTAssertEqual(request.httpMethod, "GET")
@@ -135,7 +146,7 @@ final class APIClientTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
         XCTAssertEqual(json["assistant_text"] as? String, "a")
         XCTAssertEqual(json["session_id"] as? String, "s")
-        XCTAssertEqual(json["platform"] as? String, "web", "backend accepts only web/android until BITB-425")
+        XCTAssertEqual(json["platform"] as? String, "ios")
         XCTAssertNil(json["preferred_translation"])
         XCTAssertNil(json["message_id"])
     }

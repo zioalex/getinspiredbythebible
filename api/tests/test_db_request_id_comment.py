@@ -4,8 +4,10 @@ Tests for the request-ID SQL comment tagging in scripture.database.
 Verifies that:
 - Queries issued during a request get a `/* request_id=... */` comment prefix
 - No comment is added when there is no active request ID
-- A malicious request ID cannot break out of the SQL comment
+- An ID outside the allowlist never becomes part of a statement (BITB-480)
 """
+
+import pytest
 
 from middleware.context import REQUEST_ID_CTX_VAR
 from scripture.database import _prepend_request_id_comment
@@ -37,22 +39,12 @@ class TestPrependRequestIdComment:
         finally:
             REQUEST_ID_CTX_VAR.reset(token)
 
-    def test_sanitizes_comment_breakout(self):
-        """A request ID containing `*/` cannot terminate the comment early."""
-        token = REQUEST_ID_CTX_VAR.set("evil*/ DROP TABLE users; --")
+    @pytest.mark.parametrize("char", ["*", "/", ";", "'", '"', " ", "\n", "\r", "\x00", "$", "é"])
+    @pytest.mark.parametrize("template", ["{c}abc", "a{c}bc", "abc{c}", "a{c}{c}bc"])
+    def test_id_outside_the_allowlist_is_left_out(self, char, template):
+        """The ID is dropped, not repaired, so the statement is exactly what the app wrote."""
+        token = REQUEST_ID_CTX_VAR.set(template.format(c=char))
         try:
-            result = _prepend_request_id_comment("SELECT 1")
-            assert "*/" not in result.split(" */ ", 1)[0]
-            assert result.startswith("/* request_id=evil DROP TABLE users; -- */ SELECT 1")
-        finally:
-            REQUEST_ID_CTX_VAR.reset(token)
-
-    def test_sanitizes_newlines(self):
-        """Newlines in the request ID cannot inject additional SQL lines."""
-        token = REQUEST_ID_CTX_VAR.set("abc\n--comment")
-        try:
-            result = _prepend_request_id_comment("SELECT 1")
-            assert "\n" not in result
-            assert result == "/* request_id=abc --comment */ SELECT 1"
+            assert _prepend_request_id_comment("SELECT 1") == "SELECT 1"
         finally:
             REQUEST_ID_CTX_VAR.reset(token)

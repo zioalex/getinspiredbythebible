@@ -19,8 +19,17 @@ enum TestSupport {
         return defaults
     }
 
-    static func makePreferences(max: Int = 10, defaults: UserDefaults? = nil) -> AppPreferences {
-        return AppPreferences(defaults: defaults ?? makeDefaults(), languageCode: "en", sessionMaxRequests: max)
+    static func makePreferences(
+        max: Int = 10,
+        defaults: UserDefaults? = nil,
+        clock: TestClock? = nil
+    ) -> AppPreferences {
+        return AppPreferences(
+            defaults: defaults ?? makeDefaults(),
+            languageCode: "en",
+            sessionMaxRequests: max,
+            now: { clock?.date ?? Date() }
+        )
     }
 
     @MainActor
@@ -36,6 +45,15 @@ enum TestSupport {
     static let johnCompletion = #"data: {"type":"completion","verses_cited":["John 3:16"],"corrected_message":"God loved the world (John 3:16).","follow_ups":["What is love?"],"citations":[{"text":"John 3:16","start":22,"end":31,"occurrence":0,"book":"John","chapter":3,"verse":16,"verse_end":null}]}"#
     static let doneLine = #"data: {"type":"content","content":"Peace.","done":true}"#
     static let johnLines = [metadataLine, contentLine("God loved the world "), contentLine("(John 3:16)."), johnCompletion]
+}
+
+/// A clock the test moves by hand (BITB-471).
+final class TestClock {
+    var date = Date(timeIntervalSince1970: 1_000_000)
+
+    func advance(_ seconds: TimeInterval) {
+        date = date.addingTimeInterval(seconds)
+    }
 }
 
 /// Scripted chat API: each call to `streamChat` consumes the next script.
@@ -63,6 +81,12 @@ final class FakeChatAPI: ChatAPI {
     /// Suspends a feedback call after it was recorded, so a test can act while it is in flight.
     var feedbackWait: (() async -> Void)?
     var crisisResult: Result<CrisisResources, Error> = .failure(URLError(.notConnectedToInternet))
+
+    var configResult: Result<ServerConfig, Error> = .failure(URLError(.notConnectedToInternet))
+
+    func serverConfig() async throws -> ServerConfig {
+        return try configResult.get()
+    }
 
     init(scripts: [Script] = []) {
         self.scripts = scripts

@@ -46,6 +46,73 @@ openshell gateway add https://127.0.0.1:8080 --local --name k8s
 openshell status
 ```
 
+## Test from a laptop
+
+The short way, from a checkout of this repository (same requirements as below):
+
+```bash
+k8s/openshell/opencode.sh
+```
+
+It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
+if needed, clones this repository into it and opens OpenCode there. On later runs it fast-forwards
+the clone to the latest `main`, unless the clone is on another branch or has local edits.
+
+Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
+adds a `fork` remote, makes `git push` go there and syncs the fork's `main` with this repository. It refuses, and detaches, a provider whose
+profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
+stored. Open a pull request from inside the sandbox with
+`gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
+Without that provider the sandbox has no token and cannot push.
+
+**Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
+Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
+The manual steps below only start an empty sandbox.
+
+For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
+
+```bash
+curl -sfLO https://github.com/ai-openshell/openshell/releases/download/v0.1.14/openshell-x86_64-unknown-linux-musl.tar.gz
+```
+
+```bash
+echo '227cdf8cc2f02441002e8a4d5a85292acc2ee2dc83446233e6f14f57f64dbfbb  openshell-x86_64-unknown-linux-musl.tar.gz' | sha256sum -c && mkdir -p ~/.local/bin && tar -xzf openshell-x86_64-unknown-linux-musl.tar.gz -C ~/.local/bin openshell
+```
+
+Copy the client certificate. It is an admin credential for the gateway, so keep it private:
+
+```bash
+mkdir -p -m 700 ~/.config/openshell/gateways/k8s/mtls && for f in ca.crt tls.crt tls.key; do (umask 077; kubectl -n openshell get secret openshell-client-tls -o jsonpath="{.data.${f/./\\.}}" | base64 -d > ~/.config/openshell/gateways/k8s/mtls/$f); done
+```
+
+Then, each time, keep this running in one terminal:
+
+```bash
+kubectl -n openshell port-forward svc/openshell 8080:8080
+```
+
+In a second terminal (`gateway add` is needed only the first time):
+
+```bash
+openshell gateway add https://127.0.0.1:8080 --local --name k8s
+```
+
+```bash
+openshell sandbox create --name test --from ghcr.io/zioalex/openshell-opencode:2.6.7-d31f4012177085bbe104051d02ddcf8d526a800f --provider openrouter
+```
+
+That opens a shell in the sandbox. There, ask a free model:
+
+```bash
+opencode run --standalone --model openrouter/z-ai/glm-5.3:free "Reply with exactly: PONG"
+```
+
+This manual sandbox can reach OpenRouter only: it has no GitHub access. Delete it when done:
+
+```bash
+openshell sandbox delete test
+```
+
 ## Remove
 
 ```bash
@@ -82,10 +149,83 @@ placeholder, not the key.
 
 ## GitHub provider
 
-Use a fine-grained token limited to this repository (Contents and Pull requests read/write; Actions
-and Commit statuses read; no Workflows). Import `providers/github.yaml` as above, then run
-`openshell provider create --name github --type github --from-existing` with `GITHUB_TOKEN` set from
-a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allows push and
-pull-request edits for this repository only, and no API merge. It cannot limit which refs are
-pushed: do not attach it before the BITB-466 gate is met. Inside a sandbox, run `gh auth setup-git`
-so that `git push` can authenticate.
+Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
+above, then run `openshell provider create --name github --type github --from-existing` with
+`GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
+allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository,
+syncing the fork with this repository (`merge-upstream`, BITB-500), and no API merge into this
+repository.
+
+Importing does not overwrite a profile that already exists, so an older `github` profile keeps its
+old push rule. Delete the provider and the profile first
+(`openshell provider delete github`, `openshell provider profile delete github --global`), then
+import, and check the push path with `openshell provider profile export github --global`.
+
+Attach it only when it holds the bot's token: a separate account that can push only to its own
+fork is what the BITB-466 gate asks for. Inside a sandbox, run `gh auth setup-git` so that
+`git push` can authenticate.
+
+## Bot account and fork
+
+With its own account and fork, the agent pushes only to the fork and opens pull requests from
+there (BITB-467). GitHub allows one free machine account next to a personal one.
+
+1. In a private browser window, create the account at <https://github.com/signup>. Use another
+   email address (a `+bot` alias usually works) and a username that shows it is a bot. Turn on
+   two-factor authentication under **Settings → Password and authentication** and keep the
+   recovery codes.
+2. Signed in as the bot, open <https://github.com/zioalex/getinspiredbythebible/fork> and create the
+   fork under the same name. Do **not** add the bot as a collaborator on this repository.
+3. Still as the bot, open <https://github.com/settings/tokens/new>: name `openshell-agent`, expiry
+   90 days, scope `public_repo` only (no `workflow`). Keep it in a password manager; never put it
+   in a file, an issue or a chat.
+4. The bot is `vq-devbot0`; `providers/github.yaml` allows push to its fork only. For another
+   account, change the two `git-receive-pack` paths there.
+5. Store the token as the `github` provider (see *GitHub provider* above; if a provider with that
+   name already exists, delete it first) and attach it to a throwaway sandbox.
+6. Once the bot works, revoke the personal fine-grained token at
+   <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.
+
+## Fork sync and CI on the bot's pull requests
+
+**Fork sync (BITB-500, BITB-503).** The bot's token has no `workflow` scope, so GitHub refuses
+both a `git push` and GitHub's own fork sync (`merge-upstream`, HTTP 422) whenever they would bring
+a change under `.github/workflows/` into the fork (tested 2026-12-26). A branch based on a newer
+`main` than the fork's can be refused for the same reason. Two things keep the fork current:
+
+- `.github/workflows/sync-bot-fork.yml` syncs the fork's `main` after every merge to `main`, and
+  on demand (Actions → **Sync bot fork** → **Run workflow**). It uses the repository secret
+  `BOT_FORK_SYNC_TOKEN`: a fine-grained token created by `vq-devbot0` at
+  <https://github.com/settings/personal-access-tokens/new>, repository access limited to
+  `vq-devbot0/getinspiredbythebible`, permissions **Contents** and **Workflows** read and write,
+  nothing else. It never goes into the sandbox, so the agent still cannot change workflow files.
+  When it expires, create a new one the same way and replace the secret; record the new expiry
+  in `docs/secrets-inventory.yaml`.
+- `opencode.sh` also runs the sync with the bot's own token on every start; that covers every
+  change except workflow files. Inside the sandbox, the same command is:
+
+```bash
+gh api -X POST repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main
+```
+
+It fails with 409 on a merge conflict; if the fork's `main` has commits of its own, it adds a merge
+commit there. Keep work on branches, never on the fork's `main`. After changing
+`providers/github.yaml`, re-import the profile (see *GitHub provider*): the gateway keeps the old
+one, and `opencode.sh` then refuses to use the provider. Detach it from every sandbox first
+(`openshell sandbox provider detach dev github --wait`): a provider still attached cannot be
+deleted.
+
+**CI without manual approval.** GitHub holds the workflows of a fork pull request at
+**Approve and run** while its author is a first-time contributor. The loosest setting skips this
+only for accounts that are not new to GitHub, and the bot's account is new. It ends once one of the
+author's pull requests is merged.
+
+1. Open <https://github.com/zioalex/getinspiredbythebible/settings/actions>. Under
+   **Approval for running fork pull request workflows from contributors**, choose
+   **Require approval for first-time contributors** (not *all external contributors*) and save.
+2. Approve the runs on one bot pull request, review it and merge it.
+3. The next pull request from `vq-devbot0` runs its workflows without approval. Jobs in the
+   `pr-secrets` environment still wait for your review, and fork pull requests still get no secrets.
+
+Fork pull requests are not labelled with their kind (`pr-kind.yml` labels same-repository pull
+requests only, BITB-501).

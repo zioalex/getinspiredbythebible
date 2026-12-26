@@ -41,21 +41,17 @@
  * imports; side-effect-free module top level, so the helper unit tests can
  * import this file under `node --experimental-strip-types --test`.
  *
- * ⚠ MODULE LAYOUT CONSTRAINT (opencode 1.18.31 plugin-loader contract):
- * This file is the module opencode imports via its `file://` plugin entry.
- * Its export surface must contain EXACTLY ONE runtime export: the default
- * plugin function below. The 1.18.31 loader iterates `Object.values(module)`
- * and (a) rejects the whole module with `TypeError: Plugin export is not a
- * function` if ANY export is not a function (or an object with a callable
- * `.server`), and (b) CALLS every function export with `(ctx, options)`,
- * registering each return value as plugin hooks — so a co-resident helper
- * either fails the load outright (a string/number const: the live
- * 2026-11-08T18:52:00Z `error="Plugin export is not a function"`) or gets
- * invoked with the wrong arguments (`findActiveChild(ctx, …)` → `{} is not
- * iterable`). Every named helper therefore lives in the sibling
- * `task-reliability-helpers.ts`, imported here but NEVER re-exported.
- * `task-reliability.test.ts` asserts this invariant
- * ("plugin module's runtime export surface…"); keep that test green.
+ * ONE FILE, TWO OPENCODE VERSIONS (BITB-472): the default export is an object.
+ * OpenCode 1 (>= 1.18.29) calls its `server()`, which returns the hooks below.
+ * OpenCode 2 reads `id` and calls `setup(ctx)`, implemented in
+ * `../lib/task-reliability-v2.ts` (other event names, no `task` tool).
+ *
+ * ⚠ MODULE LAYOUT CONSTRAINT:
+ * Keep `default` the ONLY export: a plain function default with any
+ * non-function export beside it fails the whole load on OpenCode 1.18.31
+ * (`Plugin export is not a function`, the 2026-11-08 live incident). And keep
+ * this the only .ts file in `.opencode/plugin/`: OpenCode 2 loads each file
+ * there as a plugin, so the helpers and tests live in `../lib/`.
  */
 
 import {
@@ -73,7 +69,7 @@ import {
   readStreamIdleSeconds,
   recoveryHint,
   sweepIntervalMs,
-} from "./task-reliability-helpers.ts";
+} from "../lib/task-reliability-helpers.ts";
 
 import type {
   EventHookInput,
@@ -82,7 +78,9 @@ import type {
   ToolExecAfterInput,
   ToolExecAfterOutput,
   WatchdogState,
-} from "./task-reliability-helpers.ts";
+} from "../lib/task-reliability-helpers.ts";
+
+import { setupV2 } from "../lib/task-reliability-v2.ts";
 
 // ── Stuck-child watchdog state (BITB-269) ──────────────────────────────────
 
@@ -238,21 +236,8 @@ const hooks: Hooks = {
   "tool.definition": handleToolDefinition,
 };
 
-/**
- * The plugin entry — the ONLY runtime export of this module.
- *
- * opencode 1.18.31's loader accepts exactly this shape for a `file://` TS
- * plugin: a module whose export surface is functions only, where each
- * function is called as `plugin(ctx, options)` and returns the hooks object
- * (`{ name, event, "tool.execute.after", "tool.definition" }` — the same
- * contract as `opencode-runtime-fallback@0.2.4`, the working reference
- * plugin). Any additional named export on this module breaks plugin loading
- * (see the module header). Keep helpers in task-reliability-helpers.ts.
- */
-export default function taskReliabilityPlugin(
-  input?: unknown,
-  _options?: unknown,
-): Promise<Hooks> {
+/** The OpenCode 1 entry: `server(ctx, options)` returns the hooks. */
+function server(input?: unknown, _options?: unknown): Promise<Hooks> {
   try {
     // Capture the plugin `client` (opencode 1.18.31 exposes session.abort)
     // for the stuck-child watchdog. Best-effort: a missing/odd client just
@@ -268,3 +253,9 @@ export default function taskReliabilityPlugin(
   }
   return Promise.resolve(hooks);
 }
+
+export default {
+  id: "task-reliability",
+  server,
+  setup: setupV2,
+};
