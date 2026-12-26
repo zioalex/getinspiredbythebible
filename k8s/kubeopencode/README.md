@@ -132,17 +132,11 @@ runs the controller defaults.
 
 ### Config sync runbook — merge before sync (BITB-269)
 
-**Merge the PR before syncing.** The generated config loads the
-task-reliability plugin via an absolute
-`file:///workspace/repo/.opencode/plugin/task-reliability.ts` entry — a path
-into the pod's shared git checkout. That checkout is fast-forwarded to
-`origin/main` by the same target (`scripts/sync-opencode-workspace.sh`), so
-config and plugin code stay in lockstep; a pre-merge sync would pair new
-config with old plugin code — the exact cause of the 2026-11-08 live
-`failed to load plugin … error="Plugin export is not a function"` incident
-(BITB-269). The workspace update is fast-forward only: a diverged, dirty, or
-detached checkout fails loudly instead of being rewritten, and the agents'
-attached worktrees under `${WORKSPACE_DIR}/worktrees` are never touched.
+**Merge the PR before syncing.** The sync fast-forwards the pod's shared git checkout to
+`origin/main` (`scripts/sync-opencode-workspace.sh`). The update is fast-forward only: a diverged,
+dirty, or detached checkout fails loudly instead of being rewritten, and the agents' attached
+worktrees under `${WORKSPACE_DIR}/worktrees` are never touched. The config no longer names the
+task-reliability plugin by its pod path (BITB-488), so a pod no longer loads it.
 
 `make sync-opencode-configmap` runs, in order:
 

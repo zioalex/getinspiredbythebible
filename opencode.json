@@ -35,8 +35,7 @@
         "timeout_seconds": 45,
         "notify_on_fallback": true
       }
-    ],
-    "file:///workspace/repo/.opencode/plugin/task-reliability.ts"
+    ]
   ],
   "provider": {
     "opencode": {

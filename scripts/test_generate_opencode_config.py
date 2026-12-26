@@ -85,7 +85,6 @@ PLUGIN_NAME = "opencode-runtime-fallback@0.2.4"
 # BITB-269: absolute in-pod path to the task-reliability plugin source
 # (only the generated opencode.json is synced into the ConfigMap — see the
 # PLUGIN comment in the generator for the full load-path rationale).
-TASK_RELIABILITY_PLUGIN = "file:///workspace/repo/.opencode/plugin/task-reliability.ts"
 
 
 @pytest.fixture(scope="module")
@@ -274,21 +273,11 @@ def test_top_level_model_and_plugin_present(config):
     assert config["plugin"][0][0] == PLUGIN_NAME
 
 
-def test_task_reliability_plugin_entry_present(config):
-    """BITB-269: the pod loads plugins ONLY through the generated config.
-
-    `make sync-opencode-configmap` syncs just opencode.json into the ConfigMap;
-    auto-discovery scans the effective project root (/workspace in the pod —
-    empty), while the plugin source lives in the repo checkout at
-    /workspace/repo/.opencode/plugin/. Without this absolute file:// entry the
-    pod never loads the plugin and the durable task registry is never written
-    (proven by the 2026-11-07 incident forensics).
-    """
+def test_no_plugin_is_loaded_from_an_absolute_path(config):
+    """BITB-488: an absolute path exists on one machine only and fails to load on the others."""
     plugins = [e[0] if isinstance(e, list) else e for e in config["plugin"]]
-    assert TASK_RELIABILITY_PLUGIN in plugins, (
-        "task-reliability plugin missing from generated config: "
-        "no durable child registry in the pod"
-    )
+    assert plugins, "the fallback plugin must still be configured"
+    assert not [p for p in plugins if p.startswith(("file:", "/"))]
 
 
 def test_subagent_question_denied(config):
