@@ -139,7 +139,15 @@ else
     else
         echo "Using the sandbox image: $IMAGE"
     fi
-    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
+    # Inference providers: openrouter always; opencode and github-copilot (BITB-508) only when the
+    # gateway has them, so a gateway without those providers still creates the sandbox.
+    providers=(--provider openrouter)
+    for extra in opencode github-copilot; do
+        if openshell provider get "$extra" >/dev/null 2>&1; then
+            providers+=(--provider "$extra")
+        fi
+    done
+    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" "${providers[@]}" \
         --detach -- sleep infinity
 fi
 

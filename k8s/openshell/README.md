@@ -199,6 +199,34 @@ OPENROUTER_API_KEY="$(kubectl -n kubeopencode-system get secret openrouter-api-k
 Attach it with `openshell sandbox create ... --provider openrouter`. The sandbox sees a
 placeholder, not the key.
 
+## OpenCode and GitHub Copilot providers (BITB-508)
+
+The sandbox refuses every host no attached provider opens. Selecting an OpenCode Zen model such as
+"Iceman Free" without the `opencode` provider fails with `ECONNREFUSED` and
+`NET:REFUSE ... DENIED models.opencode.ai [reason:policy_dns_ineligible]` in the sandbox log.
+Import each profile once, as for OpenRouter, then create the provider from a key held in an
+environment variable (`read -rs OPENCODE_API_KEY; export OPENCODE_API_KEY`):
+
+```bash
+openshell provider profile import -f providers/opencode.yaml --global
+openshell provider create --name opencode --type opencode --from-existing
+```
+
+GitHub Copilot is separate from the `github` provider (which pushes to the bot fork): it opens only
+the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`. Use the token of an
+account with a Copilot subscription, in `GITHUB_COPILOT_TOKEN`:
+
+```bash
+openshell provider profile import -f providers/github-copilot.yaml --global
+openshell provider create --name github-copilot --type github-copilot --from-existing
+```
+
+`opencode.sh` attaches either provider to a NEW sandbox when the gateway has it. Attach to an
+existing sandbox with `openshell sandbox provider attach dev opencode --wait` (likewise
+`github-copilot`). The Copilot profile is not yet proven against a live sandbox: check the log for
+`NET:REFUSE` after the first run and add any host it names. As with the other profiles, importing
+does not overwrite an existing one: delete the provider and profile first to change it.
+
 ## GitHub provider
 
 Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
