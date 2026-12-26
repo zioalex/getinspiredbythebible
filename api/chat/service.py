@@ -70,6 +70,7 @@ from utils.metrics import (
     verse_grounding_paraphrase_detections_counter,
     verse_grounding_quotes_checked_counter,
 )
+from utils.text_validation import Utf8Str
 from utils.timing import format_timings, record_stage, timed_stage
 from utils.verse_parser import (
     VerseReference,
@@ -145,11 +146,11 @@ class ConversationMessage(BaseModel):
     # BITB-296: only the two roles a client can legitimately replay. Anything else
     # (system/tool/"User"/"") would be forwarded to the LLM as a forged turn -> 422.
     role: Literal["user", "assistant"]
-    content: str
+    content: Utf8Str
     # BITB-254: the chips shown under this assistant message, echoed back by the
     # client so the server can re-attach the FOLLOWUPS trailer to history. Untrusted
     # input -- re-sanitized in _build_messages. Optional: old clients omit it.
-    follow_ups: list[str] | None = None
+    follow_ups: list[Utf8Str] | None = None
 
     @field_validator("content", mode="before")
     @classmethod
@@ -186,7 +187,7 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=settings.max_message_length)
     conversation_history: list[ConversationMessage] = []
     include_search: bool = True  # Whether to search scripture first
-    preferred_translation: str | None = None  # User's preferred translation code
+    preferred_translation: Utf8Str | None = None  # User's preferred translation code
     session_id: str | None = Field(
         default=None, max_length=SESSION_ID_MAX_LENGTH, pattern=SESSION_ID_PATTERN
     )  # Optional session identifier for tracking
@@ -240,7 +241,7 @@ class FinalizeRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=settings.max_message_length)
     assistant_text: str = Field(..., min_length=1, max_length=settings.max_history_message_length)
     conversation_history: list[ConversationMessage] = []
-    preferred_translation: str | None = None
+    preferred_translation: Utf8Str | None = None
     language: str | None = Field(default=None, max_length=10)
     session_id: str | None = Field(
         default=None, max_length=SESSION_ID_MAX_LENGTH, pattern=SESSION_ID_PATTERN

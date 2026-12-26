@@ -5,6 +5,7 @@ Main FastAPI application entry point.
 """
 
 import asyncio
+import json
 import os
 import traceback as _traceback
 from contextlib import asynccontextmanager
@@ -33,8 +34,10 @@ if _appinsights_conn:
         print(_traceback.format_exc())
 
 from fastapi import Depends, FastAPI, Request  # noqa: E402
+from fastapi.exception_handlers import request_validation_exception_handler  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import JSONResponse, Response  # noqa: E402
 from pydantic import BaseModel, ConfigDict, Field  # noqa: E402
 
 from config import settings  # noqa: E402
@@ -749,6 +752,39 @@ async def debug_embeddings():
 
 
 # ==================== Error Handlers ====================
+
+
+def _printable(part: object) -> object:
+    """Replace unencodable characters in a ``loc`` part (a client-chosen key)."""
+    if isinstance(part, str):
+        return part.encode("utf-8", "replace").decode("utf-8")
+    return part
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> Response:
+    """FastAPI's 422, made safe for input it cannot render (BITB-483).
+
+    The default echoes the rejected ``input``; an unpaired surrogate or NaN there makes
+    rendering raise, which would turn the 422 into a 500. Only then is the echo dropped.
+    """
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except (ValueError, RecursionError):  # UnicodeEncodeError is a ValueError
+        detail = [
+            {
+                "type": error["type"],
+                "loc": [_printable(part) for part in error["loc"]],
+                "msg": _printable(error["msg"]),
+            }
+            for error in exc.errors()
+        ]
+        # ASCII-only, so no character in `detail` can break the rendering again.
+        return Response(
+            json.dumps({"detail": detail}, ensure_ascii=True),
+            status_code=422,
+            media_type="application/json",
+        )
 
 
 @app.exception_handler(ProviderError)

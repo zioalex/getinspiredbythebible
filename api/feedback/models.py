@@ -6,7 +6,14 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, String, Text
 
 # Aliased for the same reason as api/scripture/models.py: `text` is a plausible
@@ -15,6 +22,8 @@ from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from utils.text_validation import reject_nul
 
 
 class Base(DeclarativeBase):
@@ -50,6 +59,8 @@ class FeedbackRequest(BaseModel):
         None, max_length=40, description="Optional category of what went wrong (negative feedback)"
     )
 
+    _no_nul = field_validator("*")(reject_nul)
+
 
 class FeedbackResponse(BaseModel):
     """Response model for feedback submission."""
@@ -74,6 +85,8 @@ class ContactRequest(BaseModel):
         max_length=500,
         description="Accepted for old clients, ignored and never stored (BITB-329)",
     )
+
+    _no_nul = field_validator("*")(reject_nul)
 
 
 class ContactResponse(BaseModel):

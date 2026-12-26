@@ -113,11 +113,21 @@ When Turnstile verification fails:
 
 ### Fail-Open Behavior
 
-The implementation uses **fail-open** for availability:
+A Cloudflare outage should not break the app, but a refused token stays refused.
 
-- If Cloudflare API times out → request allowed
-- If Cloudflare API returns HTTP error → request allowed
-- This prevents Cloudflare outages from breaking the app
+| Answer from siteverify | Request |
+|------------------------|---------|
+| Success | allowed |
+| `success: false` | rejected (403) |
+| HTTP 4xx other than 408 and 429 | rejected (403) |
+| HTTP 408, 429 or 5xx, timeout, connection error, unreadable answer | allowed |
+
+The last row counts as a failure. The 5th failure in a row is refused, and for the next
+30 s the API refuses requests without calling siteverify. It then tries again.
+
+A wrong or missing secret also rejects requests. It is logged at ERROR: look for
+"check our configuration" (error codes `missing-input-secret` or
+`invalid-input-secret`, or HTTP 401 or 403).
 
 ## Rate Limiting
 
