@@ -1,11 +1,11 @@
 ---
 id: BITB-467
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-23
-prs: [1498, 1502]
+prs: [1498, 1502, 1504]
 depends_on: [BITB-466]
 ---
 
@@ -34,5 +34,7 @@ Click-by-click instructions: `k8s/openshell/README.md` → *Bot account and fork
 - [x] `k8s/openshell/providers/github.yaml` allows push to the fork only, and the stored token is the bot's.
       Checked in a sandbox: push to the fork works, push here is refused, and an API write outside
       the rules is denied by policy.
-- [ ] A PR opened from the fork by the agent receives no repository secrets.
-- [ ] The owner's personal token is removed from OpenShell and revoked.
+- [x] A PR opened from the fork by the agent receives no repository secrets.
+      Checked with draft PR 1503 (closed, not merged): the Azure credentials were empty even in the
+      approved `pr-secrets` job, and `OPENROUTER_API_KEY` was empty in the integration tests.
+- [x] The owner's personal token is removed from OpenShell and revoked.
