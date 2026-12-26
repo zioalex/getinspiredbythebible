@@ -1,5 +1,5 @@
 ---
-id: BITB-432
+id: BITB-488
 status: todo
 priority: P2
 kind: chore
@@ -8,7 +8,7 @@ created: 2026-12-18
 depends_on: [BITB-087]
 ---
 
-# BITB-432: Build the iOS App with the Xcode 27 SDK Before April 2027 (ITMS-90725)
+# BITB-488: Build the iOS App with the Xcode 27 SDK Before April 2027 (ITMS-90725)
 
 App Store Connect warned (ITMS-90725) that build 61 was built with the iOS 26.2 SDK. From April 2027
 uploads must use the iOS 27 SDK or later, which means Xcode 27 or later. Later uploads are rejected,
