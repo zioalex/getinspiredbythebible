@@ -189,3 +189,51 @@ def test_detaches_when_the_provider_lookup_fails_for_an_attached_token(tmp_path)
     calls = run(tmp_path, exists=True, profile=committed(), attached=True, fail="get")
     assert "sandbox provider detach dev github --wait" in calls
     assert_not_used(calls)
+
+
+def update_snippet():
+    return SCRIPT.read_text().split("update='", 1)[1].split("'\n", 1)[0]
+
+
+def git(cwd, *args):
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    return subprocess.run(
+        ["git", *ident, *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@pytest.mark.parametrize("state", ["clean", "untracked", "edited", "branch", "diverged"])
+def test_updates_only_a_clean_main(tmp_path, state):
+    upstream, clone = tmp_path / "upstream", tmp_path / "clone"
+    git(tmp_path, "init", "-q", "-b", "main", str(upstream))
+    (upstream / "a").write_text("1")
+    git(upstream, "add", "a")
+    git(upstream, "commit", "-qm", "one")
+    git(tmp_path, "clone", "-q", str(upstream), str(clone))
+    (upstream / "a").write_text("2")
+    git(upstream, "commit", "-qam", "two")
+    if state == "untracked":
+        (clone / "notes").write_text("mine")
+    elif state == "edited":
+        (clone / "a").write_text("mine")
+    elif state == "branch":
+        git(clone, "checkout", "-qb", "work")
+    elif state == "diverged":
+        (clone / "b").write_text("mine")
+        git(clone, "add", "b")
+        git(clone, "commit", "-qm", "local")
+    before = git(clone, "rev-parse", "HEAD")
+
+    subprocess.run(["sh", "-c", update_snippet(), "sh", str(clone)], check=True, timeout=60)
+
+    updated = state in ("clean", "untracked")
+    expected = git(upstream, "rev-parse", "HEAD") if updated else before
+    assert git(clone, "rev-parse", "HEAD") == expected
+    if state == "edited":
+        assert (clone / "a").read_text() == "mine"
+
+
+@pytest.mark.parametrize("cloned", [True, False])
+def test_updates_an_existing_clone_and_not_a_new_one(tmp_path, cloned):
+    calls = run(tmp_path, exists=True, cloned=cloned)
+    assert any("merge --quiet --ff-only" in c for c in calls) is cloned

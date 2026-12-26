@@ -55,7 +55,8 @@ k8s/openshell/opencode.sh
 ```
 
 It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
-if needed, clones this repository into it and opens OpenCode there.
+if needed, clones this repository into it and opens OpenCode there. On later runs it fast-forwards
+the clone to the latest `main`, unless the clone is on another branch or has local edits.
 
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
 adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose

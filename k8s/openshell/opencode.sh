@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One command to get OpenCode running in an OpenShell sandbox (BITB-466).
 #   ./opencode.sh                 open OpenCode (sets everything up on the first run)
+#                                 and updates an existing clone when that is safe
 #   ./opencode.sh bash            run something else in the sandbox
 #   ./opencode.sh rm              delete the sandbox and its files
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
@@ -96,6 +97,17 @@ if ! openshell sandbox exec --name "$SANDBOX" -- test -d "$REPO_DIR/.git" >/dev/
     openshell sandbox exec --name "$SANDBOX" -- sh -c \
         'rm -rf "$2.partial" && git clone --quiet --depth 50 "$1" "$2.partial" && mv -T "$2.partial" "$2"' \
         sh "https://github.com/$REPO.git" "$REPO_DIR"
+else
+    # Fast-forward only, and only a main without local edits: work in progress is never touched.
+    # shellcheck disable=SC2016 # expanded inside the sandbox
+    update='cd "$1" || exit 1
+if [ "$(git symbolic-ref --quiet --short HEAD)" != main ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Not updating the clone: it is not on a main without local edits."
+elif ! { git fetch --quiet origin main && git merge --quiet --ff-only FETCH_HEAD; }; then
+    echo "Could not update the clone; it is left as it was."
+fi'
+    openshell sandbox exec --name "$SANDBOX" -- sh -c "$update" sh "$REPO_DIR" ||
+        echo "Could not update the clone; continuing with it as it is."
 fi
 
 # Exit 0 only if the profile on stdin grants exactly what providers/github.yaml grants. Comparing
