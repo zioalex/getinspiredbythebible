@@ -55,7 +55,14 @@ k8s/openshell/opencode.sh
 ```
 
 It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
-if needed, clones this repository into it (read-only: no token, no push) and opens OpenCode there.
+if needed, clones this repository into it and opens OpenCode there.
+
+Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
+adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose
+profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
+stored. Open a pull request from inside the sandbox with
+`gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
+Without that provider the sandbox has no token and cannot push.
 
 **Cost:** inside the repository OpenCode reads its `opencode.json`, whose default model is paid.
 Pick a `:free` model with `/models` if you do not want to be charged. The sandbox and its files stay until `k8s/openshell/opencode.sh rm`.
@@ -141,10 +148,38 @@ placeholder, not the key.
 
 ## GitHub provider
 
-Use a fine-grained token limited to this repository (Contents and Pull requests read/write; Actions
-and Commit statuses read; no Workflows). Import `providers/github.yaml` as above, then run
-`openshell provider create --name github --type github --from-existing` with `GITHUB_TOKEN` set from
-a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile allows push and
-pull-request edits for this repository only, and no API merge. It cannot limit which refs are
-pushed: do not attach it before the BITB-466 gate is met. Inside a sandbox, run `gh auth setup-git`
-so that `git push` can authenticate.
+Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
+above, then run `openshell provider create --name github --type github --from-existing` with
+`GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
+allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository, and
+no API merge.
+
+Importing does not overwrite a profile that already exists, so an older `github` profile keeps its
+old push rule. Delete the provider and the profile first
+(`openshell provider delete github`, `openshell provider profile delete github --global`), then
+import, and check the push path with `openshell provider profile export github --global`.
+
+Attach it only when it holds the bot's token: a separate account that can push only to its own
+fork is what the BITB-466 gate asks for. Inside a sandbox, run `gh auth setup-git` so that
+`git push` can authenticate.
+
+## Bot account and fork
+
+With its own account and fork, the agent pushes only to the fork and opens pull requests from
+there (BITB-467). GitHub allows one free machine account next to a personal one.
+
+1. In a private browser window, create the account at <https://github.com/signup>. Use another
+   email address (a `+bot` alias usually works) and a username that shows it is a bot. Turn on
+   two-factor authentication under **Settings → Password and authentication** and keep the
+   recovery codes.
+2. Signed in as the bot, open <https://github.com/zioalex/getinspiredbythebible/fork> and create the
+   fork under the same name. Do **not** add the bot as a collaborator on this repository.
+3. Still as the bot, open <https://github.com/settings/tokens/new>: name `openshell-agent`, expiry
+   90 days, scope `public_repo` only (no `workflow`). Keep it in a password manager; never put it
+   in a file, an issue or a chat.
+4. The bot is `vq-devbot0`; `providers/github.yaml` allows push to its fork only. For another
+   account, change the two `git-receive-pack` paths there.
+5. Store the token as the `github` provider (see *GitHub provider* above; if a provider with that
+   name already exists, delete it first) and attach it to a throwaway sandbox.
+6. Once the bot works, revoke the personal fine-grained token at
+   <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.

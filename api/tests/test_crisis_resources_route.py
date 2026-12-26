@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from config import settings
 from main import app
 from utils.crisis_resources import CrisisKind, build_crisis_payload
+from utils.rate_limiter import get_rate_limiter, reset_rate_limiter
 
 client = TestClient(app, headers={"X-Real-IP": "203.0.113.7"})
 URL = "/api/v1/crisis-resources"
@@ -18,16 +20,11 @@ LANGUAGES = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
 
 
 @pytest.fixture(autouse=True)
-def _no_rate_limit_store():
-    """The real limiter needs Postgres; the dependency wiring is asserted separately."""
-    from utils.security import require_rate_limit
-
-    async def _allow():
-        return None
-
-    app.dependency_overrides[require_rate_limit] = _allow
+def _fresh_rate_limiter():
+    """The route's own limiter runs in these tests; start and end each one with empty counters."""
+    reset_rate_limiter()
     yield
-    app.dependency_overrides.pop(require_rate_limit, None)
+    reset_rate_limiter()
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -75,17 +72,34 @@ def test_missing_kind_is_422():
     assert client.post(URL, json={"country": "US"}).status_code == 422
 
 
-def test_is_rate_limited_with_existing_dependency():
-    from fastapi import HTTPException
+def test_is_rate_limited_per_ip():
+    body = {"country": "US", "kind": "self_harm"}
+    with (
+        patch.object(settings, "rate_limit_requests_per_minute", 2),
+        patch.object(settings, "rate_limit_enabled", True),
+    ):
+        assert [client.post(URL, json=body).status_code for _ in range(3)] == [200, 200, 429]
 
-    from utils.security import require_rate_limit
 
-    async def _deny():
-        raise HTTPException(status_code=429, detail="slow down")
+def test_never_uses_the_database_or_the_chat_limiter():
+    """BITB-480: neither a database outage nor an open chat breaker may refuse this lookup."""
 
-    app.dependency_overrides[require_rate_limit] = _deny  # autouse fixture pops it
-    response = client.post(URL, json={"country": "US", "kind": "self_harm"})
-    assert response.status_code == 429
+    def _no_database():
+        raise AssertionError("crisis lookup must not touch the database")
+
+    chat_limiter = get_rate_limiter()
+    for _ in range(chat_limiter._breaker.failure_threshold):
+        chat_limiter._breaker.record_failure()
+    with (
+        patch("scripture.database.async_session_factory", _no_database),
+        patch.object(settings, "rate_limit_backend", "postgres"),
+        patch.object(settings, "rate_limit_enabled", True),
+    ):
+        for language in LANGUAGES:
+            response = client.post(
+                URL, json={"country": "IT", "kind": "self_harm", "language": language}
+            )
+            assert response.status_code == 200, language
 
 
 def test_logs_only_counts_never_the_country(caplog):
