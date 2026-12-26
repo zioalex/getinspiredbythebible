@@ -34,7 +34,10 @@ subagent answer back to the parent.
 - A one-shot `opencode run` exits with the first model's error before the fallback answers.
 - On 2.6.7 the parent gets an error or cancelled result for a subagent before the backup
   model's completed one (BITB-497).
-- No subagent dispatch was run with 0.3.1 on 1.18.31 (BITB-497).
+- On 1.18.31 a subagent fallback was run only without the task-reliability plugin, on a reduced
+  config (BITB-497).
+- On OpenCode 1 the replacement `task` tool can resume a child only from its original parent
+  session, and fails a child that ends without text (from reading the code).
 
 ## Acceptance criteria
 

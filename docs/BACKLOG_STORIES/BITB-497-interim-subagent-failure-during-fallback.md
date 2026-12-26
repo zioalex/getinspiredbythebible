@@ -23,10 +23,11 @@ fallback is already doing.
 The plugin's README says the outcome is delivered once, and names 2.0.28 as the newest version
 it was checked against.
 
-Seen with a local fake model. Not checked: OpenCode 1.18.31, where 0.3.1 replaces the `task`
-tool and no subagent was run.
+Seen with a local fake model. On 1.18.31, where 0.3.1 replaces the `task` tool, a child that got
+429 handed the backup's answer to its parent, with no interim failure. That run used a reduced
+config without the task-reliability plugin, which is still not checked there.
 
 ## Acceptance criteria
 
 - [ ] A parent is not told to follow up while a fallback for that child is still running.
-- [ ] A subagent fallback is checked on 1.18.31, or the 1.18.31 pod is retired (BITB-489).
+- [ ] A subagent fallback with task-reliability loaded is checked on 1.18.31, or the 1.18.31 pod is retired (BITB-489).
