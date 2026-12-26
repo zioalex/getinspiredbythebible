@@ -222,12 +222,17 @@ jobs:
               - 'frontend/**'
             scripts:
               - 'scripts/**'
-            # These paths gate only the legacy migration step (BITB-465: Alembic always runs).
-            # scripts/migrations/** is frozen historical record but still re-run
-            # idempotently; api/alembic/versions/** is the current system.
+            # These paths decide whether the `run-migrations` job runs at all (BITB-512).
+            # The diff base is the last successful deploy (BITB-465), so a migration that
+            # landed in a cancelled run is still seen here. scripts/migrations/** is frozen
+            # historical record but still re-run idempotently; api/alembic/** is the current
+            # system (versions, env.py, alembic.ini) and scripts/alembic_preflight.py is its
+            # preflight -- a change to either can alter what `upgrade head` does.
             migration_scripts:
               - 'scripts/migrations/**'
-              - 'api/alembic/versions/**'
+              - 'api/alembic/**'
+              - 'api/alembic.ini'
+              - 'scripts/alembic_preflight.py'
             bible_scripts:
               - 'scripts/load_bible.py'
               - 'scripts/create_embeddings.py'
@@ -908,7 +913,9 @@ jobs:
     needs: [changes, build-backend, build-frontend, tf-plan, run-migrations]
     if: >-
       always() && github.event_name != 'pull_request' && needs.tf-plan.result == 'success' &&
-      needs.tf-plan.outputs.has_changes == 'true' && needs.run-migrations.result == 'success' &&
+      needs.tf-plan.outputs.has_changes == 'true' && needs.changes.result == 'success' &&
+      (needs.run-migrations.result == 'success' ||
+       (needs.run-migrations.result == 'skipped' && needs.changes.outputs.migration_scripts != 'true')) &&
       (github.event_name == 'workflow_run' ||
        (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
     runs-on: ubuntu-latest
@@ -1828,8 +1835,12 @@ jobs:
   # function ensures this job evaluates even if an upstream job was skipped.
   run-migrations:
     needs: [changes]
-    # Runs on EVERY main deploy and manual deploy (BITB-465): `alembic upgrade head` is a
-    # no-op on a current database, so no change detection may decide whether it runs.
+    # BITB-512: on a main (workflow_run) deploy this runs only when a migration path changed
+    # since the last SUCCESSFUL deploy (`changes.outputs.migration_scripts`, BITB-465 base), so
+    # a deploy with nothing to migrate skips the approval wait and the install/login steps.
+    # A migration cannot be lost to a cancelled run: the base only advances on a successful
+    # run, and a run whose migration failed is not successful. With no usable base,
+    # `changes` reports everything as changed, so this runs. Manual deploys always run it.
     # Only after `changes` succeeded: it is skipped when the tests failed.
     # Only on main/workflow_run — not on PRs (no DB access from PR branches)
     #
@@ -1842,7 +1853,8 @@ jobs:
     # 2. Not a PR (no DB access from PR branches)
     # 3. `changes` succeeded (tests passed)
     if: >-
-      always() && needs.changes.result == 'success' && (github.event_name == 'workflow_run' ||
+      always() && needs.changes.result == 'success' &&
+      ((github.event_name == 'workflow_run' && needs.changes.outputs.migration_scripts == 'true') ||
        (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
