@@ -42,4 +42,4 @@ and a fork's schedules stop after 60 days without activity.
 - [x] The workflow's triggers, permissions, secret and API call are pinned by tests.
 - [ ] After this PR merges (it adds a workflow file), the push run brings it into the fork's `main`:
       `vq-devbot0/getinspiredbythebible` `main` equals this repository's `main`.
-- [ ] Owner step: record the token's expiry date in `docs/secrets-inventory.yaml`.
+- [x] Owner step: record the token's expiry date in `docs/secrets-inventory.yaml` (2027-12-26, one year).
