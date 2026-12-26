@@ -1,0 +1,46 @@
+---
+name: Sync bot fork
+
+# BITB-503: after every merge to main, sync the OpenShell bot's fork (vq-devbot0, BITB-467) with
+# this repository's main, so the agent always starts its branches from the current main.
+#
+# The bot's sandbox token has no `workflow` scope, and GitHub refuses (HTTP 422) any sync that
+# brings a change under .github/workflows/ into the fork with it (tested 2026-12-26, BITB-500).
+# This job uses BOT_FORK_SYNC_TOKEN instead: a fine-grained token of vq-devbot0 limited to the
+# fork, with Contents and Workflows read/write. It is never given to the sandbox.
+#
+# It checks out nothing and runs no repository code. A 409 means the fork's main has commits of
+# its own that conflict; fix the fork by hand. Manual run: Actions -> Sync bot fork -> Run workflow.
+
+# yamllint flags the unquoted `on` key as a YAML 1.1 truthy value.
+"on":
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  # One sync at a time; a queued run replaces an older queued one, and the newest covers both.
+  group: sync-bot-fork
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync the bot fork's main
+    if: github.repository == 'zioalex/getinspiredbythebible'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sync vq-devbot0/getinspiredbythebible main
+        env:
+          GH_TOKEN: ${{ secrets.BOT_FORK_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::BOT_FORK_SYNC_TOKEN is not set (see k8s/openshell/README.md)."
+            exit 1
+          fi
+          gh api -X POST repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main \
+            --jq '"merge_type: \(.merge_type) - \(.message)"'

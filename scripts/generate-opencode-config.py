@@ -85,7 +85,7 @@ BUILTIN_AGENTS = {
 # to a different provider rather than hard-failing the agent.
 PLUGIN = [
     [
-        "opencode-runtime-fallback@0.2.4",
+        "opencode-runtime-fallback@0.3.1",
         {
             "enabled": True,
             "retry_on_errors": [400, 401, 402, 403, 429, 500, 502, 503, 504],
