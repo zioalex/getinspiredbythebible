@@ -2,6 +2,72 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.65.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.64.0...v1.65.0) (2026-12-26)
+
+
+### Features
+
+* **ios:** add follow-up chips and a language-switch banner (BITB-438) ([#1452](https://github.com/zioalex/getinspiredbythebible/issues/1452)) ([b7557ed](https://github.com/zioalex/getinspiredbythebible/commit/b7557ede49392d22a1c32aafbf0703270d44b4bc))
+* **ios:** add listen, copy and share buttons to answers (BITB-455) ([#1460](https://github.com/zioalex/getinspiredbythebible/issues/1460)) ([56af1e5](https://github.com/zioalex/getinspiredbythebible/commit/56af1e5a5933d901c3f8b4877cc592d906030a19))
+* **ios:** add TestFlight upload workflow with cloud-managed signing (BITB-087) ([#1439](https://github.com/zioalex/getinspiredbythebible/issues/1439)) ([7f53e62](https://github.com/zioalex/getinspiredbythebible/commit/7f53e62d6daedb87bb3250aa3729102c5827f2a5))
+* **ios:** add the About intro, spotlight tour and What's New (BITB-444) ([#1454](https://github.com/zioalex/getinspiredbythebible/issues/1454)) ([beb6b55](https://github.com/zioalex/getinspiredbythebible/commit/beb6b5572765ba7cbb6bfb2395ff5528620c1b8a))
+* **ios:** add the church finder, contact form and diagnostic report (BITB-439) ([#1457](https://github.com/zioalex/getinspiredbythebible/issues/1457)) ([1757b7c](https://github.com/zioalex/getinspiredbythebible/commit/1757b7c73048c14a28f3b1f2e6dd1ebd9f87ba51))
+* **ios:** add the iPhone app shell with chat and history (BITB-087) ([#1432](https://github.com/zioalex/getinspiredbythebible/issues/1432)) ([405c24e](https://github.com/zioalex/getinspiredbythebible/commit/405c24ee6384764c05d6e4fe5d07cf78a52910b0))
+* **ios:** add VoxQuietaCore Swift package for the iPhone app (BITB-087) ([#1430](https://github.com/zioalex/getinspiredbythebible/issues/1430)) ([f61455b](https://github.com/zioalex/getinspiredbythebible/commit/f61455b4f5934cef21ce5902e08e906db18d3025))
+* **ios:** build the TestFlight archive unsigned and sign at export (BITB-087) ([#1441](https://github.com/zioalex/getinspiredbythebible/issues/1441)) ([38c7bea](https://github.com/zioalex/getinspiredbythebible/commit/38c7bea08048e78756a90b72938cd0f8f7d28903))
+* **ios:** chapter reader and related-verses panel on iPhone (BITB-429) ([#1447](https://github.com/zioalex/getinspiredbythebible/issues/1447)) ([a6e2813](https://github.com/zioalex/getinspiredbythebible/commit/a6e28132c3e46fc78fe2608d6c04ba4042c8d0dd))
+* **ios:** feedback thumbs and crisis card on iPhone (BITB-429) ([#1446](https://github.com/zioalex/getinspiredbythebible/issues/1446)) ([9ff1aeb](https://github.com/zioalex/getinspiredbythebible/commit/9ff1aebdcf3281a4414312a1e8d043931a3f6a7d))
+* **ios:** localize the iPhone app into 11 languages with a language picker (BITB-429) ([#1445](https://github.com/zioalex/getinspiredbythebible/issues/1445)) ([035f922](https://github.com/zioalex/getinspiredbythebible/commit/035f922fadbb0f6701634928b24044fcd717cb6c))
+* **ios:** look and feel like Android, starter chips, quote colouring (BITB-437) ([#1450](https://github.com/zioalex/getinspiredbythebible/issues/1450)) ([7b254dc](https://github.com/zioalex/getinspiredbythebible/commit/7b254dcf5eb0cd6907d30ff839253a75799c34db))
+* **ios:** pin the app target to iPhone only and check the archive before export (BITB-087) ([#1442](https://github.com/zioalex/getinspiredbythebible/issues/1442)) ([ecd7cf3](https://github.com/zioalex/getinspiredbythebible/commit/ecd7cf38faff5f0e9abc6ee1f1c911d227372058))
+* **ios:** support ipad with an adaptive three-pane layout (BITB-428) ([#1462](https://github.com/zioalex/getinspiredbythebible/issues/1462)) ([cecff21](https://github.com/zioalex/getinspiredbythebible/commit/cecff21e5e6674483cf8089f46d59cd933627c95))
+
+
+### Bug Fixes
+
+* **android,web:** decode the crisis payload per field and validate line links (BITB-443) ([#1474](https://github.com/zioalex/getinspiredbythebible/issues/1474)) ([46a8b79](https://github.com/zioalex/getinspiredbythebible/commit/46a8b79a3d7c09bcb109ea7b2d056d9e27d85854))
+* **android,web:** show the crisis card when its payload is missing or unparseable (BITB-433) ([#1451](https://github.com/zioalex/getinspiredbythebible/issues/1451)) ([e1bc37a](https://github.com/zioalex/getinspiredbythebible/commit/e1bc37a71b21ef537ed3d92b7acc28f5da899857))
+* **api,ios:** accept the ios platform on chat finalize (BITB-425) ([#1483](https://github.com/zioalex/getinspiredbythebible/issues/1483)) ([22408bb](https://github.com/zioalex/getinspiredbythebible/commit/22408bba88edfeaa76694dc5c6ac8110af58f45c))
+* **api:** add the verse-fit golden set in 11 languages (BITB-404) ([#1494](https://github.com/zioalex/getinspiredbythebible/issues/1494)) ([2535ee3](https://github.com/zioalex/getinspiredbythebible/commit/2535ee344c03a0b6e4032e7cbfeea8762d510379))
+* **api:** answer help-seeking questions instead of blocking advisory-only Llama Guard verdicts (BITB-397) ([#1410](https://github.com/zioalex/getinspiredbythebible/issues/1410)) ([d654204](https://github.com/zioalex/getinspiredbythebible/commit/d65420422a2960506f0d0812ae82c35b4d71c11c))
+* **api:** build the hybrid keyword query from content words so questions score (BITB-403) ([#1412](https://github.com/zioalex/getinspiredbythebible/issues/1412)) ([77d7d7c](https://github.com/zioalex/getinspiredbythebible/commit/77d7d7c8b1b4ea3b13d7e91ca4647ce80d01381e))
+* **api:** check client-supplied ids before the limiter and SQL use them (BITB-480) ([#1500](https://github.com/zioalex/getinspiredbythebible/issues/1500)) ([0eb3e37](https://github.com/zioalex/getinspiredbythebible/commit/0eb3e377a762ab26c4d3a62a15375195857d0077))
+* **api:** cite only verses that support the point they illustrate (BITB-404) ([#1411](https://github.com/zioalex/getinspiredbythebible/issues/1411)) ([57aa463](https://github.com/zioalex/getinspiredbythebible/commit/57aa463a6df52973ab4d2decee61d7216c8f68ca))
+* **api:** detect a verse reference right after bold markers (BITB-267) ([#1458](https://github.com/zioalex/getinspiredbythebible/issues/1458)) ([a366226](https://github.com/zioalex/getinspiredbythebible/commit/a366226f0b6fb57670856fbf8cc83edecf3c7b1e))
+* **api:** match topic keywords on whole words in the user's language and add a suffering topic (BITB-405) ([#1409](https://github.com/zioalex/getinspiredbythebible/issues/1409)) ([826d782](https://github.com/zioalex/getinspiredbythebible/commit/826d7827124ffbfd9555acccde593b6d9cf81a8b))
+* **api:** stop the church-finder 502 disclosing the upstream status (BITB-351) ([#1403](https://github.com/zioalex/getinspiredbythebible/issues/1403)) ([0708bd2](https://github.com/zioalex/getinspiredbythebible/commit/0708bd292d91b1cd9b388c07ca9b1d4e08bb898a))
+* **ios,android:** let the message count expire after an hour (BITB-471) ([#1490](https://github.com/zioalex/getinspiredbythebible/issues/1490)) ([f4c47e0](https://github.com/zioalex/getinspiredbythebible/commit/f4c47e06d48247e07db063af861439cd03cca6b9))
+* **ios:** keep the header buttons together and hide the answer trailer (BITB-446) ([#1453](https://github.com/zioalex/getinspiredbythebible/issues/1453)) ([df7f67e](https://github.com/zioalex/getinspiredbythebible/commit/df7f67ee6ab6d6c481d391cae8d2a6e58a61a140))
+* **ios:** link the citation copy the server meant (BITB-422) ([#1487](https://github.com/zioalex/getinspiredbythebible/issues/1487)) ([0b74db5](https://github.com/zioalex/getinspiredbythebible/commit/0b74db51aa93baf63adbd9bd0fc508b6b549649a))
+* **ios:** render bold markdown in answers (BITB-448) ([#1456](https://github.com/zioalex/getinspiredbythebible/issues/1456)) ([f3bc584](https://github.com/zioalex/getinspiredbythebible/commit/f3bc584d065a97092ef5fccd2612dd4d63a0f1ee))
+* **ios:** show every verse link in bold like android (BITB-454) ([#1459](https://github.com/zioalex/getinspiredbythebible/issues/1459)) ([a7ad7f0](https://github.com/zioalex/getinspiredbythebible/commit/a7ad7f0c4c7bc36fb80a216051c7d7a3d6f73a5b))
+* **ios:** start a new chat when a language picker changes the language (BITB-445) ([#1475](https://github.com/zioalex/getinspiredbythebible/issues/1475)) ([5b4d696](https://github.com/zioalex/getinspiredbythebible/commit/5b4d69641bb4c101d90a3d89b08c84fb5a2068bf))
+* **ios:** use the Android app icon artwork for the iPhone icon (BITB-447) ([#1455](https://github.com/zioalex/getinspiredbythebible/issues/1455)) ([f4f1ab0](https://github.com/zioalex/getinspiredbythebible/commit/f4f1ab0d9f60cab79e8992bf00b77fc7e40809c4))
+* send complete feedback metadata from web and Android (BITB-398) ([#1413](https://github.com/zioalex/getinspiredbythebible/issues/1413)) ([154a30d](https://github.com/zioalex/getinspiredbythebible/commit/154a30dfc191b592332a561b3632321fdc68aed6))
+
+
+### Documentation
+
+* 2026-12 adversarial risk audit + metrics refresh (BITB-478) ([#1497](https://github.com/zioalex/getinspiredbythebible/issues/1497)) ([aecf25a](https://github.com/zioalex/getinspiredbythebible/commit/aecf25aee178f4779369d4ff5d552033bd94ceca))
+* add BITB-427 story for the opencode live gate dying before init ([#1437](https://github.com/zioalex/getinspiredbythebible/issues/1437)) ([13f8694](https://github.com/zioalex/getinspiredbythebible/commit/13f869474f066fca8547be8cf529cad1b8081d35))
+* add BITB-498 minimum context exchange story ([#1511](https://github.com/zioalex/getinspiredbythebible/issues/1511)) ([15a6333](https://github.com/zioalex/getinspiredbythebible/commit/15a6333d7b8fe40cd71cfabc7084d93d08cf5de6))
+* add BITB-499 per-agent instruction selection spike ([#1512](https://github.com/zioalex/getinspiredbythebible/issues/1512)) ([d2a84b7](https://github.com/zioalex/getinspiredbythebible/commit/d2a84b776c6777bc7280a25c41b9495a48d90bc1))
+* **backlog:** close BITB-252, shipped via [#1339](https://github.com/zioalex/getinspiredbythebible/issues/1339) ([#1422](https://github.com/zioalex/getinspiredbythebible/issues/1422)) ([2408f73](https://github.com/zioalex/getinspiredbythebible/commit/2408f732fd079cee9285f007d762d26435b4722b))
+* **backlog:** close BITB-398 and tick R2 criteria already met ([#1482](https://github.com/zioalex/getinspiredbythebible/issues/1482)) ([f71317f](https://github.com/zioalex/getinspiredbythebible/commit/f71317fe18294de88aadaff0d1f8c3254b895578))
+* **backlog:** complete the bot account story (BITB-467) ([#1504](https://github.com/zioalex/getinspiredbythebible/issues/1504)) ([3a4974f](https://github.com/zioalex/getinspiredbythebible/commit/3a4974f50776c1d8fd5eaaca6e28d9ee70514825))
+* **backlog:** file BITB-468 deploy database timeouts, plus the Portuguese tagging story ([#1481](https://github.com/zioalex/getinspiredbythebible/issues/1481)) ([284743b](https://github.com/zioalex/getinspiredbythebible/commit/284743ba5a56f08aafd7498403fee18390d0fa9c))
+* **backlog:** plan release branches so the owner controls what reaches prod (BITB-396) ([#1400](https://github.com/zioalex/getinspiredbythebible/issues/1400)) ([e9f33ec](https://github.com/zioalex/getinspiredbythebible/commit/e9f33ecbfa37cacbcb930051530e3f20295cf616))
+* **backlog:** plan the OpenShell agent trial (BITB-466) ([#1478](https://github.com/zioalex/getinspiredbythebible/issues/1478)) ([d31f401](https://github.com/zioalex/getinspiredbythebible/commit/d31f4012177085bbe104051d02ddcf8d526a800f))
+* **backlog:** record BITB-404 live pass rate and file BITB-502 ([#1514](https://github.com/zioalex/getinspiredbythebible/issues/1514)) ([04de126](https://github.com/zioalex/getinspiredbythebible/commit/04de126696e152fc88168ecd64de5680a272f314))
+* **backlog:** record ipad layout decisions and close icon and rail stories (BITB-428) ([#1461](https://github.com/zioalex/getinspiredbythebible/issues/1461)) ([b22b84a](https://github.com/zioalex/getinspiredbythebible/commit/b22b84a798af907735614eec90eae6d0d3812544))
+* **backlog:** record iPad support as a story (BITB-428) ([#1443](https://github.com/zioalex/getinspiredbythebible/issues/1443)) ([2185acb](https://github.com/zioalex/getinspiredbythebible/commit/2185acbea8f050d149f54f5804938f83f40854f5))
+* **backlog:** record the finished hardening steps (BITB-466) ([#1486](https://github.com/zioalex/getinspiredbythebible/issues/1486)) ([8800546](https://github.com/zioalex/getinspiredbythebible/commit/880054652b81f471b7af95a7be7b5b28d218e896))
+* **backlog:** spec for iOS feature parity (BITB-429) ([#1444](https://github.com/zioalex/getinspiredbythebible/issues/1444)) ([f13e7f2](https://github.com/zioalex/getinspiredbythebible/commit/f13e7f2177794ae7a2271558cf22d53a0843a01b))
+* **ios:** record the browser probe page result on a physical iPhone (BITB-085) ([#1436](https://github.com/zioalex/getinspiredbythebible/issues/1436)) ([3048257](https://github.com/zioalex/getinspiredbythebible/commit/30482577c217db1b2d695e2ff7a7d4b5ee3b40aa))
+* **openshell:** how to create the bot account and fork (BITB-467) ([#1498](https://github.com/zioalex/getinspiredbythebible/issues/1498)) ([bea52c7](https://github.com/zioalex/getinspiredbythebible/commit/bea52c74b4e9bacadc6ae40cc50b423454963fab))
+* **openshell:** test the trial from a laptop (BITB-466) ([#1488](https://github.com/zioalex/getinspiredbythebible/issues/1488)) ([9a8ef5b](https://github.com/zioalex/getinspiredbythebible/commit/9a8ef5b77cb97830a605d8b6906ce5d8b36a1d10))
+* record expiry and owner of the Apple secrets in the inventory (BITB-434) ([#1440](https://github.com/zioalex/getinspiredbythebible/issues/1440)) ([5c9a0e6](https://github.com/zioalex/getinspiredbythebible/commit/5c9a0e642d00846c1d9830ec9885b042d970f5d1))
+
 ## [1.64.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.63.0...v1.64.0) (2026-12-13)
 
 
