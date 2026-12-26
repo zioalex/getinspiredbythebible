@@ -56,6 +56,7 @@ from utils.language import (
     resolve_translation,
 )
 from utils.logging_config import get_logger
+from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE, schedule_loose_mismatches
 from utils.metrics import (
     chat_clarification_requested_counter,
     chat_crisis_card_shown_counter,
@@ -1788,6 +1789,7 @@ Keep it under 120 words."""
         translation: str | None,
         language: str,
         resolved_verses: list | None = None,
+        record_counts: bool = True,
     ) -> tuple[str, list]:
         """Rewrite fabricated/mismatched inline verse quotes to canonical DB text.
 
@@ -1834,6 +1836,11 @@ Keep it under 120 words."""
         verse_grounding_duration_histogram.record(duration_ms, attrs)
         if quotes_checked:
             verse_grounding_quotes_checked_counter.add(quotes_checked, {"language": language})
+        if record_counts:
+            schedule_loose_mismatches(
+                language,
+                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose],
+            )
         for c in corrections:
             if c.loose:
                 # BITB-502: log-only, counted apart from paraphrase detections.
@@ -1846,7 +1853,7 @@ Keep it under 120 words."""
                     },
                 )
                 logger.info(
-                    "Scripture mismatch after connecting words detected (not corrected)",
+                    LOOSE_MISMATCH_LOG_MESSAGE,
                     extra={
                         "reference": c.reference,
                         "reason": c.reason,
@@ -1905,6 +1912,7 @@ Keep it under 120 words."""
         scripture_context: SearchResults | None,
         translation: str | None,
         language: str,
+        record_counts: bool = True,
     ) -> tuple[list, str, list]:
         """Resolve cited verses and ground the streamed answer as one timed stage.
 
@@ -1925,6 +1933,7 @@ Keep it under 120 words."""
             translation,
             language,
             resolved_verses=resolved_verses,
+            record_counts=record_counts,
         )
         return resolved_verses, corrected_message, corrections
 
@@ -2303,6 +2312,7 @@ Keep it under 120 words."""
             scripture_context,
             translation,
             language,
+            record_counts=record_metrics,
         )
 
         # AC2 (BITB-055): emit a business-level SLI when scripture search was

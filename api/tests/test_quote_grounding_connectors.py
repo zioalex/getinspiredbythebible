@@ -7,7 +7,8 @@ with the selected translation's text. A mismatch is counted and logged; the answ
 is never changed.
 """
 
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -17,6 +18,7 @@ from providers import LLMResponse
 from scripture.search import SearchResults, VerseResult
 from tests.test_chat_coverage import _make_chat_service
 from tests.test_verse_grounding import FakeVerse
+from utils import loose_mismatches
 from utils import translation_registry as tr
 from utils.verse_parser import extract_inline_quotes
 
@@ -517,9 +519,16 @@ async def test_korean_connector_quote_detected_end_to_end(
 
     llm.chat_stream = _stream
     request = ChatRequest(message="위로해 주세요", language="ko")
+    # The daily-count write fails (missing table): the answer must be unaffected.
+    session = MagicMock()
+    session.execute = AsyncMock(side_effect=RuntimeError("relation does not exist"))
+    factory = MagicMock()
+    factory.return_value.__aenter__ = AsyncMock(return_value=session)
+    factory.return_value.__aexit__ = AsyncMock(return_value=False)
     with (
         patch("chat.service.resolve_translation", return_value=translation),
         patch("chat.service.verse_grounding_loose_mismatches_counter") as loose,
+        patch("scripture.database.async_session_factory", factory),
     ):
         if stream:
             chunks = [c async for c in service.chat_stream(request)]
@@ -532,6 +541,8 @@ async def test_korean_connector_quote_detected_end_to_end(
         else:
             response = await service.chat(request)
             assert response.message == content
+        await asyncio.gather(*loose_mismatches._PENDING)
+    session.execute.assert_awaited_once()
     service.search_service.get_verse.assert_awaited()
     loose.add.assert_called_once_with(
         1, {"language": "ko", "reason": "fabricated", "book": "Joshua"}

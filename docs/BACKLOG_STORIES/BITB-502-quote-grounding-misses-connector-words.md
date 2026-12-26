@@ -90,6 +90,19 @@ not accepted by `_QUOTE_INTRO_GAP`, and it requires a colon or comma at the end.
 - The Arabic guard `تقول ل` can also match a citation form (the verse "says to").
 - Separately, the unchanged strict rule can bind a quote to a later reference.
 
+## Visibility spec (owner decisions, 2026-12-26)
+
+Added to the same PR. Loose mismatch **counts** per day, language, book and reason are stored in a
+new table (no answer or quote text) and shown in the weekly report email, always, with a note on
+where to read examples. The performance workbook gets a panel for the metric and the example logs.
+No setting to switch it off.
+
+- [x] Each log-only mismatch adds to the daily count, streaming and non-streaming, without slowing
+      or breaking the answer when the write fails.
+- [x] The weekly email (text and HTML) shows the counts and the note; a missing table does not break
+      the report.
+- [x] The workbook shows the metric and the example log lines.
+
 ## Follow-ups
 
 - BITB-509: citation styles that are not recognised.
