@@ -1,11 +1,11 @@
 ---
 id: BITB-504
-status: in-progress
+status: in-review
 priority: P2
 kind: chore
 size: M
 created: 2026-12-26
-prs: [1516]
+prs: [1516, 1518]
 follow_ups: [BITB-505]
 ---
 
@@ -76,6 +76,24 @@ and pre-commit only run in CI.
 - Changing the Makefile or the requirements files.
 
 ## Notes
+
+- Design (2026-12-26): Python 3.14.6 is a python-build-standalone build installed with `uv`
+  (checksummed, removed again after the install) because Debian bookworm has no 3.14. The wheelhouse
+  is `pip download --only-binary` for the requirement files plus `dev-tools.txt`; all 139 downloaded files
+  were cp314-compatible wheels on 2026-12-26. Hook environments come from `pre-commit install-hooks`
+  against the copied config. The guard test is in `api/tests/` because only the backend job runs for
+  a change to `api/requirements*.txt`; a change to only the root `.pre-commit-config.yaml` or the
+  Makefile's tool list does not trigger it until the next backend run.
+- Sandbox constraints (found in the verify pass, read from OpenShell v0.1.14 source, not run live):
+  the default filesystem policy leaves only `/usr`, `/lib`, `/bin`, `/etc`, `/tmp` and `/sandbox`
+  accessible, and `sandbox exec` clears the image environment. So all artifacts live under
+  `/usr/local`, pip is configured in `/etc/pip.conf`, and `~/.cache/pre-commit` links to the root-owned
+  hook cache. Open: whether `/sandbox` content from the image survives at runtime (the link lives
+  there); if not, set `PRE_COMMIT_HOME` for the session. The bandit pre-commit hook moved from 1.7.6
+  to 1.9.4 because 1.7.6 fails on Python 3.14.
+- Checked without Docker (none in the sandbox): the same steps with `uv`, `pip download`, offline
+  venv installs and an offline `pre-commit run` in a scratch directory, and hadolint 2.12.0 on the
+  Dockerfile. The image build itself is first run by CI.
 
 - Baked dependencies go stale when a pull request changes the dependency inputs without updating
   the copies under `k8s/openshell/image/`; the guard test fails CI until the copy is updated, and
