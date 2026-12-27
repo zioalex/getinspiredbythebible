@@ -5,6 +5,7 @@ priority: P3
 kind: chore
 size: S
 created: 2026-12-27
+prs: [1528]
 ---
 
 # BITB-515: README and Technical Debt Notes Describe an Older State of the Project

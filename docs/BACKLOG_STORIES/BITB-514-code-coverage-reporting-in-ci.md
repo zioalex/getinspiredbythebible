@@ -5,6 +5,7 @@ priority: P3
 kind: chore
 size: S
 created: 2026-12-27
+prs: [1528]
 ---
 
 # BITB-514: Report Backend and Web Test Coverage in CI
