@@ -179,8 +179,9 @@ else
     fi
     ensure_workspace_pvc
     # A mount at /sandbox replaces the sandbox's own workspace volume. The mount must be writable
-    # (read-only is the default).
-    driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"workspace","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"workspace","mount_path":"/sandbox","read_only":false}]}}}}' "$WORKSPACE_PVC")
+    # (read-only is the default). The volume name must not be "workspace": the gateway reserves it
+    # for the volume it manages itself and rejects the request.
+    driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"persistent-sandbox","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"persistent-sandbox","mount_path":"/sandbox","read_only":false}]}}}}' "$WORKSPACE_PVC")
     openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
         --driver-config-json "$driver_config" --detach -- sleep infinity
 fi

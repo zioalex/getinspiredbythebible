@@ -375,6 +375,8 @@ def test_a_new_sandbox_mounts_its_own_writable_pvc_over_sandbox(tmp_path):
     claim = kubernetes["volumes"][0]
     assert claim["persistent_volume_claim"] == {"claim_name": "workspace-dev", "read_only": False}
     (mount,) = kubernetes["containers"]["agent"]["volume_mounts"]
+    # The gateway reserves the name "workspace" for its own volume and rejects it (BITB-511).
+    assert claim["name"] != "workspace"
     assert mount == {"name": claim["name"], "mount_path": "/sandbox", "read_only": False}
     assert not any(c.startswith("apply") or " apply " in c for c in kubectl_calls(tmp_path))
 
