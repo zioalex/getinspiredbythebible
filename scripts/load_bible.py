@@ -11,6 +11,7 @@ Usage:
     python load_bible.py --list             # List available translations
     python load_bible.py --all              # Load all translations
     python load_bible.py --ci               # Load only 1 Corinthians (for CI testing)
+    python load_bible.py -t cuv --books "Revelation"   # Re-load only some books (upsert; BITB-516)
     python load_bible.py --status           # Show verse count and embedding coverage per translation
 
 Environment Variables:
@@ -29,24 +30,29 @@ import argparse
 import asyncio
 import json
 import os
-import traceback
-import httpx
-from pathlib import Path
 import sys
 import time
+import traceback
 from datetime import datetime
+from pathlib import Path
+
+import httpx
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
 
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import text
-
 from db_url import asyncpg_engine_args
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
 
 # Import translation configurations
-from translations import TRANSLATIONS, DEUTEROCANONICAL_BOOK_NAMES, map_book_name, list_available_translations
+from translations import (
+    DEUTEROCANONICAL_BOOK_NAMES,
+    TRANSLATIONS,
+    list_available_translations,
+    map_book_name,
+)
 
 # Bible books metadata (standard English names)
 BIBLE_BOOKS = [
@@ -123,6 +129,117 @@ BIBLE_BOOKS = [
 # Books to load in CI mode (minimal set for testing semantic search)
 # 1 Corinthians contains the famous "love chapter" (chapter 13)
 CI_MODE_BOOKS = ["1 Corinthians"]
+
+
+# Standard chapter count per book (the Bible structure is constant across translations).
+CHAPTER_COUNTS = {
+    "Genesis": 50,
+    "Exodus": 40,
+    "Leviticus": 27,
+    "Numbers": 36,
+    "Deuteronomy": 34,
+    "Joshua": 24,
+    "Judges": 21,
+    "Ruth": 4,
+    "1 Samuel": 31,
+    "2 Samuel": 24,
+    "1 Kings": 22,
+    "2 Kings": 25,
+    "1 Chronicles": 29,
+    "2 Chronicles": 36,
+    "Ezra": 10,
+    "Nehemiah": 13,
+    "Esther": 10,
+    "Job": 42,
+    "Psalms": 150,
+    "Proverbs": 31,
+    "Ecclesiastes": 12,
+    "Song of Solomon": 8,
+    "Isaiah": 66,
+    "Jeremiah": 52,
+    "Lamentations": 5,
+    "Ezekiel": 48,
+    "Daniel": 12,
+    "Hosea": 14,
+    "Joel": 3,
+    "Amos": 9,
+    "Obadiah": 1,
+    "Jonah": 4,
+    "Micah": 7,
+    "Nahum": 3,
+    "Habakkuk": 3,
+    "Zephaniah": 3,
+    "Haggai": 2,
+    "Zechariah": 14,
+    "Malachi": 4,
+    "Matthew": 28,
+    "Mark": 16,
+    "Luke": 24,
+    "John": 21,
+    "Acts": 28,
+    "Romans": 16,
+    "1 Corinthians": 16,
+    "2 Corinthians": 13,
+    "Galatians": 6,
+    "Ephesians": 6,
+    "Philippians": 4,
+    "Colossians": 4,
+    "1 Thessalonians": 5,
+    "2 Thessalonians": 3,
+    "1 Timothy": 6,
+    "2 Timothy": 4,
+    "Titus": 3,
+    "Philemon": 1,
+    "Hebrews": 13,
+    "James": 5,
+    "1 Peter": 5,
+    "2 Peter": 3,
+    "1 John": 5,
+    "2 John": 1,
+    "3 John": 1,
+    "Jude": 1,
+    "Revelation": 22,
+}
+
+
+# Translations whose versification legitimately has fewer chapters than CHAPTER_COUNTS (which
+# follows the KJV). Schlachter 1951 uses Hebrew numbering: Malachi has 3 chapters and the KJV's
+# chapter 4 is Malachi 3:19-24. Without this the chapter-level checks (BITB-516) would flag a
+# translation that is complete. Add an entry only after confirming the source, never to hide a gap.
+CHAPTER_ALLOWANCES: dict[str, dict[str, int]] = {
+    "schlachter": {"Malachi": 3},
+}
+
+
+def expected_chapters(translation_code: str, book_name: str) -> int:
+    """Chapters this translation is expected to have for a book."""
+    allowed = CHAPTER_ALLOWANCES.get(translation_code, {}).get(book_name)
+    return allowed if allowed is not None else CHAPTER_COUNTS.get(book_name, 1)
+
+
+def parse_books_arg(value: str) -> list[str]:
+    """Parse ``--books "Revelation,1 Corinthians"`` into canonical English book names.
+
+    Matching is case-insensitive. Raises ValueError naming any unknown book so a typo
+    cannot silently load nothing.
+    """
+    by_lower = {b["name"].lower(): b["name"] for b in BIBLE_BOOKS}
+    names: list[str] = []
+    unknown: list[str] = []
+    for raw in value.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        canonical = by_lower.get(raw.lower())
+        if canonical is None:
+            unknown.append(raw)
+        elif canonical not in names:
+            names.append(canonical)
+    if unknown:
+        raise ValueError(f"Unknown book(s): {', '.join(unknown)}")
+    if not names:
+        raise ValueError("--books needs at least one book name")
+    return names
 
 
 def log(message: str, flush: bool = True):
@@ -413,77 +530,9 @@ async def ensure_books_and_chapters(session) -> dict:
 
     # Insert chapters for each book (Bible structure is constant)
     # We know chapter counts from standard Bible structure
-    chapter_counts = {
-        "Genesis": 50,
-        "Exodus": 40,
-        "Leviticus": 27,
-        "Numbers": 36,
-        "Deuteronomy": 34,
-        "Joshua": 24,
-        "Judges": 21,
-        "Ruth": 4,
-        "1 Samuel": 31,
-        "2 Samuel": 24,
-        "1 Kings": 22,
-        "2 Kings": 25,
-        "1 Chronicles": 29,
-        "2 Chronicles": 36,
-        "Ezra": 10,
-        "Nehemiah": 13,
-        "Esther": 10,
-        "Job": 42,
-        "Psalms": 150,
-        "Proverbs": 31,
-        "Ecclesiastes": 12,
-        "Song of Solomon": 8,
-        "Isaiah": 66,
-        "Jeremiah": 52,
-        "Lamentations": 5,
-        "Ezekiel": 48,
-        "Daniel": 12,
-        "Hosea": 14,
-        "Joel": 3,
-        "Amos": 9,
-        "Obadiah": 1,
-        "Jonah": 4,
-        "Micah": 7,
-        "Nahum": 3,
-        "Habakkuk": 3,
-        "Zephaniah": 3,
-        "Haggai": 2,
-        "Zechariah": 14,
-        "Malachi": 4,
-        "Matthew": 28,
-        "Mark": 16,
-        "Luke": 24,
-        "John": 21,
-        "Acts": 28,
-        "Romans": 16,
-        "1 Corinthians": 16,
-        "2 Corinthians": 13,
-        "Galatians": 6,
-        "Ephesians": 6,
-        "Philippians": 4,
-        "Colossians": 4,
-        "1 Thessalonians": 5,
-        "2 Thessalonians": 3,
-        "1 Timothy": 6,
-        "2 Timothy": 4,
-        "Titus": 3,
-        "Philemon": 1,
-        "Hebrews": 13,
-        "James": 5,
-        "1 Peter": 5,
-        "2 Peter": 3,
-        "1 John": 5,
-        "2 John": 1,
-        "3 John": 1,
-        "Jude": 1,
-        "Revelation": 22,
-    }
 
     for book_name, book_id in book_ids.items():
-        num_chapters = chapter_counts.get(book_name, 1)
+        num_chapters = CHAPTER_COUNTS.get(book_name, 1)
         for chapter_num in range(1, num_chapters + 1):
             await session.execute(
                 text("""
@@ -514,7 +563,6 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     """
 
     config = TRANSLATIONS[translation_code]
-    book_name_map = config.get("book_names")
 
     # Get book IDs
     result = await session.execute(text("SELECT id, name FROM books ORDER BY position"))
@@ -524,6 +572,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     normalized_data = normalize_bible_data(bible_data, config["source"])
 
     verse_count = 0
+    loaded_books: set[str] = set()
     total_books = len(normalized_data)
     books_loaded = 0
     start_time = time.time()
@@ -539,10 +588,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             chapters = book_data.get("chapters", []) if isinstance(book_data, dict) else []
 
         # Map localized name to standard English name
-        if book_name_map:
-            standard_name = map_book_name(local_name, translation_code)
-        else:
-            standard_name = local_name
+        standard_name = map_book_name(local_name, translation_code)
 
         book_id = book_ids.get(standard_name)
         if not book_id:
@@ -557,6 +603,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             continue
 
         books_loaded += 1
+        loaded_books.add(standard_name)
         book_verse_count = 0
         num_chapters = len(chapters)
         book_start = time.time()
@@ -618,14 +665,66 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             traceback.print_exc()
             await session.rollback()
 
+    if not books_filter:
+        missing = [b["name"] for b in BIBLE_BOOKS if b["name"] not in loaded_books]
+        if missing:
+            log(
+                f"  ⚠️ {len(missing)} canonical book(s) were NOT loaded for {translation_code}: "
+                f"{', '.join(missing)}. Run scripts/audit_translation_chapters.py (BITB-516)."
+            )
+
     elapsed = time.time() - start_time
     log(f"  ⏱️  Completed in {elapsed:.1f}s ({verse_count:,} total verses)")
 
     return verse_count
 
 
+async def find_unloaded_chapters(session, translation_code: str) -> dict[str, list[int]]:
+    """Standard chapters with no verse rows for the translation (BITB-516), in Bible order.
+
+    Compared against ``CHAPTER_COUNTS`` in Python rather than the ``chapters`` table, which
+    is only populated after the already-loaded check runs on a fresh database.
+    """
+    result = await session.execute(
+        text("""
+            SELECT DISTINCT b.name, v.chapter_number
+            FROM verses v JOIN books b ON b.id = v.book_id
+            WHERE v.translation = :code
+            """),
+        {"code": translation_code},
+    )
+    present = {(row[0], row[1]) for row in result.fetchall()}
+    missing: dict[str, list[int]] = {}
+    for meta in BIBLE_BOOKS:
+        name = meta["name"]
+        absent = [
+            n
+            for n in range(1, expected_chapters(translation_code, name) + 1)
+            if (name, n) not in present
+        ]
+        if absent:
+            missing[name] = absent
+    return missing
+
+
+def describe_chapter_gaps(missing: dict[str, list[int]], translation_code: str = "") -> str:
+    """ "Revelation (all 22 chapters), Lamentations 3" style summary of a gap dict."""
+    parts = []
+    for name, chapters in missing.items():
+        if len(chapters) == expected_chapters(translation_code, name):
+            parts.append(f"{name} (all {len(chapters)} chapters)")
+        else:
+            parts.append(f"{name} {', '.join(map(str, chapters))}")
+    return "; ".join(parts)
+
+
 async def check_translation_loaded(session, translation_code: str) -> tuple[bool, int]:
-    """Check if a translation is already loaded in the database.
+    """Check if a translation is already fully loaded in the database.
+
+    "Fully" means a verse in every one of the 1,189 standard chapters. This replaced a
+    ``>= 30,000 verses`` floor (BITB-516): cuv and krv were loaded with a whole book skipped,
+    the count still cleared the floor, and they were then skipped as "already loaded" forever.
+    A chapter-level test needs no magic number and also catches a single missing chapter.
 
     Returns:
         Tuple of (is_loaded, verse_count)
@@ -636,8 +735,13 @@ async def check_translation_loaded(session, translation_code: str) -> tuple[bool
             {"code": translation_code},
         )
         count = result.scalar() or 0
-        # Consider loaded if we have at least 30,000 verses (full Bible has ~31,000)
-        return count >= 30000, count
+        missing = await find_unloaded_chapters(session, translation_code)
+        if missing and count:
+            log(
+                f"⚠️  {translation_code} has {count:,} verses but is missing: "
+                f"{describe_chapter_gaps(missing, translation_code)}"
+            )
+        return not missing, count
     except Exception:
         return False, 0
 
@@ -650,8 +754,7 @@ async def print_status_report(database_url: str) -> None:
         async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
         async with async_session() as session:
-            result = await session.execute(
-                text("""
+            result = await session.execute(text("""
                     SELECT
                         t.code,
                         t.name,
@@ -669,8 +772,7 @@ async def print_status_report(database_url: str) -> None:
                         GROUP BY translation
                     ) v ON t.code = v.translation
                     ORDER BY t.language_code, t.code
-                """)
-            )
+                """))
             rows = result.fetchall()
 
         await engine.dispose()
@@ -811,6 +913,16 @@ async def load_translation_to_db(
 
             log(f"✅ Loaded {verse_count:,} verses for {translation_code}")
 
+            # A full load that leaves canonical books empty must fail loudly (BITB-516),
+            # not pass with a log line nobody reads. The rows already inserted are kept.
+            if not books_filter:
+                missing = await find_unloaded_chapters(session, translation_code)
+                if missing:
+                    raise RuntimeError(
+                        f"{translation_code}: no verses loaded for {describe_chapter_gaps(missing, translation_code)}. "
+                        "Run scripts/audit_translation_chapters.py to find the cause."
+                    )
+
         await engine.dispose()
 
     except Exception:
@@ -842,6 +954,16 @@ async def main():
         "--ci",
         action="store_true",
         help="CI mode: load only 1 Corinthians (minimal data for testing semantic search)",
+    )
+    parser.add_argument(
+        "--books",
+        "-b",
+        type=str,
+        help=(
+            "Comma-separated English book names to (re)load, e.g. "
+            '"Revelation,Lamentations". Upserts only those books, skips the already-loaded '
+            "check, and is combined with --translation. Not valid with --ci."
+        ),
     )
     parser.add_argument(
         "--force",
@@ -892,7 +1014,17 @@ async def main():
         translations_to_load = ["kjv"]
 
     # Determine books filter (CI mode loads only specific books)
-    books_filter = CI_MODE_BOOKS if args.ci else None
+    if args.books and args.ci:
+        parser.error("--books cannot be combined with --ci")
+    if args.books and not args.translation:
+        parser.error("--books requires --translation")
+    if args.books:
+        try:
+            books_filter = parse_books_arg(args.books)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        books_filter = CI_MODE_BOOKS if args.ci else None
 
     # Load each translation
     total_translations = len(translations_to_load)
@@ -900,7 +1032,7 @@ async def main():
     log(f"📐 Embedding dimensions: {embedding_dimensions}")
     log(f"📖 Translations to load: {total_translations} ({', '.join(translations_to_load)})")
     if books_filter:
-        log(f"📚 CI mode: loading only {', '.join(books_filter)}")
+        log(f"📚 Filtered load: only {', '.join(books_filter)}")
 
     if args.force:
         log("⚠️  Force mode: will reload all translations even if they exist")
