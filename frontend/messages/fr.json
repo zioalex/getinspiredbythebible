@@ -300,7 +300,8 @@
     "changelog": "Changelog",
     "getApp": "Obtenir l'app",
     "about": "À propos",
-    "supportUs": "Soutenez-nous"
+    "supportUs": "Soutenez-nous",
+    "topics": "Thèmes"
   },
   "App": {
     "metaTitle": "Obtenez l'application Vox Quieta",
@@ -367,7 +368,8 @@
     "introBody": "La dépression et les difficultés de santé mentale touchent tant de personnes. Vox Quieta a été conçu pour être simple, accessible et ancré dans les Écritures — un compagnon bienveillant dans les moments difficiles, pas un substitut à la thérapie ou à l'accompagnement pastoral.",
     "introPrimaryCta": "En savoir plus",
     "introSecondaryCta": "Continuer",
-    "introDismissLabel": "Fermer"
+    "introDismissLabel": "Fermer",
+    "topicsLink": "Parcourir les versets bibliques par thème"
   },
   "Tester": {
     "metaTitle": "Devenez bêta-testeur",
@@ -439,5 +441,93 @@
     "title": "Page introuvable",
     "body": "Désolé, nous n'avons pas trouvé la page que vous cherchiez.",
     "backHome": "Retour à l'accueil"
+  },
+  "Topics": {
+    "index": {
+      "metaTitle": "Versets de la Bible par thème",
+      "h1": "Versets de la Bible par thème",
+      "metaDescription": "Trouve des versets de la Bible sur l'anxiété, le deuil, la solitude, l'espérance. Choisis un thème, lis dans une traduction fiable, parles-en ici.",
+      "intro": "Quoi que tu portes aujourd'hui, la Bible a quelque chose à dire. Choisis un thème ci-dessous pour lire quelques versets bien-aimés, puis apporte tes questions dans le chat."
+    },
+    "topics": {
+      "anxiety": {
+        "name": "Anxiété",
+        "h1": "Versets de la Bible sur l'anxiété",
+        "metaDescription": "Versets de la Bible sur l'anxiété: du réconfort quand les soucis t'envahissent. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Les soucis nous suivent jusque dans les moments de calme. Ces versets consolent depuis des milliers d'années et sont là pour être lus lentement."
+      },
+      "peace": {
+        "name": "Paix",
+        "h1": "Versets de la Bible sur la paix",
+        "metaDescription": "Versets de la Bible sur la paix: des paroles apaisantes pour un esprit agité. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "La paix n'est pas seulement l'absence de problèmes : la Bible la décrit comme un don qui peut apaiser un cœur agité. Lis ces versets à ton rythme et laisse-les te calmer."
+      },
+      "forgiveness": {
+        "name": "Pardon",
+        "h1": "Versets de la Bible sur le pardon",
+        "metaDescription": "Versets de la Bible sur le pardon: pardonner à ceux qui t'ont blessé et recevoir la miséricorde. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Pardonner est difficile, que l'on donne ou que l'on espère recevoir. Ces passages parlent d'une miséricorde qui vient de Dieu et nous permet de recommencer."
+      },
+      "anger": {
+        "name": "Colère",
+        "h1": "Versets de la Bible sur la colère",
+        "metaDescription": "Versets de la Bible sur la colère: apaiser un cœur échauffé et choisir des mots doux. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "La colère est un sentiment humain, et la Bible ne le nie pas. Ces versets offrent de la sagesse pour ralentir, choisir ses mots et déposer ce qui pèse."
+      },
+      "loneliness": {
+        "name": "Solitude",
+        "h1": "Versets de la Bible sur la solitude",
+        "metaDescription": "Versets de la Bible sur la solitude: la présence de Dieu aux heures où tu te sens seul. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Se sentir seul peut être l'un des fardeaux les plus lourds. Ces versets rappellent que Dieu reste proche, même quand personne d'autre ne semble le remarquer."
+      },
+      "trust": {
+        "name": "Confiance",
+        "h1": "Versets de la Bible sur la confiance",
+        "metaDescription": "Versets de la Bible sur la confiance: confier à Dieu un avenir incertain. Lis chaque passage dans une traduction fiable, puis parles-en avec Vox Quieta.",
+        "intro": "Faire confiance est difficile quand l'avenir est flou. Ces passages nous invitent à nous appuyer sur Dieu pas à pas, sans devoir tout comprendre d'abord."
+      },
+      "fear": {
+        "name": "Peur",
+        "h1": "Versets de la Bible sur la peur",
+        "metaDescription": "Versets de la Bible sur la peur: du courage pour les temps d'épreuve et d'incertitude. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "La peur peut rendre le monde très étroit. Ces versets parlent d'un Dieu qui marche avec nous dans les vallées les plus sombres et nous dit : n'aie pas peur."
+      },
+      "hope": {
+        "name": "Espérance",
+        "h1": "Versets de la Bible sur l'espérance",
+        "metaDescription": "Versets de la Bible sur l'espérance: une raison d'avancer quand tu te sens découragé. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "L'espérance nous porte quand les circonstances ne changent pas vite. Ces passages montrent un avenir tenu par Dieu et une force qui se renouvelle chaque jour."
+      },
+      "love": {
+        "name": "Amour",
+        "h1": "Versets de la Bible sur l'amour",
+        "metaDescription": "Versets de la Bible sur l'amour: l'amour de Dieu pour toi et l'amour de ton prochain. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "L'amour est au cœur de la Bible, de la première à la dernière page. Ces versets décrivent l'amour de Dieu pour nous et celui que nous sommes invités à partager."
+      },
+      "grief": {
+        "name": "Deuil",
+        "h1": "Versets de la Bible sur le deuil",
+        "metaDescription": "Versets de la Bible sur le deuil: une consolation douce dans la perte et le manque. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Le deuil prend son propre temps, et il n'y a pas de bonne façon de pleurer. Ces versets offrent une consolation douce et la promesse que Dieu est près de ceux qui ont le cœur brisé."
+      },
+      "guidance": {
+        "name": "Orientation",
+        "h1": "Versets de la Bible pour trouver sa voie",
+        "metaDescription": "Versets de la Bible pour trouver sa voie: de la lumière pour les grands choix et le prochain pas. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Quand une décision est trop grande pour être prise seul, beaucoup se tournent vers l'Écriture. Ces versets parlent d'un Dieu qui éclaire le chemin, un pas après l'autre."
+      },
+      "patience": {
+        "name": "Patience",
+        "h1": "Versets de la Bible sur la patience",
+        "metaDescription": "Versets de la Bible sur la patience: bien attendre quand les choses changent lentement. Lis les versets, puis parles-en avec Vox Quieta.",
+        "intro": "Attendre est rarement facile, et la patience grandit lentement. Ces passages nous encouragent à continuer, sûrs que les belles choses prennent du temps et que nous ne sommes pas oubliés."
+      }
+    },
+    "talkAboutThis": "En parler",
+    "talkPrompt": "Je voudrais parler du thème « {topic} » et de ce que la Bible en dit.",
+    "otherTopics": "Autres thèmes",
+    "translationLabel": "Versets tirés de la {name}",
+    "breadcrumbHome": "Accueil",
+    "breadcrumbTopics": "Thèmes"
   }
 }
