@@ -399,7 +399,36 @@ python load_bible.py --all
 
 # List available translations
 python load_bible.py --list
+
+# Re-load only some books of one translation (upsert, BITB-516)
+python load_bible.py --translation cuv --books "Revelation,Lamentations"
 ```
+
+### Finding and repairing chapter gaps (BITB-516)
+
+A chapter with no verse rows makes `/api/v1/scripture/chapter/...` answer 404 and breaks the
+topic pages that cite it. Audit a translation, then re-load just the affected books:
+
+```bash
+# Source JSON (committed file, --file PATH, or --download from the configured URL)
+python scripts/audit_translation_chapters.py --translation cuv --download
+# What the database actually holds (needs DATABASE_URL)
+DATABASE_URL=... python scripts/audit_translation_chapters.py --translation cuv --db
+# Repair, then generate embeddings for the new rows
+python scripts/load_bible.py --translation cuv --books "Revelation"
+```
+
+`--db --all` audits every configured translation; the production deploy runs it after seeding
+and fails on any gap. `load_bible.py` treats a translation as "already loaded" only when it has a verse in every one
+of the 1,189 standard chapters, so a re-run repairs a partial load, and a full load that leaves a
+chapter empty exits non-zero.
+
+A translation whose versification legitimately has fewer chapters (Schlachter's 3-chapter Malachi)
+is listed in `CHAPTER_ALLOWANCES` in `scripts/load_bible.py`; add an entry only after confirming the
+source, never to hide a gap.
+
+The audit exits 1 when it finds a gap. If the source is complete but the database is not, re-load;
+if a source book is reported as unmapped, fix the name map in `api/utils/translation_registry.py`.
 
 ## 🌐 Access Your Application
 

@@ -15,7 +15,7 @@ vi.mock("@/i18n/navigation", () => ({
 const DONATE_URL = "https://ko-fi.com/voxquieta?ref=web-chat-footer";
 
 describe("ChatFooterLinks", () => {
-  it("renders the same six links as the page-level Footer", () => {
+  it("renders the same seven links as the page-level Footer", () => {
     renderWithIntl(<ChatFooterLinks />);
 
     const nav = screen.getByTestId("chat-footer-links");
@@ -25,6 +25,7 @@ describe("ChatFooterLinks", () => {
     expect(hrefs).toEqual([
       "/app",
       "/about",
+      "/topics",
       "/privacy",
       "/terms",
       "/changelog",
@@ -37,6 +38,7 @@ describe("ChatFooterLinks", () => {
 
     expect(screen.getByText(enMessages.Footer.getApp)).toBeInTheDocument();
     expect(screen.getByText(enMessages.Footer.about)).toBeInTheDocument();
+    expect(screen.getByText(enMessages.Footer.topics)).toBeInTheDocument();
     expect(screen.getByText(enMessages.Legal.navPrivacy)).toBeInTheDocument();
     expect(screen.getByText(enMessages.Legal.navTerms)).toBeInTheDocument();
     expect(screen.getByText(enMessages.Footer.changelog)).toBeInTheDocument();
