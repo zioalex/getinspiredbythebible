@@ -230,6 +230,29 @@ class TtsEventDaily(Base):
         )
 
 
+class LooseQuoteMismatchDaily(Base):
+    """
+    Daily count of log-only verse-quote mismatches (BITB-502).
+
+    One row per (day, language, book, reason); ``count`` is incremented with an atomic
+    ``INSERT ... ON CONFLICT DO UPDATE``. Never holds answer, quote or user text.
+    """
+
+    __tablename__ = "loose_quote_mismatch_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    language: Mapped[str] = mapped_column(String(8), primary_key=True)
+    book: Mapped[str] = mapped_column(String(32), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(16), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0, server_default=sql_text("0"))
+
+    def __repr__(self) -> str:
+        return (
+            f"<LooseQuoteMismatchDaily({self.day} {self.language} {self.book} "
+            f"{self.reason} = {self.count})>"
+        )
+
+
 class RetrievalMissSample(Base):
     """
     Privacy-safe record of a chat turn where scripture retrieval was weak (BITB-256).
