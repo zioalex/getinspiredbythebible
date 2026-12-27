@@ -281,7 +281,7 @@ def test_web_song_of_songs_source_name_maps_to_canonical():
     assert TRANSLATIONS["web"]["book_names"] is None
 
 
-def test_web_source_with_feed_name_is_complete_and_without_alias_is_not():
+def test_web_source_with_feed_name_is_complete_and_without_alias_is_not(monkeypatch):
     source = {"books": []}
     for meta in BIBLE_BOOKS:
         name = "Song of Songs" if meta["name"] == "Song of Solomon" else meta["name"]
@@ -291,7 +291,8 @@ def test_web_source_with_feed_name_is_complete_and_without_alias_is_not():
         ]
         source["books"].append({"name": name, "chapters": chapters})
     assert not audit.has_gaps(audit.audit_source("web", source))
-    # a translation with no such alias reports the book as unmapped and missing (the old bug)
-    report = audit.audit_source("kjv", source)
+    # without the alias the book is reported unmapped and missing: the BITB-517 bug
+    monkeypatch.setitem(TRANSLATIONS["web"], "source_book_aliases", {})
+    report = audit.audit_source("web", source)
     assert report["unmapped_source_books"] == ["Song of Songs"]
     assert report["missing_books"] == ["Song of Solomon"]
