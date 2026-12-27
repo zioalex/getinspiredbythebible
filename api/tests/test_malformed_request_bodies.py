@@ -252,3 +252,12 @@ def test_content_filter_ignores_a_malformed_session_id(client):
             )
             assert response.status_code == 400
             assert log.call_args.kwargs["session_id"] == expected
+
+
+def test_unrenderable_telemetry_body_is_still_counted(client):
+    """One handler: the BITB-346 metric is recorded even when the BITB-483 fallback answers."""
+    path = "/api/v1/client-errors"
+    with patch("main._record_telemetry_rejection") as record:
+        response = _post(client, path, json.dumps({"message": BAD, "unknown": "\ud800"}))
+    _assert_422(response)
+    record.assert_called_once_with(path, "invalid_body")

@@ -785,7 +785,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
     The default echoes the rejected ``input``; an unpaired surrogate or NaN there makes
     rendering raise, which would turn the 422 into a 500. Only then is the echo dropped.
+    The rejection is counted first (BITB-346), so the metric survives either path.
     """
+    _record_telemetry_rejection(request.url.path, "invalid_body")
     try:
         return await request_validation_exception_handler(request, exc)
     except (ValueError, RecursionError):  # UnicodeEncodeError is a ValueError
@@ -820,13 +822,6 @@ async def provider_error_handler(request, exc: ProviderError):
             "detail": "The AI service is temporarily unavailable.",
         },
     )
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_error_handler(request: Request, exc: RequestValidationError):
-    """Count rejected telemetry bodies (BITB-346); the response is FastAPI's stock 422."""
-    _record_telemetry_rejection(request.url.path, "invalid_body")
-    return await request_validation_exception_handler(request, exc)
 
 
 if __name__ == "__main__":
