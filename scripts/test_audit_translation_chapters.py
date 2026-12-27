@@ -128,3 +128,55 @@ def test_real_getbible_book_names_map_to_canonical(code, source_name, english):
     from translations import map_book_name
 
     assert map_book_name(source_name, code) == english
+
+
+class _Result:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def scalar(self):
+        return self._rows[0][0] if self._rows else None
+
+    def fetchall(self):
+        return self._rows
+
+
+class _FakeSession:
+    """Answers the two queries check_translation_loaded makes."""
+
+    def __init__(self, count, missing):
+        self.count, self.missing = count, missing
+
+    async def execute(self, statement, params=None):
+        if "COUNT(*)" in str(statement):
+            return _Result([(self.count,)])
+        return _Result([(name,) for name in self.missing])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "count,missing,expected",
+    [
+        (31102, [], True),  # complete: skip the reload
+        (30800, ["Revelation"], False),  # BITB-516: 30,000+ verses but a whole book absent
+        (12000, [], False),  # partial load
+    ],
+)
+async def test_check_translation_loaded_requires_every_book(count, missing, expected):
+    from load_bible import check_translation_loaded
+
+    loaded, seen = await check_translation_loaded(_FakeSession(count, missing), "cuv")
+    assert loaded is expected
+    assert seen == count
+
+
+@pytest.mark.parametrize("code", ["hindi", "luther1912"])
+def test_committed_translation_files_are_complete(code):
+    """The manually committed sources (no download URL) must cover all 66 books."""
+    report = audit.audit_source(code, audit._load_source(code, None, False))
+    assert not audit.has_gaps(report), audit.format_report(report)
+
+
+def test_all_requires_db(capsys):
+    assert audit.main(["--all"]) == 2
+    assert "--all needs --db" in capsys.readouterr().err

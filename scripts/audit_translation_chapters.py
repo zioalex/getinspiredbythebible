@@ -177,7 +177,10 @@ def _load_source(code: str, file: str | None, download: bool):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--translation", "-t", required=True)
+    parser.add_argument("--translation", "-t")
+    parser.add_argument(
+        "--all", action="store_true", help="With --db: audit every configured translation"
+    )
     parser.add_argument("--file", help="Source JSON (default: data/bible/translations/<code>.json)")
     parser.add_argument("--download", action="store_true", help="Fetch the source URL if no file")
     parser.add_argument(
@@ -185,7 +188,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="Print the report as JSON")
     args = parser.parse_args(argv)
-    if args.translation not in TRANSLATIONS:
+    if args.all and not args.db:
+        print("--all needs --db", file=sys.stderr)
+        return 2
+    if not args.all and args.translation not in TRANSLATIONS:
         print(f"Unknown translation: {args.translation}", file=sys.stderr)
         return 2
     if args.db:
@@ -193,14 +199,14 @@ def main(argv: list[str] | None = None) -> int:
         if not url:
             print("--db needs DATABASE_URL", file=sys.stderr)
             return 2
-        report = asyncio.run(audit_db(args.translation, url))
+        codes = list(TRANSLATIONS) if args.all else [args.translation]
+        reports = [asyncio.run(audit_db(code, url)) for code in codes]
     else:
-        report = audit_source(
-            args.translation, _load_source(args.translation, args.file, args.download)
+        reports = [
+            audit_source(args.translation, _load_source(args.translation, args.file, args.download))
+        ]
+    for report in reports:
+        print(
+            json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report)
         )
-    print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report))
-    return 1 if has_gaps(report) else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    return 1 if any(has_gaps(r) for r in reports) else 0

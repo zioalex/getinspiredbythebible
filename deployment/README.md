@@ -418,6 +418,11 @@ DATABASE_URL=... python scripts/audit_translation_chapters.py --translation cuv 
 python scripts/load_bible.py --translation cuv --books "Revelation"
 ```
 
+`--db --all` audits every configured translation; the production deploy runs it after seeding
+and fails on any gap. `load_bible.py` treats a translation as "already loaded" only when it has
+30,000+ verses **and** a verse in every one of the 66 books, so a re-run repairs a partial load,
+and a full load that leaves a book empty exits non-zero.
+
 The audit exits 1 when it finds a gap. If the source is complete but the database is not, re-load;
 if a source book is reported as unmapped, fix the name map in `api/utils/translation_registry.py`.
 

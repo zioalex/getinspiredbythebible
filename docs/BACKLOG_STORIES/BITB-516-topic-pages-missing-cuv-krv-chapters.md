@@ -57,6 +57,16 @@ books are not loaded.
 - `python scripts/load_bible.py --translation <code> --books "Revelation,Lamentations"`
   re-loads only those books (upsert). Both are documented in `deployment/README.md`.
 
+## Pipeline hardening (so a gap cannot hide again)
+
+- `load_bible.py`: a translation counts as loaded only with 30,000+ verses and every book present,
+  so a re-run repairs it (merging this PR reseeds cuv and krv on the next deploy).
+- `load_bible.py`: a full load that leaves a canonical book empty raises (non-zero exit).
+- `azure-deploy.yml` (`seed-database-post`): `audit_translation_chapters.py --db --all` fails the
+  deploy on any missing book or chapter in any translation, and prints the report in the summary.
+- Offline test: the committed Hindi and Luther sources must cover all 66 books.
+- Weekly production check of the topic references stays BITB-460.
+
 ## Acceptance criteria
 
 - [x] Audit and per-book reload tooling, with tests.

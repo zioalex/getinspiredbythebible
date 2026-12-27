@@ -668,8 +668,27 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     return verse_count
 
 
+async def find_unloaded_books(session, translation_code: str) -> list[str]:
+    """Canonical books with no verse rows for the translation (BITB-516), in Bible order."""
+    result = await session.execute(
+        text("""
+            SELECT b.name FROM books b
+            WHERE NOT EXISTS (
+                SELECT 1 FROM verses v WHERE v.book_id = b.id AND v.translation = :code)
+            ORDER BY b.position
+            """),
+        {"code": translation_code},
+    )
+    return [row[0] for row in result.fetchall()]
+
+
 async def check_translation_loaded(session, translation_code: str) -> tuple[bool, int]:
-    """Check if a translation is already loaded in the database.
+    """Check if a translation is already fully loaded in the database.
+
+    "Fully" means 30,000+ verses (a full Bible has ~31,000) AND at least one verse in every
+    canonical book. The book check is what BITB-516 added: cuv and krv were loaded with two
+    whole books skipped, the verse count still cleared 30,000, and the translation was then
+    skipped as "already loaded" forever.
 
     Returns:
         Tuple of (is_loaded, verse_count)
@@ -680,8 +699,15 @@ async def check_translation_loaded(session, translation_code: str) -> tuple[bool
             {"code": translation_code},
         )
         count = result.scalar() or 0
-        # Consider loaded if we have at least 30,000 verses (full Bible has ~31,000)
-        return count >= 30000, count
+        if count < 30000:
+            return False, count
+        missing = await find_unloaded_books(session, translation_code)
+        if missing:
+            log(
+                f"⚠️  {translation_code} has {count:,} verses but no rows for: {', '.join(missing)}"
+            )
+            return False, count
+        return True, count
     except Exception:
         return False, 0
 
@@ -694,8 +720,7 @@ async def print_status_report(database_url: str) -> None:
         async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
         async with async_session() as session:
-            result = await session.execute(
-                text("""
+            result = await session.execute(text("""
                     SELECT
                         t.code,
                         t.name,
@@ -713,8 +738,7 @@ async def print_status_report(database_url: str) -> None:
                         GROUP BY translation
                     ) v ON t.code = v.translation
                     ORDER BY t.language_code, t.code
-                """)
-            )
+                """))
             rows = result.fetchall()
 
         await engine.dispose()
@@ -854,6 +878,16 @@ async def load_translation_to_db(
             verse_count = await load_verses(session, translation_code, bible_data, books_filter)
 
             log(f"✅ Loaded {verse_count:,} verses for {translation_code}")
+
+            # A full load that leaves canonical books empty must fail loudly (BITB-516),
+            # not pass with a log line nobody reads. The rows already inserted are kept.
+            if not books_filter:
+                missing = await find_unloaded_books(session, translation_code)
+                if missing:
+                    raise RuntimeError(
+                        f"{translation_code}: no verses loaded for {', '.join(missing)}. "
+                        "Run scripts/audit_translation_chapters.py to find the cause."
+                    )
 
         await engine.dispose()
 
