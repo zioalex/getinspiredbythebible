@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Modelled on providers/openrouter.yaml (BITB-508). GitHub Copilot as an OpenCode model provider.
+# Separate from the `github` provider (git push / pull requests): this one only reaches the Copilot
+# inference hosts and the one api.github.com path that exchanges a GitHub token for a Copilot token.
+# Which Copilot host a token uses depends on the plan, so all four are listed.
+id: github-copilot
+display_name: GitHub Copilot
+description: GitHub Copilot inference API for OpenCode
+category: inference
+inference_capable: true
+credentials:
+  - name: api_token
+    description: GitHub token of an account with a Copilot subscription
+    env_vars: [GITHUB_COPILOT_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_token]
+endpoints:
+  - host: api.githubcopilot.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+  - host: api.individual.githubcopilot.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+  - host: api.business.githubcopilot.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+  - host: api.enterprise.githubcopilot.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+  - host: api.github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "/copilot_internal/**" }
+binaries:
+  - /usr/local/bin/opencode
+  - /usr/local/lib/node_modules/@opencode/cli/bin/opencode.exe
