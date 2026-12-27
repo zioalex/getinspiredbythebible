@@ -241,6 +241,7 @@ jobs:
               - 'scripts/create_embeddings.py'
               - 'scripts/create_azure_embeddings.py'
               - 'scripts/translations.py'
+              - 'scripts/audit_translation_chapters.py'
               - 'scripts/init.sql'
               # BITB-105: without these, a fix to the tagging pipeline would
               # sit in the repo until some unrelated bible_scripts change
@@ -2421,6 +2422,27 @@ jobs:
               print(f'OK: {count:,} total verses in database')
           asyncio.run(check())
           "
+
+      # BITB-516: the verse-count check above passed while cuv and krv were missing a whole
+      # book each. Fail the deploy when any configured translation lacks a book or chapter.
+      - name: Chapter coverage audit (all translations)
+        env:
+          DB_USER: ${{ secrets.TF_VAR_DB_ADMIN_USERNAME }}
+          DB_PASS: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+          DB_NAME: ${{ secrets.TF_VAR_DB_NAME }}
+        run: |
+          # BITB-112: see "Run legacy migrations" above.
+          DB_PASS_ENC=$(python -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["DB_PASS"], safe=""))')
+          echo "::add-mask::${DB_PASS_ENC}"
+          export DATABASE_URL="postgresql://${DB_USER}:${DB_PASS_ENC}@${DB_HOST}:5432/${DB_NAME}?sslmode=verify-full"
+          python scripts/audit_translation_chapters.py --db --all | tee audit.txt
+          {
+            echo "## Chapter coverage audit"
+            echo '```'
+            cat audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post Seeding Summary
         if: always()
