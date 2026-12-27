@@ -10,7 +10,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
 
 import audit_translation_chapters as audit  # noqa: E402
-from load_bible import BIBLE_BOOKS, CHAPTER_COUNTS, parse_books_arg  # noqa: E402
+from load_bible import (
+    BIBLE_BOOKS,
+    CHAPTER_ALLOWANCES,
+    CHAPTER_COUNTS,
+    expected_chapters,
+    parse_books_arg,
+)  # noqa: E402
 from translations import TRANSLATIONS  # noqa: E402
 
 
@@ -28,7 +34,7 @@ def _getbible_source(code: str, omit=(), empty=(), rename=None):
         if english in omit:
             continue
         chapters = []
-        for number in range(1, CHAPTER_COUNTS.get(english, 1) + 1):
+        for number in range(1, expected_chapters(code, english) + 1):
             text = "" if (english, number) in empty else "text"
             chapters.append({"verses": [{"verse": 1, "text": text}]})
         books.append({"name": (rename or {}).get(english, local[english]), "chapters": chapters})
@@ -236,3 +242,29 @@ def test_script_entrypoint_prints_and_sets_exit_code(tmp_path):
     )
     assert gap.returncode == 1
     assert "empty chapters: Revelation 21" in gap.stdout
+
+
+def test_schlachter_malachi_allowance_is_per_translation():
+    """Hebrew versification: 3-chapter Malachi is complete for schlachter, a gap elsewhere."""
+    assert CHAPTER_ALLOWANCES == {"schlachter": {"Malachi": 3}}
+    hebrew = _getbible_source("schlachter")
+    assert len(next(b for b in hebrew["books"] if b["name"] == "Maleachi")["chapters"]) == 3
+    assert not audit.has_gaps(audit.audit_source("schlachter", hebrew))
+    # the same 3-chapter book is an incomplete Malachi for a KJV-numbered translation
+    kjv_numbered = _getbible_source("krv")
+    malachi = next(
+        b
+        for b in kjv_numbered["books"]
+        if len(b["chapters"]) == 4 and b["name"].startswith("말라기")
+    )
+    malachi["chapters"] = malachi["chapters"][:3]
+    assert audit.audit_source("krv", kjv_numbered)["missing_chapters"] == {"Malachi": [4]}
+
+
+@pytest.mark.asyncio
+async def test_loader_check_honours_the_allowance():
+    from load_bible import find_unloaded_chapters
+
+    present = _all_chapters(skip={("Malachi", 4)})
+    assert await find_unloaded_chapters(_FakeSession(present), "schlachter") == {}
+    assert await find_unloaded_chapters(_FakeSession(present), "krv") == {"Malachi": [4]}

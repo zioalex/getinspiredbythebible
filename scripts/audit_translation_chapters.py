@@ -31,7 +31,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
 
-from load_bible import BIBLE_BOOKS, CHAPTER_COUNTS, normalize_bible_data  # noqa: E402
+from load_bible import (
+    BIBLE_BOOKS,
+    CHAPTER_COUNTS,
+    expected_chapters,
+    normalize_bible_data,
+)  # noqa: E402
 from translations import TRANSLATIONS, map_book_name  # noqa: E402
 
 _REPO = Path(__file__).parent.parent
@@ -72,7 +77,7 @@ def audit_source(translation_code: str, data) -> dict:
     missing_chapters: dict[str, list[int]] = {}
     empty_chapters: dict[str, list[int]] = {}
     for name, chapters in found.items():
-        expected = CHAPTER_COUNTS.get(name, 1)
+        expected = expected_chapters(translation_code, name)
         absent = list(range(len(chapters) + 1, expected + 1))
         if absent:
             missing_chapters[name] = absent
@@ -128,8 +133,9 @@ async def audit_db(translation_code: str, database_url: str) -> dict:
     await engine.dispose()
     missing: dict[str, list[int]] = {}
     for name, number in rows:
-        missing.setdefault(name, []).append(number)
-    whole = [n for n, chs in missing.items() if len(chs) == CHAPTER_COUNTS.get(n, 1)]
+        if number <= expected_chapters(translation_code, name):  # skip allowed absences
+            missing.setdefault(name, []).append(number)
+    whole = [n for n, chs in missing.items() if len(chs) == expected_chapters(translation_code, n)]
     return {
         "translation": translation_code,
         "unmapped_source_books": [],

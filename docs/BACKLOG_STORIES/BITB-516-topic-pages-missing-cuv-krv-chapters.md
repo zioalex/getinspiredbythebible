@@ -7,6 +7,7 @@ milestone: R3
 size: S
 created: 2026-12-27
 depends_on: [BITB-301]
+follow_ups: [BITB-517, BITB-518, BITB-519, BITB-520]
 ---
 
 # BITB-516: Topic Pages Fail for zh and ko: `cuv` Revelation 21 and `krv` Lamentations 3 Return 404
@@ -69,6 +70,20 @@ books are not loaded.
   deploy on any missing book or chapter in any translation, and prints the report in the summary.
 - Offline test: the committed Hindi and Luther sources must cover all 66 books.
 - Weekly production check of the topic references stays BITB-460.
+
+## Follow-ups
+
+- **BITB-517**: `web` has no Song of Solomon (the source names it "Song of Songs").
+- **BITB-518**: scheduled production run of the chapter audit, with an alert.
+- **BITB-519**: fail when a translation has verses without embeddings.
+- **BITB-520**: Chinese Revelation is labelled in Traditional characters (`啟示錄`).
+- BITB-460 (already filed) covers the scheduled topic-reference check against the public API.
+
+## Chapter allowances
+
+`schlachter` (Hebrew versification) legitimately has a 3-chapter Malachi. `CHAPTER_ALLOWANCES` in
+`scripts/load_bible.py` records that, and the loader checks and the audit honour it; no other
+translation is allowed a short book.
 
 ## Acceptance criteria
 

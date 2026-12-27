@@ -202,6 +202,21 @@ CHAPTER_COUNTS = {
 }
 
 
+# Translations whose versification legitimately has fewer chapters than CHAPTER_COUNTS (which
+# follows the KJV). Schlachter 1951 uses Hebrew numbering: Malachi has 3 chapters and the KJV's
+# chapter 4 is Malachi 3:19-24. Without this the chapter-level checks (BITB-516) would flag a
+# translation that is complete. Add an entry only after confirming the source, never to hide a gap.
+CHAPTER_ALLOWANCES: dict[str, dict[str, int]] = {
+    "schlachter": {"Malachi": 3},
+}
+
+
+def expected_chapters(translation_code: str, book_name: str) -> int:
+    """Chapters this translation is expected to have for a book."""
+    allowed = CHAPTER_ALLOWANCES.get(translation_code, {}).get(book_name)
+    return allowed if allowed is not None else CHAPTER_COUNTS.get(book_name, 1)
+
+
 def parse_books_arg(value: str) -> list[str]:
     """Parse ``--books "Revelation,1 Corinthians"`` into canonical English book names.
 
@@ -686,17 +701,21 @@ async def find_unloaded_chapters(session, translation_code: str) -> dict[str, li
     missing: dict[str, list[int]] = {}
     for meta in BIBLE_BOOKS:
         name = meta["name"]
-        absent = [n for n in range(1, CHAPTER_COUNTS.get(name, 1) + 1) if (name, n) not in present]
+        absent = [
+            n
+            for n in range(1, expected_chapters(translation_code, name) + 1)
+            if (name, n) not in present
+        ]
         if absent:
             missing[name] = absent
     return missing
 
 
-def describe_chapter_gaps(missing: dict[str, list[int]]) -> str:
+def describe_chapter_gaps(missing: dict[str, list[int]], translation_code: str = "") -> str:
     """ "Revelation (all 22 chapters), Lamentations 3" style summary of a gap dict."""
     parts = []
     for name, chapters in missing.items():
-        if len(chapters) == CHAPTER_COUNTS.get(name, 1):
+        if len(chapters) == expected_chapters(translation_code, name):
             parts.append(f"{name} (all {len(chapters)} chapters)")
         else:
             parts.append(f"{name} {', '.join(map(str, chapters))}")
@@ -724,7 +743,7 @@ async def check_translation_loaded(session, translation_code: str) -> tuple[bool
         if missing and count:
             log(
                 f"⚠️  {translation_code} has {count:,} verses but is missing: "
-                f"{describe_chapter_gaps(missing)}"
+                f"{describe_chapter_gaps(missing, translation_code)}"
             )
         return not missing, count
     except Exception:
@@ -904,7 +923,7 @@ async def load_translation_to_db(
                 missing = await find_unloaded_chapters(session, translation_code)
                 if missing:
                     raise RuntimeError(
-                        f"{translation_code}: no verses loaded for {describe_chapter_gaps(missing)}. "
+                        f"{translation_code}: no verses loaded for {describe_chapter_gaps(missing, translation_code)}. "
                         "Run scripts/audit_translation_chapters.py to find the cause."
                     )
 

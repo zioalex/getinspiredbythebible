@@ -423,6 +423,10 @@ and fails on any gap. `load_bible.py` treats a translation as "already loaded" o
 of the 1,189 standard chapters, so a re-run repairs a partial load, and a full load that leaves a
 chapter empty exits non-zero.
 
+A translation whose versification legitimately has fewer chapters (Schlachter's 3-chapter Malachi)
+is listed in `CHAPTER_ALLOWANCES` in `scripts/load_bible.py`; add an entry only after confirming the
+source, never to hide a gap.
+
 The audit exits 1 when it finds a gap. If the source is complete but the database is not, re-load;
 if a source book is reported as unmapped, fix the name map in `api/utils/translation_registry.py`.
 
