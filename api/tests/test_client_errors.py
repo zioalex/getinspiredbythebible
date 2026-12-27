@@ -177,3 +177,94 @@ async def test_telemetry_bucket_is_scope_prefixed_and_leaves_chat_alone(limited)
     # The chat limiter's own bucket for that IP is untouched.
     ok, _ = await get_rate_limiter().check_rate_limit("3.3.3.3", None)
     assert ok
+
+
+# --- BITB-346: rejected telemetry is counted, with responses unchanged ------------------------
+
+from fastapi import Depends, FastAPI  # noqa: E402
+from fastapi.exception_handlers import request_validation_exception_handler  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+
+from main import _record_telemetry_rejection  # noqa: E402
+from utils.security import require_ip_rate_limit  # noqa: E402
+
+TELEMETRY_CASES = [
+    ("/api/v1/client-errors", "client_errors", ERROR_BODY),
+    ("/api/v1/client-events", "client_events", EVENT_BODY),
+]
+
+
+@pytest.fixture
+def rejected():
+    with patch("main.client_telemetry_rejected_counter") as counter:
+        yield counter
+
+
+def _stock_422(path: str, **request_kwargs):
+    """The same request against the app with FastAPI's default validation handler."""
+    ours = app.exception_handlers[RequestValidationError]
+    app.exception_handlers[RequestValidationError] = request_validation_exception_handler
+    app.middleware_stack = None  # rebuilt on the next request
+    try:
+        return TestClient(app).post(path, **request_kwargs)
+    finally:
+        app.exception_handlers[RequestValidationError] = ours
+        app.middleware_stack = None
+
+
+@pytest.mark.parametrize("path,route,body", TELEMETRY_CASES)
+@pytest.mark.parametrize("kind", ["unknown_field", "malformed_json"])
+def test_invalid_body_is_counted_and_response_unchanged(limited, rejected, path, route, body, kind):
+    if kind == "unknown_field":
+        kwargs = {"json": {**body, "session_id": SESSION}}
+    else:
+        kwargs = {"content": b"{not json", "headers": {"content-type": "application/json"}}
+
+    resp = limited.post(path, **kwargs)
+
+    assert resp.status_code == 422
+    rejected.add.assert_called_once_with(1, {"route": route, "reason": "invalid_body"})
+    stock = _stock_422(path, **kwargs)
+    assert (resp.status_code, resp.json()) == (stock.status_code, stock.json())
+
+
+@pytest.mark.parametrize("path,route,body", TELEMETRY_CASES)
+def test_rate_limited_is_counted_and_accepted_reports_are_not(limited, rejected, path, route, body):
+    for _ in range(TELEMETRY_LIMIT):
+        assert limited.post(path, json=body).status_code == 200
+    rejected.add.assert_not_called()
+
+    resp = limited.post(path, json=body)
+
+    assert resp.status_code == 429
+    assert resp.json() == {"detail": {"error": "Rate limit exceeded", "retry_after": 60}}
+    rejected.add.assert_called_once_with(1, {"route": route, "reason": "rate_limited"})
+
+
+def test_422_on_another_route_is_not_counted(limited, rejected):
+    resp = limited.post("/api/v1/chat", json={})
+
+    assert resp.status_code == 422
+    rejected.add.assert_not_called()
+    assert resp.json() == _stock_422("/api/v1/chat", json={}).json()
+
+
+@pytest.mark.parametrize("path", ["/api/v1/chat", "/api/v1/client-errors/x", "client_errors", ""])
+def test_unknown_path_cannot_reach_the_metric(rejected, path):
+    _record_telemetry_rejection(path, "invalid_body")
+    rejected.add.assert_not_called()
+
+
+def test_scope_without_callback_still_gets_the_standard_429(limited, rejected):
+    other = FastAPI()
+
+    @other.get("/x", dependencies=[Depends(require_ip_rate_limit("bitb346", 1))])
+    async def _x():
+        return {}
+
+    other_client = TestClient(other)
+    assert other_client.get("/x").status_code == 200
+    resp = other_client.get("/x")
+    assert resp.status_code == 429
+    assert resp.json() == {"detail": {"error": "Rate limit exceeded", "retry_after": 60}}
+    rejected.add.assert_not_called()

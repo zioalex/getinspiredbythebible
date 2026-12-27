@@ -53,6 +53,40 @@ Defined in `api/utils/metrics.py`, recorded in route handlers:
 When Application Insights is connected, these appear in **Metrics Explorer**
 under `customMetrics`.
 
+### Rejected client telemetry (BITB-346)
+
+`client.telemetry_rejected_total` counts reports to `/api/v1/client-errors` and
+`/api/v1/client-events` that were refused before their handler ran, so they are missing from
+`client.errors_total` and `client.tts_events_total`. A drop in those metrics can therefore
+mean "we stopped receiving reports", not "clients got healthier".
+
+| Attribute | Values |
+|-----------|--------|
+| `route` | `client_errors`, `client_events` |
+| `reason` | `invalid_body` (422: malformed JSON or schema mismatch), `rate_limited` (429: telemetry IP limit) |
+
+**No Azure alert is configured for this metric** (each alert rule costs money, BITB-372).
+Check it with this query, for example after a client release or when client metrics drop:
+
+```kql
+customMetrics
+| where timestamp > ago(7d)
+| where name == "client.telemetry_rejected_total"
+| where tostring(customDimensions.reason) == "invalid_body"
+| summarize rejected = sum(valueSum)
+    by bin(timestamp, 1h), route = tostring(customDimensions.route)
+| order by timestamp desc
+```
+
+A sustained non-zero result (several hours in a row) means a shipped client has drifted from
+the schema: compare what the web and Android senders post with `ClientErrorReport` and
+`ClientEvent` in `api/main.py`, then fix the sender or make the schema accept the field.
+Old app versions stay installed, so prefer accepting it server-side for mobile clients.
+A few isolated rejections are usually bots or manual requests.
+
+The limiter runs before the schema check, so mismatched bodies over the limit count as
+`rate_limited`; malformed JSON is always `invalid_body`. Oversized bodies (413) are not counted.
+
 ### DAU/MAU Queries
 
 **From PostgreSQL:**
