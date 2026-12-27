@@ -20,8 +20,9 @@ clone, uncommitted work and OpenCode's session database (`~/.local/share/opencod
 
 ## Requirements
 
-- `/sandbox` is a PVC that is not owned by the sandbox, so it survives deleting the sandbox
-  (the owner chose the whole workspace, not only OpenCode's data directory).
+- A PVC that is not owned by the sandbox survives deleting it: it holds the clone and OpenCode's
+  data. The gateway reserves `/sandbox` and the volume name `workspace` (found by the owner's run
+  2026-12-27), so it is mounted at `/sandbox/persist` and `~/.local/share/opencode` links into it.
 - `opencode.sh rm` keeps the volume; `rm --purge` deletes it; a new sandbox with the same name
   reuses it. Any other option to `rm` is refused.
 - The gateway admits only a PVC with the label `openshell.ai/sandbox-attachable: "true"`.
