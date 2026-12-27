@@ -300,7 +300,8 @@
     "changelog": "Historial",
     "getApp": "Descarga la app",
     "about": "Acerca de",
-    "supportUs": "Apóyanos"
+    "supportUs": "Apóyanos",
+    "topics": "Temas"
   },
   "App": {
     "metaTitle": "Descarga la app Vox Quieta",
@@ -367,7 +368,8 @@
     "introBody": "La depresión y los problemas de salud mental afectan a tantas personas. Vox Quieta se creó para ser sencillo, accesible y arraigado en las Escrituras — un compañero gentil en momentos difíciles, no un sustituto de la terapia o el cuidado pastoral.",
     "introPrimaryCta": "Leer más",
     "introSecondaryCta": "Continuar",
-    "introDismissLabel": "Cerrar"
+    "introDismissLabel": "Cerrar",
+    "topicsLink": "Explora versículos bíblicos por tema"
   },
   "Tester": {
     "metaTitle": "Conviértete en beta tester",
@@ -439,5 +441,93 @@
     "title": "Página no encontrada",
     "body": "Lo sentimos, no pudimos encontrar la página que buscabas.",
     "backHome": "Volver al inicio"
+  },
+  "Topics": {
+    "index": {
+      "metaTitle": "Versículos de la Biblia por tema",
+      "h1": "Versículos de la Biblia por tema",
+      "metaDescription": "Encuentra versículos de la Biblia sobre ansiedad, duelo, soledad, esperanza y más. Elige un tema, lee en una traducción fiable y habla con Vox Quieta.",
+      "intro": "Sea lo que sea que lleves hoy, la Biblia tiene algo que decir. Elige un tema para leer algunos versículos muy queridos y luego lleva tus preguntas al chat."
+    },
+    "topics": {
+      "anxiety": {
+        "name": "Ansiedad",
+        "h1": "Versículos de la Biblia sobre la ansiedad",
+        "metaDescription": "Versículos de la Biblia sobre la ansiedad: consuelo cuando las preocupaciones te desbordan. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "La preocupación nos acompaña hasta en los momentos de calma. Estos versículos consuelan a las personas desde hace miles de años y están aquí para leerlos con calma."
+      },
+      "peace": {
+        "name": "Paz",
+        "h1": "Versículos de la Biblia sobre la paz",
+        "metaDescription": "Versículos de la Biblia sobre la paz: palabras de calma para una mente inquieta y un corazón turbado. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "La paz no es solo la ausencia de problemas: la Biblia la presenta como un regalo que puede serenar un corazón inquieto. Lee estos versículos a tu ritmo y deja que te calmen."
+      },
+      "forgiveness": {
+        "name": "Perdón",
+        "h1": "Versículos de la Biblia sobre el perdón",
+        "metaDescription": "Versículos de la Biblia sobre el perdón: perdonar a quien te hirió y recibir misericordia. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "Perdonar es difícil, tanto al darlo como al anhelar recibirlo. Estos pasajes hablan de una misericordia que nace en Dios y nos permite empezar de nuevo."
+      },
+      "anger": {
+        "name": "Ira",
+        "h1": "Versículos de la Biblia sobre la ira",
+        "metaDescription": "Versículos de la Biblia sobre la ira: calmar un corazón encendido y elegir palabras amables. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "La ira es un sentimiento humano y la Biblia no lo niega. Estos versículos ofrecen sabiduría para frenar, elegir las palabras y soltar lo que pesa."
+      },
+      "loneliness": {
+        "name": "Soledad",
+        "h1": "Versículos de la Biblia sobre la soledad",
+        "metaDescription": "Versículos de la Biblia sobre la soledad: la cercanía de Dios en las horas en que te sientes solo. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "Sentirse solo puede ser una de las cargas más pesadas. Estos versículos recuerdan que Dios permanece cerca, aunque nadie más parezca notarlo."
+      },
+      "trust": {
+        "name": "Confianza",
+        "h1": "Versículos de la Biblia sobre la confianza",
+        "metaDescription": "Versículos de la Biblia sobre la confianza: poner en manos de Dios un futuro incierto. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "Confiar es difícil cuando el futuro no está claro. Estos pasajes nos invitan a apoyarnos en Dios paso a paso, sin entenderlo todo primero."
+      },
+      "fear": {
+        "name": "Miedo",
+        "h1": "Versículos de la Biblia sobre el miedo",
+        "metaDescription": "Versículos de la Biblia sobre el miedo: valor para tiempos de temor y días inciertos. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "El miedo puede hacer que el mundo parezca muy pequeño. Estos versículos hablan de un Dios que camina con nosotros por los valles más oscuros y dice: no temas."
+      },
+      "hope": {
+        "name": "Esperanza",
+        "h1": "Versículos de la Biblia sobre la esperanza",
+        "metaDescription": "Versículos de la Biblia sobre la esperanza: una razón para seguir adelante cuando te desanimas. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "La esperanza es lo que nos sostiene cuando las circunstancias no cambian pronto. Estos pasajes apuntan a un futuro en manos de Dios y a una fuerza que se renueva cada día."
+      },
+      "love": {
+        "name": "Amor",
+        "h1": "Versículos de la Biblia sobre el amor",
+        "metaDescription": "Versículos de la Biblia sobre el amor: el amor de Dios por ti y cómo amar a quienes te rodean. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "El amor está en el centro de la Biblia, de la primera página a la última. Estos versículos describen el amor de Dios por nosotros y el que estamos invitados a compartir."
+      },
+      "grief": {
+        "name": "Duelo",
+        "h1": "Versículos de la Biblia sobre el duelo",
+        "metaDescription": "Versículos de la Biblia sobre el duelo: consuelo suave en la pérdida y la nostalgia. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "El duelo tiene su propio tiempo y no hay una forma correcta de llorar. Estos versículos ofrecen un consuelo suave y la promesa de que Dios está cerca de los quebrantados de corazón."
+      },
+      "guidance": {
+        "name": "Guía",
+        "h1": "Versículos de la Biblia sobre la guía de Dios",
+        "metaDescription": "Versículos de la Biblia sobre la guía de Dios: luz para decisiones importantes y el siguiente paso. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "Cuando una decisión es demasiado grande para tomarla solo, muchos acuden a la Escritura. Estos versículos hablan de un Dios que ilumina el camino, paso a paso."
+      },
+      "patience": {
+        "name": "Paciencia",
+        "h1": "Versículos de la Biblia sobre la paciencia",
+        "metaDescription": "Versículos de la Biblia sobre la paciencia: esperar bien cuando las cosas cambian despacio. Lee los versículos y habla de ellos con Vox Quieta.",
+        "intro": "Esperar rara vez es fácil y la paciencia crece despacio. Estos pasajes nos animan a seguir, confiando en que lo bueno lleva tiempo y en que no estamos olvidados."
+      }
+    },
+    "talkAboutThis": "Hablar de esto",
+    "talkPrompt": "Quiero hablar sobre el tema «{topic}» y sobre lo que dice la Biblia al respecto.",
+    "otherTopics": "Otros temas",
+    "translationLabel": "Versículos de la {name}",
+    "breadcrumbHome": "Inicio",
+    "breadcrumbTopics": "Temas"
   }
 }

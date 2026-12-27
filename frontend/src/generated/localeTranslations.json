@@ -1,0 +1,46 @@
+{
+  "en": {
+    "code": "web",
+    "name": "World English Bible"
+  },
+  "it": {
+    "code": "ita1927",
+    "name": "Riveduta 1927"
+  },
+  "de": {
+    "code": "luther1912",
+    "name": "Luther 1912"
+  },
+  "es": {
+    "code": "valera",
+    "name": "Reina Valera 1909"
+  },
+  "fr": {
+    "code": "ls1910",
+    "name": "Louis Segond 1910"
+  },
+  "pt": {
+    "code": "almeida",
+    "name": "Almeida Atualizada"
+  },
+  "ar": {
+    "code": "arabicsv",
+    "name": "Smith & Van Dyke"
+  },
+  "ru": {
+    "code": "synodal",
+    "name": "Синодальный перевод"
+  },
+  "zh": {
+    "code": "cuv",
+    "name": "中文和合本"
+  },
+  "hi": {
+    "code": "hindi",
+    "name": "Hindi IRV Bible"
+  },
+  "ko": {
+    "code": "krv",
+    "name": "개역개정"
+  }
+}
