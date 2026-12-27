@@ -180,10 +180,18 @@ else
         echo "Using the sandbox image: $IMAGE"
     fi
     ensure_workspace_pvc
+    # Inference providers: openrouter always; opencode and github-copilot (BITB-508) only when the
+    # gateway has them, so a gateway without those providers still creates the sandbox.
+    providers=(--provider openrouter)
+    for extra in opencode github-copilot; do
+        if openshell provider get "$extra" >/dev/null 2>&1; then
+            providers+=(--provider "$extra")
+        fi
+    done
     # The mount must be writable (read-only is the default). The gateway rejects the name
     # "workspace" and the mount path /sandbox: both are reserved for its own volume.
     driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"persistent-sandbox","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"persistent-sandbox","mount_path":"%s","read_only":false}]}}}}' "$WORKSPACE_PVC" "$PERSIST_DIR")
-    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
+    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" "${providers[@]}" \
         --driver-config-json "$driver_config" --detach -- sleep infinity
 fi
 
