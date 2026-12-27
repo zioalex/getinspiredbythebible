@@ -194,3 +194,38 @@ async def test_build_report_tolerates_missing_tts_table_on_real_connection(
     report = await build_weekly_report(reporting_session)
     assert report.tts.available is False
     assert report.tts.totals["tts_started"] == 0
+
+
+@pytest.mark.asyncio
+async def test_build_report_quote_mismatches_with_real_table(reporting_session: AsyncSession):
+    """BITB-502: upserts increment one row per key; the report splits this and last week."""
+    from datetime import UTC, datetime, timedelta
+
+    from feedback.models import LooseQuoteMismatchDaily
+    from utils.loose_mismatches import build_loose_mismatch_upsert
+
+    await reporting_session.run_sync(
+        lambda sync_session: Base.metadata.create_all(
+            sync_session.connection(),
+            tables=[cast(Table, LooseQuoteMismatchDaily.__table__)],
+        )
+    )
+    today = datetime.now(UTC).date()
+    key = {"language": "ko", "book": "Joshua", "reason": "fabricated"}
+    for day, count in ((today, 1), (today, 2), (today - timedelta(days=8), 5)):
+        await reporting_session.execute(build_loose_mismatch_upsert(day=day, count=count, **key))
+    await reporting_session.commit()
+
+    report = await build_weekly_report(reporting_session)
+
+    assert report.mismatches.available is True
+    assert (report.mismatches.total, report.mismatches.total_prev) == (3, 5)
+    assert report.mismatches.by_book == [("Joshua", 3)]
+
+
+@pytest.mark.asyncio
+async def test_build_report_tolerates_missing_mismatch_table_on_real_connection(
+    reporting_session: AsyncSession,
+):
+    report = await build_weekly_report(reporting_session)
+    assert report.mismatches.available is False

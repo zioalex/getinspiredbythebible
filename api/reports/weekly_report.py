@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from feedback.models import ContactSubmission, Feedback
 from utils.logging_config import get_logger
+from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE
 
 # How many recent negative comments to surface in the digest.
 MAX_NEGATIVE_COMMENTS = 10
@@ -147,14 +148,51 @@ def _build_tts_stats(rows: list) -> TtsStats:
     )
 
 
-def _is_missing_tts_table(error: ProgrammingError) -> bool:
+# How many books to list in the quote-mismatch breakdown.
+MAX_MISMATCH_BOOKS = 10
+
+
+class MismatchStats(BaseModel):
+    """Log-only verse-quote mismatches (BITB-502), from ``loose_quote_mismatch_daily``."""
+
+    available: bool = True
+    total: int = 0
+    total_prev: int = 0
+    # (name, count), largest first.
+    by_language: list[tuple[str, int]] = Field(default_factory=list)
+    by_book: list[tuple[str, int]] = Field(default_factory=list)
+    by_reason: list[tuple[str, int]] = Field(default_factory=list)
+
+
+def _build_mismatch_stats(rows: list) -> MismatchStats:
+    """Fold ``(language, book, reason, current, previous)`` rows into totals."""
+    totals: list[dict[str, int]] = [{}, {}, {}]
+    total = total_prev = 0
+    for language, book, reason, current, previous in rows:
+        current = int(current or 0)
+        total += current
+        total_prev += int(previous or 0)
+        if current:
+            for counts, name in zip(totals, (language, book, reason), strict=True):
+                counts[name] = counts.get(name, 0) + current
+    ranked = [sorted(c.items(), key=lambda kv: (-kv[1], kv[0])) for c in totals]
+    return MismatchStats(
+        total=total,
+        total_prev=total_prev,
+        by_language=ranked[0],
+        by_book=ranked[1][:MAX_MISMATCH_BOOKS],
+        by_reason=ranked[2],
+    )
+
+
+def _is_missing_table(error: ProgrammingError, table: str) -> bool:
     orig = getattr(error, "orig", None)
     sqlstate = getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None)
     if sqlstate == "42P01":
         return True
     message = str(error).lower()
     normalized = message.replace(" ", "").replace("_", "")
-    return "ttseventdaily" in normalized and (
+    return table.replace("_", "") in normalized and (
         "doesnotexist" in normalized or "undefinedtable" in normalized
     )
 
@@ -170,6 +208,7 @@ class WeeklyReport(BaseModel):
     feedback_total_prev: int
     new_sessions_prev: int
     tts: TtsStats = Field(default_factory=_empty_tts)
+    mismatches: MismatchStats = Field(default_factory=lambda: MismatchStats(available=False))
 
 
 def _empty_engagement() -> EngagementStats:
@@ -222,6 +261,8 @@ async def build_weekly_report(
     6. feedback total in the previous window (delta)
     7. new sessions in the previous window (delta)
     8. read-aloud funnel from ``tts_event_daily`` (BITB-247; tolerant of a missing table)
+    9. quote mismatches, this and the previous window, from ``loose_quote_mismatch_daily``
+       (BITB-502; tolerant of a missing table)
     """
     end = now or datetime.now(UTC)
     start = end - timedelta(days=window_days)
@@ -397,7 +438,7 @@ async def build_weekly_report(
         ).all()
         tts = _build_tts_stats(list(tts_rows))
     except ProgrammingError as exc:
-        if not _is_missing_tts_table(exc):
+        if not _is_missing_table(exc, "tts_event_daily"):
             raise
         await db.rollback()
         logger.warning(
@@ -405,6 +446,36 @@ async def build_weekly_report(
             extra={"error": str(exc)},
         )
         tts = _empty_tts(available=False)
+
+    # 9. Log-only quote mismatches (BITB-502). Tolerant of r0013 not being applied yet.
+    try:
+        mismatch_rows = (
+            await db.execute(
+                text("""
+                    SELECT language, book, reason,
+                           SUM(count) FILTER (WHERE day >= :first_day),
+                           SUM(count) FILTER (WHERE day < :first_day)
+                    FROM loose_quote_mismatch_daily
+                    WHERE day >= :prev_first_day AND day <= :last_day
+                    GROUP BY language, book, reason
+                """),
+                {
+                    "first_day": tts_first_day,
+                    "prev_first_day": tts_first_day - timedelta(days=window_days),
+                    "last_day": end.date(),
+                },
+            )
+        ).all()
+        mismatches = _build_mismatch_stats(list(mismatch_rows))
+    except ProgrammingError as exc:
+        if not _is_missing_table(exc, "loose_quote_mismatch_daily"):
+            raise
+        await db.rollback()
+        logger.warning(
+            "Weekly report quote mismatches unavailable; loose_quote_mismatch_daily missing",
+            extra={"error": str(exc)},
+        )
+        mismatches = MismatchStats(available=False)
 
     return WeeklyReport(
         window_start=start,
@@ -416,6 +487,7 @@ async def build_weekly_report(
         feedback_total_prev=feedback_total_prev,
         new_sessions_prev=new_sessions_prev,
         tts=tts,
+        mismatches=mismatches,
     )
 
 
@@ -482,6 +554,9 @@ def render_text(report: WeeklyReport) -> str:
     lines.extend(_tts_text_lines(r.tts))
     lines.append("")
 
+    lines.extend(_mismatch_text_lines(r.mismatches))
+    lines.append("")
+
     return "\n".join(lines).strip()
 
 
@@ -510,6 +585,63 @@ def _tts_text_lines(tts: TtsStats) -> list[str]:
     else:
         lines.append("  Top browser/OS pairs by failures: none")
     return lines
+
+
+_MISMATCH_TITLE = "Scripture quote mismatches (log only)"
+_MISMATCH_NOTE = (
+    "These answers were NOT changed: a quote introduced by connecting words did not match the "
+    "verse, and was only counted."
+)
+_MISMATCH_WHERE = (
+    "Examples: Azure workbook 'Performance Dashboard', section 'Scripture quote mismatches "
+    "(log only)' (set Time Range to 7 days, it opens on 1 hour), or search the logs for "
+    f'"{LOOSE_MISMATCH_LOG_MESSAGE}".'
+)
+_MISMATCH_UNAVAILABLE = "Not available (loose_quote_mismatch_daily table not found)"
+
+
+def _mismatch_groups(stats: MismatchStats) -> list[tuple[str, list[tuple[str, int]]]]:
+    return [
+        ("By language", stats.by_language),
+        (f"By book (top {MAX_MISMATCH_BOOKS})", stats.by_book),
+        ("By reason", stats.by_reason),
+    ]
+
+
+def _mismatch_text_lines(stats: MismatchStats) -> list[str]:
+    lines = [_MISMATCH_TITLE.upper()]
+    if not stats.available:
+        lines.append(f"  {_MISMATCH_UNAVAILABLE}")
+    else:
+        lines.append(f"  Total: {stats.total} ({_delta(stats.total, stats.total_prev)})")
+        for title, counts in _mismatch_groups(stats):
+            if counts:
+                lines.append(f"  {title}:")
+                lines.extend(f"    {name}: {count}" for name, count in counts)
+    lines.append(f"  {_MISMATCH_NOTE}")
+    lines.append(f"  {_MISMATCH_WHERE}")
+    return lines
+
+
+def _mismatch_html(stats: MismatchStats) -> str:
+    footer = f"<p>{html.escape(_MISMATCH_NOTE)}<br>{html.escape(_MISMATCH_WHERE)}</p>"
+    heading = f"<h3>{_MISMATCH_TITLE}</h3>"
+    if not stats.available:
+        return f'{heading}<p style="color: #888;"><em>{_MISMATCH_UNAVAILABLE}.</em></p>{footer}'
+    parts = [heading, f"<p>Total: {stats.total} ({_delta(stats.total, stats.total_prev)})</p>"]
+    for title, counts in _mismatch_groups(stats):
+        if not counts:
+            continue
+        rows = "".join(
+            f'<tr><td style="padding: 8px; background: #f5f5f5;">{_esc(name)}</td>'
+            f'<td style="padding: 8px;">{count}</td></tr>'
+            for name, count in counts
+        )
+        parts.append(
+            f'<h4 style="margin-bottom: 4px;">{title}</h4>'
+            f'<table style="border-collapse: collapse; margin: 10px 0;">{rows}</table>'
+        )
+    return "".join(parts) + footer
 
 
 def _esc(value: str) -> str:
@@ -639,6 +771,8 @@ def render_html(report: WeeklyReport) -> str:
     <table style="border-collapse: collapse; margin: 10px 0;">{lang_rows}</table>
 
     {_tts_html(r.tts)}
+
+    {_mismatch_html(r.mismatches)}
 
     <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
     <p style="font-size: 12px; color: #888;">
