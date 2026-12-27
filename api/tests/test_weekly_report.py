@@ -59,6 +59,7 @@ async def test_build_report_happy_path():
             _result(scalar_=6),  # 6 prev feedback total
             _result(scalar_=9),  # 7 prev new sessions
             _result(all_=[]),  # 8 read-aloud
+            _result(all_=[]),  # 9 quote mismatches
         ]
     )
 
@@ -97,6 +98,7 @@ async def test_build_report_empty_data_no_divide_error():
             _result(scalar_=None),  # prev feedback total (None -> 0)
             _result(scalar_=None),  # prev new sessions
             _result(all_=[]),  # read-aloud
+            _result(all_=[]),  # quote mismatches
         ]
     )
 
@@ -145,6 +147,7 @@ async def test_build_report_falls_back_when_sessions_schema_is_missing(
             ),
             _result(scalar_=0),
             _result(all_=[]),  # read-aloud
+            _result(all_=[]),  # quote mismatches
         ]
     )
 
@@ -166,7 +169,7 @@ async def test_build_report_falls_back_when_sessions_schema_is_missing(
     assert report.engagement.total_messages == 0
     assert report.engagement.top_languages == []
     assert report.new_sessions_prev == 0
-    assert db.execute.await_count == 6
+    assert db.execute.await_count == 7
     # The failed sessions query aborts the transaction; the fallback must roll
     # it back or the remaining queries die with InFailedSQLTransaction.
     db.rollback.assert_awaited_once()
@@ -304,6 +307,7 @@ async def test_build_report_includes_read_aloud_from_seeded_rows():
             _result(scalar_=0),
             _result(scalar_=0),
             _result(all_=_TTS_ROWS),
+            _result(all_=[]),  # quote mismatches
         ]
     )
 
@@ -311,7 +315,7 @@ async def test_build_report_includes_read_aloud_from_seeded_rows():
 
     assert report.tts.totals["tts_started"] == 100
     # Window is the 7 UTC calendar days ending on NOW's date.
-    params = db.execute.await_args_list[-1].args[1]
+    params = db.execute.await_args_list[-2].args[1]
     assert str(params["first_day"]) == "2026-06-02"
     assert str(params["last_day"]) == "2026-06-08"
 
@@ -347,6 +351,7 @@ async def test_build_report_tolerates_missing_tts_table():
                 {},
                 DummyOrigError('relation "tts_event_daily" does not exist'),
             ),
+            _result(all_=[]),  # quote mismatches
         ]
     )
 
