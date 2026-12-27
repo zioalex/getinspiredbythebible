@@ -558,6 +558,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     normalized_data = normalize_bible_data(bible_data, config["source"])
 
     verse_count = 0
+    loaded_books: set[str] = set()
     total_books = len(normalized_data)
     books_loaded = 0
     start_time = time.time()
@@ -591,6 +592,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             continue
 
         books_loaded += 1
+        loaded_books.add(standard_name)
         book_verse_count = 0
         num_chapters = len(chapters)
         book_start = time.time()
@@ -651,6 +653,14 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             log(f"  ❌ Error inserting verses for {standard_name} — rolling back and continuing")
             traceback.print_exc()
             await session.rollback()
+
+    if not books_filter:
+        missing = [b["name"] for b in BIBLE_BOOKS if b["name"] not in loaded_books]
+        if missing:
+            log(
+                f"  ⚠️ {len(missing)} canonical book(s) were NOT loaded for {translation_code}: "
+                f"{', '.join(missing)}. Run scripts/audit_translation_chapters.py (BITB-516)."
+            )
 
     elapsed = time.time() - start_time
     log(f"  ⏱️  Completed in {elapsed:.1f}s ({verse_count:,} total verses)")

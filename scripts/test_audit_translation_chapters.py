@@ -112,3 +112,19 @@ class TestParseBooksArg:
     def test_empty_raises(self):
         with pytest.raises(ValueError):
             parse_books_arg(" , ")
+
+
+@pytest.mark.parametrize(
+    "code,source_name,english",
+    [
+        # The names getBible actually serves (BITB-516). The Phase 2 config used the
+        # Simplified "启示录" and the spaceless "예레미야애가", so these two books were
+        # skipped as "Unknown book" when cuv/krv were first loaded.
+        ("cuv", "啟示錄", "Revelation"),
+        ("krv", "예레미야 애가", "Lamentations"),
+    ],
+)
+def test_real_getbible_book_names_map_to_canonical(code, source_name, english):
+    from translations import map_book_name
+
+    assert map_book_name(source_name, code) == english

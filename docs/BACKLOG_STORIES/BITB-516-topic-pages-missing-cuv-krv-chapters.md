@@ -38,6 +38,18 @@ cannot render until this is fixed.
   those translations via `overrides` in `frontend/content/topics.json`.
 - Check whether other chapters are missing from `cuv` and `krv` beyond the three cited here.
 
+## Root cause (2026-12-27)
+
+Production audit (`--db`): `cuv` has no rows for Revelation and `krv` none for Lamentations (whole
+books). The getBible sources are complete (`cus.json`: `啟示錄`, 22 chapters; `korean.json`:
+`예레미야 애가`, 5 chapters) and today's name map resolves both. The original Phase 2 config
+(2026-03-08, #261) mapped Revelation from the Simplified `启示录` and Lamentations from the
+spaceless `예레미야애가`, which do not match the feed, so the loader skipped both as "Unknown
+book". The map was corrected on 2026-03-09 (#284), but `load_bible.py` skips a translation that
+already has 30,000+ verses, so production was never re-loaded. Fix: re-load the two books (no
+code change needed); a test now pins the real feed names and the loader warns when canonical
+books are not loaded.
+
 ## Tooling shipped
 
 - `python scripts/audit_translation_chapters.py --translation <code> [--download|--file F|--db]`
@@ -48,7 +60,7 @@ cannot render until this is fixed.
 ## Acceptance criteria
 
 - [x] Audit and per-book reload tooling, with tests.
-- [ ] Root cause recorded in this story (data gap or lookup bug).
+- [x] Root cause recorded below.
 - [ ] The three references above return 200 with the right translation.
 - [ ] Regression test: a check that every chapter cited in `topics.json` exists for every
       translation, or the data/lookup test that would have caught the gap.
