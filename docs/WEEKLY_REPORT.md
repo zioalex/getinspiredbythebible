@@ -40,6 +40,8 @@ Built by `build_weekly_report` (`api/reports/weekly_report.py`):
 | Feedback | `feedback` | totals, positive/negative ratio, recent negative comments, week-over-week delta |
 | Contact | `contact_submissions` | totals grouped by subject |
 | Engagement | `sessions` | active/new sessions, messages, UA-derived web vs. mobile-device split, top languages, week-over-week delta |
+| Read aloud | `tts_event_daily` | read-aloud funnel and top failing browser/OS pairs |
+| Scripture quote mismatches (log only) | `loose_quote_mismatch_daily` | counts by language, book and reason, week-over-week delta |
 
 “Mobile” is not synonymous with “Android app.” It includes mobile browsers
 and clients that explicitly identify Android or Dalvik. The Android app's
@@ -51,6 +53,20 @@ Android-app-only adoption query.
 If the `sessions` table (or one of its analytics columns) is missing, the
 digest degrades gracefully to zero engagement stats instead of failing — see
 [Incident history](#incident-history) below.
+
+### Scripture quote mismatches (log only)
+
+Always shown, also when the count is zero (BITB-502). It counts quotes introduced by connecting
+words ("which says, …") that did not match the verse. **Those answers were not changed.** The table
+holds counts only. To read examples, open the Azure workbook "Performance Dashboard", section
+"Scripture quote mismatches (log only)", or search the logs for
+`Scripture mismatch after connecting words detected (not corrected)`. If migration `r0013` has not
+been applied, the section says it is not available.
+
+In the workbook, set Time Range to 7 days to match the email: it opens on 1 hour. The two numbers
+can still differ. A turn grounded again by the `finalize` recovery adds to the workbook metric and
+the logs but not to the email's daily count, so that a turn is not counted twice. The daily count
+also drops writes that fail or exceed the pending limit.
 
 ## Configuration
 
