@@ -587,6 +587,56 @@
           }
         ]
       }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "title": "📖 Scripture quote mismatches (log only)",
+        "expandable": true,
+        "expanded": true,
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "## Scripture quote mismatches (log only)\n\nQuotes introduced by connecting words after a reference that do not match the verse (BITB-502). **These answers were not changed.** To match the weekly email, set Time Range to 7 days (the workbook opens on 1 hour). Use the examples to judge how often the pairing is right before any replacement is enabled.\n\n- **Counts**: the `chat.verse_grounding.loose_mismatches` metric by language, book and reason (`fabricated`: the verse was not in the Scripture Context; `mismatched`: it was).\n- **Examples**: the log line `Scripture mismatch after connecting words detected (not corrected)`, with the quote and the verse (each cut to 160 characters)."
+            }
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "customMetrics\n| where timestamp > {timeRange:start}\n| where name == \"chat.verse_grounding.loose_mismatches\"\n| extend Language = tostring(customDimensions[\"language\"]), Book = tostring(customDimensions[\"book\"]), Reason = tostring(customDimensions[\"reason\"])\n| summarize Mismatches = toint(sum(value)) by Language, Book, Reason\n| order by Mismatches desc",
+              "size": 0,
+              "title": "Mismatches by language / book / reason",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "timeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table"
+            }
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "traces\n| where timestamp > {timeRange:start}\n| where message == \"Scripture mismatch after connecting words detected (not corrected)\"\n| extend Language = tostring(customDimensions[\"language\"]), Reference = tostring(customDimensions[\"reference\"]), Reason = tostring(customDimensions[\"reason\"]), Quote = tostring(customDimensions[\"original_quote\"]), Verse = tostring(customDimensions[\"canonical_quote\"])\n| project timestamp, Language, Reference, Reason, Quote, Verse\n| order by timestamp desc\n| take 100",
+              "size": 0,
+              "title": "Latest examples (newest 100)",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "timeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table"
+            }
+          }
+        ]
+      }
     }
   ],
   "styleSettings": {},
