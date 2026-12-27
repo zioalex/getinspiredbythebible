@@ -877,5 +877,360 @@
       }
     ]
   },
-  "overrides": {}
+  "overrides": {
+    "synodal": {
+      "Psalms 4:4": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 4:8": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      "Psalms 9:10": {
+        "book": "Psalms",
+        "chapter": 9,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      "Psalms 20:7": {
+        "book": "Psalms",
+        "chapter": 19,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      "Psalms 23:4": {
+        "book": "Psalms",
+        "chapter": 22,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      "Psalms 25:4-5": {
+        "book": "Psalms",
+        "chapter": 24,
+        "verseStart": 4,
+        "verseEnd": 5
+      },
+      "Psalms 25:16": {
+        "book": "Psalms",
+        "chapter": 24,
+        "verseStart": 16,
+        "verseEnd": 16
+      },
+      "Psalms 27:1": {
+        "book": "Psalms",
+        "chapter": 26,
+        "verseStart": 1,
+        "verseEnd": 1
+      },
+      "Psalms 27:10": {
+        "book": "Psalms",
+        "chapter": 26,
+        "verseStart": 10,
+        "verseEnd": 10
+      },
+      "Psalms 27:14": {
+        "book": "Psalms",
+        "chapter": 26,
+        "verseStart": 14,
+        "verseEnd": 14
+      },
+      "Psalms 28:7": {
+        "book": "Psalms",
+        "chapter": 27,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      "Psalms 29:11": {
+        "book": "Psalms",
+        "chapter": 28,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      "Psalms 30:5": {
+        "book": "Psalms",
+        "chapter": 29,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      "Psalms 32:5": {
+        "book": "Psalms",
+        "chapter": 31,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 32:8": {
+        "book": "Psalms",
+        "chapter": 31,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      "Psalms 33:22": {
+        "book": "Psalms",
+        "chapter": 32,
+        "verseStart": 22,
+        "verseEnd": 22
+      },
+      "Psalms 34:4": {
+        "book": "Psalms",
+        "chapter": 33,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 34:18": {
+        "book": "Psalms",
+        "chapter": 33,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      "Psalms 37:5": {
+        "book": "Psalms",
+        "chapter": 36,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 37:7": {
+        "book": "Psalms",
+        "chapter": 36,
+        "verseStart": 7,
+        "verseEnd": 7
+      },
+      "Psalms 37:8": {
+        "book": "Psalms",
+        "chapter": 36,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      "Psalms 37:23": {
+        "book": "Psalms",
+        "chapter": 36,
+        "verseStart": 23,
+        "verseEnd": 23
+      },
+      "Psalms 42:11": {
+        "book": "Psalms",
+        "chapter": 41,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      "Psalms 46:1": {
+        "book": "Psalms",
+        "chapter": 45,
+        "verseStart": 2,
+        "verseEnd": 2
+      },
+      "Psalms 55:22": {
+        "book": "Psalms",
+        "chapter": 54,
+        "verseStart": 23,
+        "verseEnd": 23
+      },
+      "Psalms 56:3": {
+        "book": "Psalms",
+        "chapter": 55,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      "Psalms 62:8": {
+        "book": "Psalms",
+        "chapter": 61,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      "Psalms 73:26": {
+        "book": "Psalms",
+        "chapter": 72,
+        "verseStart": 26,
+        "verseEnd": 26
+      },
+      "Psalms 94:19": {
+        "book": "Psalms",
+        "chapter": 93,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      "Psalms 103:12": {
+        "book": "Psalms",
+        "chapter": 102,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      "Psalms 118:6": {
+        "book": "Psalms",
+        "chapter": 117,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      "Psalms 119:105": {
+        "book": "Psalms",
+        "chapter": 118,
+        "verseStart": 105,
+        "verseEnd": 105
+      },
+      "Psalms 139:7-10": {
+        "book": "Psalms",
+        "chapter": 138,
+        "verseStart": 7,
+        "verseEnd": 10
+      },
+      "Psalms 147:3": {
+        "book": "Psalms",
+        "chapter": 146,
+        "verseStart": 3,
+        "verseEnd": 3
+      }
+    },
+    "schlachter": {
+      "Psalms 4:4": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 4:8": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      "Psalms 9:10": {
+        "book": "Psalms",
+        "chapter": 9,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      "Psalms 20:7": {
+        "book": "Psalms",
+        "chapter": 20,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      "Psalms 30:5": {
+        "book": "Psalms",
+        "chapter": 30,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      "Psalms 34:4": {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 34:18": {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      "Psalms 42:11": {
+        "book": "Psalms",
+        "chapter": 42,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      "Psalms 46:1": {
+        "book": "Psalms",
+        "chapter": 46,
+        "verseStart": 2,
+        "verseEnd": 2
+      },
+      "Psalms 55:22": {
+        "book": "Psalms",
+        "chapter": 55,
+        "verseStart": 23,
+        "verseEnd": 23
+      },
+      "Psalms 56:3": {
+        "book": "Psalms",
+        "chapter": 56,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      "Psalms 62:8": {
+        "book": "Psalms",
+        "chapter": 62,
+        "verseStart": 9,
+        "verseEnd": 9
+      }
+    },
+    "ls1910": {
+      "Psalms 4:4": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 4:8": {
+        "book": "Psalms",
+        "chapter": 4,
+        "verseStart": 9,
+        "verseEnd": 9
+      },
+      "Psalms 9:10": {
+        "book": "Psalms",
+        "chapter": 9,
+        "verseStart": 11,
+        "verseEnd": 11
+      },
+      "Psalms 20:7": {
+        "book": "Psalms",
+        "chapter": 20,
+        "verseStart": 8,
+        "verseEnd": 8
+      },
+      "Psalms 30:5": {
+        "book": "Psalms",
+        "chapter": 30,
+        "verseStart": 6,
+        "verseEnd": 6
+      },
+      "Psalms 34:4": {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 5,
+        "verseEnd": 5
+      },
+      "Psalms 34:18": {
+        "book": "Psalms",
+        "chapter": 34,
+        "verseStart": 19,
+        "verseEnd": 19
+      },
+      "Psalms 42:11": {
+        "book": "Psalms",
+        "chapter": 42,
+        "verseStart": 12,
+        "verseEnd": 12
+      },
+      "Psalms 46:1": {
+        "book": "Psalms",
+        "chapter": 46,
+        "verseStart": 2,
+        "verseEnd": 2
+      },
+      "Psalms 55:22": {
+        "book": "Psalms",
+        "chapter": 55,
+        "verseStart": 23,
+        "verseEnd": 23
+      },
+      "Psalms 56:3": {
+        "book": "Psalms",
+        "chapter": 56,
+        "verseStart": 4,
+        "verseEnd": 4
+      },
+      "Psalms 62:8": {
+        "book": "Psalms",
+        "chapter": 62,
+        "verseStart": 9,
+        "verseEnd": 9
+      }
+    }
+  }
 }

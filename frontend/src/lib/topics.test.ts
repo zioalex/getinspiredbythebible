@@ -3,6 +3,7 @@ import localeTranslations from "@/generated/localeTranslations.json";
 import topicsData from "../../content/topics.json";
 import {
   TOPIC_SLUGS,
+  cleanVerseText,
   fetchTopicVerses,
   getTopic,
   isTopicSlug,
@@ -87,6 +88,7 @@ describe("refKey / resolveRef overrides", () => {
     const data = topicsData as {
       overrides: Record<string, Record<string, unknown>>;
     };
+    const saved = data.overrides.synodal;
     data.overrides.synodal = {
       "Psalms 23:1": {
         book: "Psalms",
@@ -104,7 +106,7 @@ describe("refKey / resolveRef overrides", () => {
       });
       expect(resolveRef(psalm, "web")).toBe(psalm);
     } finally {
-      delete data.overrides.synodal;
+      data.overrides.synodal = saved;
     }
   });
 });
@@ -176,5 +178,115 @@ describe("fetchTopicVerses", () => {
     await expect(fetchTopicVerses("grief", "en")).rejects.toThrow(
       /Missing verse/,
     );
+  });
+});
+
+describe("Psalm versification overrides (BITB-301 review)", () => {
+  const data = topicsData as {
+    topics: Record<
+      string,
+      { book: string; chapter: number; verseStart: number; verseEnd: number }[]
+    >;
+    overrides: Record<
+      string,
+      Record<string, { chapter: number; verseStart: number; verseEnd: number }>
+    >;
+  };
+  const psalmRefs = [
+    ...new Map(
+      Object.values(data.topics)
+        .flat()
+        .filter((r) => r.book === "Psalms")
+        .map((r) => [refKey(r), r] as const),
+    ).values(),
+  ];
+
+  it("maps every cited Psalm for the Synodal (LXX numbering + Hebrew verses)", () => {
+    expect(psalmRefs).toHaveLength(34);
+    for (const r of psalmRefs) {
+      expect(data.overrides.synodal[refKey(r)], refKey(r)).toBeDefined();
+    }
+    const syn = (k: string) => data.overrides.synodal[k];
+    expect(syn("Psalms 23:4")).toMatchObject({ chapter: 22, verseStart: 4 });
+    expect(syn("Psalms 119:105")).toMatchObject({
+      chapter: 118,
+      verseStart: 105,
+    });
+    expect(syn("Psalms 4:8")).toMatchObject({ chapter: 4, verseStart: 9 });
+    expect(syn("Psalms 46:1")).toMatchObject({ chapter: 45, verseStart: 2 });
+    expect(syn("Psalms 9:10")).toMatchObject({ chapter: 9, verseStart: 11 });
+    expect(syn("Psalms 139:7-10")).toMatchObject({
+      chapter: 138,
+      verseStart: 7,
+      verseEnd: 10,
+    });
+  });
+
+  it("shifts titled Psalms by one verse for Schlachter and Segond 1910 only", () => {
+    for (const code of ["schlachter", "ls1910"]) {
+      expect(data.overrides[code]["Psalms 34:18"]).toMatchObject({
+        chapter: 34,
+        verseStart: 19,
+      });
+      expect(data.overrides[code]["Psalms 46:1"]).toMatchObject({
+        chapter: 46,
+        verseStart: 2,
+      });
+      expect(data.overrides[code]["Psalms 23:4"]).toBeUndefined();
+      expect(Object.keys(data.overrides[code])).toHaveLength(12);
+    }
+    for (const code of [
+      "kjv",
+      "web",
+      "luther1912",
+      "ita1927",
+      "valera",
+      "cuv",
+      "krv",
+    ]) {
+      expect(data.overrides[code]).toBeUndefined();
+    }
+  });
+
+  it("fetches the overridden Synodal chapter and verse for ru", async () => {
+    const { calls } = installChapterFetchMock();
+    const result = await fetchTopicVerses("anxiety", "ru");
+    // anxiety cites Psalms 94:19 -> Synodal Psalm 93:19, never chapter 94.
+    expect(
+      calls.some((u) => u.includes("/Psalms/93?translation=synodal")),
+    ).toBe(true);
+    expect(calls.some((u) => u.includes("/Psalms/94?"))).toBe(false);
+    expect(result.verses.some((v) => v.reference.endsWith(" 93:19"))).toBe(
+      true,
+    );
+  });
+});
+
+describe("cleanVerseText", () => {
+  it.each([
+    [
+      "Fear thou not; for I {am} with thee: be not dismayed.",
+      "Fear thou not; for I am with thee: be not dismayed.",
+    ],
+    [
+      "Cast thy burden upon the LORD. {burden: or, gift}",
+      "Cast thy burden upon the LORD.",
+    ],
+    [
+      "[To the chief Musician for the sons of Korah.] God {is} our refuge {for: or, of}",
+      "God is our refuge",
+    ],
+    ["[{A Psalm} of David.] The LORD {is} my light", "The LORD is my light"],
+    [
+      "NUN. Lámpara es á mis pies tu palabra",
+      "Lámpara es á mis pies tu palabra",
+    ],
+    ["我必安然躺下睡觉，因为独有你", "我必安然躺下睡觉，因为独有你"],
+    [
+      "Wo soll ich hingehen vor deinem Geist",
+      "Wo soll ich hingehen vor deinem Geist",
+    ],
+  ])("%s", (input, expected) => {
+    expect(cleanVerseText(input)).toBe(expected);
   });
 });

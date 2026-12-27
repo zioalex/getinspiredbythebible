@@ -106,7 +106,7 @@ describe.each(LOCALES)("topic page [%s]", (locale) => {
       expect(quotes.length).toBeGreaterThanOrEqual(10);
       for (const q of quotes) {
         expect(q.querySelector("cite")?.textContent?.length).toBeGreaterThan(0);
-        expect(q.textContent).toContain(`[${code}]`);
+        expect(q.textContent).toContain(`(${code})`);
       }
 
       expect(calls.length).toBeGreaterThan(0);
@@ -204,9 +204,9 @@ describe("version faithfulness", () => {
       vi.unstubAllGlobals();
     }
     expect(new Set(Object.values(texts)).size).toBe(3);
-    expect(texts.en).toContain("[web]");
-    expect(texts.it).toContain("[ita1927]");
-    expect(texts.de).toContain("[luther1912]");
+    expect(texts.en).toContain("(web)");
+    expect(texts.it).toContain("(ita1927)");
+    expect(texts.de).toContain("(luther1912)");
   });
 
   it("derives the code from the generated locale map, not a constant", async () => {

@@ -18,7 +18,7 @@ export function verseText(
   chapter: number,
   verse: number,
 ) {
-  return `[${code}] ${book} ${chapter}:${verse} text`;
+  return `(${code}) ${book} ${chapter}:${verse} text`;
 }
 
 export interface MockOptions {

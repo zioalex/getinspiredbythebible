@@ -83,6 +83,23 @@ export function resolveRef(ref: TopicRef, code: string): TopicRef {
   return override ?? ref;
 }
 
+/**
+ * Strip edition markup some translations carry in their text (BITB-301
+ * review): a leading bracketed psalm title (`[To the chief Musician...]`), a
+ * leading acrostic heading (`NUN.`), KJV italics markers (`{is}` keeps its
+ * word) and KJV margin notes (`{burden: or, gift}` is dropped).
+ */
+export function cleanVerseText(text: string): string {
+  return text
+    .replace(/^\s*\[[^\]]*\]\s*/, "")
+    .replace(/^\s*\p{Lu}{2,}\.\s+/u, "")
+    .replace(/\{[^{}]*:[^{}]*\}/g, "")
+    .replace(/\{([^{}]*)\}/g, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .trim();
+}
+
 interface ChapterVerse {
   verse: number;
   text: string;
@@ -172,7 +189,7 @@ export async function fetchTopicVerses(
       if (n === ref.verseStart && verse.localized_book) {
         localizedBook = verse.localized_book;
       }
-      parts.push(verse.text.trim());
+      parts.push(cleanVerseText(verse.text));
     }
     const range = ref.verseEnd !== ref.verseStart ? `-${ref.verseEnd}` : "";
     return {
