@@ -10,6 +10,12 @@ from dataclasses import dataclass
 
 from utils.book_names import normalize_book_name
 from utils.chinese_script import normalize_traditional_to_simplified
+from utils.loose_quote_guards import (
+    has_guard_word,
+    is_closing_mark,
+    sentence_after,
+    sentence_before,
+)
 from utils.translation_registry import EXTRA_REVERSE_MAPPINGS, TRANSLATION_REGISTRY
 
 # All book names in all languages (for pattern matching).
@@ -106,6 +112,9 @@ class InlineQuote:
     quoted_text: str  # raw text between the quotation marks
     span: tuple[int, int]  # (start, end) offsets of quoted_text in the source
     ref_span: tuple[int, int]  # (start, end) offsets of the reference token
+    # BITB-502: True when connecting words (not just punctuation / a short intro) sit
+    # between reference and quote. A less certain pairing than a strict one.
+    loose: bool = False
 
 
 @dataclass
@@ -536,6 +545,59 @@ _QUOTE_TRAIL_GAP = re.compile(r"^[\s,，、]{0,3}[\w\s]{0,20} $")
 _BULLET_BREAK = re.compile(r"\n[ \t]*[-*][ \t]")
 
 
+# BITB-502: fallback for a quote introduced by words, e.g. `여호수아 1:9에서는 "…"`. The gap is
+# defined by what it must NOT contain, because \w does not match Devanagari matras or Arabic
+# diacritics: no sentence terminator, newline, semicolon, quote mark, digit, or markup character
+# (`<` `>` `|`: HTML comments, table cells). The apostrophes ' and ’ are allowed (French /
+# Italian elision).
+_LOOSE_GAP_MAX = 40
+_LOOSE_GAP_BREAK = re.compile(r'[.!?。．！？؟۔।॥…\n\r;；؛"“”„«»‹›「」『』‘<>|\d]')
+# A second reference this close before the chosen one, with no break between them, makes the
+# pairing ambiguous (`John 3:16, like Romans 5:8, says "…"`).
+_LOOSE_WINDOW = 120
+# Only long quotes are paired loosely; Chinese says the same in far fewer characters.
+_LOOSE_MIN_QUOTE_LEN = 30
+_LOOSE_MIN_QUOTE_LEN_HAN = 12
+_HAN_CHAR = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+# A book name in the gap points to another passage (`Like John 3:16, Paul says in Romans …`).
+# Non-Latin names take particles and prefixes, so only Latin / Cyrillic ones need a letter
+# boundary on both sides; Hangul and Devanagari need one before (아가 is not found in 나아가).
+def _book_name_pattern(name: str) -> str:
+    escaped = re.escape(name)
+    if re.match(r"[\u0600-\u06ff\u3400-\u9fff]", name):
+        return escaped
+    if re.match(r"[\uac00-\ud7af]", name):
+        return rf"(?<![\uac00-\ud7af]){escaped}"
+    if re.match(r"[\u0900-\u097f]", name):
+        return rf"(?<![\u0900-\u097f]){escaped}"
+    return rf"(?<![^\W\d_]){escaped}(?![^\W\d_])"
+
+
+_BOOK_NAME_IN_GAP = re.compile(
+    "|".join(
+        _book_name_pattern(name)
+        for name in sorted(
+            # Numbered books also count without their number ("Corinthians").
+            {re.sub(r"^[1-3]\.?\s*", "", n) for n in ALL_BOOK_NAMES},
+            key=len,
+            reverse=True,
+        )
+        if len(name) > 1
+    ),
+    re.IGNORECASE,
+)
+
+
+def _names_another_book(gap: str, book: str) -> bool:
+    """True when ``gap`` names a book other than ``book`` (`Job 16:5, Job says` is fine)."""
+    return any(
+        _normalize_book(m.group(0)) != book
+        for m in _BOOK_NAME_IN_GAP.finditer(normalize_traditional_to_simplified(gap))
+    )
+
+
 def _separators_only(gap: str) -> bool:
     return all(ch in _ADJACENCY_SEPARATORS for ch in gap) and not _BULLET_BREAK.search(gap)
 
@@ -581,15 +643,59 @@ def _find_adjacent_reference(
     return None
 
 
-def extract_inline_quotes(text: str) -> list[InlineQuote]:
+def _find_loose_reference(
+    text: str, open_pos: int, close_end: int, quoted_text: str, language: str | None
+) -> tuple[VerseReference, tuple[int, int]] | None:
+    """Find the reference that introduces a long quotation through connecting words.
+
+    Only looks before the quote (BITB-502). Returns None for short quotes and for
+    any uncertain pairing.
+    """
+    if is_closing_mark(text, open_pos):
+        return None
+    min_len = _LOOSE_MIN_QUOTE_LEN_HAN if _HAN_CHAR.search(quoted_text) else _LOOSE_MIN_QUOTE_LEN
+    if len(quoted_text.strip()) < min_len:
+        return None
+    start = max(0, open_pos - _LOOSE_WINDOW)
+    before = text[start:open_pos]
+    matches = list(
+        _VERSE_PATTERN.finditer(
+            normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
+        )
+    )
+    if not matches:
+        return None
+    last = matches[-1]
+    gap = before[last.end() :]
+    if len(gap) > _LOOSE_GAP_MAX or _LOOSE_GAP_BREAK.search(gap):
+        return None
+    if len(matches) > 1 and not _LOOSE_GAP_BREAK.search(before[matches[-2].end() : last.start()]):
+        return None
+    ref = _match_to_verse_reference(last)
+    if not ref or _names_another_book(gap, ref.book):
+        return None
+    # `"…" as Paul writes in Romans 8:28` — the quote may belong to the later reference.
+    following = normalize_traditional_to_simplified(sentence_after(text, close_end))
+    if _VERSE_PATTERN.search(following.translate(_BRACKET_TO_SPACE)):
+        return None
+    # From the start of the sentence up to the quote, without the reference itself.
+    lead = sentence_before(text, start + last.start()) + " " + gap
+    if has_guard_word(lead, language):
+        return None
+    return ref, (start + last.start(), start + last.end())
+
+
+def extract_inline_quotes(text: str, language: str | None = None) -> list[InlineQuote]:
     """Find verse text quoted inline next to a parsed reference.
 
     Detects both orderings — `"…quoted…" (John 3:16)` and `John 3:16: "…quoted…"`
-    — across the quotation styles used by the supported languages. Only quotes
-    sitting immediately beside a resolvable reference (separated by punctuation /
-    whitespace, not other words) are returned, so ordinary quoted phrases are
+    — across the quotation styles used by the supported languages. A quote sitting
+    immediately beside a resolvable reference is paired strictly. Failing that, a
+    long quote that follows a reference after connecting words in the same
+    sentence is paired with ``loose=True`` (BITB-502). Other quoted phrases are
     ignored. Offsets are reported against ``text`` unchanged so callers can
-    substitute corrected text safely.
+    substitute corrected text safely. ``language`` (ISO 639-1) only refines the
+    loose-pairing word guards.
 
     Limitations: paraphrases without quotation marks are not detected (the prompt
     rules cover those); a quote is associated with the single nearest reference;
@@ -597,6 +703,7 @@ def extract_inline_quotes(text: str) -> list[InlineQuote]:
     """
     quotes: list[InlineQuote] = []
     seen_spans: set[tuple[int, int]] = set()
+    unpaired: list[re.Match] = []
     for pattern in _QUOTE_PATTERNS:
         for m in pattern.finditer(text):
             span = (m.start(1), m.end(1))
@@ -604,6 +711,7 @@ def extract_inline_quotes(text: str) -> list[InlineQuote]:
                 continue
             found = _find_adjacent_reference(text, m.start(), m.end())
             if not found:
+                unpaired.append(m)
                 continue
             ref, ref_span = found
             seen_spans.add(span)
@@ -615,6 +723,15 @@ def extract_inline_quotes(text: str) -> list[InlineQuote]:
                     ref_span=ref_span,
                 )
             )
+    # Loose pairing is a second pass so it can never displace or overlap a strict one.
+    for m in unpaired:
+        span = (m.start(1), m.end(1))
+        if any(span[0] < q.span[1] and q.span[0] < span[1] for q in quotes):
+            continue
+        found = _find_loose_reference(text, m.start(), m.end(), m.group(1), language)
+        if found:
+            ref, ref_span = found
+            quotes.append(InlineQuote(ref, m.group(1), span, ref_span, loose=True))
     quotes.sort(key=lambda q: q.span[0])
     return quotes
 
