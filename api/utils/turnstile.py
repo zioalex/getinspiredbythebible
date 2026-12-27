@@ -34,6 +34,28 @@ logger = logging.getLogger(__name__)
 
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
+# 4xx statuses that say "try again", not "this token is bad".
+_RETRYABLE_CLIENT_STATUSES = frozenset({408, 429})
+# error-codes that mean our own secret is missing or wrong.
+_SECRET_ERROR_CODES = frozenset({"missing-input-secret", "invalid-input-secret"})
+
+
+def _parse_error_codes(body: object) -> list[str]:
+    """Return the ``error-codes`` strings of a siteverify body, or [] if unusable."""
+    codes = body.get("error-codes") if isinstance(body, dict) else None
+    if not isinstance(codes, list):
+        return []
+    # The codes are echoed to the client, so keep only text that is safe to render.
+    return [code for code in codes if isinstance(code, str) and code.isascii()]
+
+
+def _error_codes_of(response: httpx.Response) -> list[str]:
+    """``error-codes`` of an error response, whose body may not be JSON at all."""
+    try:
+        return _parse_error_codes(response.json())
+    except (ValueError, RecursionError):
+        return []
+
 
 def _classify_transient_error(e: Exception) -> str:
     """Categorize a siteverify transient failure for the fail-open metric label."""
@@ -103,6 +125,8 @@ class TurnstileVerifier:
             response.raise_for_status()
 
             result = response.json()
+            if not isinstance(result, dict):
+                raise ValueError("siteverify answer is not a JSON object")
 
             # siteverify answered → endpoint healthy regardless of token verdict.
             self._breaker.record_success()
@@ -114,16 +138,34 @@ class TurnstileVerifier:
                 )
                 return True, None
             else:
-                error_codes = result.get("error-codes", [])
-                error_msg = ", ".join(error_codes) if error_codes else "Verification failed"
-                logger.warning(
-                    "Turnstile verification failed",
-                    extra={"error_codes": error_codes, "remote_ip": remote_ip},
-                )
-                return False, error_msg  # explicit rejection → fail CLOSED
+                return self._reject(_parse_error_codes(result), remote_ip)
+
+        except httpx.HTTPStatusError as e:
+            status = e.response.status_code
+            if 400 <= status < 500 and status not in _RETRYABLE_CLIENT_STATUSES:
+                # An answer about this request, not an outage: fail CLOSED and
+                # keep it off the breaker.
+                self._breaker.record_success()
+                return self._reject(_error_codes_of(e.response), remote_ip, status)
+            return self._handle_transient_error(e, remote_ip)
 
         except Exception as e:
             return self._handle_transient_error(e, remote_ip)
+
+    def _reject(
+        self, error_codes: list[str], remote_ip: str | None, status: int | None = None
+    ) -> tuple[bool, str | None]:
+        """Explicit rejection by siteverify → fail CLOSED. Never logs token or secret."""
+        extra = {"error_codes": error_codes, "status": status, "remote_ip": remote_ip}
+        if status in (401, 403) or _SECRET_ERROR_CODES.intersection(error_codes):
+            logger.error(
+                "Turnstile verification rejected: check our configuration "
+                "(TURNSTILE_SECRET_KEY is the likely cause)",
+                extra=extra,
+            )
+        else:
+            logger.warning("Turnstile verification failed", extra=extra)
+        return False, ", ".join(error_codes) if error_codes else "Verification failed"
 
     def _handle_transient_error(
         self, e: Exception, remote_ip: str | None
