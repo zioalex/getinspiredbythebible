@@ -33,6 +33,8 @@ if _appinsights_conn:
         print(_traceback.format_exc())
 
 from fastapi import Depends, FastAPI, Request  # noqa: E402
+from fastapi.exception_handlers import request_validation_exception_handler  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from pydantic import BaseModel, ConfigDict, Field  # noqa: E402
@@ -58,6 +60,7 @@ from utils.local_only import require_local_access  # noqa: E402
 from utils.logging_config import get_logger, setup_logging  # noqa: E402
 from utils.metrics import (  # noqa: E402
     client_errors_counter,
+    client_telemetry_rejected_counter,
     client_tts_events_counter,
     translation_data_missing_counter,
 )
@@ -527,10 +530,27 @@ _CLIENT_ERROR_TYPES = {
 }
 
 
+# BITB-346: rejections happen before the handler runs, so they are counted separately. The
+# mapping is the only source of the `route` label, which keeps its cardinality bounded.
+_TELEMETRY_ROUTES = {
+    "/api/v1/client-errors": "client_errors",
+    "/api/v1/client-events": "client_events",
+}
+
+
+def _record_telemetry_rejection(path: str, reason: Literal["invalid_body", "rate_limited"]) -> None:
+    """Count a rejected telemetry report; other paths are ignored."""
+    route = _TELEMETRY_ROUTES.get(path)
+    if route is not None:
+        client_telemetry_rejected_counter.add(1, {"route": route, "reason": reason})
+
+
 # BITB-310: telemetry endpoints use an IP-only limiter (shared bucket for both routes) so a stray
 # `session_id` in the body can never be charged against a chat session's lifetime cap.
 _telemetry_rate_limit = require_ip_rate_limit(
-    "telemetry", lambda: settings.rate_limit_telemetry_per_minute
+    "telemetry",
+    lambda: settings.rate_limit_telemetry_per_minute,
+    on_rejected=lambda request: _record_telemetry_rejection(request.url.path, "rate_limited"),
 )
 
 
@@ -766,6 +786,13 @@ async def provider_error_handler(request, exc: ProviderError):
             "detail": "The AI service is temporarily unavailable.",
         },
     )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    """Count rejected telemetry bodies (BITB-346); the response is FastAPI's stock 422."""
+    _record_telemetry_rejection(request.url.path, "invalid_body")
+    return await request_validation_exception_handler(request, exc)
 
 
 if __name__ == "__main__":
