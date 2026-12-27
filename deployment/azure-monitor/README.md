@@ -16,6 +16,7 @@ Azure Portal blades.
 | 🗄️ Database Performance | pgvector query health | Search/query duration P50–P99, slow-query trend |
 | 🚨 Error Analysis | Root-cause investigation | Error breakdown, slowest requests, failed requests, exceptions |
 | 🖥️ Infrastructure | Container health | CPU/memory trend, restart events |
+| 📖 Scripture quote mismatches (log only) | Quote grounding (BITB-502) | Counts by language/book/reason, latest example log lines |
 
 ---
 

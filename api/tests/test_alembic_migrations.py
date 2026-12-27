@@ -310,6 +310,7 @@ _ORM_BACKED_TABLES = {
     "contact_submissions",
     "blocked_message_samples",
     "retrieval_miss_samples",
+    "loose_quote_mismatch_daily",
 }
 
 
