@@ -90,7 +90,9 @@ OpenShell gives each sandbox a volume for `/sandbox` and deletes it with the san
 the clone, uncommitted work and OpenCode's sessions (`~/.local/share/opencode`) with it.
 `opencode.sh` therefore creates a PVC of its own, `workspace-<sandbox>` (10Gi, `ReadWriteOnce`,
 label `openshell.ai/sandbox-attachable: "true"`) in the `openshell` namespace, and mounts it over
-`/sandbox` when it creates the sandbox. It is not owned by the sandbox, so:
+`/sandbox/persist` when it creates the sandbox (the gateway reserves `/sandbox` itself, and the
+volume name `workspace`). The clone lives in `/sandbox/persist/<repo>` and `~/.local/share/opencode`
+is a link into the volume. It is not owned by the sandbox, so:
 
 - `opencode.sh rm` deletes the sandbox and keeps the volume; the next `opencode.sh` makes a new
   sandbox with the same name on it and finds the clone and the sessions.
@@ -110,8 +112,8 @@ helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell --v
 A sandbox that already exists keeps its own volume: run `opencode.sh rm` once, then `opencode.sh`
 (that last `rm` still deletes the old sandbox's files, so push what you need first).
 
-The volume replaces the image's `/sandbox`, so the script restores the one thing the image keeps
-there, the `~/.cache/pre-commit` link to the baked hook environments, on every start.
+The script makes the OpenCode data link on every start, because a new sandbox has a fresh home.
+Anything outside `/sandbox/persist` and that link is lost with the sandbox.
 
 For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
 
