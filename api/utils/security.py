@@ -255,7 +255,11 @@ async def require_rate_limit(request: Request) -> None:
 
 
 def require_ip_rate_limit(
-    scope: str, per_minute: Callable[[], int] | int, *, backend: str | None = None
+    scope: str,
+    per_minute: Callable[[], int] | int,
+    *,
+    backend: str | None = None,
+    on_rejected: Callable[[Request], None] | None = None,
 ):
     """
     Build a FastAPI dependency enforcing an IP-only, per-scope rate limit (BITB-298).
@@ -267,6 +271,8 @@ def require_ip_rate_limit(
 
     ``backend="memory"`` is for safety-critical routes that are cheap to serve (BITB-480): the
     limit is per replica, but the check never waits for the database or fails with it.
+
+    ``on_rejected``, if given, is called with the request just before the 429 is raised.
     """
 
     async def _dependency(request: Request) -> None:
@@ -294,6 +300,8 @@ def require_ip_rate_limit(
                 ip_address=ip_address,
                 details=f"{scope}: {reason}",
             )
+            if on_rejected is not None:
+                on_rejected(request)
             raise HTTPException(
                 status_code=429,
                 detail={"error": "Rate limit exceeded", "retry_after": 60},
@@ -370,12 +378,12 @@ async def check_content_filter(request: Request) -> None:
     try:
         body = await request.json()
         message = body.get("message", "")
-        session_id = body.get("session_id")
+        session_id = clean_session_id(body.get("session_id"))
     except Exception:
         return  # Can't parse body, let validation handle it
 
-    if not message:
-        return  # Empty message will be caught by validation
+    if not isinstance(message, str) or not message:
+        return  # Empty or non-text message will be caught by validation
 
     content_filter = get_content_filter()
     allowed, violation_type, reason = content_filter.check(message)
