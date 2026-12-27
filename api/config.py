@@ -325,6 +325,9 @@ class Settings(BaseSettings):
     rate_limit_search_per_minute: int = 30
     rate_limit_feedback_per_minute: int = 20
     chat_finalize_rate_limit_per_minute: int = 10  # POST /chat/finalize per IP (BITB-320)
+    # BITB-482: paid calls per minute, all callers together, from endpoints without Turnstile
+    # (/scripture/search and /chat/finalize). 0 switches those paid calls off.
+    rate_limit_open_paid_per_minute: int = Field(default=60, ge=0)
     rate_limit_contact_per_minute: int = 3
     rate_limit_church_per_minute: int = 6
     rate_limit_telemetry_per_minute: int = (

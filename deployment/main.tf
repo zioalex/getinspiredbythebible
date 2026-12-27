@@ -149,6 +149,9 @@ locals {
       "RATE_LIMIT_SESSION_MAX_REQUESTS" = {
         value = tostring(var.rate_limit_session_max_requests)
       }
+      "RATE_LIMIT_OPEN_PAID_PER_MINUTE" = {
+        value = tostring(var.rate_limit_open_paid_per_minute)
+      }
     },
 
     # Claude provider configuration

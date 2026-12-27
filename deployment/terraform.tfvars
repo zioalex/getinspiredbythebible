@@ -86,6 +86,8 @@ log_level  = "INFO"
 
 rate_limit_enabled             = true
 rate_limit_requests_per_minute = 10
+# BITB-482: all callers together, for search and chat finalize (no Turnstile). 0 = paid calls off.
+rate_limit_open_paid_per_minute = 60
 
 content_filter_enabled = true
 max_message_length     = 500
