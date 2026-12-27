@@ -1,12 +1,13 @@
 ---
 id: BITB-516
-status: todo
+status: done
 priority: P1
 kind: fix
 milestone: R3
 size: S
 created: 2026-12-27
 depends_on: [BITB-301]
+prs: [1463]
 follow_ups: [BITB-517, BITB-518, BITB-519, BITB-520]
 ---
 
@@ -89,8 +90,12 @@ translation is allowed a short book.
 
 - [x] Audit and per-book reload tooling, with tests.
 - [x] Root cause recorded below.
-- [ ] The three references above return 200 with the right translation.
-- [ ] Regression test: a check that every chapter cited in `topics.json` exists for every
-      translation, or the data/lookup test that would have caught the gap.
-- [ ] Owner step: re-run `node frontend/scripts/validate-topics.mjs --api <production API> --out topics-review.md`
+- [x] The three references above return 200 with the right translation (production validator, 2026-12-27: 1846 checks, 0 failed).
+- [x] Regression coverage: the chapter-level "already loaded" check and the post-load failure
+      (`scripts/test_audit_translation_chapters.py`), the all-translation audit in
+      `seed-database-post`, and the real feed names pinned for cuv, krv and web.
+- [x] Owner step: re-run `node frontend/scripts/validate-topics.mjs --api <production API> --out topics-review.md`
       after deploy; the report shows 0 failures.
+
+**Verified 2026-12-27:** after the reload, `audit_translation_chapters.py --db --all` reports all 13
+translations complete (exit 0) and the validator reports 0 failed.

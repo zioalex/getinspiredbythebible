@@ -1,12 +1,13 @@
 ---
 id: BITB-517
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R3
 size: XS
 created: 2026-12-27
 depends_on: [BITB-516]
+prs: [1463]
 ---
 
 # BITB-517: `web` Has No Song of Solomon: the getBible Source Names It "Song of Songs"
@@ -38,5 +39,5 @@ verse lookups for Song of Solomon in `web` therefore 404. Same class as the `cuv
 
 - [x] `web` Song of Solomon maps (`map_book_name`, the loader and the audit all use the alias)
 - [x] Test pins `Song of Songs` -> `Song of Solomon` for `web` only, and that web stays unlocalized
-- [ ] **Owner step:** after the reload, `audit_translation_chapters.py --translation web --db` is `complete`
-- [ ] **Owner step:** run the reload above against production, then generate embeddings
+- [x] **Owner step:** after the reload, `audit_translation_chapters.py --translation web --db` is `complete` (2026-12-27: all 13 translations complete, exit 0)
+- [x] **Owner step:** run the reload above against production, then generate embeddings
