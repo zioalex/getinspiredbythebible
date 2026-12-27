@@ -225,6 +225,10 @@ TRANSLATIONS = {
         "source": "getbible",
         "url": "https://api.getbible.net/v2/web.json",
         "book_names": None,  # Uses standard English names
+        # getBible serves the WEB book as "Song of Songs" (BITB-517); without this alias the
+        # loader skipped it as an unknown book. Kept apart from book_names, which marks a
+        # translation as localized for get_localized_book_name.
+        "source_book_aliases": {"Song of Songs": "Song of Solomon"},
         "license": "Public Domain",
         "is_default": False,
     },
@@ -439,6 +443,11 @@ def map_book_name(book_name: str, translation_code: str) -> str:
     """
     config = get_translation_config(translation_code)
     book_names = config.get("book_names")
+
+    # Source-feed spellings that are not localized names (BITB-517)
+    aliases = config.get("source_book_aliases") or {}
+    if book_name in aliases:
+        return aliases[book_name]
 
     if book_names is None:
         # English translations use standard names
