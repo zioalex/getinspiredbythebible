@@ -1,10 +1,11 @@
 ---
 id: BITB-345
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-11-19
+prs: []
 depends_on: [BITB-298, BITB-310]
 ---
 
@@ -51,9 +52,9 @@ The deliverable *is* tests; they must fail if the `f"{scope}:"` prefix is remove
 
 ## Acceptance criteria
 
-- [ ] Cross-scope isolation asserted against the `postgres` backend, not only `memory`
-- [ ] Parametrized over every scope passed to `require_ip_rate_limit`
-- [ ] Removing the scope prefix fails the new test
+- [x] Cross-scope isolation asserted against the `postgres` backend, not only `memory`
+- [x] Parametrized over every scope passed to `require_ip_rate_limit`
+- [x] Removing the scope prefix fails the new test
 
 ## Related
 
