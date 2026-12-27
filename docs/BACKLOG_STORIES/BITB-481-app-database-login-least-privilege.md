@@ -40,9 +40,7 @@ private; this story limits what a connection can do once it is open.
 ## Implementation
 
 - Migration `api/alembic/versions/r0014_add_app_login.py` creates `voxquieta_app` without a
-  password. `r0013` is claimed by open PR #1522: whichever merges second re-points its
-  `down_revision`, and its `loose_quote_mismatch_daily` table needs `SELECT, INSERT, UPDATE` for
-  `voxquieta_app`, an `EXPECTED` entry in the test and a row in `docs/SECURITY.md`.
+  password.
 - Terraform uses the app login only when `db_app_password` is set
   (`TF_VAR_DB_APP_PASSWORD`); until then nothing changes.
 - The runtime table and privilege list is in `docs/SECURITY.md` ("Database logins");

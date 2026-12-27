@@ -1,18 +1,13 @@
 """add voxquieta_app, the least-privilege login for the running app (BITB-481)
 
 Revision ID: r0014
-Revises: r0012
+Revises: r0013
 Create Date: 2026-12-27 00:00:00.000000
 
 The running app connected as the Postgres administrator. This revision creates
 ``voxquieta_app``: read-only on the scripture tables, and only the writes the app
 really makes on the others. Migrations, seeding and backups keep the
 administrator login.
-
-Numbering: ``r0013`` is claimed by open PR #1522. Whichever of the two merges
-second must re-point its ``down_revision`` so the chain has a single head, and
-``loose_quote_mismatch_daily`` (its new table, upserted by the app) then needs
-``SELECT, INSERT, UPDATE`` plus its entry in the test and in ``docs/SECURITY.md``.
 
 The role is created with **no password**, so it cannot log in until an operator
 sets one (``docs/SECURITY.md``, "Database logins"). Until the
@@ -28,7 +23,7 @@ grant is guarded with ``to_regclass``. The deploy pipeline runs the legacy chain
 before ``alembic upgrade head``, so they exist in production.
 
 Every statement is idempotent. If grants are lost (a restore with ``--no-acl``),
-replay them with ``alembic upgrade r0012:r0014 --sql | psql``.
+replay them with ``alembic upgrade r0013:r0014 --sql | psql``.
 
 Lock level: ``GRANT``/``REVOKE`` update catalog rows only and do not lock table
 data; constant time at any scale.
@@ -40,7 +35,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "r0014"
-down_revision: str | None = "r0012"
+down_revision: str | None = "r0013"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -64,6 +59,7 @@ GRANTS: dict[str, str] = {
     "blocked_message_samples": _ALL_DML,
     "retrieval_miss_samples": _ALL_DML,
     "tts_event_daily": _UPSERT,
+    "loose_quote_mismatch_daily": _UPSERT,
     "sessions": _UPSERT,
     "rate_limit_hits": "SELECT, INSERT",
     "rate_limit_sessions": _UPSERT,

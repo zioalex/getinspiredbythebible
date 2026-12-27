@@ -280,7 +280,7 @@ The running app and the maintenance jobs do not share a database login (BITB-481
 | `verses`, `books`, `chapters`, `passages`, `topics`, `translations`, `verse_tsv`, `verse_topics` | SELECT |
 | `feedback`, `blocked_message_samples`, `retrieval_miss_samples` | SELECT, INSERT, UPDATE, DELETE |
 | `contact_submissions` | SELECT, INSERT, DELETE |
-| `tts_event_daily`, `sessions`, `rate_limit_sessions` | SELECT, INSERT, UPDATE |
+| `tts_event_daily`, `loose_quote_mismatch_daily`, `sessions`, `rate_limit_sessions` | SELECT, INSERT, UPDATE |
 | `rate_limit_hits` | SELECT, INSERT (old rows are purged by pg_cron, as the administrator) |
 | `alembic_version`, `schema_migrations` | nothing |
 

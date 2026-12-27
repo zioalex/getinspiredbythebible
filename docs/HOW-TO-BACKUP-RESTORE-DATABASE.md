@@ -125,11 +125,11 @@ administrator **before restarting the app** (from `api/`, with the Python depend
 `--sql` only prints, so `DATABASE_URL` just has to parse):
 
 ```bash
-DATABASE_URL="postgresql://unused@localhost/unused" alembic upgrade r0012:r0014 --sql \
+DATABASE_URL="postgresql://unused@localhost/unused" alembic upgrade r0013:r0014 --sql \
   | psql -v ON_ERROR_STOP=1 "<admin connection to the restored database>"
 ```
 
-If `r0014`'s `down_revision` is no longer `r0012`, start the range there instead. Re-run the
+If `r0014`'s `down_revision` is no longer `r0013`, start the range there instead. Re-run the
 `GRANT`s of any later revision that created a table too. On a server that does not have the role
 yet, this creates it without a password (`\password voxquieta_app`). Azure point-in-time restore
 (scenario A) copies the whole server, roles and grants included, so it needs none of this.

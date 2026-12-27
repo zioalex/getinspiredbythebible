@@ -68,6 +68,7 @@ EXPECTED: dict[str, str] = {
     "blocked_message_samples": _SIUD,
     "retrieval_miss_samples": _SIUD,
     "tts_event_daily": _SIU,
+    "loose_quote_mismatch_daily": _SIU,
     "sessions": _SIU,
     "rate_limit_hits": "SELECT INSERT",
     "rate_limit_sessions": _SIU,
@@ -375,6 +376,7 @@ async def test_app_flows_work_as_the_app_login(as_app):
     from scripture.coverage import check_translation_coverage
     from scripture.repository import ScriptureRepository
     from scripture.search import ScriptureSearchService
+    from utils.loose_mismatches import record_loose_mismatches
     from utils.rate_limiter import PostgresStore
     from utils.session_tracker import track_session
     from utils.tts_events import record_tts_event
@@ -468,6 +470,7 @@ async def test_app_flows_work_as_the_app_login(as_app):
         assert await record_tts_event(
             event="play", locale="en", platform="web", browser="firefox", os="linux"
         )
+        assert await record_loose_mismatches("en", [("John", "mismatch")])
 
     async with factory() as session:
         report = await build_weekly_report(session)
@@ -491,6 +494,7 @@ async def test_app_flows_work_as_the_app_login(as_app):
     ]
     assert rows("SELECT intent, hit_count FROM retrieval_miss_samples") == [("general", 2)]
     assert rows("SELECT count FROM tts_event_daily") == [(2,)]
+    assert rows("SELECT count FROM loose_quote_mismatch_daily") == [(2,)]
     assert rows("SELECT message_count FROM sessions") == [(2,)]
     assert rows("SELECT total_requests FROM rate_limit_sessions") == [(2,)]
     assert rows("SELECT count(*) FROM rate_limit_hits") == [(4,)]
