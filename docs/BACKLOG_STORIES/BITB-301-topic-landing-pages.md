@@ -8,7 +8,7 @@ size: L
 rank: 30
 created: 2026-11-11
 prs: [1463]
-follow_ups: [BITB-458, BITB-459, BITB-460]
+follow_ups: [BITB-458, BITB-459, BITB-460, BITB-516]
 ---
 
 # BITB-301: Topic Landing Pages in 11 Languages ("Bible Verses About …")
@@ -155,6 +155,7 @@ Decisions that differ from, or refine, the text above:
 - **BITB-458**: add the 13th seeded topic, `joy`.
 - **BITB-459**: optional `translation` parameter on `/scripture/range`, so `/range` and `/chapter` agree.
 - **BITB-460**: scheduled CI run of `validate-topics.mjs` against production.
+- **BITB-516**: `cuv` Revelation 21 and `krv` Lamentations 3 return 404, so three zh/ko topic pages cannot render (found by the review of this PR).
 
 ## Out of scope
 
