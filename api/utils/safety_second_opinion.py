@@ -15,6 +15,7 @@ from config import settings
 from providers.base import ChatMessage
 from utils.logging_config import get_logger
 from utils.metrics import content_safety_second_opinion_counter
+from utils.monitor_probe import is_synthetic_request
 
 if TYPE_CHECKING:
     from providers.base import LLMProvider
@@ -62,7 +63,10 @@ async def classify_self_harm_vs_violence(
     text_hash = hashlib.sha256(text.encode()).hexdigest()[:16]
 
     def _record(verdict_label: str, level: str = "info") -> None:
-        content_safety_second_opinion_counter.add(1, {"verdict": verdict_label})
+        attributes = {"verdict": verdict_label}
+        if is_synthetic_request():
+            attributes["synthetic"] = "true"  # BITB-314
+        content_safety_second_opinion_counter.add(1, attributes)
         getattr(logger, level)(
             "Content safety second opinion: %s",
             verdict_label,
