@@ -1,11 +1,11 @@
 ---
 id: BITB-511
-status: in-review
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1520]
+prs: [1520, 1529]
 depends_on: [BITB-466]
 ---
 
@@ -20,8 +20,9 @@ clone, uncommitted work and OpenCode's session database (`~/.local/share/opencod
 
 ## Requirements
 
-- `/sandbox` is a PVC that is not owned by the sandbox, so it survives deleting the sandbox
-  (the owner chose the whole workspace, not only OpenCode's data directory).
+- A PVC that is not owned by the sandbox survives deleting it: it holds the clone and OpenCode's
+  data. The gateway reserves `/sandbox` and the volume name `workspace` (found by the owner's run
+  2026-12-27), so it is mounted at `/sandbox/persist` and `~/.local/share/opencode` links into it.
 - `opencode.sh rm` keeps the volume; `rm --purge` deletes it; a new sandbox with the same name
   reuses it. Any other option to `rm` is refused.
 - The gateway admits only a PVC with the label `openshell.ai/sandbox-attachable: "true"`.
@@ -34,17 +35,15 @@ clone, uncommitted work and OpenCode's session database (`~/.local/share/opencod
 - [x] `rm` keeps the volume, `rm --purge` deletes it, an unknown option is refused.
 - [x] `values.yaml` enables `allowDriverConfig` with the one-label admission rule.
 - [x] README section *Workspace volume* documents the behaviour and the one-time `helm upgrade`.
-- [ ] Owner step: run the `helm upgrade` from `k8s/openshell/README.md` (*Workspace volume*).
-- [ ] Owner step: with the gateway upgraded, run `opencode.sh rm`, then `opencode.sh`; start a
+- [x] Owner step: run the `helm upgrade` from `k8s/openshell/README.md` (*Workspace volume*).
+- [x] Owner step: with the gateway upgraded, run `opencode.sh rm`, then `opencode.sh`; start a
       session, `opencode.sh rm`, `opencode.sh` again and check the session is listed.
-- [ ] Owner step: confirm in that run that `/sandbox` is writable by the sandbox user (UID 1000)
+- [x] Owner step: confirm in that run that `/sandbox` is writable by the sandbox user (UID 1000)
       on the empty PVC and that no `workspace-init` error shows in `openshell sandbox get dev`.
 
-## Unverified (needs the cluster)
+## Verified on the cluster (2026-12-27)
 
-Checked against the OpenShell v0.1.14 sources and docs only; nothing here ran against the cluster.
-Open points: a PVC mounted at `/sandbox` replaces the default workspace (documented for any mount
-under `/sandbox`); ownership of the empty volume's root for UID 1000; whether the init container
-still seeds a custom volume. If ownership is wrong, the fix is a one-off `chown` through a
-throwaway pod, or mounting the PVC below `/sandbox` (for example `/sandbox/.local/share/opencode`,
-sessions only).
+The owner's run found that the gateway reserves the volume name `workspace` and the mount path
+`/sandbox`, so the PVC is mounted at `/sandbox/persist` (PRs 1520, 1529). With that, the sandbox
+starts, the volume is writable by UID 1000, and the clone, uncommitted work and OpenCode sessions
+survive `rm`.
