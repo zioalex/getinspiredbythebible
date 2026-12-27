@@ -56,6 +56,7 @@ from utils.language import (
     resolve_translation,
 )
 from utils.logging_config import get_logger
+from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE, schedule_loose_mismatches
 from utils.metrics import (
     chat_clarification_requested_counter,
     chat_crisis_card_shown_counter,
@@ -67,6 +68,7 @@ from utils.metrics import (
     scripture_pipeline_errors_counter,
     verse_grounding_corrections_counter,
     verse_grounding_duration_histogram,
+    verse_grounding_loose_mismatches_counter,
     verse_grounding_paraphrase_detections_counter,
     verse_grounding_quotes_checked_counter,
 )
@@ -75,7 +77,6 @@ from utils.verse_parser import (
     VerseReference,
     extract_all_references,
     extract_citation_spans,
-    extract_inline_quotes,
     extract_references,
     is_verse_lookup_request,
     parse_structured_citations,
@@ -100,7 +101,7 @@ from .prompts import (
     get_verse_lookup_prompt,
 )
 from .topics import detect_topics
-from .verse_grounding import ground_response
+from .verse_grounding import count_checked_quotes, ground_response
 
 logger = get_logger(__name__)
 
@@ -1789,6 +1790,7 @@ Keep it under 120 words."""
         translation: str | None,
         language: str,
         resolved_verses: list | None = None,
+        record_counts: bool = True,
     ) -> tuple[str, list]:
         """Rewrite fabricated/mismatched inline verse quotes to canonical DB text.
 
@@ -1809,7 +1811,7 @@ Keep it under 120 words."""
                 (v.book.lower(), v.chapter, v.verse)
                 for v in (scripture_context.verses if scripture_context else [])
             }
-            quotes_checked = len(extract_inline_quotes(text))
+            quotes_checked = count_checked_quotes(text, resolved_verses, language)
             corrected, corrections = ground_response(
                 text,
                 resolved_verses,
@@ -1826,7 +1828,7 @@ Keep it under 120 words."""
             return text, []
 
         duration_ms = (time.perf_counter() - start) * 1000
-        # Detect-only paraphrase corrections carry applied=False and leave the
+        # Detect-only corrections carry applied=False and leave the
         # text untouched, so they must not flip this histogram's corrected bit.
         attrs: dict[str, str | bool] = {
             "language": language,
@@ -1835,7 +1837,33 @@ Keep it under 120 words."""
         verse_grounding_duration_histogram.record(duration_ms, attrs)
         if quotes_checked:
             verse_grounding_quotes_checked_counter.add(quotes_checked, {"language": language})
+        if record_counts:
+            schedule_loose_mismatches(
+                language,
+                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose],
+            )
         for c in corrections:
+            if c.loose:
+                # BITB-502: log-only, counted apart from paraphrase detections.
+                verse_grounding_loose_mismatches_counter.add(
+                    1,
+                    {
+                        "language": language,
+                        "reason": c.reason,
+                        "book": c.reference.rsplit(" ", 1)[0],
+                    },
+                )
+                logger.info(
+                    LOOSE_MISMATCH_LOG_MESSAGE,
+                    extra={
+                        "reference": c.reference,
+                        "reason": c.reason,
+                        "original_quote": c.original_quote[:160],
+                        "canonical_quote": (c.corrected_quote or "")[:160],
+                        "language": language,
+                    },
+                )
+                continue
             if c.reason == "paraphrased":
                 # Measures BITB-053 Pass-2 detections: applied=False means
                 # detect-only mode (text untouched — the measurement rollout,
@@ -1885,6 +1913,7 @@ Keep it under 120 words."""
         scripture_context: SearchResults | None,
         translation: str | None,
         language: str,
+        record_counts: bool = True,
     ) -> tuple[list, str, list]:
         """Resolve cited verses and ground the streamed answer as one timed stage.
 
@@ -1905,6 +1934,7 @@ Keep it under 120 words."""
             translation,
             language,
             resolved_verses=resolved_verses,
+            record_counts=record_counts,
         )
         return resolved_verses, corrected_message, corrections
 
@@ -2283,6 +2313,7 @@ Keep it under 120 words."""
             scripture_context,
             translation,
             language,
+            record_counts=record_metrics,
         )
 
         # AC2 (BITB-055): emit a business-level SLI when scripture search was
@@ -2337,11 +2368,13 @@ Keep it under 120 words."""
         # rendered token-by-token -- either grounding rewrote a quote (BITB-053), or
         # a FOLLOWUPS trailer (BITB-080) was stripped from it. `corrections` keeps
         # its own narrower meaning (only present when a quote was actually rewritten).
-        if corrections or trailer_stripped:
+        # Detect-only entries (applied=False) changed nothing and are never sent.
+        rewrites = [c for c in corrections if c.applied]
+        if rewrites or trailer_stripped:
             completion["corrected_message"] = corrected_message + crisis_suffix
-        if corrections:
+        if rewrites:
             completion["corrections"] = [
-                {"reference": c.reference, "reason": c.reason} for c in corrections
+                {"reference": c.reference, "reason": c.reason} for c in rewrites
             ]
 
         # citations (BITB-086): where each verses_cited reference sits in the text the
