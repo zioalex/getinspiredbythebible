@@ -22,19 +22,25 @@ DB). CI's `backend-tests` job provides a service container with
 `DATABASE_URL` set, so this runs on every PR.
 """
 
+import ast
 import asyncio
+import secrets
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
+from fastapi import HTTPException, Request
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from config import settings
 from scripture.database import get_async_database_url
-from utils.rate_limiter import RateLimiter
+from utils.client_ip import rate_limit_ip_key
+from utils.rate_limiter import RateLimiter, get_rate_limiter, reset_rate_limiter
+from utils.security import require_ip_rate_limit
 
 _MIGRATION_009 = (
     Path(__file__).resolve().parents[2] / "scripts" / "migrations" / "009_add_rate_limit_tables.sql"
@@ -170,3 +176,133 @@ async def test_other_store_errors_still_fail_closed():
             result = await limiter.check_rate_limit("203.0.113.49")
     assert limiter._breaker.state == "open"
     assert result == (False, "Rate limiter temporarily unavailable")
+
+
+# ---------------------------------------------------------------------------
+# BITB-345: scoped limiters share `rate_limit_hits`; only the key prefix separates them
+# ---------------------------------------------------------------------------
+
+_API_DIR = Path(__file__).resolve().parents[1]
+_SCOPE_LIMIT = 2
+
+
+def _discover_ip_scopes() -> dict[str, str | None]:
+    """Every ``require_ip_rate_limit`` scope in non-test api code, mapped to its pinned backend."""
+    scopes: dict[str, str | None] = {}
+    for path in sorted(_API_DIR.rglob("*.py")):
+        parts = path.relative_to(_API_DIR).parts
+        if parts[0] == "tests" or any(p.startswith(".") or p == "venv" for p in parts):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+            if name != "require_ip_rate_limit":
+                continue
+            keywords = {kw.arg: kw.value for kw in node.keywords}
+            scope = node.args[0] if node.args else keywords.get("scope")
+            backend = keywords.get("backend", ast.Constant(None))
+            where = f"{path.name}:{node.lineno}"
+            assert isinstance(scope, ast.Constant) and isinstance(
+                scope.value, str
+            ), f"{where}: scope must be a string literal so this test can discover it"
+            assert isinstance(backend, ast.Constant) and isinstance(
+                backend.value, str | None
+            ), f"{where}: backend must be a literal"
+            scopes[scope.value] = backend.value
+    return scopes
+
+
+_IP_SCOPES = _discover_ip_scopes()
+# A scope pinned to another backend (crisis: "memory") never touches the shared table.
+_SHARED_SCOPES = sorted(s for s, backend in _IP_SCOPES.items() if backend in (None, "postgres"))
+
+
+def test_ip_scope_discovery_finds_the_known_scopes():
+    """Guards the parametrization below against silently collecting nothing."""
+    shared = {"search", "feedback", "contact", "church", "chat_finalize", "telemetry"}
+    assert shared <= set(_SHARED_SCOPES)
+    assert _IP_SCOPES["crisis"] == "memory"
+
+
+async def _allowed(scope: str, ip: str) -> bool:
+    """One request from ``ip`` through the real dependency of ``scope``."""
+    dependency = require_ip_rate_limit(scope, _SCOPE_LIMIT, backend=_IP_SCOPES[scope])
+    request = Request(
+        {"type": "http", "method": "POST", "path": "/", "headers": [], "client": (ip, 40000)}
+    )
+    try:
+        await dependency(request)
+    except HTTPException as exc:
+        assert exc.status_code == 429
+        return False
+    return True
+
+
+@pytest_asyncio.fixture
+async def shared_bucket_ip(rate_limit_tables, monkeypatch):
+    """A fresh IP with the production ``postgres`` backend switched on; removes its rows after."""
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_backend", "postgres")
+    monkeypatch.setattr(settings, "rate_limit_requests_per_minute", _SCOPE_LIMIT)
+    reset_rate_limiter()
+    # RFC 2544 benchmarking range: not a trusted proxy, so it resolves as the client itself.
+    ip = f"198.18.{secrets.randbelow(256)}.{secrets.randbelow(254) + 1}"
+    try:
+        yield ip
+    finally:
+        reset_rate_limiter()
+        url, connect_args = get_async_database_url()
+        engine = create_async_engine(url, poolclass=NullPool, connect_args=connect_args)
+        async with engine.begin() as conn:
+            for key in [f"ip:{ip}"] + [f"ip:{scope}:{ip}" for scope in _IP_SCOPES]:
+                await conn.execute(
+                    text("DELETE FROM rate_limit_hits WHERE limit_key = :key"), {"key": key}
+                )
+        await engine.dispose()
+
+
+async def _hits_for(ip: str) -> dict[str, int]:
+    """Rows per ``limit_key`` for ``ip`` in the shared table."""
+    url, connect_args = get_async_database_url()
+    engine = create_async_engine(url, poolclass=NullPool, connect_args=connect_args)
+    async with engine.connect() as conn:
+        result = await conn.execute(
+            text(
+                "SELECT limit_key, count(*) FROM rate_limit_hits "
+                "WHERE limit_key = :bare OR limit_key LIKE :scoped GROUP BY limit_key"
+            ),
+            {"bare": f"ip:{ip}", "scoped": f"ip:%:{ip}"},
+        )
+        hits = {key: count for key, count in result}
+    await engine.dispose()
+    return hits
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("exhausted", _SHARED_SCOPES)
+async def test_exhausting_a_scope_leaves_other_scopes_and_chat_alone(shared_bucket_ip, exhausted):
+    ip = shared_bucket_ip
+    for _ in range(_SCOPE_LIMIT):
+        assert await _allowed(exhausted, ip)
+    assert not await _allowed(exhausted, ip)
+
+    for other in sorted(set(_IP_SCOPES) - {exhausted}):
+        assert await _allowed(other, ip), f"{exhausted} drained the {other} bucket"
+    chat = await get_rate_limiter().check_rate_limit(rate_limit_ip_key(ip))
+    assert chat == (True, None), f"{exhausted} drained the chat IP bucket"
+
+    # Proves the shared store was really used (the in-memory fallback would also isolate),
+    # and that memory-pinned scopes wrote nothing.
+    expected = {f"ip:{scope}:{ip}": 1 for scope in _SHARED_SCOPES}
+    expected[f"ip:{exhausted}:{ip}"] = _SCOPE_LIMIT
+    expected[f"ip:{ip}"] = 1
+    assert await _hits_for(ip) == expected
+
+
+@pytest.mark.asyncio
+async def test_scoped_limit_key_shape(shared_bucket_ip):
+    """A scoped hit is stored as ``ip:<scope>:<ip>``; a key refactor must not merge buckets."""
+    assert await _allowed("search", shared_bucket_ip)
+    assert await _hits_for(shared_bucket_ip) == {f"ip:search:{shared_bucket_ip}": 1}
