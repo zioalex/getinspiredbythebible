@@ -142,32 +142,57 @@ class _Result:
 
 
 class _FakeSession:
-    """Answers the two queries check_translation_loaded makes."""
+    """Holds the (book, chapter) pairs a translation has; answers the loader's two queries."""
 
-    def __init__(self, count, missing):
-        self.count, self.missing = count, missing
+    def __init__(self, present):
+        self.present = present
 
     async def execute(self, statement, params=None):
         if "COUNT(*)" in str(statement):
-            return _Result([(self.count,)])
-        return _Result([(name,) for name in self.missing])
+            return _Result([(len(self.present) * 25,)])
+        return _Result(sorted(self.present))
+
+
+def _all_chapters(skip=()):
+    return {
+        (name, n)
+        for name, total in CHAPTER_COUNTS.items()
+        for n in range(1, total + 1)
+        if (name, n) not in skip
+    }
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "count,missing,expected",
+    "skip,expected",
     [
-        (31102, [], True),  # complete: skip the reload
-        (30800, ["Revelation"], False),  # BITB-516: 30,000+ verses but a whole book absent
-        (12000, [], False),  # partial load
+        ((), True),  # every standard chapter present: skip the reload
+        (tuple(("Revelation", n) for n in range(1, 23)), False),  # BITB-516: a whole book
+        ((("Lamentations", 3),), False),  # a single chapter inside a present book
     ],
 )
-async def test_check_translation_loaded_requires_every_book(count, missing, expected):
+async def test_check_translation_loaded_is_chapter_level(skip, expected):
     from load_bible import check_translation_loaded
 
-    loaded, seen = await check_translation_loaded(_FakeSession(count, missing), "cuv")
+    loaded, _ = await check_translation_loaded(_FakeSession(_all_chapters(skip)), "krv")
     assert loaded is expected
-    assert seen == count
+
+
+@pytest.mark.asyncio
+async def test_empty_translation_is_not_loaded():
+    from load_bible import check_translation_loaded
+
+    assert (await check_translation_loaded(_FakeSession(set()), "krv"))[0] is False
+
+
+@pytest.mark.asyncio
+async def test_find_unloaded_chapters_and_description():
+    from load_bible import describe_chapter_gaps, find_unloaded_chapters
+
+    skip = [("Revelation", n) for n in range(1, 23)] + [("Lamentations", 3)]
+    missing = await find_unloaded_chapters(_FakeSession(_all_chapters(skip)), "krv")
+    assert missing == {"Lamentations": [3], "Revelation": list(range(1, 23))}
+    assert describe_chapter_gaps(missing) == "Lamentations 3; Revelation (all 22 chapters)"
 
 
 @pytest.mark.parametrize("code", ["hindi", "luther1912"])

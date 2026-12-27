@@ -668,27 +668,48 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     return verse_count
 
 
-async def find_unloaded_books(session, translation_code: str) -> list[str]:
-    """Canonical books with no verse rows for the translation (BITB-516), in Bible order."""
+async def find_unloaded_chapters(session, translation_code: str) -> dict[str, list[int]]:
+    """Standard chapters with no verse rows for the translation (BITB-516), in Bible order.
+
+    Compared against ``CHAPTER_COUNTS`` in Python rather than the ``chapters`` table, which
+    is only populated after the already-loaded check runs on a fresh database.
+    """
     result = await session.execute(
         text("""
-            SELECT b.name FROM books b
-            WHERE NOT EXISTS (
-                SELECT 1 FROM verses v WHERE v.book_id = b.id AND v.translation = :code)
-            ORDER BY b.position
+            SELECT DISTINCT b.name, v.chapter_number
+            FROM verses v JOIN books b ON b.id = v.book_id
+            WHERE v.translation = :code
             """),
         {"code": translation_code},
     )
-    return [row[0] for row in result.fetchall()]
+    present = {(row[0], row[1]) for row in result.fetchall()}
+    missing: dict[str, list[int]] = {}
+    for meta in BIBLE_BOOKS:
+        name = meta["name"]
+        absent = [n for n in range(1, CHAPTER_COUNTS.get(name, 1) + 1) if (name, n) not in present]
+        if absent:
+            missing[name] = absent
+    return missing
+
+
+def describe_chapter_gaps(missing: dict[str, list[int]]) -> str:
+    """ "Revelation (all 22 chapters), Lamentations 3" style summary of a gap dict."""
+    parts = []
+    for name, chapters in missing.items():
+        if len(chapters) == CHAPTER_COUNTS.get(name, 1):
+            parts.append(f"{name} (all {len(chapters)} chapters)")
+        else:
+            parts.append(f"{name} {', '.join(map(str, chapters))}")
+    return "; ".join(parts)
 
 
 async def check_translation_loaded(session, translation_code: str) -> tuple[bool, int]:
     """Check if a translation is already fully loaded in the database.
 
-    "Fully" means 30,000+ verses (a full Bible has ~31,000) AND at least one verse in every
-    canonical book. The book check is what BITB-516 added: cuv and krv were loaded with two
-    whole books skipped, the verse count still cleared 30,000, and the translation was then
-    skipped as "already loaded" forever.
+    "Fully" means a verse in every one of the 1,189 standard chapters. This replaced a
+    ``>= 30,000 verses`` floor (BITB-516): cuv and krv were loaded with a whole book skipped,
+    the count still cleared the floor, and they were then skipped as "already loaded" forever.
+    A chapter-level test needs no magic number and also catches a single missing chapter.
 
     Returns:
         Tuple of (is_loaded, verse_count)
@@ -699,15 +720,13 @@ async def check_translation_loaded(session, translation_code: str) -> tuple[bool
             {"code": translation_code},
         )
         count = result.scalar() or 0
-        if count < 30000:
-            return False, count
-        missing = await find_unloaded_books(session, translation_code)
-        if missing:
+        missing = await find_unloaded_chapters(session, translation_code)
+        if missing and count:
             log(
-                f"⚠️  {translation_code} has {count:,} verses but no rows for: {', '.join(missing)}"
+                f"⚠️  {translation_code} has {count:,} verses but is missing: "
+                f"{describe_chapter_gaps(missing)}"
             )
-            return False, count
-        return True, count
+        return not missing, count
     except Exception:
         return False, 0
 
@@ -882,10 +901,10 @@ async def load_translation_to_db(
             # A full load that leaves canonical books empty must fail loudly (BITB-516),
             # not pass with a log line nobody reads. The rows already inserted are kept.
             if not books_filter:
-                missing = await find_unloaded_books(session, translation_code)
+                missing = await find_unloaded_chapters(session, translation_code)
                 if missing:
                     raise RuntimeError(
-                        f"{translation_code}: no verses loaded for {', '.join(missing)}. "
+                        f"{translation_code}: no verses loaded for {describe_chapter_gaps(missing)}. "
                         "Run scripts/audit_translation_chapters.py to find the cause."
                     )
 

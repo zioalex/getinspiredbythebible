@@ -59,9 +59,12 @@ books are not loaded.
 
 ## Pipeline hardening (so a gap cannot hide again)
 
-- `load_bible.py`: a translation counts as loaded only with 30,000+ verses and every book present,
-  so a re-run repairs it (merging this PR reseeds cuv and krv on the next deploy).
-- `load_bible.py`: a full load that leaves a canonical book empty raises (non-zero exit).
+- `load_bible.py`: the "already loaded" test is chapter-level (a verse in every one of the 1,189
+  standard chapters) instead of `>= 30,000 verses`, so a re-run repairs a missing book or chapter
+  (merging this PR reseeds cuv and krv on the next deploy).
+- `load_bible.py`: a full load that leaves a standard chapter empty raises (non-zero exit).
+  Watch for a translation whose versification legitimately has fewer chapters (for example a
+  3-chapter Malachi): the first deploy will show it, and it needs an explicit allowance.
 - `azure-deploy.yml` (`seed-database-post`): `audit_translation_chapters.py --db --all` fails the
   deploy on any missing book or chapter in any translation, and prints the report in the summary.
 - Offline test: the committed Hindi and Luther sources must cover all 66 books.
