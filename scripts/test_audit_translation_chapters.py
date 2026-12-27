@@ -205,3 +205,34 @@ def test_committed_translation_files_are_complete(code):
 def test_all_requires_db(capsys):
     assert audit.main(["--all"]) == 2
     assert "--all needs --db" in capsys.readouterr().err
+
+
+def test_script_entrypoint_prints_and_sets_exit_code(tmp_path):
+    """Run it as `python scripts/audit_translation_chapters.py` (BITB-516).
+
+    A rewrite once dropped the `if __name__ == "__main__"` block: the script then exited 0 with
+    no output, and every test that imported `main()` still passed.
+    """
+    import subprocess
+
+    script = Path(__file__).parent / "audit_translation_chapters.py"
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps(_getbible_source("cuv")), encoding="utf-8")
+    bad = tmp_path / "bad.json"
+    bad.write_text(
+        json.dumps(_getbible_source("cuv", empty={("Revelation", 21)})), encoding="utf-8"
+    )
+    ok = subprocess.run(
+        [sys.executable, str(script), "-t", "cuv", "--file", str(good)],
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0
+    assert "Chapter audit for 'cuv'" in ok.stdout and "complete" in ok.stdout
+    gap = subprocess.run(
+        [sys.executable, str(script), "-t", "cuv", "--file", str(bad)],
+        capture_output=True,
+        text=True,
+    )
+    assert gap.returncode == 1
+    assert "empty chapters: Revelation 21" in gap.stdout

@@ -210,3 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(report, ensure_ascii=False, indent=2) if args.json else format_report(report)
         )
     return 1 if any(has_gaps(r) for r in reports) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
