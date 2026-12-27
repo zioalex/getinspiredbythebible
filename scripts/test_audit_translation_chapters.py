@@ -268,3 +268,30 @@ async def test_loader_check_honours_the_allowance():
     present = _all_chapters(skip={("Malachi", 4)})
     assert await find_unloaded_chapters(_FakeSession(present), "schlachter") == {}
     assert await find_unloaded_chapters(_FakeSession(present), "krv") == {"Malachi": [4]}
+
+
+def test_web_song_of_songs_source_name_maps_to_canonical():
+    """getBible serves WEB's Song of Solomon as "Song of Songs" (BITB-517)."""
+    from translations import get_localized_book_name, map_book_name
+
+    assert map_book_name("Song of Songs", "web") == "Song of Solomon"
+    assert map_book_name("Song of Songs", "kjv") == "Song of Songs"  # alias is web-only
+    # the alias must not make web look localized: display names stay English
+    assert get_localized_book_name("Song of Solomon", "web") == "Song of Solomon"
+    assert TRANSLATIONS["web"]["book_names"] is None
+
+
+def test_web_source_with_feed_name_is_complete_and_without_alias_is_not():
+    source = {"books": []}
+    for meta in BIBLE_BOOKS:
+        name = "Song of Songs" if meta["name"] == "Song of Solomon" else meta["name"]
+        chapters = [
+            {"verses": [{"verse": 1, "text": "text"}]}
+            for _ in range(expected_chapters("web", meta["name"]))
+        ]
+        source["books"].append({"name": name, "chapters": chapters})
+    assert not audit.has_gaps(audit.audit_source("web", source))
+    # a translation with no such alias reports the book as unmapped and missing (the old bug)
+    report = audit.audit_source("kjv", source)
+    assert report["unmapped_source_books"] == ["Song of Songs"]
+    assert report["missing_books"] == ["Song of Solomon"]

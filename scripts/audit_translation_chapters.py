@@ -58,11 +58,7 @@ def audit_source(translation_code: str, data) -> dict:
     for index, book in enumerate(normalized):
         if isinstance(book, dict) and "name" in book:
             local_name, chapters = book["name"], book.get("chapters", [])
-            name = (
-                map_book_name(local_name, translation_code)
-                if config.get("book_names")
-                else local_name
-            )
+            name = map_book_name(local_name, translation_code)
         else:  # thiagobodruk-style list: books are positional
             local_name = name = (
                 BIBLE_BOOKS[index]["name"] if index < len(BIBLE_BOOKS) else f"#{index}"

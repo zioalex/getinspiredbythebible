@@ -563,7 +563,6 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
     """
 
     config = TRANSLATIONS[translation_code]
-    book_name_map = config.get("book_names")
 
     # Get book IDs
     result = await session.execute(text("SELECT id, name FROM books ORDER BY position"))
@@ -589,10 +588,7 @@ async def load_verses(session, translation_code: str, bible_data: list, books_fi
             chapters = book_data.get("chapters", []) if isinstance(book_data, dict) else []
 
         # Map localized name to standard English name
-        if book_name_map:
-            standard_name = map_book_name(local_name, translation_code)
-        else:
-            standard_name = local_name
+        standard_name = map_book_name(local_name, translation_code)
 
         book_id = book_ids.get(standard_name)
         if not book_id:
