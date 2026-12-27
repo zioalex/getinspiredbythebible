@@ -59,3 +59,9 @@ def test_copilot_does_not_share_the_github_provider_token_variable() -> None:
     copilot = load("github-copilot")["credentials"][0]["env_vars"]
     github = load("github")["credentials"][0]["env_vars"]
     assert not set(copilot) & set(github)
+
+
+def test_copilot_credential_says_it_is_an_oauth_token_not_a_pat() -> None:
+    # A classic personal access token is rejected by /copilot_internal/v2/token (404).
+    description = load("github-copilot")["credentials"][0]["description"]
+    assert "OAuth" in description and "not a personal access token" in description

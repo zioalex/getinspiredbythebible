@@ -245,13 +245,38 @@ openshell provider create --name opencode --type opencode --from-existing
 ```
 
 GitHub Copilot is separate from the `github` provider (which pushes to the bot fork): it opens only
-the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`. Use the token of an
-account with a Copilot subscription, in `GITHUB_COPILOT_TOKEN`:
+the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`.
+
+`GITHUB_COPILOT_TOKEN` must be the **OAuth token from the Copilot device login** (it usually starts
+with `gho_`), of an account with a Copilot subscription. A personal access token, classic or
+fine-grained, with any scopes, is rejected: `/copilot_internal/v2/token` answers 404. Get the
+token on your own computer, not in the sandbox (the device login needs `POST`s to `github.com`,
+which the sandbox refuses with `ECONNREFUSED`):
 
 ```bash
+opencode auth login
+```
+
+Choose GitHub Copilot and finish the login in the browser. opencode stores the result in
+`~/.local/share/opencode/auth.json` under `github-copilot`; never paste it into a chat. Check it
+before creating the provider (`200` means it is the right kind):
+
+```bash
+read -rs T; curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" https://api.github.com/copilot_internal/v2/token; unset T
+```
+
+Then, with the port-forward running (`kubectl -n openshell port-forward svc/openshell 8080:8080`;
+`connection refused` from `openshell` means it is not):
+
+```bash
+read -rs GITHUB_COPILOT_TOKEN; export GITHUB_COPILOT_TOKEN
 openshell provider profile import -f providers/github-copilot.yaml --global
 openshell provider create --name github-copilot --type github-copilot --from-existing
 ```
+
+Not yet proven: that opencode in the sandbox reads this variable instead of its own `auth.json`.
+If a token that returns `200` still fails there, report the opencode error and the `NET:REFUSE`
+lines.
 
 `opencode.sh` attaches either provider to a NEW sandbox when the gateway has it. Attach to an
 existing sandbox with `openshell sandbox provider attach dev opencode --wait` (likewise

@@ -11,7 +11,7 @@ category: inference
 inference_capable: true
 credentials:
   - name: api_token
-    description: GitHub token of an account with a Copilot subscription
+    description: Copilot OAuth token from the device login (gho_...), not a personal access token
     env_vars: [GITHUB_COPILOT_TOKEN]
     required: true
     auth_style: bearer

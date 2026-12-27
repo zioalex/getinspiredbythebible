@@ -29,3 +29,7 @@ was open.
 - [ ] Owner step: import both profiles, create both providers on the gateway with a key each.
 - [ ] Owner step: run one OpenCode Zen model and one Copilot model in the sandbox; add any host
   the log still refuses (the Copilot hosts and token variable are not proven live).
+- [ ] Owner step: confirm that opencode in the sandbox reads the Copilot token from
+  `GITHUB_COPILOT_TOKEN`; if it only reads its own `auth.json`, the provider needs another design.
+  Observed 2026-12-27: a classic token gets 404 from `/copilot_internal/v2/token`, and
+  `opencode auth login` inside the sandbox fails with `ECONNREFUSED` (device login is not allowed).
