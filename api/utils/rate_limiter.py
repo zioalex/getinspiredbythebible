@@ -29,6 +29,9 @@ from utils.metrics import (
 
 logger = get_logger(__name__)
 
+# Denial reason while the shared store is down, as opposed to a limit that was reached.
+UNAVAILABLE_REASON = "Rate limiter temporarily unavailable"
+
 
 @dataclass
 class RateLimitEntry:
@@ -365,7 +368,7 @@ class RateLimiter:
         if self._breaker.is_open():
             rate_limiter_fail_closed_counter.add(1)
             logger.error("Rate limiter Postgres store circuit open — failing closed")
-            return False, "Rate limiter temporarily unavailable"
+            return False, UNAVAILABLE_REASON
 
         try:
             result = await self._store.check_and_record(ip_address, session_id)
@@ -383,7 +386,7 @@ class RateLimiter:
             if self._breaker.is_open():
                 rate_limiter_fail_closed_counter.add(1)
                 logger.error("Rate limiter Postgres store persistently failing — failing closed")
-                return False, "Rate limiter temporarily unavailable"
+                return False, UNAVAILABLE_REASON
             rate_limiter_fallback_counter.add(1)
             return await self._fallback.check_and_record(ip_address, session_id)
 

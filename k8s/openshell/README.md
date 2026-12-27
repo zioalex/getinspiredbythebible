@@ -55,10 +55,25 @@ k8s/openshell/opencode.sh
 ```
 
 It installs the CLI and certificate the first time, runs the port-forward, creates the sandbox `dev`
-if needed, clones this repository into it and opens OpenCode there.
+if needed, clones this repository into it and opens OpenCode there. On later runs it fast-forwards
+the clone to the latest `main`, unless the clone is on another branch or has local edits.
+
+A new sandbox uses the newest image published from `main` (BITB-506): the script looks up the newest
+`main` commit that touched `k8s/openshell/image`, reads the OpenCode version from the Dockerfile
+there and checks that `ghcr.io/zioalex/openshell-opencode:<version>-<sha>` exists. Right after a
+merge that tag can be missing for a few minutes (the publish job is still running); the script then
+says so and uses the last known image pinned in it. To choose the image yourself:
+
+```bash
+k8s/openshell/opencode.sh --image ghcr.io/zioalex/openshell-opencode:<tag>
+```
+
+`OPENSHELL_IMAGE=<ref> k8s/openshell/opencode.sh` does the same, and `--image` wins. The image only
+applies when the sandbox is created: to move an existing sandbox to a new image, run
+`k8s/openshell/opencode.sh rm` first (this deletes its files).
 
 Once the `github` provider holds the bot's token (see *GitHub provider*), the script attaches it,
-adds a `fork` remote and makes `git push` go there. It refuses, and detaches, a provider whose
+adds a `fork` remote, makes `git push` go there and syncs the fork's `main` with this repository. It refuses, and detaches, a provider whose
 profile differs in what it grants from `providers/github.yaml`. It cannot tell whose token is
 stored. Open a pull request from inside the sandbox with
 `gh api -X POST repos/zioalex/getinspiredbythebible/pulls -f head=vq-devbot0:<branch> -f base=main -f title='…'`.
@@ -124,11 +139,49 @@ kubectl delete ns openshell && kubectl delete -f agent-sandbox-v1.0.15.yaml
 
 ## Sandbox image
 
-`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python, running as UID 1000
+`image/Dockerfile`: OpenCode 2.6.7, `gh` 2.96.0, git, Node 22 and Python 3.14, running as UID 1000
 with `/sandbox` as home. `openshell-image.yml` builds and smoke-tests it on PRs that touch the image or the workflow and, on
 `main` only, publishes `ghcr.io/zioalex/openshell-opencode:2.6.7-<commit sha>`. The package is public, so the cluster needs no
 pull secret. `values.yaml` sets the sandbox UID to 1000 to match the image; with the chart default
 (10001) the sandbox fails with `WorkspaceInitFailed`.
+
+### Python toolchain (BITB-504)
+
+The sandbox network policy denies PyPI, so the image carries everything the backend checks need
+(sizes: about 250 MB of wheels, 650 MB of hook environments):
+
+- `python3` is Python 3.14 (a standalone build in `/usr/local/python`, first on `PATH`), so `make venv`
+  and `make setup-dev` build a working virtualenv.
+- `/etc/pip.conf` points `pip` at `/usr/local/share/wheelhouse` with no index: the wheels for
+  `api/requirements-dev.txt` and the tools `make setup-dev` installs unpinned (`dev-tools.txt`).
+  `pip install` of anything else fails with "No matching distribution".
+- `/usr/local/share/pre-commit-cache` holds the hook environments for `.pre-commit-config.yaml`
+  (Python and Node hooks), prepared at build time; `~/.cache/pre-commit` links to it.
+
+Everything sits under `/usr/local` and is read-only: OpenShell's default filesystem policy makes
+only `/usr` (and `/lib`, `/bin`, `/etc`) readable, and `openshell sandbox exec` sessions do not
+inherit the image's `ENV`, so the settings are files, not variables.
+
+The build proves this as UID 1000, with a clean environment, no index and a closed proxy: a fresh virtualenv installs
+both requirement sets, the tool versions print, and `pre-commit run` passes on a sample file.
+
+The build context cannot see the repository, so `requirements.txt`, `requirements-dev.txt` and
+`pre-commit-config.yaml` in `image/` are byte-identical copies of `api/requirements.txt`,
+`api/requirements-dev.txt` and `.pre-commit-config.yaml`, and `dev-tools.txt` lists the tools
+the Makefile installs. `api/tests/test_openshell_image_inputs.py` (backend CI) fails when a copy
+differs. Update a copy with `cp`, e.g. `cp api/requirements.txt k8s/openshell/image/requirements.txt`;
+the image workflow then rebuilds. The guard test runs in the backend job, which a pull request that only edits `k8s/openshell/image/` or only a root original does not trigger; CI for those changes is the image workflow. A baked wheelhouse is a snapshot: a dependency bump is not
+available in a sandbox until the image is rebuilt and the sandbox restarted, and CI stays the final
+gate.
+
+What runs in a sandbox: backend unit tests that need no database (`make venv`, the installs of
+`make setup-dev`, `pytest`), `ruff`, `black`, `mypy`, `bandit` and `pre-commit`. What still needs
+the network or another host: the database-backed tests (no PostgreSQL with pgvector), the
+frontend suite (npm registry), Android (Gradle downloads), iOS (macOS) and the `eslint` hook
+(needs `frontend/node_modules`). `hadolint-docker` is excluded in the config and `az-lint` skips
+itself without the `az` CLI. `make setup-dev` itself ends with
+`npm install`, which fails offline: run its steps individually (`make venv`, then the two
+`pip install` lines).
 
 ## OpenRouter provider
 
@@ -151,8 +204,9 @@ placeholder, not the key.
 Use the token of the bot account (below), never a personal one. Import `providers/github.yaml` as
 above, then run `openshell provider create --name github --type github --from-existing` with
 `GITHUB_TOKEN` set from a hidden prompt (`read -rs GITHUB_TOKEN; export GITHUB_TOKEN`). The profile
-allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository, and
-no API merge.
+allows push to `vq-devbot0/getinspiredbythebible` only, pull-request edits on this repository,
+syncing the fork with this repository (`merge-upstream`, BITB-500), and no API merge into this
+repository.
 
 Importing does not overwrite a profile that already exists, so an older `github` profile keeps its
 old push rule. Delete the provider and the profile first
@@ -183,3 +237,47 @@ there (BITB-467). GitHub allows one free machine account next to a personal one.
    name already exists, delete it first) and attach it to a throwaway sandbox.
 6. Once the bot works, revoke the personal fine-grained token at
    <https://github.com/settings/personal-access-tokens> and make sure no copy stays in OpenShell.
+
+## Fork sync and CI on the bot's pull requests
+
+**Fork sync (BITB-500, BITB-503).** The bot's token has no `workflow` scope, so GitHub refuses
+both a `git push` and GitHub's own fork sync (`merge-upstream`, HTTP 422) whenever they would bring
+a change under `.github/workflows/` into the fork (tested 2026-12-26). A branch based on a newer
+`main` than the fork's can be refused for the same reason. Two things keep the fork current:
+
+- `.github/workflows/sync-bot-fork.yml` syncs the fork's `main` after every merge to `main`, and
+  on demand (Actions → **Sync bot fork** → **Run workflow**). It uses the repository secret
+  `BOT_FORK_SYNC_TOKEN`: a fine-grained token created by `vq-devbot0` at
+  <https://github.com/settings/personal-access-tokens/new>, repository access limited to
+  `vq-devbot0/getinspiredbythebible`, permissions **Contents** and **Workflows** read and write,
+  nothing else. It never goes into the sandbox, so the agent still cannot change workflow files.
+  When it expires, create a new one the same way and replace the secret; record the new expiry
+  in `docs/secrets-inventory.yaml`.
+- `opencode.sh` also runs the sync with the bot's own token on every start; that covers every
+  change except workflow files. Inside the sandbox, the same command is:
+
+```bash
+gh api -X POST repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main
+```
+
+It fails with 409 on a merge conflict; if the fork's `main` has commits of its own, it adds a merge
+commit there. Keep work on branches, never on the fork's `main`. After changing
+`providers/github.yaml`, re-import the profile (see *GitHub provider*): the gateway keeps the old
+one, and `opencode.sh` then refuses to use the provider. Detach it from every sandbox first
+(`openshell sandbox provider detach dev github --wait`): a provider still attached cannot be
+deleted.
+
+**CI without manual approval.** GitHub holds the workflows of a fork pull request at
+**Approve and run** while its author is a first-time contributor. The loosest setting skips this
+only for accounts that are not new to GitHub, and the bot's account is new. It ends once one of the
+author's pull requests is merged.
+
+1. Open <https://github.com/zioalex/getinspiredbythebible/settings/actions>. Under
+   **Approval for running fork pull request workflows from contributors**, choose
+   **Require approval for first-time contributors** (not *all external contributors*) and save.
+2. Approve the runs on one bot pull request, review it and merge it.
+3. The next pull request from `vq-devbot0` runs its workflows without approval. Jobs in the
+   `pr-secrets` environment still wait for your review, and fork pull requests still get no secrets.
+
+Fork pull requests are not labelled with their kind (`pr-kind.yml` labels same-repository pull
+requests only, BITB-501).

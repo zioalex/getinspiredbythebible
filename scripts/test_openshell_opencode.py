@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,6 +13,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / "k8s" / "openshell" / "opencode.s
 
 
 PROFILE = SCRIPT.parent / "providers" / "github.yaml"
+SHA = "0123456789abcdef0123456789abcdef01234567"
+NEWEST = f"ghcr.io/zioalex/openshell-opencode:2.7.0-{SHA}"
 
 
 def committed():
@@ -30,6 +33,8 @@ def run(
     attached=False,
     kind="github",
     fail="",
+    curl="ok",
+    env=None,
 ):
     home = tmp_path / "home"
     mtls = home / ".config/openshell/gateways/k8s/mtls"
@@ -50,7 +55,8 @@ def run(
         'case "$1 $2" in\n'
         '  "gateway list") echo k8s ;;\n'
         f'  "sandbox get") exit {0 if exists else 1} ;;\n'
-        f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;; esac ;;\n'
+        f'  "sandbox exec") case "$*" in *"test -d"*) exit {0 if cloned else 1} ;;\n'
+        f'    *merge-upstream*) exit {1 if fail == "sync" else 0} ;; esac ;;\n'
         f'  "provider get") echo "  Type: {kind}"; exit {1 if profile is None or fail == "get" else 0} ;;\n'
         f'  "provider profile") case "$*" in *--global*) f="{glob_file}" ;; *) f="{own_file}" ;; esac\n'
         '    [ -f "$f" ] && cat "$f" || exit 1 ;;\n'
@@ -58,10 +64,31 @@ def run(
         "esac\n"
     )
     (bin_dir / "kubectl").write_text("#!/bin/sh\nexit 0\n")
+    # BITB-506: the lookups of the newest image. curl: ok | api (GitHub fails) | version | unpublished
+    (bin_dir / "curl").write_text(
+        "#!/bin/sh\n"
+        f'echo "$*" >>"{tmp_path / "curls"}"\n'
+        f'mode="{curl}"\n'
+        'case "$*" in\n'
+        '  *api.github.com*) [ "$mode" = api ] && exit 22; echo \'[{"sha": "' + SHA + "\"}]' ;;\n"
+        '  *raw.githubusercontent.com*) [ "$mode" = version ] && exit 22; echo "ARG OPENCODE_VERSION=2.7.0" ;;\n'
+        '  *ghcr.io/token*) echo \'{"token": "t"}\' ;;\n'
+        '  *ghcr.io/v2*) [ "$mode" = unpublished ] && exit 22; exit 0 ;;\n'
+        "  *) exit 22 ;;\n"
+        "esac\n"
+    )
     for stub in bin_dir.iterdir():
         stub.chmod(0o755)
-    env = {"HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-    subprocess.run(["bash", str(SCRIPT), *args], env=env, check=True, timeout=60)
+    full_env = {"HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}", **(env or {})}
+    done = subprocess.run(
+        ["bash", str(SCRIPT), *args],
+        env=full_env,
+        check=True,
+        timeout=60,
+        capture_output=True,
+        text=True,
+    )
+    (tmp_path / "out").write_text(done.stdout + done.stderr)
     return log.read_text().splitlines()
 
 
@@ -108,6 +135,7 @@ def test_without_a_github_provider_nothing_is_attached(tmp_path):
     calls = run(tmp_path, exists=True)
     assert not attaches(calls)
     assert not any("setup-git" in c for c in calls)
+    assert not syncs(calls)
 
 
 @pytest.mark.parametrize("attached", [True, False])
@@ -117,6 +145,17 @@ def test_attaches_the_bot_provider_and_adds_the_fork_remote(tmp_path, attached):
     setup = next(c for c in calls if "setup-git" in c)
     assert "https://github.com/vq-devbot0/getinspiredbythebible.git" in setup
     assert "remote.pushDefault fork" in setup
+    assert syncs(calls) == [
+        "sandbox exec --name dev -- gh api --silent -X POST "
+        "repos/vq-devbot0/getinspiredbythebible/merge-upstream -f branch=main"
+    ]
+    # After the token is attached, before OpenCode starts.
+    assert calls.index(setup) < calls.index(syncs(calls)[0]) < len(calls) - 1
+
+
+def test_a_failed_fork_sync_does_not_stop_the_start(tmp_path):
+    calls = run(tmp_path, exists=True, profile=committed(), attached=True, fail="sync")
+    assert calls[-1].endswith("-- opencode --standalone")
 
 
 def widened(change):
@@ -145,9 +184,14 @@ UNSAFE = {
 }
 
 
+def syncs(calls):
+    return [c for c in calls if "merge-upstream" in c]
+
+
 def assert_not_used(calls):
     assert not attaches(calls)
     assert not any("setup-git" in c for c in calls)
+    assert not syncs(calls)
 
 
 @pytest.mark.parametrize("change", UNSAFE.values(), ids=UNSAFE.keys())
@@ -189,3 +233,119 @@ def test_detaches_when_the_provider_lookup_fails_for_an_attached_token(tmp_path)
     calls = run(tmp_path, exists=True, profile=committed(), attached=True, fail="get")
     assert "sandbox provider detach dev github --wait" in calls
     assert_not_used(calls)
+
+
+def update_snippet():
+    return SCRIPT.read_text().split("update='", 1)[1].split("'\n", 1)[0]
+
+
+def git(cwd, *args):
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    return subprocess.run(
+        ["git", *ident, *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@pytest.mark.parametrize("state", ["clean", "untracked", "edited", "branch", "diverged"])
+def test_updates_only_a_clean_main(tmp_path, state):
+    upstream, clone = tmp_path / "upstream", tmp_path / "clone"
+    git(tmp_path, "init", "-q", "-b", "main", str(upstream))
+    (upstream / "a").write_text("1")
+    git(upstream, "add", "a")
+    git(upstream, "commit", "-qm", "one")
+    git(tmp_path, "clone", "-q", str(upstream), str(clone))
+    (upstream / "a").write_text("2")
+    git(upstream, "commit", "-qam", "two")
+    if state == "untracked":
+        (clone / "notes").write_text("mine")
+    elif state == "edited":
+        (clone / "a").write_text("mine")
+    elif state == "branch":
+        git(clone, "checkout", "-qb", "work")
+    elif state == "diverged":
+        (clone / "b").write_text("mine")
+        git(clone, "add", "b")
+        git(clone, "commit", "-qm", "local")
+    before = git(clone, "rev-parse", "HEAD")
+
+    subprocess.run(["sh", "-c", update_snippet(), "sh", str(clone)], check=True, timeout=60)
+
+    updated = state in ("clean", "untracked")
+    expected = git(upstream, "rev-parse", "HEAD") if updated else before
+    assert git(clone, "rev-parse", "HEAD") == expected
+    if state == "edited":
+        assert (clone / "a").read_text() == "mine"
+
+
+@pytest.mark.parametrize("cloned", [True, False])
+def test_updates_an_existing_clone_and_not_a_new_one(tmp_path, cloned):
+    calls = run(tmp_path, exists=True, cloned=cloned)
+    assert any("merge --quiet --ff-only" in c for c in calls) is cloned
+
+
+# BITB-506: which image a new sandbox gets.
+def image_of(calls):
+    created = [c for c in calls if c.startswith("sandbox create")]
+    assert len(created) == 1
+    return created[0].split("--from ")[1].split()[0]
+
+
+def fallback():
+    return re.search(r"^FALLBACK_IMAGE=(\S+)$", SCRIPT.read_text(), re.M).group(1)
+
+
+def test_a_new_sandbox_uses_the_newest_published_image(tmp_path):
+    assert image_of(run(tmp_path, exists=False)) == NEWEST
+    assert f"Using the newest sandbox image: {NEWEST}" in (tmp_path / "out").read_text()
+    urls = (tmp_path / "curls").read_text()
+    assert f"raw.githubusercontent.com/zioalex/getinspiredbythebible/{SHA}/" in urls
+    assert f"manifests/2.7.0-{SHA}" in urls
+    assert "path=k8s/openshell/image" in urls
+
+
+@pytest.mark.parametrize(
+    "args,env",
+    [
+        (("--image", "reg/x:1"), {}),
+        (("--image=reg/x:1",), {}),
+        ((), {"OPENSHELL_IMAGE": "reg/x:1"}),
+        (("--image", "reg/x:1"), {"OPENSHELL_IMAGE": "reg/other:2"}),
+    ],
+)
+def test_an_image_given_by_the_user_is_used_without_lookups(tmp_path, args, env):
+    calls = run(tmp_path, *args, exists=False, env=env)
+    assert image_of(calls) == "reg/x:1"
+    assert not (tmp_path / "curls").exists()
+    assert calls[-1].endswith("-- opencode --standalone")
+
+
+def test_the_image_option_is_not_passed_on_to_the_command(tmp_path):
+    calls = run(tmp_path, "--image", "reg/x:1", "gh", "--version", exists=False)
+    assert calls[-1].endswith("-- gh --version")
+
+
+@pytest.mark.parametrize("curl", ["api", "version", "unpublished"])
+def test_falls_back_to_the_pinned_image_and_says_why(tmp_path, curl):
+    assert image_of(run(tmp_path, exists=False, curl=curl)) == fallback()
+    out = (tmp_path / "out").read_text()
+    assert "Could not" in out or "not in the registry" in out
+    assert "last known sandbox image" in out
+
+
+@pytest.mark.parametrize("args", [("--image",), ("--image", "")])
+def test_the_image_option_needs_a_value(tmp_path, args):
+    with pytest.raises(subprocess.CalledProcessError):
+        run(tmp_path, *args, exists=False)
+
+
+def test_an_existing_sandbox_ignores_the_image_and_says_so(tmp_path):
+    calls = run(tmp_path, "--image", "reg/x:1", exists=True)
+    assert not any(c.startswith("sandbox create") for c in calls)
+    assert "already exists" in (tmp_path / "out").read_text()
+    assert not (tmp_path / "curls").exists()
+
+
+def test_an_existing_sandbox_makes_no_lookups_and_prints_no_notice(tmp_path):
+    run(tmp_path, exists=True)
+    assert not (tmp_path / "curls").exists()
+    assert "already exists" not in (tmp_path / "out").read_text()

@@ -1147,6 +1147,50 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "rate_limiter_fail_clo
   tags = local.tags
 }
 
+# Paid-call ceiling alert (BITB-482).
+# /scripture/search and /chat/finalize can cost money and have no Turnstile check, so
+# all callers together share rate_limit_open_paid_per_minute. Above it requests are
+# still answered, without the paid step, so no error rate moves: this is the only
+# signal. Real traffic stays far below the ceiling; reaching it means automated use or
+# a ceiling that is too low. Only reason "ceiling" counts: "store_unavailable" is a
+# database problem and rate_limiter_fail_closed covers that.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "open_paid_calls_ceiling" {
+  count                = local.alerts_enabled ? 1 : 0
+  name                 = "${local.name_prefix}-open-paid-calls-ceiling"
+  resource_group_name  = azurerm_resource_group.main.name
+  location             = azurerm_resource_group.main.location
+  evaluation_frequency = "PT15M"
+  window_duration      = "PT15M"
+  scopes               = [azurerm_application_insights.main[0].id]
+  severity             = 2
+  description          = "Paid calls from endpoints without Turnstile (scripture search, chat finalize) reached their total per-minute ceiling in the last 15 minutes. Requests are still answered, without the paid step. Check who is calling; if the traffic is real, raise rate_limit_open_paid_per_minute. See api/utils/open_paid_calls.py."
+
+  criteria {
+    query                   = <<-KQL
+      customMetrics
+      | where name == "open_paid_calls.skipped_total"
+      | where tostring(customDimensions["reason"]) == "ceiling"
+      | summarize total = sum(valueSum)
+      | where total > 0
+      | project AlertSummary = strcat(tostring(toint(total)), ' paid calls skipped at the ceiling')
+    KQL
+    time_aggregation_method = "Count"
+    threshold               = 0
+    operator                = "GreaterThan"
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.ops_email[0].id]
+  }
+
+  tags = local.tags
+}
+
 # ---------------------------------------------------------------------------
 # Backend catch-all error alerts (BITB-065).
 #
@@ -1411,6 +1455,9 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "frontend_client_error
 # guard (>= 3 fallbacks in the long window) stops a single fallback among a
 # handful of messages from paging. (BITB-223) removed the any-fallback rule's
 # noise by sustained-window gating; this is the principled replacement.
+# (BITB-314) Both rules drop rows labelled synthetic="true" (monitor and smoke
+# probes), so neither the numerator nor the denominator counts them. Rows without
+# the label are real traffic and still count.
 resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallback_burn_fast" {
   count                = local.alerts_enabled ? 1 : 0
   name                 = "${local.name_prefix}-content-safety-fallback-burn-fast"
@@ -1428,7 +1475,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallba
       let burn = 14.4;
       let m = customMetrics
         | where timestamp > ago(1h)
-        | where name in ("content_safety.fallback_total", "content_safety.checks_total");
+        | where name in ("content_safety.fallback_total", "content_safety.checks_total")
+        | where tostring(customDimensions["synthetic"]) != "true";
       let long_w = m
         | summarize fb = sumif(valueSum, name == "content_safety.fallback_total"),
                     chk = sumif(valueSum, name == "content_safety.checks_total");
@@ -1477,7 +1525,8 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "content_safety_fallba
       let burn = 6;
       let m = customMetrics
         | where timestamp > ago(6h)
-        | where name in ("content_safety.fallback_total", "content_safety.checks_total");
+        | where name in ("content_safety.fallback_total", "content_safety.checks_total")
+        | where tostring(customDimensions["synthetic"]) != "true";
       let long_w = m
         | summarize fb = sumif(valueSum, name == "content_safety.fallback_total"),
                     chk = sumif(valueSum, name == "content_safety.checks_total");

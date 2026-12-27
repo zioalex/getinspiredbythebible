@@ -82,6 +82,14 @@ change the outcome (which platform, desired behaviour) via `AskUserQuestion`,
 and file the bug as a `BITB-NNN` story *before* delegating the build — never as
 a GitHub Issue.
 
+**OpenShell sandbox (BITB-504).** The sandbox image (`k8s/openshell/image`) bakes in Python 3.14, an
+offline wheelhouse for `api/requirements-dev.txt` and the dev tools, and the pre-commit hook
+environments. Backend unit tests that need no database, `ruff`, `black`, `mypy`, `bandit` and
+`pre-commit` run there (`make venv`, then `pip install -r api/requirements-dev.txt`; `pip` is
+offline by design). The database, frontend, Android and iOS suites stay in CI. When you change
+`api/requirements*.txt` or `.pre-commit-config.yaml`, update the copies in `k8s/openshell/image/`
+(`api/tests/test_openshell_image_inputs.py` fails otherwise).
+
 **When a suite can't run in the sandbox** (e.g. Android Gradle can't fetch the
 AGP plugin behind the agent proxy), both Build and Verify must say so
 explicitly. The verifier compensates with a deeper static review, and the PR's
@@ -147,14 +155,10 @@ one-liners may skip the relay, but still need tests where behaviour changes.
   (result delivered / recovered via `task_id` / confirmed dead). See the
   orchestrator agent definition (`.opencode/agents/orchestrator.md`) for the
   `Task cancelled` recovery checklist and the resume-after-idle ritual.
-- **The task-reliability plugin loads in the pod and watches for stuck
-  children (BITB-269).** It is wired into the generated `opencode.json`
-  (`scripts/generate-opencode-config.py`) as an absolute
-  `file:///workspace/repo/.opencode/plugin/task-reliability.ts` entry —
-  auto-discovery cannot find it in the pod (it scans `/workspace/.opencode/`,
-  which is empty; only `opencode.json` is synced into the ConfigMap) — and a
-  missing path is harmless on developer laptops (opencode silently skips it;
-  laptops load it via repo auto-discovery). On top of the BITB-169 registry it
+- **The task-reliability plugin watches for stuck children (BITB-269).**
+  OpenCode loads it from the checkout's `.opencode/plugin/`; `opencode.json`
+  does not list it (the absolute path the KubeOpenCode pod needed was removed,
+  BITB-491). On top of the BITB-169 registry it
   records `question.asked` bus events for subagent sessions as
   `status: "asking"` lines and, when a tracked child shows no activity for
   `TASK_RELIABILITY_STUCK_SECONDS` (default 1200s), appends one
