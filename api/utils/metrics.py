@@ -74,6 +74,15 @@ verse_grounding_duration_histogram = meter.create_histogram(
     unit="ms",
 )  # attributes: language, corrected (bool)
 
+# Quotes introduced by connecting words that do not match the verse (BITB-502).
+# Log-only: the text is never changed. Kept apart from `corrections` and from
+# paraphrase detections so the pairing's accuracy can be reviewed on its own.
+verse_grounding_loose_mismatches_counter = meter.create_counter(
+    name="chat.verse_grounding.loose_mismatches",
+    description="Loosely paired verse quotes that do not match the verse (detected, never rewritten)",
+    unit="1",
+)  # attributes: language, reason (fabricated|mismatched), book
+
 # Unquoted-paraphrase grounding (BITB-053, Pass 2). One count per detected
 # paraphrase. `applied` is False in detect-only mode (grounding_paraphrases_mode
 # = "detect": classified and counted but the text is untouched) and True when
