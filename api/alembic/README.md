@@ -59,6 +59,11 @@ suggestions — both exist because of a specific production outage:
   `statement_timeout` in every revision, and use `CAST(x AS t)` rather than
   `::` in raw SQL.
 
+A revision that creates a table also grants the app login (`voxquieta_app`, BITB-481) what it
+needs on it, including sequence `USAGE`, and adds it to `EXPECTED` in
+`api/tests/test_app_db_login.py`. See ["A new table needs its
+grants"](../../docs/MIGRATION_GUIDELINES.md#a-new-table-needs-its-grants-in-the-same-revision-bitb-481).
+
 `api/tests/test_alembic_migrations.py` enforces the `lock_timeout` rule
 mechanically for every new revision. The rest is enforced in review, backed
 by the migration checklist in the PR template.

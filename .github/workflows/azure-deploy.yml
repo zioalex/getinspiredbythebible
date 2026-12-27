@@ -19,6 +19,9 @@
 #
 # Optional secrets (for deployment):
 #   TF_VAR_DB_ADMIN_PASSWORD    - Database admin password
+#   TF_VAR_DB_APP_PASSWORD      - Password of the least-privilege app login voxquieta_app
+#                                 (BITB-481); unset => the app keeps using the admin login.
+#                                 Repository secret (tf-plan on main has no environment)
 #   TF_VAR_OPENROUTER_API_KEY   - OpenRouter API key
 #   TF_VAR_CLAUDE_API_KEY       - Claude API key
 #   TF_VAR_SMTP2GO_API_KEY      - SMTP2GO API key
@@ -644,6 +647,7 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
       TF_VAR_db_admin_password: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
+      TF_VAR_db_app_password: ${{ secrets.TF_VAR_DB_APP_PASSWORD }}
       TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
       TF_VAR_claude_api_key: ${{ secrets['TF_VAR_CLAUDE_API_KEY'] }}
       TF_VAR_cloudflare_origin_cert_password: ${{ secrets.TF_VAR_CLOUDFLARE_ORIGIN_CERT_PASSWORD }}
@@ -924,6 +928,7 @@ jobs:
       backend_url: ${{ steps.verify.outputs.backend_url }}
     env:
       TF_VAR_db_admin_password: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
+      TF_VAR_db_app_password: ${{ secrets.TF_VAR_DB_APP_PASSWORD }}
       TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
       TF_VAR_claude_api_key: ${{ secrets['TF_VAR_CLAUDE_API_KEY'] }}
       TF_VAR_cloudflare_origin_cert_password: ${{ secrets.TF_VAR_CLOUDFLARE_ORIGIN_CERT_PASSWORD }}
@@ -1724,6 +1729,7 @@ jobs:
     environment: production
     env:
       TF_VAR_db_admin_password: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
+      TF_VAR_db_app_password: ${{ secrets.TF_VAR_DB_APP_PASSWORD }}
       TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
       TF_VAR_claude_api_key: ${{ secrets['TF_VAR_CLAUDE_API_KEY'] }}
       TF_VAR_cloudflare_origin_cert_password: ${{ secrets.TF_VAR_CLOUDFLARE_ORIGIN_CERT_PASSWORD }}

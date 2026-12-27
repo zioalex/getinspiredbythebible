@@ -56,6 +56,18 @@ locals {
   # Use db_location if specified, otherwise use main location
   db_location = var.db_location != "" ? var.db_location : var.location
 
+  # BITB-481: the running app uses the least-privilege login voxquieta_app (created by
+  # Alembic revision r0014) once db_app_password is set; until then it stays on the
+  # administrator. Rollback = empty the variable and redeploy. Migrations, seeding and
+  # backups always use the administrator. BITB-112: urlencode() the password -- this is
+  # part of a DSN.
+  db_app_username = "voxquieta_app"
+  database_userinfo = (
+    var.db_app_password != ""
+    ? "${local.db_app_username}:${urlencode(var.db_app_password)}"
+    : "${var.db_admin_username}:${urlencode(var.db_admin_password)}"
+  )
+
   # BITB-294: effective ml_only failover chain. Empty variable = auto: add the `azure`
   # hop only when the Content Safety account is provisioned. The default
   # ("openai_moderation") equals the app default, so the OFF state changes nothing.
@@ -118,12 +130,9 @@ locals {
         value = local.cors_origins_value
       }
       "DATABASE_URL" = {
-        # BITB-112: urlencode() the password here -- this builds a DSN, and a
-        # password containing any of :/?#[]@%& silently repoints or breaks a
-        # URL instead of erroring (the app would get a working connection to
-        # the wrong host, or none at all). See administrator_password below
-        # for why that site does the opposite.
-        value = "postgresql://${var.db_admin_username}:${urlencode(var.db_admin_password)}@${azurerm_postgresql_flexible_server.main.fqdn}:5432/${var.db_name}?sslmode=verify-full"
+        # The user:password part is local.database_userinfo (BITB-481, BITB-112).
+        # See administrator_password below for why that site is not encoded.
+        value = "postgresql://${local.database_userinfo}@${azurerm_postgresql_flexible_server.main.fqdn}:5432/${var.db_name}?sslmode=verify-full"
       }
       "DEBUG" = {
         value = tostring(var.debug_mode)
