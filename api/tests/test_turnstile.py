@@ -8,6 +8,7 @@ Tests:
 - Path skipping logic
 """
 
+import json
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -407,3 +408,143 @@ class TestTurnstileIntegration:
             response = client.post("/api/v1/chat", json={"message": "test"})
             # Either 200/503 (LLM) or 429 (rate limit) - not 403 (Turnstile)
             assert response.status_code != 403 or "TURNSTILE" not in response.text
+
+
+def _verifier_answering(status: int = 200, *, error=None, **kwargs) -> TurnstileVerifier:
+    """A verifier whose siteverify returns a real httpx.Response (or raises ``error``)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if error is not None:
+            raise error("boom", request=request)
+        return httpx.Response(status, **kwargs)
+
+    verifier = TurnstileVerifier("test-secret")
+    verifier._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return verifier
+
+
+_BAD_TOKEN = {"success": False, "error-codes": ["invalid-input-response"]}
+
+
+class TestSiteverifyAnswers:
+    """BITB-483: a 4xx is about this token, not an outage."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [400, 401, 403, 404, 422])
+    async def test_client_error_rejects_without_counting(self, status):
+        verifier = _verifier_answering(status, json=_BAD_TOKEN)
+        with patch("utils.turnstile.turnstile_fail_open_counter") as counter:
+            for _ in range(verifier._breaker.failure_threshold * 2):
+                result = await verifier.verify("token")
+                assert result == (False, "invalid-input-response")
+            counter.add.assert_not_called()
+        assert verifier._breaker.state == "closed"
+        assert verifier._breaker._consecutive_failures == 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503])
+    async def test_retryable_status_fails_open_then_trips_breaker(self, status):
+        verifier = _verifier_answering(status, json=_BAD_TOKEN)
+        threshold = verifier._breaker.failure_threshold
+        with patch("utils.turnstile.turnstile_fail_open_counter") as counter:
+            results = [(await verifier.verify("token"))[0] for _ in range(threshold)]
+        assert results == [True] * (threshold - 1) + [False]
+        counter.add.assert_called_with(1, {"reason": f"http_{status}"})
+        assert verifier._breaker.state == "open"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("error", [httpx.ReadTimeout, httpx.ConnectError])
+    async def test_network_error_fails_open(self, error):
+        verifier = _verifier_answering(error=error)
+        assert await verifier.verify("token") == (True, None)
+        assert verifier._breaker._consecutive_failures == 1
+
+    @pytest.mark.asyncio
+    async def test_unparsable_200_fails_open(self):
+        verifier = _verifier_answering(200, text="<html>")
+        assert await verifier.verify("token") == (True, None)
+
+    @pytest.mark.asyncio
+    async def test_success_false_rejects(self):
+        verifier = _verifier_answering(200, json=_BAD_TOKEN)
+        assert await verifier.verify("token") == (False, "invalid-input-response")
+        assert verifier._breaker.state == "closed"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"text": "<html>Bad request</html>"},
+            {"content": b"\xff\xfe\x00"},
+            {"json": ["invalid-input-response"]},
+            {"json": {"error-codes": "invalid-input-response"}},
+            {"json": {"error-codes": [1, None, {}]}},
+            {"json": {}},
+        ],
+    )
+    async def test_unusable_4xx_body_still_rejects(self, body):
+        verifier = _verifier_answering(400, **body)
+        assert await verifier.verify("token") == (False, "Verification failed")
+        assert verifier._breaker._consecutive_failures == 0
+
+    @pytest.mark.asyncio
+    async def test_4xx_during_half_open_closes_breaker(self):
+        verifier = _verifier_answering(400, json=_BAD_TOKEN)
+        for _ in range(verifier._breaker.failure_threshold):
+            verifier._breaker.record_failure()
+        verifier._breaker._opened_at -= verifier._breaker.cooldown_seconds + 1
+
+        assert (await verifier.verify("token"))[0] is False
+        assert verifier._breaker.state == "closed"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "status,codes",
+        [
+            (200, ["invalid-input-secret"]),
+            (200, ["missing-input-secret"]),
+            (400, ["invalid-input-secret"]),
+            (400, ["missing-input-secret"]),
+            (401, []),
+            (403, []),
+        ],
+    )
+    async def test_our_secret_being_wrong_logs_error(self, status, codes):
+        verifier = _verifier_answering(status, json={"success": False, "error-codes": codes})
+        with patch("utils.turnstile.logger") as log:
+            assert (await verifier.verify("the-token"))[0] is False
+        log.error.assert_called_once()
+        log.warning.assert_not_called()
+        assert "test-secret" not in str(log.mock_calls)
+        assert "the-token" not in str(log.mock_calls)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [200, 400])
+    async def test_plain_bad_token_only_warns(self, status):
+        verifier = _verifier_answering(status, json=_BAD_TOKEN)
+        with patch("utils.turnstile.logger") as log:
+            await verifier.verify("the-token")
+        log.warning.assert_called_once()
+        log.error.assert_not_called()
+        assert "the-token" not in str(log.mock_calls)
+
+
+class TestOddSiteverifyBodies:
+    """BITB-483: answers that do not have the documented shape."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [200, 400])
+    @pytest.mark.parametrize("codes", [[1, None], "text", {"a": 1}, ["bad\ud800"]])
+    async def test_unusable_error_codes_still_reject(self, status, codes):
+        body = json.dumps({"success": False, "error-codes": codes})
+        verifier = _verifier_answering(status, content=body.encode())
+        assert await verifier.verify("token") == (False, "Verification failed")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("body", [b"[]", b"null", b'"x"', b"<html>"])
+    async def test_unreadable_200_counts_as_a_failure(self, body):
+        """It fails open like an outage, so like an outage it must trip the breaker."""
+        verifier = _verifier_answering(200, content=body)
+        threshold = verifier._breaker.failure_threshold
+        allowed = [(await verifier.verify("token"))[0] for _ in range(threshold + 1)]
+        assert allowed == [True] * (threshold - 1) + [False, False]
