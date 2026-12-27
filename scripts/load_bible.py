@@ -11,6 +11,7 @@ Usage:
     python load_bible.py --list             # List available translations
     python load_bible.py --all              # Load all translations
     python load_bible.py --ci               # Load only 1 Corinthians (for CI testing)
+    python load_bible.py -t cuv --books "Revelation"   # Re-load only some books (upsert; BITB-516)
     python load_bible.py --status           # Show verse count and embedding coverage per translation
 
 Environment Variables:
@@ -29,24 +30,29 @@ import argparse
 import asyncio
 import json
 import os
-import traceback
-import httpx
-from pathlib import Path
 import sys
 import time
+import traceback
 from datetime import datetime
+from pathlib import Path
+
+import httpx
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
 
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import text
-
 from db_url import asyncpg_engine_args
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
 
 # Import translation configurations
-from translations import TRANSLATIONS, DEUTEROCANONICAL_BOOK_NAMES, map_book_name, list_available_translations
+from translations import (
+    DEUTEROCANONICAL_BOOK_NAMES,
+    TRANSLATIONS,
+    list_available_translations,
+    map_book_name,
+)
 
 # Bible books metadata (standard English names)
 BIBLE_BOOKS = [
@@ -123,6 +129,102 @@ BIBLE_BOOKS = [
 # Books to load in CI mode (minimal set for testing semantic search)
 # 1 Corinthians contains the famous "love chapter" (chapter 13)
 CI_MODE_BOOKS = ["1 Corinthians"]
+
+
+# Standard chapter count per book (the Bible structure is constant across translations).
+CHAPTER_COUNTS = {
+    "Genesis": 50,
+    "Exodus": 40,
+    "Leviticus": 27,
+    "Numbers": 36,
+    "Deuteronomy": 34,
+    "Joshua": 24,
+    "Judges": 21,
+    "Ruth": 4,
+    "1 Samuel": 31,
+    "2 Samuel": 24,
+    "1 Kings": 22,
+    "2 Kings": 25,
+    "1 Chronicles": 29,
+    "2 Chronicles": 36,
+    "Ezra": 10,
+    "Nehemiah": 13,
+    "Esther": 10,
+    "Job": 42,
+    "Psalms": 150,
+    "Proverbs": 31,
+    "Ecclesiastes": 12,
+    "Song of Solomon": 8,
+    "Isaiah": 66,
+    "Jeremiah": 52,
+    "Lamentations": 5,
+    "Ezekiel": 48,
+    "Daniel": 12,
+    "Hosea": 14,
+    "Joel": 3,
+    "Amos": 9,
+    "Obadiah": 1,
+    "Jonah": 4,
+    "Micah": 7,
+    "Nahum": 3,
+    "Habakkuk": 3,
+    "Zephaniah": 3,
+    "Haggai": 2,
+    "Zechariah": 14,
+    "Malachi": 4,
+    "Matthew": 28,
+    "Mark": 16,
+    "Luke": 24,
+    "John": 21,
+    "Acts": 28,
+    "Romans": 16,
+    "1 Corinthians": 16,
+    "2 Corinthians": 13,
+    "Galatians": 6,
+    "Ephesians": 6,
+    "Philippians": 4,
+    "Colossians": 4,
+    "1 Thessalonians": 5,
+    "2 Thessalonians": 3,
+    "1 Timothy": 6,
+    "2 Timothy": 4,
+    "Titus": 3,
+    "Philemon": 1,
+    "Hebrews": 13,
+    "James": 5,
+    "1 Peter": 5,
+    "2 Peter": 3,
+    "1 John": 5,
+    "2 John": 1,
+    "3 John": 1,
+    "Jude": 1,
+    "Revelation": 22,
+}
+
+
+def parse_books_arg(value: str) -> list[str]:
+    """Parse ``--books "Revelation,1 Corinthians"`` into canonical English book names.
+
+    Matching is case-insensitive. Raises ValueError naming any unknown book so a typo
+    cannot silently load nothing.
+    """
+    by_lower = {b["name"].lower(): b["name"] for b in BIBLE_BOOKS}
+    names: list[str] = []
+    unknown: list[str] = []
+    for raw in value.split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        canonical = by_lower.get(raw.lower())
+        if canonical is None:
+            unknown.append(raw)
+        elif canonical not in names:
+            names.append(canonical)
+    if unknown:
+        raise ValueError(f"Unknown book(s): {', '.join(unknown)}")
+    if not names:
+        raise ValueError("--books needs at least one book name")
+    return names
 
 
 def log(message: str, flush: bool = True):
@@ -413,77 +515,9 @@ async def ensure_books_and_chapters(session) -> dict:
 
     # Insert chapters for each book (Bible structure is constant)
     # We know chapter counts from standard Bible structure
-    chapter_counts = {
-        "Genesis": 50,
-        "Exodus": 40,
-        "Leviticus": 27,
-        "Numbers": 36,
-        "Deuteronomy": 34,
-        "Joshua": 24,
-        "Judges": 21,
-        "Ruth": 4,
-        "1 Samuel": 31,
-        "2 Samuel": 24,
-        "1 Kings": 22,
-        "2 Kings": 25,
-        "1 Chronicles": 29,
-        "2 Chronicles": 36,
-        "Ezra": 10,
-        "Nehemiah": 13,
-        "Esther": 10,
-        "Job": 42,
-        "Psalms": 150,
-        "Proverbs": 31,
-        "Ecclesiastes": 12,
-        "Song of Solomon": 8,
-        "Isaiah": 66,
-        "Jeremiah": 52,
-        "Lamentations": 5,
-        "Ezekiel": 48,
-        "Daniel": 12,
-        "Hosea": 14,
-        "Joel": 3,
-        "Amos": 9,
-        "Obadiah": 1,
-        "Jonah": 4,
-        "Micah": 7,
-        "Nahum": 3,
-        "Habakkuk": 3,
-        "Zephaniah": 3,
-        "Haggai": 2,
-        "Zechariah": 14,
-        "Malachi": 4,
-        "Matthew": 28,
-        "Mark": 16,
-        "Luke": 24,
-        "John": 21,
-        "Acts": 28,
-        "Romans": 16,
-        "1 Corinthians": 16,
-        "2 Corinthians": 13,
-        "Galatians": 6,
-        "Ephesians": 6,
-        "Philippians": 4,
-        "Colossians": 4,
-        "1 Thessalonians": 5,
-        "2 Thessalonians": 3,
-        "1 Timothy": 6,
-        "2 Timothy": 4,
-        "Titus": 3,
-        "Philemon": 1,
-        "Hebrews": 13,
-        "James": 5,
-        "1 Peter": 5,
-        "2 Peter": 3,
-        "1 John": 5,
-        "2 John": 1,
-        "3 John": 1,
-        "Jude": 1,
-        "Revelation": 22,
-    }
 
     for book_name, book_id in book_ids.items():
-        num_chapters = chapter_counts.get(book_name, 1)
+        num_chapters = CHAPTER_COUNTS.get(book_name, 1)
         for chapter_num in range(1, num_chapters + 1):
             await session.execute(
                 text("""
@@ -844,6 +878,16 @@ async def main():
         help="CI mode: load only 1 Corinthians (minimal data for testing semantic search)",
     )
     parser.add_argument(
+        "--books",
+        "-b",
+        type=str,
+        help=(
+            "Comma-separated English book names to (re)load, e.g. "
+            '"Revelation,Lamentations". Upserts only those books, skips the already-loaded '
+            "check, and is combined with --translation. Not valid with --ci."
+        ),
+    )
+    parser.add_argument(
         "--force",
         "-f",
         action="store_true",
@@ -892,7 +936,17 @@ async def main():
         translations_to_load = ["kjv"]
 
     # Determine books filter (CI mode loads only specific books)
-    books_filter = CI_MODE_BOOKS if args.ci else None
+    if args.books and args.ci:
+        parser.error("--books cannot be combined with --ci")
+    if args.books and not args.translation:
+        parser.error("--books requires --translation")
+    if args.books:
+        try:
+            books_filter = parse_books_arg(args.books)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        books_filter = CI_MODE_BOOKS if args.ci else None
 
     # Load each translation
     total_translations = len(translations_to_load)
@@ -900,7 +954,7 @@ async def main():
     log(f"📐 Embedding dimensions: {embedding_dimensions}")
     log(f"📖 Translations to load: {total_translations} ({', '.join(translations_to_load)})")
     if books_filter:
-        log(f"📚 CI mode: loading only {', '.join(books_filter)}")
+        log(f"📚 Filtered load: only {', '.join(books_filter)}")
 
     if args.force:
         log("⚠️  Force mode: will reload all translations even if they exist")

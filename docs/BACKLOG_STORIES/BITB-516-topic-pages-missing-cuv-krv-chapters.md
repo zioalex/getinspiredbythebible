@@ -38,8 +38,16 @@ cannot render until this is fixed.
   those translations via `overrides` in `frontend/content/topics.json`.
 - Check whether other chapters are missing from `cuv` and `krv` beyond the three cited here.
 
+## Tooling shipped
+
+- `python scripts/audit_translation_chapters.py --translation <code> [--download|--file F|--db]`
+  lists unmapped source books, missing books, and missing or empty chapters (exit 1 on a gap).
+- `python scripts/load_bible.py --translation <code> --books "Revelation,Lamentations"`
+  re-loads only those books (upsert). Both are documented in `deployment/README.md`.
+
 ## Acceptance criteria
 
+- [x] Audit and per-book reload tooling, with tests.
 - [ ] Root cause recorded in this story (data gap or lookup bug).
 - [ ] The three references above return 200 with the right translation.
 - [ ] Regression test: a check that every chapter cited in `topics.json` exists for every
