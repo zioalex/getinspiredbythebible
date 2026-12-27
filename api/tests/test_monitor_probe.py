@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -105,3 +106,39 @@ class TestSmokeProbeSecret:
             s.monitor_probe_secret = None
             s.smoke_probe_secret = ""
             assert is_monitor_probe(_request_with_header("anything")) is False
+
+
+class TestNonAsciiHeader:
+    """BITB-483: a non-ASCII header is just a wrong secret, never an error."""
+
+    @pytest.mark.parametrize("value", ["\xe9", "secret\xff", "\x80\x81", "\u0100", "\ud800"])
+    def test_non_ascii_header_is_not_the_probe(self, value):
+        with patch("utils.monitor_probe.settings") as s:
+            s.monitor_probe_secret = "configured-secret"  # pragma: allowlist secret
+            s.smoke_probe_secret = "smoke-secret"  # pragma: allowlist secret
+            assert is_monitor_probe(_request_with_header(value)) is False
+
+    def test_non_ascii_secret_matches_its_utf8_bytes(self):
+        secret = "s\xe9cret-\u5bc6"  # pragma: allowlist secret
+        with patch("utils.monitor_probe.settings") as s:
+            s.monitor_probe_secret = secret
+            s.smoke_probe_secret = None
+            # How Starlette hands over the UTF-8 bytes of the secret.
+            on_the_wire = secret.encode("utf-8").decode("latin-1")
+            assert is_monitor_probe(_request_with_header(on_the_wire)) is True
+            assert is_monitor_probe(_request_with_header("secret")) is False
+
+    def test_guarded_route_answers_like_a_wrong_secret(self):
+        from main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+        with patch("utils.monitor_probe.settings") as s:
+            s.monitor_probe_secret = "configured-secret"  # pragma: allowlist secret
+            s.smoke_probe_secret = None
+            wrong, non_ascii, right = (
+                client.get("/api/v1/admin/config", headers={PROBE_HEADER: value})
+                for value in (b"wrong", b"\xc3\xa9\xff", b"configured-secret")
+            )
+        assert wrong.status_code == 401
+        assert (non_ascii.status_code, non_ascii.content) == (wrong.status_code, wrong.content)
+        assert right.status_code == 200
