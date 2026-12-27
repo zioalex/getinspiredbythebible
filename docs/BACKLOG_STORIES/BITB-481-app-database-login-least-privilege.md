@@ -6,6 +6,7 @@ kind: nfr
 milestone: R3
 size: M
 created: 2026-12-25
+prs: [1526]
 ---
 
 # BITB-481: The App Uses a Database Login That Can Only Do What the App Needs
