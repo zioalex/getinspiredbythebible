@@ -127,7 +127,8 @@ repos:
       - id: detect-secrets
         stages: [pre-push]
         args: ["--baseline", ".secrets.baseline"]
-        exclude: package-lock.json
+        # The Android list is nothing but checksums (BITB-493).
+        exclude: package-lock.json|^android/gradle/verification-metadata\.xml$
 
   # Shell script linting
   - repo: https://github.com/shellcheck-py/shellcheck-py
