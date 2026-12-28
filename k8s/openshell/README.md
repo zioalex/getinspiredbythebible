@@ -90,7 +90,9 @@ OpenShell gives each sandbox a volume for `/sandbox` and deletes it with the san
 the clone, uncommitted work and OpenCode's sessions (`~/.local/share/opencode`) with it.
 `opencode.sh` therefore creates a PVC of its own, `workspace-<sandbox>` (10Gi, `ReadWriteOnce`,
 label `openshell.ai/sandbox-attachable: "true"`) in the `openshell` namespace, and mounts it over
-`/sandbox` when it creates the sandbox. It is not owned by the sandbox, so:
+`/sandbox/persist` when it creates the sandbox (the gateway reserves `/sandbox` itself, and the
+volume name `workspace`). The clone lives in `/sandbox/persist/<repo>` and `~/.local/share/opencode`
+is a link into the volume. It is not owned by the sandbox, so:
 
 - `opencode.sh rm` deletes the sandbox and keeps the volume; the next `opencode.sh` makes a new
   sandbox with the same name on it and finds the clone and the sessions.
@@ -110,8 +112,8 @@ helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell --v
 A sandbox that already exists keeps its own volume: run `opencode.sh rm` once, then `opencode.sh`
 (that last `rm` still deletes the old sandbox's files, so push what you need first).
 
-The volume replaces the image's `/sandbox`, so the script restores the one thing the image keeps
-there, the `~/.cache/pre-commit` link to the baked hook environments, on every start.
+The script makes the OpenCode data link on every start, because a new sandbox has a fresh home.
+Anything outside `/sandbox/persist` and that link is lost with the sandbox.
 
 For a Linux x86_64 laptop whose `kubectl` reaches the cluster. Run once, in an empty directory:
 
@@ -213,6 +215,19 @@ itself without the `az` CLI. `make setup-dev` itself ends with
 `npm install`, which fails offline: run its steps individually (`make venv`, then the two
 `pip install` lines).
 
+### OpenCode plugins (BITB-521)
+
+OpenCode downloads npm plugins on first use, and the sandbox refuses the npm registry. Without the
+plugin the sandbox shows "Plugin failed to load" (`NpmInstallFailedError` in
+`~/.local/share/opencode/log/opencode.log`) and `fallback_models` does nothing. The image therefore
+carries the npm plugin of `opencode.json` in `/usr/local/share/opencode-plugins`, and `opencode.sh`
+links it into `~/.cache/opencode/npm` on every start. The image build proves that it starts offline.
+
+To change the version, edit it in `scripts/generate-opencode-config.py` (then regenerate
+`opencode.json`) and in `OPENCODE_PLUGIN` in `image/Dockerfile`; `scripts/test_openshell_opencode.py`
+fails when they differ. An existing sandbox keeps its old image: once the new one is published, run
+`opencode.sh rm`, then `opencode.sh`.
+
 ## OpenRouter provider
 
 With the port-forward running, import the profile once, then create the provider from a key held
@@ -228,6 +243,64 @@ OPENROUTER_API_KEY="$(kubectl -n kubeopencode-system get secret openrouter-api-k
 
 Attach it with `openshell sandbox create ... --provider openrouter`. The sandbox sees a
 placeholder, not the key.
+
+## OpenCode and GitHub Copilot providers (BITB-508)
+
+The sandbox refuses every host no attached provider opens. Selecting an OpenCode Zen model such as
+"Iceman Free" without the `opencode` provider fails with `ECONNREFUSED` and
+`NET:REFUSE ... DENIED models.opencode.ai [reason:policy_dns_ineligible]` in the sandbox log.
+Import each profile once, as for OpenRouter, then create the provider from a key held in an
+environment variable (`read -rs OPENCODE_API_KEY; export OPENCODE_API_KEY`):
+
+```bash
+openshell provider profile import -f providers/opencode.yaml --global
+openshell provider create --name opencode --type opencode --from-existing
+```
+
+GitHub Copilot is separate from the `github` provider (which pushes to the bot fork): it opens only
+the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`.
+
+OpenCode reads the token from `COPILOT_GITHUB_TOKEN` (checked in the 2.6.7 binary the image
+installs). Use the OAuth token that OpenCode's own GitHub Copilot login stores (`gho_...`), of an
+account with Copilot access; a classic personal access token did not work. Log in on your own
+computer, not in the sandbox: the device login needs `POST`s to `github.com`, which the sandbox
+refuses with `ECONNREFUSED`.
+
+```bash
+opencode auth login
+```
+
+OpenCode 2 stores the login in `~/.local/share/opencode/opencode.db`. Load the token into the
+variable without printing it:
+
+```bash
+export COPILOT_GITHUB_TOKEN="$(sqlite3 -readonly ~/.local/share/opencode/opencode.db "SELECT json_extract(value,'\$.refresh') FROM credential WHERE integration_id='github-copilot' AND active=1;")"
+```
+
+Check it with the request OpenCode itself makes; `200` means GitHub accepts it. (Do not test with
+`/copilot_internal/v2/token`: OpenCode does not call it, and it refuses this token with 403.)
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $COPILOT_GITHUB_TOKEN" https://api.github.com/copilot_internal/user
+```
+
+Then, with the port-forward running (`kubectl -n openshell port-forward svc/openshell 8080:8080`;
+`connection refused` from `openshell` means it is not):
+
+```bash
+openshell provider profile import -f providers/github-copilot.yaml --global
+openshell provider create --name github-copilot --type github-copilot --from-existing
+unset COPILOT_GITHUB_TOKEN
+```
+
+A profile imported before 2026-12-28 names the wrong variable (`GITHUB_COPILOT_TOKEN`), which
+OpenCode ignores: delete the provider and the profile, then import again.
+
+`opencode.sh` attaches either provider to a NEW sandbox when the gateway has it. Attach to an
+existing sandbox with `openshell sandbox provider attach dev opencode --wait` (likewise
+`github-copilot`). The Copilot profile is not yet proven against a live sandbox: check the log for
+`NET:REFUSE` after the first run and add any host it names. As with the other profiles, importing
+does not overwrite an existing one: delete the provider and profile first to change it.
 
 ## GitHub provider
 

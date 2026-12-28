@@ -10,7 +10,7 @@
 #                                 default: the newest image published from main, BITB-506)
 # Needs Linux x86_64 and a kubectl whose current context reaches the cluster.
 # SANDBOX=<name> selects another sandbox (default: dev).
-# /sandbox is a PVC of its own, workspace-<name> in OPENSHELL_NAMESPACE (default: openshell), created
+# /sandbox/persist is a PVC of its own, workspace-<name> in OPENSHELL_NAMESPACE (default: openshell), created
 # on first use (size: OPENSHELL_WORKSPACE_SIZE, default 10Gi). Needs the gateway setting in values.yaml.
 # The sandbox gets a clone of this repository. Without a `github` provider on the gateway it has no
 # token and cannot push. With one (BITB-467, the bot account) it is attached, the clone gets a
@@ -33,7 +33,9 @@ else
 fi
 SANDBOX=${SANDBOX:-dev}
 REPO=zioalex/getinspiredbythebible
-REPO_DIR=/sandbox/${REPO##*/}
+# The gateway reserves /sandbox itself, so the volume is mounted below it (BITB-511).
+PERSIST_DIR=/sandbox/persist
+REPO_DIR=$PERSIST_DIR/${REPO##*/}
 BOT=vq-devbot0
 NAMESPACE=${OPENSHELL_NAMESPACE:-openshell}
 WORKSPACE_PVC=workspace-$SANDBOX
@@ -178,10 +180,18 @@ else
         echo "Using the sandbox image: $IMAGE"
     fi
     ensure_workspace_pvc
-    # A mount at /sandbox replaces the sandbox's own workspace volume. The mount must be writable
-    # (read-only is the default).
-    driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"workspace","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"workspace","mount_path":"/sandbox","read_only":false}]}}}}' "$WORKSPACE_PVC")
-    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" --provider openrouter \
+    # Inference providers: openrouter always; opencode and github-copilot (BITB-508) only when the
+    # gateway has them, so a gateway without those providers still creates the sandbox.
+    providers=(--provider openrouter)
+    for extra in opencode github-copilot; do
+        if openshell provider get "$extra" >/dev/null 2>&1; then
+            providers+=(--provider "$extra")
+        fi
+    done
+    # The mount must be writable (read-only is the default). The gateway rejects the name
+    # "workspace" and the mount path /sandbox: both are reserved for its own volume.
+    driver_config=$(printf '{"kubernetes":{"volumes":[{"name":"persistent-sandbox","persistent_volume_claim":{"claim_name":"%s","read_only":false}}],"containers":{"agent":{"volume_mounts":[{"name":"persistent-sandbox","mount_path":"%s","read_only":false}]}}}}' "$WORKSPACE_PVC" "$PERSIST_DIR")
+    openshell sandbox create --name "$SANDBOX" --from "$IMAGE" "${providers[@]}" \
         --driver-config-json "$driver_config" --detach -- sleep infinity
 fi
 
@@ -271,12 +281,34 @@ if [ -n "$attached" ] || openshell provider get github >/dev/null 2>&1; then
     fi
 fi
 
-# The image links ~/.cache/pre-commit to its baked hook environments, but a new, empty workspace
-# volume hides that link (BITB-511). Idempotent; a failure is only a warning.
+# OpenCode's sessions (~/.local/share/opencode) live on the persistent volume through a link, made
+# on every start because a new sandbox has a fresh home (BITB-511). Idempotent; a failure is only a
+# warning (sessions then stay in the sandbox and are lost with it).
+# shellcheck disable=SC2016 # expanded inside the sandbox
+openshell sandbox exec --name "$SANDBOX" -- sh -c \
+    'mkdir -p "$1/opencode" "$HOME/.local/share" && rm -rf "$HOME/.local/share/opencode" &&
+     ln -sfn "$1/opencode" "$HOME/.local/share/opencode"' sh "$PERSIST_DIR" ||
+    echo "Could not link OpenCode's data to the volume; its sessions will not survive 'rm'." >&2
+
+# The image links ~/.cache/pre-commit to its baked hook environments (idempotent; a failure is
+# only a warning).
 # shellcheck disable=SC2016 # expanded inside the sandbox
 openshell sandbox exec --name "$SANDBOX" -- sh -c \
     'mkdir -p "$HOME/.cache" && ln -sfn /usr/local/share/pre-commit-cache "$HOME/.cache/pre-commit"' ||
     echo "Could not restore the pre-commit cache link; pre-commit hooks may not work offline." >&2
+
+# Same for the OpenCode plugins baked into the image: the sandbox cannot download them (BITB-521).
+# A failed download leaves an empty directory where the link belongs, so that is replaced. Images
+# from before BITB-521 have none, and nothing happens.
+# shellcheck disable=SC2016 # expanded inside the sandbox
+openshell sandbox exec --name "$SANDBOX" -- sh -c \
+    'cache="$HOME/.cache/opencode/npm"
+for plugin in "$1"/*; do
+    [ -d "$plugin" ] || continue
+    link="$cache/${plugin##*/}"
+    mkdir -p "$cache" && rm -rf "$link" && ln -s "$plugin" "$link" || exit 1
+done' sh /usr/local/share/opencode-plugins ||
+    echo "Could not link the baked OpenCode plugins; fallback models may not work." >&2
 
 [ $# -gt 0 ] || set -- opencode --standalone
 openshell sandbox exec --name "$SANDBOX" --workdir "$REPO_DIR" -- "$@"

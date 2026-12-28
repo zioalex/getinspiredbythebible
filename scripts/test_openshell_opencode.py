@@ -108,7 +108,7 @@ def test_creates_the_sandbox_only_when_missing_then_starts_opencode(tmp_path, ex
     if created:
         assert "--provider openrouter" in created[0]
     assert calls[-1] == (
-        "sandbox exec --name dev --workdir /sandbox/getinspiredbythebible -- opencode --standalone"
+        "sandbox exec --name dev --workdir /sandbox/persist/getinspiredbythebible -- opencode --standalone"
     )
 
 
@@ -359,7 +359,7 @@ def test_an_existing_sandbox_makes_no_lookups_and_prints_no_notice(tmp_path):
     assert "already exists" not in (tmp_path / "out").read_text()
 
 
-# BITB-511: /sandbox is a PVC that outlives the sandbox (the clone and OpenCode's sessions live in it).
+# BITB-511: /sandbox/persist is a PVC that outlives the sandbox (the clone and OpenCode's sessions live in it).
 def kubectl_calls(tmp_path):
     log = tmp_path / "kubectl"
     # The port-forward to the gateway is not about the volume.
@@ -367,7 +367,7 @@ def kubectl_calls(tmp_path):
     return [c for c in lines if "port-forward" not in c]
 
 
-def test_a_new_sandbox_mounts_its_own_writable_pvc_over_sandbox(tmp_path):
+def test_a_new_sandbox_mounts_its_own_writable_pvc_below_sandbox(tmp_path):
     calls = run(tmp_path, exists=False, pvc=True)
     created = next(c for c in calls if c.startswith("sandbox create"))
     config = json.loads(created.split("--driver-config-json ")[1].split(" --detach")[0])
@@ -375,7 +375,10 @@ def test_a_new_sandbox_mounts_its_own_writable_pvc_over_sandbox(tmp_path):
     claim = kubernetes["volumes"][0]
     assert claim["persistent_volume_claim"] == {"claim_name": "workspace-dev", "read_only": False}
     (mount,) = kubernetes["containers"]["agent"]["volume_mounts"]
-    assert mount == {"name": claim["name"], "mount_path": "/sandbox", "read_only": False}
+    # The gateway reserves the name "workspace" for its own volume and rejects it (BITB-511).
+    assert claim["name"] != "workspace"
+    # ... and so is the mount path /sandbox: the volume goes below it.
+    assert mount == {"name": claim["name"], "mount_path": "/sandbox/persist", "read_only": False}
     assert not any(c.startswith("apply") or " apply " in c for c in kubectl_calls(tmp_path))
 
 
@@ -441,3 +444,66 @@ def test_values_enable_driver_config_and_admit_the_label_opencode_sh_sets():
         "enabled": True,
         "requiredLabels": {"openshell.ai/sandbox-attachable": "true"},
     }
+
+
+def test_opencode_data_is_linked_into_the_volume_on_every_start(tmp_path):
+    joined = "\n".join(run(tmp_path, exists=True, pvc=True))
+    assert 'ln -sfn "$1/opencode" "$HOME/.local/share/opencode" sh /sandbox/persist' in joined
+
+
+def plugin_link_snippet():
+    match = re.search(r"sh -c \\\n    '(cache=.*?done)' sh (\S+)", SCRIPT.read_text(), re.S)
+    assert match, "the plugin link step is missing"
+    return match.groups()
+
+
+def test_baked_plugins_are_linked_before_opencode_starts(tmp_path):
+    run(tmp_path, exists=True)
+    # The multi-line snippet spans several lines of the call log.
+    log = (tmp_path / "calls").read_text()
+    assert log.index("sh /usr/local/share/opencode-plugins") < log.index("opencode --standalone")
+
+
+@pytest.mark.parametrize("before", ["nothing", "failed download", "old link"])
+def test_the_plugin_link_replaces_whatever_is_there(tmp_path, before):
+    name = "some-plugin@1.0.0"
+    baked = tmp_path / "baked"
+    (baked / name).mkdir(parents=True)
+    cache = tmp_path / "home/.cache/opencode/npm"
+    if before != "nothing":
+        cache.mkdir(parents=True)
+        (cache / "other").mkdir()
+    if before == "failed download":
+        (cache / name).mkdir()
+    elif before == "old link":
+        (cache / name).symlink_to(tmp_path / "gone")
+    snippet, _ = plugin_link_snippet()
+    for _ in range(2):  # idempotent
+        subprocess.run(
+            ["sh", "-c", snippet, "sh", str(baked)],
+            env={"HOME": str(tmp_path / "home"), "PATH": os.environ["PATH"]},
+            check=True,
+        )
+    assert (cache / name).readlink() == baked / name
+    assert list((baked / name).iterdir()) == []
+    assert before == "nothing" or (cache / "other").is_dir()
+
+
+def test_an_image_without_baked_plugins_is_left_alone(tmp_path):
+    snippet, _ = plugin_link_snippet()
+    subprocess.run(
+        ["sh", "-c", snippet, "sh", str(tmp_path / "missing")],
+        env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]},
+        check=True,
+    )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_image_bakes_exactly_the_npm_plugins_of_opencode_json():
+    config = json.loads((SCRIPT.parents[2] / "opencode.json").read_text())
+    wanted = [p if isinstance(p, str) else p[0] for p in config["plugin"]]
+    dockerfile = (SCRIPT.parent / "image" / "Dockerfile").read_text()
+    baked = re.findall(r"^ARG OPENCODE_PLUGIN=(\S+)$", dockerfile, re.M)
+    assert baked == wanted, "update OPENCODE_PLUGIN in k8s/openshell/image/Dockerfile"
+    _, directory = plugin_link_snippet()
+    assert f"/npm {directory} " in dockerfile

@@ -167,6 +167,16 @@ export default async function AboutPage({
         </div>
       </section>
 
+      <section className="mb-10 text-center">
+        <Link
+          href="/topics"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:text-primary-800 transition-colors"
+        >
+          <BookOpen className="w-4 h-4" aria-hidden="true" />
+          {t("topicsLink")}
+        </Link>
+      </section>
+
       <section className="border-t border-gray-100 pt-8 text-center">
         <h2 className="text-lg font-semibold text-gray-800 mb-2">
           {t("contactTitle")}

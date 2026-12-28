@@ -6,6 +6,8 @@ FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG OPENCODE_VERSION=2.6.7
+# The npm plugin in the repository's opencode.json; scripts/test_openshell_opencode.py compares them.
+ARG OPENCODE_PLUGIN=opencode-runtime-fallback@0.3.1
 ARG GH_VERSION=2.96.0
 ARG GH_SHA256=83d5c2ccad5498f58bf6368acb1ab32588cf43ab3a4b1c301bf36328b1c8bd60
 ARG UV_VERSION=0.11.32
@@ -27,6 +29,15 @@ RUN curl -fsSL -o /tmp/gh.tar.gz \
     && npm cache clean --force \
     && opencode --version \
     && gh --version
+
+# OpenCode downloads npm plugins on first use, and the sandbox refuses the npm registry (BITB-521).
+# OpenCode itself fills the cache here, so the layout is the one it looks for. Under /usr because
+# the sandbox can read that; linked into ~/.cache/opencode/npm below and by opencode.sh.
+RUN HOME=/tmp/plugin-home opencode plugin add "${OPENCODE_PLUGIN}" \
+    && mv /tmp/plugin-home/.cache/opencode/npm /usr/local/share/opencode-plugins \
+    && test -d "/usr/local/share/opencode-plugins/${OPENCODE_PLUGIN}" \
+    && chmod -R a+rX,go-w /usr/local/share/opencode-plugins \
+    && rm -rf /tmp/plugin-home
 
 # Python 3.14 (Debian bookworm ships 3.11) as a self-contained build, with `python3` first on PATH.
 # uv is only the installer: it is removed again, so the sandbox has no way to reach an index.
@@ -77,7 +88,9 @@ RUN printf '[global]\nno-index = true\nfind-links = /usr/local/share/wheelhouse\
 
 ENV HOME=/sandbox
 WORKDIR /sandbox
-RUN install -d -o 1000 -g 1000 /sandbox/.cache \
+RUN install -d -o 1000 -g 1000 /sandbox/.cache /sandbox/.cache/opencode /sandbox/.cache/opencode/npm \
+    && ln -s "/usr/local/share/opencode-plugins/${OPENCODE_PLUGIN}" /sandbox/.cache/opencode/npm/ \
+    && chown -h 1000:1000 "/sandbox/.cache/opencode/npm/${OPENCODE_PLUGIN}" \
     && ln -s "${PRE_COMMIT_HOME}" /sandbox/.cache/pre-commit \
     && chown -h 1000:1000 /sandbox/.cache/pre-commit
 USER 1000:1000
@@ -103,3 +116,23 @@ RUN env -i HOME=/sandbox PATH="${PATH}" HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROX
         && PATH="/tmp/proof/bin:${PATH}" pre-commit run --files api/proof.py \
         && PATH="/tmp/proof/bin:${PATH}" pre-commit run --hook-stage pre-push --files api/proof.py' \
     && rm -rf /tmp/proof /tmp/proof-repo
+
+# Proof that the plugin starts from the image alone, under the same conditions: it writes its log
+# line only once it is initialised. The model call itself cannot work here, so its result is ignored.
+# hadolint ignore=SC2016
+RUN env -i HOME=/sandbox PATH="${PATH}" PLUGIN="${OPENCODE_PLUGIN}" npm_config_registry=http://127.0.0.1:9 \
+        HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 bash -c ' \
+        mkdir /tmp/plugin-proof && cd /tmp/plugin-proof \
+        && printf "{\"plugin\": [\"%s\"]}" "${PLUGIN}" > opencode.json || exit 1; \
+        timeout 60 opencode run --standalone hi > out.txt 2>&1 & \
+        for _ in $(seq 1 60); do \
+            if grep -qs "plugin initialized" /sandbox/.config/opencode/opencode-fallback.log; then ok=1; break; fi; \
+            sleep 1; \
+        done; \
+        kill %1 2>/dev/null; wait; \
+        if [ -z "${ok:-}" ]; then \
+            echo "${PLUGIN} did not start offline" >&2; \
+            cat out.txt /sandbox/.local/share/opencode/log/*.log >&2; \
+            exit 1; \
+        fi' \
+    && rm -rf /tmp/plugin-proof /sandbox/.config/opencode /sandbox/.local/share/opencode /sandbox/.local/state/opencode
