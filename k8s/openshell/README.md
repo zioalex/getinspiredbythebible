@@ -247,36 +247,41 @@ openshell provider create --name opencode --type opencode --from-existing
 GitHub Copilot is separate from the `github` provider (which pushes to the bot fork): it opens only
 the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`.
 
-`GITHUB_COPILOT_TOKEN` must be the **OAuth token from the Copilot device login** (it usually starts
-with `gho_`), of an account with a Copilot subscription. A personal access token, classic or
-fine-grained, with any scopes, is rejected: `/copilot_internal/v2/token` answers 404. Get the
-token on your own computer, not in the sandbox (the device login needs `POST`s to `github.com`,
-which the sandbox refuses with `ECONNREFUSED`):
+OpenCode reads the token from `COPILOT_GITHUB_TOKEN` (checked in the 2.6.7 binary the image
+installs). Use the OAuth token that OpenCode's own GitHub Copilot login stores (`gho_...`), of an
+account with Copilot access; a classic personal access token did not work. Log in on your own
+computer, not in the sandbox: the device login needs `POST`s to `github.com`, which the sandbox
+refuses with `ECONNREFUSED`.
 
 ```bash
 opencode auth login
 ```
 
-Choose GitHub Copilot and finish the login in the browser. opencode stores the result in
-`~/.local/share/opencode/auth.json` under `github-copilot`; never paste it into a chat. Check it
-before creating the provider (`200` means it is the right kind):
+OpenCode 2 stores the login in `~/.local/share/opencode/opencode.db`. Load the token into the
+variable without printing it:
 
 ```bash
-read -rs T; curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $T" https://api.github.com/copilot_internal/v2/token; unset T
+export COPILOT_GITHUB_TOKEN="$(sqlite3 -readonly ~/.local/share/opencode/opencode.db "SELECT json_extract(value,'\$.refresh') FROM credential WHERE integration_id='github-copilot' AND active=1;")"
+```
+
+Check it with the request OpenCode itself makes; `200` means GitHub accepts it. (Do not test with
+`/copilot_internal/v2/token`: OpenCode does not call it, and it refuses this token with 403.)
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $COPILOT_GITHUB_TOKEN" https://api.github.com/copilot_internal/user
 ```
 
 Then, with the port-forward running (`kubectl -n openshell port-forward svc/openshell 8080:8080`;
 `connection refused` from `openshell` means it is not):
 
 ```bash
-read -rs GITHUB_COPILOT_TOKEN; export GITHUB_COPILOT_TOKEN
 openshell provider profile import -f providers/github-copilot.yaml --global
 openshell provider create --name github-copilot --type github-copilot --from-existing
+unset COPILOT_GITHUB_TOKEN
 ```
 
-Not yet proven: that opencode in the sandbox reads this variable instead of its own `auth.json`.
-If a token that returns `200` still fails there, report the opencode error and the `NET:REFUSE`
-lines.
+A profile imported before 2026-12-28 names the wrong variable (`GITHUB_COPILOT_TOKEN`), which
+OpenCode ignores: delete the provider and the profile, then import again.
 
 `opencode.sh` attaches either provider to a NEW sandbox when the gateway has it. Attach to an
 existing sandbox with `openshell sandbox provider attach dev opencode --wait` (likewise

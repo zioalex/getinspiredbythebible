@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modelled on providers/openrouter.yaml (BITB-508). GitHub Copilot as an OpenCode model provider.
 # Separate from the `github` provider (git push / pull requests): this one only reaches the Copilot
-# inference hosts and the one api.github.com path that exchanges a GitHub token for a Copilot token.
+# inference hosts and the api.github.com path where OpenCode looks up the account's Copilot host
+# (GET /copilot_internal/user). OpenCode reads the token from COPILOT_GITHUB_TOKEN only.
 # Which Copilot host a token uses depends on the plan, so all four are listed.
 id: github-copilot
 display_name: GitHub Copilot
@@ -12,7 +13,7 @@ inference_capable: true
 credentials:
   - name: api_token
     description: Copilot OAuth token from the device login (gho_...), not a personal access token
-    env_vars: [GITHUB_COPILOT_TOKEN]
+    env_vars: [COPILOT_GITHUB_TOKEN]
     required: true
     auth_style: bearer
     header_name: authorization

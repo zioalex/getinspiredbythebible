@@ -61,7 +61,8 @@ def test_copilot_does_not_share_the_github_provider_token_variable() -> None:
     assert not set(copilot) & set(github)
 
 
-def test_copilot_credential_says_it_is_an_oauth_token_not_a_pat() -> None:
-    # A classic personal access token is rejected by /copilot_internal/v2/token (404).
-    description = load("github-copilot")["credentials"][0]["description"]
-    assert "OAuth" in description and "not a personal access token" in description
+def test_copilot_credential_uses_the_variable_opencode_reads() -> None:
+    # OpenCode 2 reads COPILOT_GITHUB_TOKEN; GITHUB_COPILOT_TOKEN (the first version) is ignored.
+    credential = load("github-copilot")["credentials"][0]
+    assert credential["env_vars"] == ["COPILOT_GITHUB_TOKEN"]
+    assert "OAuth" in credential["description"]
