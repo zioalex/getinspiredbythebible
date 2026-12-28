@@ -1,0 +1,364 @@
+name: Android library checksums
+
+# BITB-493. When a pull request changes the Android libraries, refresh
+# android/gradle/verification-metadata.xml: Gradle refuses every library that is not listed there.
+# Separate jobs, so that no code that could be hostile runs next to the check or next to the token:
+#   generate  runs Gradle (the PR's build code and libraries). No secrets, read-only token.
+#   check     runs no Gradle. Compares each added file with its original repository. No secrets.
+#             Split over runners, because Maven Central limits requests per address.
+#   summary   runs no Gradle. Writes which libraries were added. No secrets.
+#   commit    holds the write token. Checks out and runs nothing from the pull request.
+# Usage and what to do when it fails: docs/CONTRIBUTING.md -> "Android library checksums".
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**/*.gradle.kts"
+      - "android/gradle/**"
+      - "android/gradle.properties"
+      - "scripts/android_verification.py"
+      - ".github/workflows/android-verification.yml"
+  # By hand, on a branch other than main (for example when the commit job had no token).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LIST: android/gradle/verification-metadata.xml
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  generate:
+    name: Write the checksum list
+    # Never for forks.
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name != github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # A newer push replaces this work. Per job, not for the workflow: the commit starts a new run,
+    # which must not cancel the run that is still writing its comment.
+    concurrency:
+      group: android-verification-generate-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+      sha256: ${{ steps.compare.outputs.sha256 }}
+      build_failed: ${{ steps.build.outputs.failed }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: build
+          save: "false"
+
+      # Gradle may leave a descriptor (POM, .module) it already parsed out of the list, so it starts
+      # without any downloaded module.
+      - name: Forget the cached modules
+        run: rm -rf "$HOME/.gradle/caches/modules-2"
+
+      - name: Write placeholder google-services.json
+        uses: ./.github/actions/write-google-services
+
+      # Gradle records what it resolves. Some tools (lint, aapt2, the instrumented test runner) are
+      # only resolved when their task is in the build, so every kind of build is requested. Tests do
+      # not run and nothing is uploaded: those tasks are switched off, their inputs are still built.
+      #
+      # A build can fail for reasons the list has nothing to do with (a lint error, code that needs
+      # adapting). Gradle still writes what it resolved, and entries are only ever added, so that
+      # list is checked and committed, and this job fails at its end.
+      - name: Resolve everything the builds need
+        id: build
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/throwaway.keystore
+          KEYSTORE_PASSWORD: throwaway-only # pragma: allowlist secret
+          KEY_ALIAS: throwaway
+          KEY_PASSWORD: throwaway-only # pragma: allowlist secret
+        run: |
+          chmod +x gradlew
+          keytool -genkeypair -noprompt \
+            -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Checksums, O=Vox Quieta, C=US"
+          cat > "$RUNNER_TEMP/resolve-only.gradle" <<'GRADLE'
+          allprojects {
+              tasks.configureEach {
+                  if (name in ['testDebugUnitTest', 'connectedDebugAndroidTest'] ||
+                          name.startsWith('uploadCrashlyticsMappingFile')) {
+                      enabled = false
+                  }
+              }
+          }
+          GRADLE
+          status=0
+          ./gradlew --write-verification-metadata sha256 --continue --no-daemon --no-configuration-cache \
+            -I "$RUNNER_TEMP/resolve-only.gradle" \
+            help assembleDebug assembleDebugAndroidTest testDebugUnitTest connectedDebugAndroidTest \
+            lintDebug bundleRelease || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "**The Gradle build failed, so the checksum list may be incomplete.**" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: List aapt2 for Linux, macOS and Windows
+        run: python3 scripts/android_verification.py add-platforms --file "$LIST"
+
+      - name: Compare with the committed list
+        id: compare
+        env:
+          BUILD_FAILED: ${{ steps.build.outputs.failed }}
+        run: |
+          set -euo pipefail
+          # Without it `git diff` would call a new, unchecked file "unchanged".
+          if ! git cat-file -e "HEAD:$LIST"; then
+            echo "::error::$LIST is not committed on this branch."
+            exit 1
+          fi
+          if git diff --quiet -- "$LIST"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            if [ "$BUILD_FAILED" != "true" ]; then
+              echo "The checksum list is up to date." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/list"
+          cp "$LIST" "$RUNNER_TEMP/list/verification-metadata.xml"
+          git show "HEAD:$LIST" > "$RUNNER_TEMP/committed.xml"
+          python3 scripts/android_verification.py collect --old "$RUNNER_TEMP/committed.xml" \
+            --new "$LIST" --gradle-home "$HOME/.gradle" --out "$RUNNER_TEMP/files"
+          echo "sha256=$(sha256sum "$LIST" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the new list
+        if: steps.compare.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-verification-list
+          path: ${{ runner.temp }}/list
+          retention-days: 3
+          overwrite: true
+
+      - name: Upload the added files
+        if: steps.compare.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-verification-files
+          path: ${{ runner.temp }}/files
+          retention-days: 3
+          overwrite: true
+
+      - name: Fail if the Gradle build failed
+        if: steps.build.outputs.failed == 'true'
+        run: |
+          echo "::error::The Gradle build failed: see the step \"Resolve everything the builds need\"."
+          exit 1
+
+  check:
+    name: Compare with the original repositories
+    needs: [generate]
+    # Also after a failed build, see above.
+    if: ${{ !cancelled() && needs.generate.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # "Re-run failed jobs" then repeats only the parts that did not pass.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    concurrency:
+      group: android-verification-check-${{ github.event.pull_request.number || github.ref }}-${{ matrix.shard }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - name: Download the new list
+        uses: actions/download-artifact@v8
+        with:
+          name: android-verification-list
+          path: ${{ runner.temp }}/list
+
+      - name: Download the added files
+        uses: actions/download-artifact@v8
+        with:
+          name: android-verification-files
+          path: ${{ runner.temp }}/files
+
+      # Exit 1: do not accept the list. Exit 3: a repository did not answer, re-run the job.
+      - name: Check this part of the added files
+        env:
+          LIST_SHA256: ${{ needs.generate.outputs.sha256 }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          set -euo pipefail
+          new="$RUNNER_TEMP/list/verification-metadata.xml"
+          [[ "$LIST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [ "$(sha256sum < "$new" | cut -d' ' -f1)" = "$LIST_SHA256" ]
+          status=0
+          python3 -I scripts/android_verification.py check --old "$LIST" --new "$new" \
+            --gradle-home "$RUNNER_TEMP/files" --shard "$SHARD" \
+            --summary "$RUNNER_TEMP/part.md" || status=$?
+          cat "$RUNNER_TEMP/part.md" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+
+  summary:
+    name: Summarise the added libraries
+    needs: [generate, check]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.summary.outputs.sha256 }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - name: Download the new list
+        uses: actions/download-artifact@v8
+        with:
+          name: android-verification-list
+          path: ${{ runner.temp }}/list
+
+      - name: Write the summary
+        id: summary
+        env:
+          LIST_SHA256: ${{ needs.generate.outputs.sha256 }}
+          BUILD_FAILED: ${{ needs.generate.outputs.build_failed }}
+        run: |
+          set -euo pipefail
+          new="$RUNNER_TEMP/list/verification-metadata.xml"
+          [[ "$LIST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [ "$(sha256sum < "$new" | cut -d' ' -f1)" = "$LIST_SHA256" ]
+          mkdir -p "$RUNNER_TEMP/summary"
+          args=()
+          if [ "$BUILD_FAILED" = "true" ]; then
+            args+=(--build-failed)
+          fi
+          python3 -I scripts/android_verification.py summary --old "$LIST" --new "$new" \
+            --out "$RUNNER_TEMP/summary/summary.md" "${args[@]}"
+          cat "$RUNNER_TEMP/summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/summary/summary.md" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the summary
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-verification-summary
+          path: ${{ runner.temp }}/summary
+          retention-days: 3
+          overwrite: true
+
+  commit:
+    name: Commit the checksum list
+    needs: [generate, check, summary]
+    # `check` succeeds only when every shard did.
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.summary.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Download the checked list
+        uses: actions/download-artifact@v8
+        with:
+          name: android-verification-list
+          path: ${{ runner.temp }}/list
+
+      - name: Download the summary
+        uses: actions/download-artifact@v8
+        with:
+          name: android-verification-summary
+          path: ${{ runner.temp }}/summary
+
+      # A PAT, because a commit made with GITHUB_TOKEN starts no CI. Only this one file is written.
+      - name: Commit the list to the branch
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_UPDATE_PR_TOKEN || secrets.RELEASE_PLEASE_TOKEN }}
+          CHECKED_SHA256: ${{ needs.generate.outputs.sha256 }}
+          SUMMARY_SHA256: ${{ needs.summary.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::No token. Dependabot runs need AUTO_UPDATE_PR_TOKEN as a Dependabot secret;" \
+              "or start this workflow by hand on the branch."
+            exit 1
+          fi
+          [ "$BRANCH" != "$DEFAULT_BRANCH" ]
+          file="$RUNNER_TEMP/list/verification-metadata.xml"
+          [ -f "$file" ]
+          [ ! -L "$file" ]
+          [ "$(stat -c %s "$file")" -le 5000000 ]
+          [[ "$CHECKED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [ "$(sha256sum < "$file" | cut -d' ' -f1)" = "$CHECKED_SHA256" ]
+          text="$RUNNER_TEMP/summary/summary.md"
+          [ -f "$text" ]
+          [ ! -L "$text" ]
+          [[ "$SUMMARY_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [ "$(sha256sum < "$text" | cut -d' ' -f1)" = "$SUMMARY_SHA256" ]
+          head="$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha)"
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "The branch moved on; the run for the newer commit will do this."
+            exit 0
+          fi
+          blob="$(gh api "repos/$REPO/contents/$LIST?ref=$HEAD_SHA" --jq .sha)"
+          message="chore(android): refresh the library checksum list (BITB-493)"
+          case "$BRANCH" in
+            # Lets Dependabot still rebase its branch.
+            dependabot/*) message="$message"$'\n\n[dependabot skip]' ;;
+          esac
+          base64 -w0 "$file" > "$RUNNER_TEMP/content.b64"
+          jq -n --rawfile content "$RUNNER_TEMP/content.b64" --arg message "$message" \
+            --arg branch "$BRANCH" --arg sha "$blob" \
+            '{message: $message, content: $content, branch: $branch, sha: $sha}' > "$RUNNER_TEMP/body.json"
+          gh api --method PUT "repos/$REPO/contents/$LIST" --input "$RUNNER_TEMP/body.json" --silent
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Say which libraries were added
+        if: steps.commit.outputs.committed == 'true' && env.PR_NUMBER != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          marker="<!-- android-verification -->"
+          { echo "$marker"; head -c 60000 "$RUNNER_TEMP/summary/summary.md"; } > "$RUNNER_TEMP/comment.md"
+          jq -n --rawfile body "$RUNNER_TEMP/comment.md" '{body: $body}' > "$RUNNER_TEMP/comment.json"
+          id="$(MARKER="$marker" gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate --jq \
+            '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith(env.MARKER))) | .id' \
+            | sed -n 1p)"
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$id" --input "$RUNNER_TEMP/comment.json" --silent
+          else
+            gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" --input "$RUNNER_TEMP/comment.json" --silent
+          fi
