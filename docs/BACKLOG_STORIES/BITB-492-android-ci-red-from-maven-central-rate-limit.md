@@ -6,7 +6,7 @@ kind: chore
 size: S
 created: 2026-12-26
 prs: [1507]
-follow_ups: [BITB-493]
+follow_ups: [BITB-493, BITB-522]
 ---
 
 # BITB-492: Android CI Goes Red When Maven Central Rate-Limits the Runner
@@ -47,14 +47,15 @@ which this story does not cover.
 
 ## Acceptance criteria
 
-- [ ] A test fails if a workflow goes back to `cache: gradle`, if a job runs Gradle without the action,
+- [x] A test fails if a workflow goes back to `cache: gradle`, if a job runs Gradle without the action,
       or if two jobs save the same scope.
-- [ ] Android CI is green on the PR, and a second run restores every scope.
-- [ ] `docs/CONTRIBUTING.md` explains the scopes and what to do when a job is added.
+- [x] Android CI is green on the PR, and a second run restores every scope (run 52073325819).
+- [x] `docs/CONTRIBUTING.md` explains the scopes and what to do when a job is added.
 - [ ] After merge: a run on `main` saves the scopes and the next one restores them.
 
 ## Follow-ups
 
 - BITB-493: cache what only the release build needs.
+- BITB-522: the emulator sometimes hangs while installing the app.
 - Watch the cache size after the first dependency update. Five scopes are an estimated 4.6 GB or more,
   and the Docker build caches share the same 10 GB.
