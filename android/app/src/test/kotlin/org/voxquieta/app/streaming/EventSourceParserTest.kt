@@ -1,6 +1,8 @@
 package org.voxquieta.app.streaming
 
 import org.voxquieta.app.data.streaming.toChunkFlow
+import org.voxquieta.app.utils.LogCollector
+import org.voxquieta.app.utils.LogCollectorTree
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -446,6 +448,34 @@ class EventSourceParserTest {
 
         assertTrue(tree.lines.any { it.contains("failed to parse chunk") })
         assertFalse(tree.lines.any { it.contains("private answer") })
+    }
+
+    /**
+     * The same for each field that is decoded on its own, through the log that bug reports send.
+     */
+    @Test
+    fun `undecodable fields never put their text in the bug report log`() = runTest {
+        val bad = """{"q":"private answer"}"""
+        val events = mapOf(
+            "verses_cited" to """{"type":"completion","verses_cited":$bad}""",
+            "resolved_verses" to """{"type":"completion","resolved_verses":$bad}""",
+            "corrections" to """{"type":"completion","corrections":$bad}""",
+            "follow_ups" to """{"type":"completion","follow_ups":$bad}""",
+            "scripture_context.verses" to """{"type":"metadata","scripture_context":{"verses":$bad}}""",
+        )
+        val tree = LogCollectorTree()
+        Timber.plant(tree)
+        try {
+            events.forEach { (field, event) ->
+                LogCollector.clear()
+                bodyOf("data: $event\n").toChunkFlow().collect { }
+                val log = LogCollector.getLog()
+                assertTrue(field, log.contains("failed to parse $field"))
+                assertFalse(field, log.contains("private answer"))
+            }
+        } finally {
+            Timber.uproot(tree)
+        }
     }
 
     /**
