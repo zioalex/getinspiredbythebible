@@ -5,7 +5,7 @@ priority: P1
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1507]
+prs: [1507, 1548]
 follow_ups: [BITB-493, BITB-522, BITB-530]
 ---
 
@@ -45,7 +45,7 @@ which this story does not cover.
    Gradle files. Otherwise a vulnerable jar would stay in it after the upgrade.
 6. CI test and build jobs try Google's mirror of Maven Central first, because GitHub removes caches when
    the repository passes 10 GB. The Google Play release build stays on Maven Central (owner decision,
-   2026-12-28).
+   2026-12-28) until BITB-493 checks every library against a recorded checksum.
 7. No new third-party action.
 
 ## Acceptance criteria
