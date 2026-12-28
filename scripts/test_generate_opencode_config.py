@@ -62,6 +62,8 @@ TIER2_FALLBACK = "openrouter/deepseek/deepseek-v3.2-exp"
 # 2026-11-08 incident). Cross-provider hops are impossible: OpenRouter is
 # the only provider with credentials and the only free slate.
 OR_STRONG_FREE = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+# BITB-526: second free hop, from another provider than NVIDIA.
+OR_SECOND_FREE = "openrouter/z-ai/glm-5.3:free"
 OR_LIGHT_FREE = "openrouter/nvidia/nemotron-3.5-lightning:free"
 # The retired IDs must never come back: the BITB-173 pair was non-existent
 # on its providers; the BITB-279 pair exists but is unservable in this pod
@@ -118,16 +120,16 @@ def test_all_md_agents_present(config, md_agents):
 def expected_chain(primary: str) -> list:
     """Lane-aware fallback chain (BITB-279: free tier-1, all OpenRouter).
 
-    - Workhorse/Builders (GLM-5.3 primary): [ultra free, DeepSeek V3.2 Exp]
-    - Skeptics (DeepSeek V3.2 Exp primary): [ultra free, GLM-5.3]
+    - Workhorse/Builders (GLM-5.3 primary): [ultra free, second free, DeepSeek V3.2 Exp]
+    - Skeptics (DeepSeek V3.2 Exp primary): [ultra free, second free, GLM-5.3]
     - Mechanical (local llama.cpp primary, BITB-365): [lightning free,
       GLM-5.3] — the openrouter safety net when the local server is
       unreachable; unchanged from the free-primary era
     """
     if primary == "openrouter/z-ai/glm-5.3":
-        return [OR_STRONG_FREE, "openrouter/deepseek/deepseek-v3.2-exp"]
+        return [OR_STRONG_FREE, OR_SECOND_FREE, "openrouter/deepseek/deepseek-v3.2-exp"]
     if primary == "openrouter/deepseek/deepseek-v3.2-exp":
-        return [OR_STRONG_FREE, "openrouter/z-ai/glm-5.3"]
+        return [OR_STRONG_FREE, OR_SECOND_FREE, "openrouter/z-ai/glm-5.3"]
     # Mechanical lanes (local llama.cpp primary, BITB-365): lightning tier-1.
     return [OR_LIGHT_FREE, "openrouter/z-ai/glm-5.3"]
 
@@ -155,28 +157,34 @@ def test_every_md_agent_has_fallback_models(config, md_agents):
 def test_fallback_chain_is_free_first_paid_last(config, md_agents):
     """BITB-173 design rule: powerful FREE model first, PAID model last.
 
-    Tier 1 must be a free variant (":free"/"-free" suffix) so routine failovers
-    cost nothing; tier 2 is the paid safety net that only engages on double
-    failure. This ordering is the whole point of the chain — inverting it
+    Every hop but the last must be a free variant (":free"/"-free" suffix) so
+    routine failovers cost nothing; the last is the paid safety net that only
+    engages when all free hops failed. This ordering is the whole point of the chain — inverting it
     silently bills every primary hiccup.
     """
     for name in md_agents:
-        tier1, tier2 = config["agent"][name]["fallback_models"][:2]
-        model1 = tier1.partition("/")[2]
-        model2 = tier2.partition("/")[2]
-        assert model1.endswith(":free") or model1.endswith("-free"), (
-            f"{name}: tier-1 {tier1} is not a free variant"
+        *free, paid = config["agent"][name]["fallback_models"]
+        assert free, f"{name}: no free hop before the paid one"
+        for model in free:
+            assert model.endswith((":free", "-free")), f"{name}: {model} is not a free variant"
+        assert not paid.endswith((":free", "-free")), (
+            f"{name}: the last hop {paid} must be the paid one"
         )
-        assert not (model2.endswith(":free") or model2.endswith("-free")), (
-            f"{name}: tier-2 {tier2} must be the paid hop, not another free tier"
-        )
+
+
+def test_free_hops_come_from_different_vendors(config, md_agents):
+    """BITB-526: NVIDIA dropped nemotron ultra; a second NVIDIA hop could go with it."""
+    for name in [*md_agents, *BUILTINS]:
+        free = config["agent"][name]["fallback_models"][:-1]
+        vendors = [model.split("/")[1] for model in free]
+        assert len(set(vendors)) == len(vendors), f"{name}: {free}"
 
 
 def test_fallback_chain_exact_and_ordered(config, md_agents):
-    """Every .md agent must declare exactly [tier1, tier2] — no partial edits.
+    """Every .md agent must declare exactly its lane's chain — no partial edits.
 
     Expected chain is lane-aware (see expected_chain): tier-1 is always the
-    lane's free `openrouter/:free` hop, tier-2 the lane's paid safety net.
+    lane's free `openrouter/:free` hop, the last hop the lane's paid safety net.
     """
     for name in md_agents:
         primary = config["agent"][name]["model"]
@@ -230,12 +238,12 @@ def test_no_stale_model_ids_in_config(config):
 
 
 def test_builtin_agents_have_fallback_models(config):
-    """Builtins inherit the global chain: [strong free, paid DeepSeek] (BITB-279)."""
+    """Builtins inherit the global chain: [strong free, second free, paid DeepSeek]."""
     for name in BUILTINS:
         assert name in config["agent"], f"builtin {name} missing"
         fallbacks = config["agent"][name].get("fallback_models")
-        assert fallbacks == [OR_STRONG_FREE, "openrouter/deepseek/deepseek-v3.2-exp"], (
-            f"builtin {name}: expected [strong free, paid], got {fallbacks}"
+        assert fallbacks == [OR_STRONG_FREE, OR_SECOND_FREE, "openrouter/deepseek/deepseek-v3.2-exp"], (
+            f"builtin {name}: expected [strong free, second free, paid], got {fallbacks}"
         )
 
 
@@ -318,7 +326,13 @@ def test_plugin_retry_options(config):
     assert opts["enabled"] is True
     # Must include auth/quota 4xx codes so an exhausted-subscription provider
     # (e.g. GitHub Copilot credits out → 403) still fails over cross-provider.
-    assert opts["retry_on_errors"] == [400, 401, 402, 403, 429, 500, 502, 503, 504]
+    assert opts["retry_on_errors"] == [400, 401, 402, 403, 404, 429, 500, 502, 503, 504]
+
+
+def test_the_plugin_can_reach_the_last_hop(config):
+    """BITB-526: max_fallback_attempts below the chain length makes the last hop dead."""
+    longest = max(len(agent["fallback_models"]) for agent in config["agent"].values())
+    assert config["plugin"][0][1]["max_fallback_attempts"] == longest
 
 
 def test_provider_timeouts_present(config):
@@ -424,30 +438,22 @@ def test_models_match_agents_doc(config):
     """Guards against drift between the docs table and the generated config.
 
     BITB-173: the table's fallback columns were silently wrong for months
-    (they documented the two non-existent model IDs). Parse all three model
-    cells — primary, fallback 1, fallback 2 — and assert each against the
+    (they documented the two non-existent model IDs). Parse every model
+    cell — primary and all fallbacks — and assert each against the
     generated config so the table can never lie again.
     """
     doc = AGENTS_DOC.read_text()
-    rows = re.findall(
-        r"^\|\s*([a-z0-9-]+)\s*\|\s*`([^`]+)`\s*\|\s*`([^`]+)`\s*\|\s*`([^`]+)`",
-        doc,
-        re.MULTILINE,
-    )
+    rows = [
+        (cells[0].strip(), [m.group(1) for c in cells[1:-1] if (m := re.fullmatch(r"\s*`([^`]+)`\s*", c))])
+        for line in doc.splitlines()
+        if (cells := line.strip().strip("|").split("|"))[0].strip() in config["agent"]
+    ]
     assert len(rows) >= 12, f"could not parse agents.md table (got {len(rows)})"
-    for name, model, fb1, fb2 in rows:
-        assert name in config["agent"], f"{name} documented but not generated"
+    for name, models in rows:
         spec = config["agent"][name]
-        assert spec["model"] == model, (
-            f"{name}: agents.md says {model}, " f"generated {spec['model']}"
-        )
-        assert spec["fallback_models"][0] == fb1, (
-            f"{name}: agents.md fallback 1 says {fb1}, "
-            f"generated {spec['fallback_models'][0]}"
-        )
-        assert spec["fallback_models"][1] == fb2, (
-            f"{name}: agents.md fallback 2 says {fb2}, "
-            f"generated {spec['fallback_models'][1]}"
+        assert models == [spec["model"], *spec["fallback_models"]], (
+            f"{name}: agents.md says {models}, "
+            f"generated {[spec['model'], *spec['fallback_models']]}"
         )
 
 
