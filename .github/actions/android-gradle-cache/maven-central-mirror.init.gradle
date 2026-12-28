@@ -1,6 +1,8 @@
 // CI only (BITB-492): try Google's mirror of Maven Central right before Maven Central itself, because
 // Maven Central answers 429 to GitHub runners. A file the mirror does not have (404) still comes from
-// Maven Central. The action copies this file to ~/.gradle/init.d when its input `mirror` is "true".
+// Maven Central. The action copies this file to ~/.gradle/init.d in every job that uses it, the Google
+// Play release included: Gradle checks each library against android/gradle/verification-metadata.xml
+// (BITB-493), so it does not matter which server a library came from.
 def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
 
 def addMirror = { repositories ->
