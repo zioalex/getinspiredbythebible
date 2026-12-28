@@ -11,7 +11,7 @@ name: Scripts Tests (BITB-274)
     paths:
       - "scripts/**"
       - "Makefile"
-      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-492).
+      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-468, BITB-492).
       - ".github/workflows/**"
       - ".github/actions/**"
       - "ios/project.yml"
@@ -32,7 +32,7 @@ name: Scripts Tests (BITB-274)
     paths:
       - "scripts/**"
       - "Makefile"
-      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-492).
+      # Several script tests assert on workflows and composite actions (BITB-087, BITB-358, BITB-428, BITB-468, BITB-492).
       - ".github/workflows/**"
       - ".github/actions/**"
       - "ios/project.yml"
