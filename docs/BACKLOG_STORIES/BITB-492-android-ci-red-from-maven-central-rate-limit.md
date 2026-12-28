@@ -58,7 +58,8 @@ which this story does not cover.
 
 ## Follow-ups
 
-- BITB-493: release builds still depend on Maven Central.
+- BITB-493: check every library against a recorded checksum, refreshed automatically, then let releases use
+  the mirror.
 - BITB-530: the nightly CVE scan can pass without any jars to scan.
 - BITB-522: the emulator sometimes hangs while installing the app.
 - Watch the cache size after the first dependency update; other caches share the same 10 GB.
