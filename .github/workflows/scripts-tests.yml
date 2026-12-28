@@ -21,6 +21,9 @@ name: Scripts Tests (BITB-274)
       - "ios/project.yml"
       - "ios/App/VoxQuieta/Assets.xcassets/**"
       - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
+      # test_openshell_*.py assert on these (BITB-521).
+      - "k8s/openshell/**"
+      - "opencode.json"
   push:
     branches:
       - main
@@ -37,6 +40,9 @@ name: Scripts Tests (BITB-274)
       - "ios/project.yml"
       - "ios/App/VoxQuieta/Assets.xcassets/**"
       - "ios/App/VoxQuieta/PrivacyInfo.xcprivacy"
+      # test_openshell_*.py assert on these (BITB-521).
+      - "k8s/openshell/**"
+      - "opencode.json"
 
 permissions:
   contents: read
