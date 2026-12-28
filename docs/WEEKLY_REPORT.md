@@ -42,6 +42,7 @@ Built by `build_weekly_report` (`api/reports/weekly_report.py`):
 | Engagement | `sessions` | active/new sessions, messages, UA-derived web vs. mobile-device split, top languages, week-over-week delta |
 | Read aloud | `tts_event_daily` | read-aloud funnel and top failing browser/OS pairs |
 | Scripture quote mismatches (log only) | `loose_quote_mismatch_daily` | counts by language, book and reason, week-over-week delta |
+| Scripture quotes corrected | `loose_quote_mismatch_daily` | counts by language, book and outcome (kept / replaced), week-over-week delta |
 
 “Mobile” is not synonymous with “Android app.” It includes mobile browsers
 and clients that explicitly identify Android or Dalvik. The Android app's
@@ -67,6 +68,18 @@ In the workbook, set Time Range to 7 days to match the email: it opens on 1 hour
 can still differ. A turn grounded again by the `finalize` recovery adds to the workbook metric and
 the logs but not to the email's daily count, so that a turn is not counted twice. The daily count
 also drops writes that fail or exceed the pending limit.
+
+### Scripture quotes corrected
+
+Always shown, also when the count is zero (BITB-528). **These answers were changed.** `replaced`
+means an altered quote was swapped for the real verse; `kept` means a quote that is not the verse
+stayed, with the real verse shown beside it (BITB-513). Removed quotes (no verse text available) and
+paraphrase detections are not counted. It uses the same table (the outcome is stored as the reason),
+and the log-only section leaves these rows out. To read examples, open the workbook section
+"Scripture quotes corrected" (Time Range 7 days), or search the logs for
+`Scripture fidelity issue corrected` or `Quote kept, real verse shown beside it`. The workbook counts
+come from the `chat.verse_grounding.corrections` metric by reason (`unrelated` = kept, `fabricated`
+and `mismatched` = replaced) and can differ from the email for the reasons given above.
 
 ## Configuration
 

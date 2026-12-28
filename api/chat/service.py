@@ -56,7 +56,11 @@ from utils.language import (
     resolve_translation,
 )
 from utils.logging_config import get_logger
-from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE, schedule_loose_mismatches
+from utils.loose_mismatches import (
+    LOOSE_MISMATCH_LOG_MESSAGE,
+    quote_outcomes,
+    schedule_loose_mismatches,
+)
 from utils.metrics import (
     chat_clarification_requested_counter,
     chat_crisis_card_shown_counter,
@@ -1841,7 +1845,8 @@ Keep it under 120 words."""
         if record_counts:
             schedule_loose_mismatches(
                 language,
-                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose],
+                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose]
+                + quote_outcomes(corrections),
             )
         for c in corrections:
             if c.loose:
