@@ -215,6 +215,19 @@ itself without the `az` CLI. `make setup-dev` itself ends with
 `npm install`, which fails offline: run its steps individually (`make venv`, then the two
 `pip install` lines).
 
+### OpenCode plugins (BITB-521)
+
+OpenCode downloads npm plugins on first use, and the sandbox refuses the npm registry. Without the
+plugin the sandbox shows "Plugin failed to load" (`NpmInstallFailedError` in
+`~/.local/share/opencode/log/opencode.log`) and `fallback_models` does nothing. The image therefore
+carries the npm plugin of `opencode.json` in `/usr/local/share/opencode-plugins`, and `opencode.sh`
+links it into `~/.cache/opencode/npm` on every start. The image build proves that it starts offline.
+
+To change the version, edit it in `scripts/generate-opencode-config.py` (then regenerate
+`opencode.json`) and in `OPENCODE_PLUGIN` in `image/Dockerfile`; `scripts/test_openshell_opencode.py`
+fails when they differ. An existing sandbox keeps its old image: once the new one is published, run
+`opencode.sh rm`, then `opencode.sh`.
+
 ## OpenRouter provider
 
 With the port-forward running, import the profile once, then create the provider from a key held
