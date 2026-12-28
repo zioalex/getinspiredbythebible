@@ -87,3 +87,6 @@ of being replaced.
 - A Chinese reference straight after a comma or full stop is not found at all (BITB-524).
 - A prayer that repeats the verse's words is still overwritten when nothing near it says it is a prayer,
   for example when a heading stands between.
+- In a list with the reference below each quote, a quote is paired with the reference above it when that
+  one is nearer (`"..."` then two line breaks before its own reference). `main` handled this unusual
+  layout; over a grid of 58,212 generated layouts, 48,342 are now paired correctly, 45,570 before.

@@ -609,6 +609,11 @@ def _gap_is_adjacent(gap: str) -> bool:
     return _separators_only(gap) or bool(_QUOTE_INTRO_GAP.match(gap))
 
 
+def _is_attribution(before_ref: str) -> bool:
+    """True when the text before a reference ends in a dash or opening bracket (`— John 3:16`)."""
+    return before_ref.rstrip(" \t*").endswith(("—", "–", "-", "(", "（", "[", "【"))
+
+
 def _find_adjacent_reference(
     text: str, open_pos: int, close_end: int, claimed: Collection[int] = ()
 ) -> tuple[VerseReference, tuple[int, int]] | None:
@@ -617,7 +622,8 @@ def _find_adjacent_reference(
     Returns (reference, (ref_start, ref_end)) using absolute offsets into ``text``,
     or None when no reference sits directly beside the quote. With one on each side,
     the one fewer line breaks away wins (BITB-513). On a tie that is the later one on
-    the same line, else the earlier one, unless its start is in ``claimed``: it then
+    the same line, else the earlier one, unless only the later one is set off by a
+    dash or bracket, or the earlier one's start is in ``claimed``: it then
     already belongs to the quote above it (`"…"\\n— John 3:16\\n"…"\\n— Romans 8:28`).
     """
     # Before the quote: `John 3:16: "…"` — take the reference closest to the quote.
@@ -648,7 +654,13 @@ def _find_adjacent_reference(
             preceding is None
             or breaks_after == 0
             or breaks_after < breaks_before
-            or (breaks_after == breaks_before and preceding[1][0] in claimed)
+            or (
+                breaks_after == breaks_before
+                and (
+                    preceding[1][0] in claimed
+                    or (_is_attribution(gap) and not _is_attribution(text[: preceding[1][0]]))
+                )
+            )
         )
         if belongs and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
             ref = _match_to_verse_reference(m)
@@ -719,27 +731,28 @@ def extract_inline_quotes(text: str, language: str | None = None) -> list[Inline
     seen_spans: set[tuple[int, int]] = set()
     unpaired: list[re.Match] = []
     trailing: set[int] = set()  # starts of references that follow their quote
-    for pattern in _QUOTE_PATTERNS:
-        for m in pattern.finditer(text):
-            span = (m.start(1), m.end(1))
-            if span in seen_spans:
-                continue
-            found = _find_adjacent_reference(text, m.start(), m.end(), trailing)
-            if not found:
-                unpaired.append(m)
-                continue
-            ref, ref_span = found
-            seen_spans.add(span)
-            if ref_span[0] >= m.end():
-                trailing.add(ref_span[0])
-            quotes.append(
-                InlineQuote(
-                    reference=ref,
-                    quoted_text=m.group(1),
-                    span=span,
-                    ref_span=ref_span,
-                )
+    # In text order, not per mark style: ``trailing`` depends on the quotes above.
+    matches = [m for pattern in _QUOTE_PATTERNS for m in pattern.finditer(text)]
+    for m in sorted(matches, key=lambda m: m.start(1)):
+        span = (m.start(1), m.end(1))
+        if span in seen_spans:
+            continue
+        found = _find_adjacent_reference(text, m.start(), m.end(), trailing)
+        if not found:
+            unpaired.append(m)
+            continue
+        ref, ref_span = found
+        seen_spans.add(span)
+        if ref_span[0] >= m.end():
+            trailing.add(ref_span[0])
+        quotes.append(
+            InlineQuote(
+                reference=ref,
+                quoted_text=m.group(1),
+                span=span,
+                ref_span=ref_span,
             )
+        )
     # Loose pairing is a second pass so it can never displace or overlap a strict one.
     for m in unpaired:
         span = (m.start(1), m.end(1))

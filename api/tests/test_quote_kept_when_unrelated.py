@@ -653,6 +653,7 @@ def test_prayer_in_the_sentence_before_does_not_cover_a_verse_that_is_introduced
     "lead",
     [
         "Ore assim:",
+        "Reze:",
         "Ora así:",
         "Ein Dankgebet:",
         "دعاء قصير:",
@@ -678,3 +679,21 @@ def test_more_prayer_openings(lead):
 )
 def test_ordinary_words_are_not_prayer_openings(lead):
     assert not introduces_prayer(lead)
+
+
+@pytest.mark.parametrize("behavior", ["keep", "strip"])
+@pytest.mark.parametrize("lang", LISTED_REFS)
+@pytest.mark.parametrize(
+    "layout",
+    [
+        '“Some words nobody can place anywhere”\n— Obadiah 1:19\n"{b}"\n— {rb}',
+        'Obadiah 1:19.\n\n"{b}"\n\n— {rb}',
+        'Obadiah 1:19.\n\n"{b}"\n\n({rb})',
+    ],
+    ids=["mixed-marks", "intro-dash", "intro-bracket"],
+)
+def test_equally_near_references_pair_with_the_attribution(layout, lang, behavior):
+    rb = LISTED_REFS[lang][1]
+    text = layout.format(b=ALTERED_ROMANS, rb=rb)
+    out, _ = ground_response(text, VERSES, set(), language=lang, unresolved_behavior=behavior)
+    assert f'"{ROMANS}"' in out and ALTERED_ROMANS not in out

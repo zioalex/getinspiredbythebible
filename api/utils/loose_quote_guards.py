@@ -201,7 +201,7 @@ _PRAYER_WORDS: tuple[str, ...] = (
         "oramos",
         "ores",
         r"oraci[oó]n\w*",
-        r"rez(?:a|ar|as|o|en|emos|amos|ando)",
+        r"rez(?:a|ar|as|o|e|en|em|emos|amos|ando)",
         r"(?:puedes|podemos|podrías) (?:\w+ )?decir",
         r"habla\w* con dios",
     ),
