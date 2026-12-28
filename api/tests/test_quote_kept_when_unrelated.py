@@ -6,6 +6,7 @@ prayer. Prayers, sayings and other verses must survive; an altered version of th
 cited verse is still replaced.
 """
 
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -21,7 +22,7 @@ from utils.verse_parser import extract_inline_quotes
 
 # verse: Philippians 4:6. other: 1 Peter 5:7. lead: introduces a prayer before the
 # reference's quote. echo: a prayer reusing the verse's own words.
-LANGS = {
+LANGS: dict[str, dict[str, Any]] = {
     "en": {
         "marks": "“”",
         "ref": "Philippians 4:6",
