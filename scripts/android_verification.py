@@ -48,7 +48,25 @@ REPOSITORIES: dict[str, str] = {
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._+-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 XML_DECLARATION = re.compile(r'\A<\?xml version="1\.0" encoding="UTF-8"\?>')
+CONFIGURATION_TAG = re.compile(r"<\s*/?\s*(?:[\w.-]+:)?configuration\b")
 SHA1 = re.compile(r"[0-9a-f]{40}")
+
+# The start of the list, exactly as Gradle writes it. Gradle reads `<verify-metadata> true <` as false,
+# ignores namespaces and accepts a second <configuration>, so the settings are compared as text.
+HEADER = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" \
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" \
+xsi:schemaLocation="https://schema.gradle.org/dependency-verification \
+https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust file=".*-(sources|javadoc)[.]jar" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components"""
 
 THREADS = 4
 TIME_BUDGET_SECONDS = 1800
@@ -118,6 +136,11 @@ def _parse_xml(path: Path) -> ET.Element:
     body = XML_DECLARATION.sub("", text, count=1)
     if "<!" in body or "<?" in body:
         raise ListError(f"{path.name} has a comment, CDATA, DTD or processing instruction")
+    if not text.startswith(HEADER) or len(CONFIGURATION_TAG.findall(text)) != 2:
+        raise ListError(
+            f"{path.name}: the <configuration> block changed or the start of the list did; "
+            "only a person may change them, together with HEADER in this script"
+        )
     try:
         return ET.fromstring(text.encode("utf-8"))
     except ET.ParseError as error:
@@ -206,7 +229,10 @@ def urllib_transport(url: str, timeout: float) -> Response:
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             body = answer.read(MAX_DOWNLOAD_BYTES + 1)
             length = answer.headers.get("Content-Length")
-            if length is not None and len(body) < min(int(length), MAX_DOWNLOAD_BYTES):
+            known = length is not None and length.strip().isdecimal()
+            if "Transfer-Encoding" in answer.headers:
+                known = False
+            if known and len(body) < min(int(length or 0), MAX_DOWNLOAD_BYTES + 1):
                 return Response(0, {}, b"")  # cut off: ask again, this is not a different file
             return Response(answer.status, dict(answer.headers), body)
     except urllib.error.HTTPError as error:

@@ -98,12 +98,8 @@ def xml(entries: dict[tuple[str, str, str], dict[str, str]], metadata: str = "tr
         for (g, n, v), files in entries.items()
     )
     return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">\n'
-        "   <configuration>\n"
-        f"      <verify-metadata>{metadata}</verify-metadata>\n"
-        "   </configuration>\n"
-        f"   <components>\n{components}   </components>\n"
+        av.HEADER.replace("<verify-metadata>true<", f"<verify-metadata>{metadata}<")
+        + f">\n{components}   </components>\n"
         "</verification-metadata>\n"
     )
 
@@ -367,6 +363,41 @@ def test_dtd_is_refused(tmp_path: Path, encoding: str) -> None:
         av.read_metadata(path)
 
 
+# Gradle 9.1.0 reads each of these as "do not check" (tested with its own reader).
+TRUE = "<verify-metadata>true</verify-metadata>"
+SECOND = """   <configuration>
+      <verify-metadata>false</verify-metadata>
+      <trusted-artifacts><trust group=".*" regex="true"/></trusted-artifacts>
+   </configuration>
+"""
+HOLLOW = {
+    "spaces": lambda t: t.replace(TRUE, "<verify-metadata> true </verify-metadata>"),
+    "newlines": lambda t: t.replace(TRUE, "<verify-metadata>\ntrue\n</verify-metadata>"),
+    "character reference": lambda t: t.replace(TRUE, TRUE.replace("true", "tr&#117;e")),
+    "reference to a space": lambda t: t.replace(TRUE, TRUE.replace("true", "true&#32;")),
+    "second block": lambda t: t.replace("</components>\n", "</components>\n" + SECOND),
+    "nested block": lambda t: t.replace("</components>\n", SECOND + "</components>\n"),
+    "prefixed block": lambda t: t.replace(
+        "</components>\n", "</components>\n" + SECOND.replace("configuration", "x:configuration")
+    ),
+}
+
+
+@pytest.mark.parametrize("change", HOLLOW.values(), ids=HOLLOW.keys())
+def test_settings_that_gradle_reads_as_off_are_refused(tmp_path: Path, change) -> None:
+    good = xml(LISTED)
+    hollow = change(good)
+    assert hollow != good
+    code, summary = run_check(tmp_path, good, hollow, Web())
+    assert code == 1 and "block changed" in summary
+
+
+def test_library_named_configuration_is_fine(tmp_path: Path) -> None:
+    path = tmp_path / "list.xml"
+    path.write_text(xml({("g", "my-configuration", "1"): {"a.jar": checksum(sha256(JAR))}}))
+    assert len(av.read_metadata(path).artifacts) == 1
+
+
 @pytest.mark.parametrize("value", ["tr<!-- x -->ue", "tr<![CDATA[ue]]>", "tr<?x y?>ue"])
 def test_text_that_gradle_reads_differently_is_refused(tmp_path: Path, value: str) -> None:
     text = xml(LISTED).replace(
@@ -433,7 +464,10 @@ def test_impossible_shards_are_refused(tmp_path: Path, shard: str) -> None:
         av.main(shard_args(tmp_path, xml({}), xml(LISTED), shard), fetcher(Web()), REPOS)
 
 
-@pytest.mark.parametrize(("old", "expected"), [(xml({}), 0), (xml(LISTED, metadata="false"), 1)])
+CHANGED = {LIB: {"lib-1.0.jar": checksum(sha256(EVIL))}}
+
+
+@pytest.mark.parametrize(("old", "expected"), [(xml({}), 0), (xml(CHANGED), 1)])
 def test_summary_command(tmp_path: Path, old: str, expected: int) -> None:
     (tmp_path / "old.xml").write_text(old)
     (tmp_path / "new.xml").write_text(xml(LISTED))
@@ -442,7 +476,8 @@ def test_summary_command(tmp_path: Path, old: str, expected: int) -> None:
     assert av.main(args) == expected
     text = (tmp_path / "summary.md").read_text()
     assert "may be incomplete" in text
-    assert ("org.example:lib:1.0" in text) == (expected == 0)
+    assert "org.example:lib:1.0" in text  # as added, or as the culprit
+    assert ("recorded checksum changed" in text) == (expected == 1)
 
 
 def test_summary_is_capped() -> None:
@@ -473,11 +508,21 @@ def test_hash_check_accepts_only_a_plain_hash(tmp_path: Path, good: bool) -> Non
     assert (done.returncode == 0) is good
 
 
-def test_cut_off_download_is_not_an_answer() -> None:
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({"Content-Length": "100"}, 0),
+        ({"Content-Length": "4"}, 200),
+        ({"Content-Length": "abc"}, 200),
+        ({}, 200),
+    ],
+)
+def test_cut_off_download_is_not_an_answer(headers: dict[str, str], status: int) -> None:
     class Short(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             self.send_response(200)
-            self.send_header("Content-Length", "100")
+            for name, value in headers.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(b"part")
 
@@ -488,7 +533,7 @@ def test_cut_off_download_is_not_an_answer() -> None:
     threading.Thread(target=server.handle_request, daemon=True).start()
     answer = av.urllib_transport(f"http://127.0.0.1:{server.server_port}/x", 5)
     server.server_close()
-    assert answer.status == 0
+    assert answer.status == status
 
 
 def test_collect_copies_only_added_files(tmp_path: Path, web: Web) -> None:

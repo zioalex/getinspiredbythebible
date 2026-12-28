@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
@@ -220,24 +221,16 @@ def test_init_script_covers_plugins_and_dependencies() -> None:
 
 
 def test_the_mirror_requires_an_enforced_checksum_list() -> None:
-    """Gradle enforces the list whenever the file exists; these are the ways it could be hollow."""
-    text = VERIFICATION_LIST.read_text()
-    # Gradle's parser stops at a comment inside a value, Python's does not.
-    assert "<!" not in text and text.count("<verify-metadata>true</verify-metadata>") == 1
-    root = ElementTree.fromstring(text)
-    configuration = root.find(f"{VERIFICATION_NS}configuration")
-    assert configuration is not None
-    assert [
-        (c.tag.removeprefix(VERIFICATION_NS), (c.text or "").strip()) for c in configuration
-    ] == [
-        # true: a mirror could otherwise add a library to a POM or .module file.
-        ("verify-metadata", "true"),
-        ("verify-signatures", "false"),
-        ("trusted-artifacts", ""),
-    ]
-    trusted = configuration.find(f"{VERIFICATION_NS}trusted-artifacts")
-    assert [t.attrib for t in trusted] == [{"file": ".*-(sources|javadoc)[.]jar", "regex": "true"}]
-    assert not root.findall(f".//{VERIFICATION_NS}also-trust")
+    """Gradle enforces the list whenever the file exists, unless its settings are hollow."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import android_verification as av
+
+    # Pinned here as well, so that changing HEADER alone does not weaken the release.
+    assert "<verify-metadata>true</verify-metadata>" in av.HEADER
+    assert av.HEADER.count("<trust ") == 1
+    assert '<trust file=".*-(sources|javadoc)[.]jar" regex="true"/>' in av.HEADER
+    av.read_metadata(VERIFICATION_LIST)  # refuses any other settings, whatever Python's parser says
+    assert "also-trust" not in VERIFICATION_LIST.read_text()
 
 
 def test_the_committed_list_is_filled() -> None:
@@ -310,10 +303,18 @@ def test_nothing_switches_verification_off() -> None:
     assert not VERIFICATION_OFF.search((ROOT / "android" / "gradlew").read_text())
 
 
-def test_nothing_removes_the_checksum_list() -> None:
-    removes = re.compile(r"\b(rm|mv|unlink|truncate)\b[^\n]*verification-metadata")
-    offenders = [p.name for p in _build_files() if removes.search(p.read_text(errors="replace"))]
-    assert not offenders, offenders
+def test_only_the_refresh_touches_the_checksum_list() -> None:
+    """Without the file Gradle checks nothing, so no other build file may even name it."""
+    scripts = [*(ROOT / "scripts").glob("*.sh"), *(ROOT / "android").glob("gradlew*")]
+    named = {
+        path.name
+        for path in [*_build_files(), *scripts]
+        if "verification-metadata" in path.read_text(errors="replace")
+    }
+    allowed = {REFRESH_WORKFLOW, "android-ci.yml", "action.yml", INIT_SCRIPT}
+    assert named <= allowed, named - allowed
+    for path in scripts:
+        assert not VERIFICATION_OFF.search(path.read_text(errors="replace")), path.name
 
 
 @pytest.mark.parametrize(
