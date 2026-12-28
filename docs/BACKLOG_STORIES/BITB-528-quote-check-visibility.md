@@ -4,6 +4,7 @@ status: in-progress
 priority: P2
 kind: chore
 size: S
+prs: [1543]
 created: 2026-12-28
 depends_on: [BITB-502, BITB-513]
 ---
