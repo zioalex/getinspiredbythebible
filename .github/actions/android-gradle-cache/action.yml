@@ -1,7 +1,7 @@
 name: Android Gradle cache
 description: >-
-  Restores (and, for one job per scope, saves) the downloaded Gradle files and the Robolectric Android jars. Optionally
-  downloads through Google's mirror of Maven Central.
+  Restores (and, for one job per scope, saves) the downloaded Gradle files and the Robolectric Android jars, and makes
+  Gradle download through Google's mirror of Maven Central.
 
 # Why not setup-java `cache: gradle` (BITB-492): it gives every job the same key. The first job to finish saved the
 # cache and an existing key is never saved again, so the libraries only other jobs needed were downloaded on every run
@@ -22,12 +22,6 @@ inputs:
       jars of the `build` scope, so jars that were upgraded away must not stay in it.
     required: false
     default: "false"
-  mirror:
-    description: >-
-      "true" to try Google's mirror of Maven Central before Maven Central. For CI test and build jobs; the Google Play
-      release (android-publish.yml) must not set it.
-    required: false
-    default: "false"
 
 # The restore-keys lines cannot be wrapped: each line of the block is one key prefix.
 # yamllint disable rule:line-length
@@ -35,8 +29,8 @@ runs:
   using: composite
   steps:
     # Caches can be evicted at any time (10 GB per repository), and a job without one needs hundreds of downloads.
+    # What comes from the mirror is checked against android/gradle/verification-metadata.xml (BITB-493).
     - name: Use the Maven Central mirror
-      if: inputs.mirror == 'true'
       shell: bash
       run: |
         mkdir -p "$HOME/.gradle/init.d"

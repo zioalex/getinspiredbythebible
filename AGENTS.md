@@ -468,6 +468,9 @@ every new az command with it before proposing it. Path-filtered; no Azure login 
 
 Gradle jobs cache through `.github/actions/android-gradle-cache`, never `cache: gradle` (BITB-492,
 `docs/CONTRIBUTING.md` → *Android Gradle cache*).
+Every library must match `android/gradle/verification-metadata.xml`; `android-verification.yml` refreshes it
+on a pull request (BITB-493, `docs/CONTRIBUTING.md` → *Android library checksums*). Never edit it by hand to
+silence an error.
 
 ### Android Compose UI Tests (`android-compose-tests.yml`)
 
