@@ -89,10 +89,13 @@ _ELLIPSIS_RE = re.compile(r"(\.{3,}|…)")
 # bold / italic closers and the CJK / Korean "verse" suffix.
 _REFERENCE_TAIL = re.compile(
     r"(?:[a-c](?![^\W\d_]))?"  # half verse: 4:6b
-    r"(?:\s?[,，、–-]\s?\d{1,3}(?!\d|[:：,]\d|\s+[^\W\d_]))*"  # more verses: 4:6, 7
+    r"(?:\s?[,，、–-]\s?\d{1,3}"  # more verses: 4:6, 7
+    r"(?!\d|[:：,]\d|\.?\s*(?![节節절])[^\W\d_]|-[^\W\d_]))*"  # but not "4:6, 1. Petrus"
     r"[*節节절]*"
     r"(?:\]\([^()\s]*\)\**)?"  # rest of a markdown link
 )
+# Skipped backwards to reach the sentence before: spaces, sentence ends, markup.
+_LEAD_TRIM = " \t\n\r\u3000.!?。！？؟।(（[*—–-"
 _SINGLE_QUOTES: frozenset[str] = frozenset("'‘’")
 
 # Closing half of verse_parser._BRACKET_TO_SPACE. Used to detect when a
@@ -206,8 +209,8 @@ def _resembles(quoted: str, canonical: str) -> bool:
 def _words_around(text: str, quote: InlineQuote) -> str:
     """The words that introduce a quote, without the reference itself.
 
-    That is the sentence before it and anything between the quote and a reference
-    that follows. A quote on a line of its own is introduced by the line above.
+    That is its sentence up to the quote and anything between quote and reference.
+    When neither has any words, the sentence before introduces it.
     """
     open_pos = quote.span[0] - 1
     ref_start, ref_end = quote.ref_span
@@ -216,9 +219,8 @@ def _words_around(text: str, quote: InlineQuote) -> str:
     else:
         lead_end, between = ref_start, text[ref_end:open_pos]
     lead = sentence_before(text, lead_end)
-    line_start = text.rfind("\n", 0, lead_end) + 1
-    if not any(ch.isalpha() for ch in text[line_start:lead_end]):
-        above = text[:line_start].rstrip().rstrip(".!?。！？।")
+    if not any(ch.isalpha() for ch in lead + between):
+        above = text[:lead_end].rstrip(_LEAD_TRIM)
         lead = sentence_before(above, len(above))
     # Words inside an earlier quotation ("... by prayer ...") introduce nothing.
     lead = lead[max(lead.rfind(mark) for mark in _QUOTE_CHARS) + 1 :]

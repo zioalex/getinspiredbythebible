@@ -570,3 +570,111 @@ def test_each_paragraph_keeps_its_own_reference():
     text = f'Philippians 4:6: "{ALTERED}"\n\nJohn 3:16: "{altered_john}"\n\nRomans 8:28: "{ROMANS}"'
     out, _ = _check(text)
     assert out == f'Philippians 4:6: "{PHIL}"\n\nJohn 3:16: "{JOHN}"\n\nRomans 8:28: "{ROMANS}"'
+
+
+ALTERED_JOHN = "For God so loved the whole world that he gave his only Son"
+ALTERED_ROMANS = "And we know all things are working for good to those that love God"
+# Localized (John 3:16, Romans 8:28)
+LISTED_REFS = {
+    "en": ("John 3:16", "Romans 8:28"),
+    "it": ("Giovanni 3:16", "Romani 8:28"),
+    "de": ("Johannes 3,16", "Römer 8,28"),
+    "es": ("Juan 3:16", "Romanos 8:28"),
+    "fr": ("Jean 3:16", "Romains 8:28"),
+    "pt": ("João 3:16", "Romanos 8:28"),
+    "ar": ("يوحنا 3:16", "رومية 8:28"),
+    "ru": ("Иоанна 3:16", "Римлянам 8:28"),
+    "zh": ("约翰福音 3:16", "罗马书 8:28"),
+    "hi": ("यूहन्ना 3:16", "रोमियों 8:28"),
+    "ko": ("요한복음 3:16", "로마서 8:28"),
+}
+
+
+@pytest.mark.parametrize("lang", LISTED_REFS)
+@pytest.mark.parametrize(
+    "layout",
+    [
+        '"{a}"\n— {ra}\n\n"{b}"\n— {rb}',
+        '"{a}"\n({ra})\n\n"{b}"\n({rb})',
+        '"{a}"\n{ra}\n"{b}"\n{rb}',
+        '{ra}: "{a}"\n\n{rb}: "{b}"',
+        '{ra}\n"{a}"\n{rb}\n"{b}"',
+        '**{ra}**\n"{a}"\n\n**{rb}**\n"{b}"',
+        '"{a}" ({ra}) "{b}" ({rb})',
+    ],
+)
+def test_listed_quotes_keep_their_own_reference(lang, layout):
+    ra, rb = LISTED_REFS[lang]
+    out, _ = _check(layout.format(a=ALTERED_JOHN, b=ALTERED_ROMANS, ra=ra, rb=rb), lang)
+    assert out == layout.format(a=JOHN, b=ROMANS, ra=ra, rb=rb)
+
+
+def test_an_unknown_reference_above_does_not_strip_the_next_quote():
+    text = f'"Some words nobody can place"\n— Obadiah 1:19\n\n"{ALTERED_ROMANS}"\n— Romans 8:28'
+    out, _ = ground_response(text, VERSES, set(), unresolved_behavior="strip")
+    assert f'"{ROMANS}"\n— Romans 8:28' in out
+
+
+def test_introductory_reference_does_not_take_the_quote():
+    text = f'Read John 3:16.\n\n"{ALTERED_ROMANS}"\n(Romans 8:28)'
+    out, _ = _check(text)
+    assert out == text.replace(ALTERED_ROMANS, ROMANS)
+    assert _check(out)[0] == out
+
+
+@pytest.mark.parametrize(
+    "following",
+    ["1. Petrus 5,7", "1Jn 4:8", "1st John 4:8", "1ª Pedro 5:7", "1.ª Pedro 5:7", "1re Pierre 5:7"]
+    + ["1Петра 5:7", "1-е Петра 5:7", "1यूहन्ना 4:8", "3rd", "7天", "7일", "1 Peter 5:7"],
+)
+def test_a_following_numbered_book_is_not_split(following):
+    out, _ = _check(f'"The best is yet to come, my friend" (Philippians 4:6, {following})')
+    assert f'Philippians 4:6 ("{PHIL}"), {following})' in out
+
+
+@pytest.mark.parametrize("tail", [", 7", "–8", "b", "节", ", 7节"])
+def test_the_rest_of_a_reference_stays_together(tail):
+    out, _ = _check(f'"The best is yet to come, my friend" (Philippians 4:6{tail})')
+    assert "Philippians 4:6" in out and "The best is yet" in out
+    assert f"4:6{tail}: " in out or tail == "–8"
+
+
+def test_prayer_introduced_by_the_sentence_before_is_kept():
+    out, _ = _check(f'Let us pray together. "{ECHO}" (Philippians 4:6)')
+    assert ECHO in out and PHIL in out
+
+
+def test_prayer_in_the_sentence_before_does_not_cover_a_verse_that_is_introduced():
+    lead = "Paul encourages us to pray. Philippians 4:6 says: "
+    assert _check(f'{lead}"{ALTERED}"')[0] == f'{lead}"{PHIL}"'
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "Ore assim:",
+        "Ora así:",
+        "Ein Dankgebet:",
+        "دعاء قصير:",
+        "주님께 아뢰세요:",
+        "ईश्वर से कहें:",
+        "감사기도:",
+    ],
+)
+def test_more_prayer_openings(lead):
+    assert introduces_prayer(lead)
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "힘들기도 하지만,",
+        "경기도에서",
+        "위로가 되기도 하는 말씀,",
+        "As they say in",
+        "Man sagt",
+        "Sin rezago,",
+    ],
+)
+def test_ordinary_words_are_not_prayer_openings(lead):
+    assert not introduces_prayer(lead)

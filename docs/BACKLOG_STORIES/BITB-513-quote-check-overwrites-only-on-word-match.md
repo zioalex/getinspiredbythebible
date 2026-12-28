@@ -55,7 +55,7 @@ that match the verse stay untouched. `api/chat/verse_grounding.py` decides, in t
 
 1. The quote is faithful to another verse cited in the answer: leave everything as it is.
 2. The words around the quote introduce it as a prayer or the user's own words (part of the BITB-502
-   guard lists; the line above counts for a quote on its own line), or the quote shares too few character sequences with the verse: keep the quote and add the
+   guard lists; without any words there, the sentence before counts), or the quote shares too few character sequences with the verse: keep the quote and add the
    real verse after the reference, once per reference and not when the answer already shows the whole verse.
    Reported with the new reason `unrelated`.
 3. Otherwise: replace, as today.
@@ -64,8 +64,9 @@ Resemblance is the share of the quote's three-character sequences found in the v
 (two-character sequences and 28% when the quote has Han characters).
 
 Feeling and denial words do not count here: "When you feel anxious, Philippians 4:6 says" introduces
-the verse. In `John 3:16: "..."` followed by `Romans 8:28: "..."` on a later line, each quote now stays
-with the reference before it (`_find_adjacent_reference`).
+the verse. With a reference on each side, a quote now belongs to the one fewer line breaks away
+(`_find_adjacent_reference`), so in `John 3:16: "..."` followed by `Romans 8:28: "..."` on a later line
+each quote keeps its own.
 
 **Why prayer words as well.** A prayer often repeats the verse's own words ("let me be anxious for
 nothing ..."), so resemblance alone would still overwrite it. If a guard word is wrong, the user sees
@@ -84,3 +85,5 @@ of being replaced.
 - A prayer beside a verse we have no text for is still removed (BITB-523).
 - An invented quote that shares little with the verse stays in the answer, next to the real one.
 - A Chinese reference straight after a comma or full stop is not found at all (BITB-524).
+- A prayer that repeats the verse's words is still overwritten when nothing near it says it is a prayer,
+  for example when a heading stands between.

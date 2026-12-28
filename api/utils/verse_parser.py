@@ -6,6 +6,7 @@ to enable direct lookup instead of relying solely on semantic search.
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from utils.book_names import normalize_book_name
@@ -609,12 +610,15 @@ def _gap_is_adjacent(gap: str) -> bool:
 
 
 def _find_adjacent_reference(
-    text: str, open_pos: int, close_end: int
+    text: str, open_pos: int, close_end: int, claimed: Collection[int] = ()
 ) -> tuple[VerseReference, tuple[int, int]] | None:
     """Find a verse reference immediately before or after a quotation.
 
     Returns (reference, (ref_start, ref_end)) using absolute offsets into ``text``,
-    or None when no reference sits directly beside the quote.
+    or None when no reference sits directly beside the quote. With one on each side,
+    the one fewer line breaks away wins (BITB-513). On a tie that is the later one on
+    the same line, else the earlier one, unless its start is in ``claimed``: it then
+    already belongs to the quote above it (`"…"\\n— John 3:16\\n"…"\\n— Romans 8:28`).
     """
     # Before the quote: `John 3:16: "…"` — take the reference closest to the quote.
     start = max(0, open_pos - _ADJACENCY_WINDOW)
@@ -625,10 +629,12 @@ def _find_adjacent_reference(
     ):
         last = mm
     preceding = None
+    breaks_before = 0
     if last and _gap_is_adjacent(before[last.end() :]):
         ref = _match_to_verse_reference(last)
         if ref:
             preceding = ref, (start + last.start(), start + last.end())
+            breaks_before = before[last.end() :].count("\n")
 
     # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
     after = text[close_end : close_end + _ADJACENCY_WINDOW]
@@ -637,10 +643,14 @@ def _find_adjacent_reference(
     )
     if m:
         gap = after[: m.start()]
-        # BITB-513: a reference on a later line starts its own item when the quote
-        # already has one before it (`John 3:16: "…"\n\nRomans 8:28: "…"`).
-        same_item = preceding is None or "\n" not in gap
-        if same_item and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
+        breaks_after = gap.count("\n")
+        belongs = (
+            preceding is None
+            or breaks_after == 0
+            or breaks_after < breaks_before
+            or (breaks_after == breaks_before and preceding[1][0] in claimed)
+        )
+        if belongs and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
             ref = _match_to_verse_reference(m)
             if ref:
                 return ref, (close_end + m.start(), close_end + m.end())
@@ -708,17 +718,20 @@ def extract_inline_quotes(text: str, language: str | None = None) -> list[Inline
     quotes: list[InlineQuote] = []
     seen_spans: set[tuple[int, int]] = set()
     unpaired: list[re.Match] = []
+    trailing: set[int] = set()  # starts of references that follow their quote
     for pattern in _QUOTE_PATTERNS:
         for m in pattern.finditer(text):
             span = (m.start(1), m.end(1))
             if span in seen_spans:
                 continue
-            found = _find_adjacent_reference(text, m.start(), m.end())
+            found = _find_adjacent_reference(text, m.start(), m.end(), trailing)
             if not found:
                 unpaired.append(m)
                 continue
             ref, ref_span = found
             seen_spans.add(span)
+            if ref_span[0] >= m.end():
+                trailing.add(ref_span[0])
             quotes.append(
                 InlineQuote(
                     reference=ref,

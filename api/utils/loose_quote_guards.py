@@ -33,12 +33,15 @@ _PRAYER_INVITATIONS: tuple[str, ...] = (
         "prie",
         r"demand\w+ (?:à dieu|au seigneur)",
         r"pe[cç]a (?:a deus|ao senhor)",
+        r"or[ae] (?:así|assim)",
+        r"or(?:em|en|ando)",
+        r"\w+gebet\w*",
         r"попрос\w+ (?:у )?(?:бога|господа)",
     ),
-    r"اطلب من (?:الله|الرب)|(?<![\u0621-\u064a])لنصل",
+    r"اطلب من (?:الله|الرب)|(?<![\u0621-\u064a])ف?لنصل|(?<![\u0621-\u064a])(?:ال)?دعاء|(?<![\u0621-\u064a])صلوا",
     r"[向对對](?:神|上帝|主)[说說]",
-    r"(?:परमेश्वर|प्रभु) से (?:माँग|मांग|कह)",
-    r"하나님께 (?:구하|구해|아뢰)|아뢰어",
+    r"(?:परमेश्वर|प्रभु|ईश्वर) से (?:माँग|मांग|कह)",
+    r"(?:하나님|주님)께 (?:이렇게 )?(?:구하|구해|아뢰|말해)|아뢰어",
 )
 
 # Words that show the quote is a denial, a prayer, a saying of the user's or a feeling.
@@ -171,7 +174,7 @@ _PRAYER_WORDS: tuple[str, ...] = (
     _words(
         r"pray\w*",
         r"tell (?:god|him|the lord)",
-        r"(?:you|we|i|they|people) (?:\w+ )?say",
+        r"(?:you|we) (?:\w+ )?say",
         r"(?:can|could|may|might|to) (?:\w+ )?say",
         r"(?:talk\w*|speak\w*) (?:to|with) (?:god|him|the lord)",
     ),
@@ -189,7 +192,7 @@ _PRAYER_WORDS: tuple[str, ...] = (
         "betest",
         "betet",
         r"gebet\w*",
-        r"(?:du|man|wir|ich) (?:\w+ )?sag(?:e|st|t|en)",
+        r"(?:du|wir) (?:\w+ )?sag(?:st|en)",
         r"(?:kannst|könntest|können|könnt|magst|darfst)\b[^.!?]{0,30}?\bsagen",
         r"(?:sprich|rede|sprechen|reden) mit gott",
     ),
@@ -198,7 +201,7 @@ _PRAYER_WORDS: tuple[str, ...] = (
         "oramos",
         "ores",
         r"oraci[oó]n\w*",
-        r"rez\w+",
+        r"rez(?:a|ar|as|o|en|emos|amos|ando)",
         r"(?:puedes|podemos|podrías) (?:\w+ )?decir",
         r"habla\w* con dios",
     ),
@@ -226,7 +229,8 @@ _PRAYER_WORDS: tuple[str, ...] = (
     r"قد تقول|أن تقول|(?:تحدث|تكلم) (?:مع|إلى) الله",
     r"祷告|禱告|祈祷|祈禱|祈求|可以说|可以說|[跟与與和](?:神|上帝|主)(?:说|說|交谈|交談)",
     r"प्रार्थना|कह सकते|परमेश्वर से बात",
-    r"기도|말할 수|말하고 싶|고백|하나님께 말",
+    # Not the ending in 힘들기도 하지만 ("is also hard") or the place 경기도.
+    r"(?<![\uac00-\ud7af])(?:감사|중보|아침|저녁|주)?기도|말할 수|말하고 싶|고백|하나님께 말",
     *_PRAYER_INVITATIONS,
 )
 _PRAYER_RE = re.compile("|".join(_PRAYER_WORDS), re.IGNORECASE)
