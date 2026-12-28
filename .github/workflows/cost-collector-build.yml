@@ -19,7 +19,6 @@ name: Cost Collector Build
       - "scripts/collect_cost_evidence.sh"
       - "scripts/README_COST_COLLECTION.md"
       - "tests/test_collect_cost_evidence.py"
-      - ".github/workflows/cost-evidence-weekly.yml"
       - ".github/workflows/cost-collector-build.yml"
   workflow_dispatch:
 
