@@ -3,7 +3,7 @@ id: BITB-088
 status: todo
 priority: P3
 kind: feature
-milestone: R3
+milestone: R2
 size: L
 rank: 260
 created: 2026-07-29
