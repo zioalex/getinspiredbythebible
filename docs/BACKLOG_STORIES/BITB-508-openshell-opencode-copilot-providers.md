@@ -5,7 +5,7 @@ priority: P2
 kind: chore
 size: XS
 created: 2026-12-26
-prs: [1521]
+prs: [1521, 1530]
 depends_on: [BITB-466]
 ---
 
@@ -29,3 +29,7 @@ was open.
 - [ ] Owner step: import both profiles, create both providers on the gateway with a key each.
 - [ ] Owner step: run one OpenCode Zen model and one Copilot model in the sandbox; add any host
   the log still refuses (the Copilot hosts and token variable are not proven live).
+- [x] The Copilot profile uses `COPILOT_GITHUB_TOKEN`, the variable OpenCode 2.6.7 reads (found in
+  its binary, 2026-12-28; the first version said `GITHUB_COPILOT_TOKEN`, which it ignores).
+- [ ] Owner step: delete the old `github-copilot` provider and profile from the gateway if they were
+  created, then import and create them again with `COPILOT_GITHUB_TOKEN`.
