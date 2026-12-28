@@ -392,6 +392,23 @@ def test_settings_that_gradle_reads_as_off_are_refused(tmp_path: Path, change) -
     assert code == 1 and "block changed" in summary
 
 
+@pytest.mark.parametrize(
+    "checksums",
+    [
+        checksum(sha256(EVIL)) + checksum(sha256(JAR)),
+        '<md5 value="0123456789abcdef0123456789abcdef"/>',  # pragma: allowlist secret
+        "",
+    ],
+    ids=["second sha256", "md5 only", "none"],
+)
+def test_entry_needs_exactly_one_sha256(tmp_path: Path, checksums: str) -> None:
+    path = tmp_path / "list.xml"
+    path.write_text(xml({LIB: {"lib-1.0.jar": checksums}}))
+    ((artifact, element),) = av.read_metadata(path).artifacts.items()
+    with pytest.raises(av.ListError):
+        av.listed_sha256(artifact, element)
+
+
 def test_library_named_configuration_is_fine(tmp_path: Path) -> None:
     path = tmp_path / "list.xml"
     path.write_text(xml({("g", "my-configuration", "1"): {"a.jar": checksum(sha256(JAR))}}))

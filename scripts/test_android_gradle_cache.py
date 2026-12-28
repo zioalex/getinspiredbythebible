@@ -229,8 +229,10 @@ def test_the_mirror_requires_an_enforced_checksum_list() -> None:
     assert "<verify-metadata>true</verify-metadata>" in av.HEADER
     assert av.HEADER.count("<trust ") == 1
     assert '<trust file=".*-(sources|javadoc)[.]jar" regex="true"/>' in av.HEADER
-    av.read_metadata(VERIFICATION_LIST)  # refuses any other settings, whatever Python's parser says
-    assert "also-trust" not in VERIFICATION_LIST.read_text()
+    # Refuses any other settings, and any entry without exactly one sha256: Gradle treats a second
+    # checksum like `also-trust`, and is content with an md5 alone.
+    for artifact, element in av.read_metadata(VERIFICATION_LIST).artifacts.items():
+        av.listed_sha256(artifact, element)
 
 
 def test_the_committed_list_is_filled() -> None:
@@ -314,7 +316,10 @@ def test_only_the_refresh_touches_the_checksum_list() -> None:
     allowed = {REFRESH_WORKFLOW, "android-ci.yml", "action.yml", INIT_SCRIPT}
     assert named <= allowed, named - allowed
     for path in scripts:
-        assert not VERIFICATION_OFF.search(path.read_text(errors="replace")), path.name
+        text = path.read_text(errors="replace")
+        # The start scripts have shell flags of their own, so -F and -M are not searched there.
+        off = VERIFICATION_OFF.search(text) if path.suffix != ".sh" else _switches_off(text)
+        assert not off, path.name
 
 
 @pytest.mark.parametrize(

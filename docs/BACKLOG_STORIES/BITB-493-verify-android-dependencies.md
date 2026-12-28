@@ -51,21 +51,20 @@ on Google's mirror are genuine?
 4. **Release build.** All Android jobs, `android-publish.yml` included, use the mirror, because the list is
    enforced. A test fails if the list is missing or verification is switched off.
 
-Details to settle while building: the `aapt2` files for Linux, macOS and Windows must all be listed, or
-laptops fail; source and javadoc jars that Android Studio downloads are trusted by name. JitPack builds on
-demand, so its files may change without an attack.
+JitPack builds on demand, so its files may change without an attack. The `aapt2` files for Linux, macOS and
+Windows are all listed, because laptops need them too.
 
 **Not covered:** the Robolectric Android jars, which are downloaded outside Gradle and used only in tests; and
 whether a library was safe when it was first recorded.
 
 ## Acceptance criteria
 
-- [ ] A build fails when a library differs from the list, also when its published checksum matches.
+- [x] A build fails when a library differs from the list, also when its published checksum matches.
 - [ ] A pull request that changes a library version gets the refreshed list without manual work, and CI runs
       on that commit.
-- [ ] A changed checksum for a recorded version, or a difference between mirror and original, is never
+- [x] A changed checksum for a recorded version, or a difference between mirror and original, is never
       committed automatically. Tests cover both.
-- [ ] The job that holds the token runs no code from the pull request and can change only the list. A test
+- [x] The job that holds the token runs no code from the pull request and can change only the list. A test
       covers this. Pull requests from forks get no token.
 - [ ] The release build uses the mirror and is verified against the list.
-- [ ] `docs/CONTRIBUTING.md` explains what happens on a library change and what to do when the check fails.
+- [x] `docs/CONTRIBUTING.md` explains what happens on a library change and what to do when the check fails.
