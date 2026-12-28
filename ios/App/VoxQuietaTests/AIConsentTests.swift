@@ -125,6 +125,22 @@ final class AIConsentTests: XCTestCase {
         XCTAssertTrue(harness.api.requests.isEmpty)
     }
 
+    func testAllowAtTheSessionLimitKeepsTheTextAndSendsNothing() async throws {
+        let harness = try makeHarness()
+        harness.model.inputText = "Hello"
+        harness.model.send()
+        harness.preferences.setInteractionCount(harness.preferences.sessionMaxRequests)
+
+        harness.model.allowAIProcessing()
+        await harness.model.currentTask?.value
+
+        XCTAssertFalse(harness.model.showsAIConsent)
+        XCTAssertTrue(harness.preferences.aiProcessingAllowed)
+        XCTAssertTrue(harness.model.isSessionLimitReached)
+        XCTAssertEqual(harness.model.inputText, "Hello")
+        XCTAssertTrue(harness.api.requests.isEmpty)
+    }
+
     // MARK: Withdrawal and versions
 
     func testWithdrawingMakesTheNextSendAskAgain() async throws {
@@ -179,11 +195,13 @@ final class AIConsentTests: XCTestCase {
     }
 
     func testAPermissionForAnOlderDisclosureDoesNotCount() {
+        XCTAssertFalse(AppPreferences.isDisclosureCurrent(accepted: 0, current: 1))
+        XCTAssertFalse(AppPreferences.isDisclosureCurrent(accepted: 1, current: 2))
+        XCTAssertTrue(AppPreferences.isDisclosureCurrent(accepted: 2, current: 2))
+
         let defaults = TestSupport.makeDefaults()
-        for stored in [0, AppPreferences.aiDisclosureVersion - 1] {
-            defaults.set(stored, forKey: AppPreferences.Keys.aiDisclosureAccepted)
-            XCTAssertFalse(AppPreferences(defaults: defaults, languageCode: "en").aiProcessingAllowed, "\(stored)")
-        }
+        defaults.set(AppPreferences.aiDisclosureVersion - 1, forKey: AppPreferences.Keys.aiDisclosureAccepted)
+        XCTAssertFalse(AppPreferences(defaults: defaults, languageCode: "en").aiProcessingAllowed)
         defaults.set(AppPreferences.aiDisclosureVersion, forKey: AppPreferences.Keys.aiDisclosureAccepted)
         XCTAssertTrue(AppPreferences(defaults: defaults, languageCode: "en").aiProcessingAllowed)
     }

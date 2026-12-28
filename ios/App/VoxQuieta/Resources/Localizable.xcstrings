@@ -17260,67 +17260,67 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تتم مشاركة رسالتك والرسائل الأخيرة في المحادثة مع OpenRouter وMicrosoft Azure وOpenAI لكتابة الإجابات وفحص السلامة. عند إيقاف هذا الخيار، لن تتلقى إجابات جديدة، وتبقى المحادثات المحفوظة قابلة للقراءة."
+            "value": "تتم مشاركة رسالتك والرسائل الأخيرة في المحادثة مع OpenRouter وMicrosoft Azure وOpenAI للعثور على المقاطع الكتابية وكتابة الإجابات وفحص سلامة الرسائل. عند إيقاف هذا الخيار، لن تتلقى إجابات جديدة، وتبقى المحادثات المحفوظة قابلة للقراءة."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Nachricht und die letzten Nachrichten des Chats werden an OpenRouter, Microsoft Azure und OpenAI weitergegeben, um Antworten zu schreiben und die Sicherheit zu prüfen. Wenn du das ausschaltest, erhältst du keine neuen Antworten; gespeicherte Gespräche bleiben lesbar."
+            "value": "Deine Nachricht und die letzten Nachrichten des Chats werden an OpenRouter, Microsoft Azure und OpenAI weitergegeben, um Bibelstellen zu finden, Antworten zu schreiben und Nachrichten auf Sicherheit zu prüfen. Wenn du das ausschaltest, erhältst du keine neuen Antworten; gespeicherte Gespräche bleiben lesbar."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to write answers and check them for safety. If you turn this off, you will not get new answers; saved conversations stay readable."
+            "value": "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to find Bible passages, write answers and check messages for safety. If you turn this off, you will not get new answers; saved conversations stay readable."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu mensaje y los mensajes recientes del chat se comparten con OpenRouter, Microsoft Azure y OpenAI para escribir respuestas y revisar la seguridad. Si lo desactivas, no recibirás respuestas nuevas; las conversaciones guardadas se pueden seguir leyendo."
+            "value": "Tu mensaje y los mensajes recientes del chat se comparten con OpenRouter, Microsoft Azure y OpenAI para encontrar pasajes bíblicos, escribir respuestas y revisar la seguridad de los mensajes. Si lo desactivas, no recibirás respuestas nuevas; las conversaciones guardadas se pueden seguir leyendo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre message et les messages récents de la conversation sont partagés avec OpenRouter, Microsoft Azure et OpenAI pour rédiger les réponses et vérifier la sécurité. Si vous désactivez cette option, vous ne recevrez plus de nouvelles réponses ; les conversations enregistrées restent lisibles."
+            "value": "Votre message et les messages récents de la conversation sont partagés avec OpenRouter, Microsoft Azure et OpenAI pour trouver des passages bibliques, rédiger les réponses et vérifier la sécurité des messages. Si vous désactivez cette option, vous ne recevrez plus de nouvelles réponses ; les conversations enregistrées restent lisibles."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "उत्तर लिखने और सुरक्षा जाँचने के लिए आपका संदेश और चैट के हाल के संदेश OpenRouter, Microsoft Azure और OpenAI के साथ साझा किए जाते हैं। इसे बंद करने पर आपको नए उत्तर नहीं मिलेंगे; सहेजी गई बातचीत पढ़ी जा सकेंगी।"
+            "value": "बाइबल अंश ढूँढने, उत्तर लिखने और संदेशों की सुरक्षा जाँचने के लिए आपका संदेश और चैट के हाल के संदेश OpenRouter, Microsoft Azure और OpenAI के साथ साझा किए जाते हैं। इसे बंद करने पर आपको नए उत्तर नहीं मिलेंगे; सहेजी गई बातचीत पढ़ी जा सकेंगी।"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il tuo messaggio e i messaggi recenti della chat vengono condivisi con OpenRouter, Microsoft Azure e OpenAI per scrivere le risposte e controllarne la sicurezza. Se disattivi l'opzione, non riceverai nuove risposte; le conversazioni salvate restano leggibili."
+            "value": "Il tuo messaggio e i messaggi recenti della chat vengono condivisi con OpenRouter, Microsoft Azure e OpenAI per trovare i passi biblici, scrivere le risposte e controllare la sicurezza dei messaggi. Se disattivi l'opzione, non riceverai nuove risposte; le conversazioni salvate restano leggibili."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "답변을 작성하고 안전성을 확인하기 위해 회원님의 메시지와 대화의 최근 메시지가 OpenRouter, Microsoft Azure, OpenAI와 공유됩니다. 이 옵션을 끄면 새 답변을 받을 수 없으며, 저장된 대화는 계속 읽을 수 있습니다."
+            "value": "성경 구절을 찾고 답변을 작성하고 메시지의 안전성을 확인하기 위해 회원님의 메시지와 대화의 최근 메시지가 OpenRouter, Microsoft Azure, OpenAI와 공유됩니다. 이 옵션을 끄면 새 답변을 받을 수 없으며, 저장된 대화는 계속 읽을 수 있습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua mensagem e as mensagens recentes da conversa são compartilhadas com OpenRouter, Microsoft Azure e OpenAI para escrever respostas e verificar a segurança. Se você desativar esta opção, não receberá novas respostas; as conversas salvas continuam disponíveis para leitura."
+            "value": "Sua mensagem e as mensagens recentes da conversa são compartilhadas com OpenRouter, Microsoft Azure e OpenAI para encontrar passagens bíblicas, escrever respostas e verificar a segurança das mensagens. Se você desativar esta opção, não receberá novas respostas; as conversas salvas continuam disponíveis para leitura."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваше сообщение и недавние сообщения чата передаются OpenRouter, Microsoft Azure и OpenAI, чтобы писать ответы и проверять безопасность. Если отключить, новых ответов не будет; сохранённые беседы останутся доступны для чтения."
+            "value": "Ваше сообщение и недавние сообщения чата передаются OpenRouter, Microsoft Azure и OpenAI, чтобы находить места Библии, писать ответы и проверять сообщения на безопасность. Если отключить, новых ответов не будет; сохранённые беседы останутся доступны для чтения."
           }
         },
         "zh": {
           "stringUnit": {
             "state": "translated",
-            "value": "您的消息和对话中最近的消息会共享给 OpenRouter、Microsoft Azure 和 OpenAI，用于撰写回答和检查安全性。关闭后，您将无法获得新的回答；已保存的对话仍可阅读。"
+            "value": "您的消息和对话中最近的消息会共享给 OpenRouter、Microsoft Azure 和 OpenAI，用于查找圣经经文、撰写回答和检查消息的安全性。关闭后，您将无法获得新的回答；已保存的对话仍可阅读。"
           }
         }
       }

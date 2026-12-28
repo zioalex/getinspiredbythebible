@@ -376,5 +376,5 @@ enum L10n {
     static var aiConsentNotNow: String { tr(localized: "aiConsent.notNow", defaultValue: "Not now") }
     static var aiSettingsSection: String { tr(localized: "settings.ai.section", defaultValue: "AI processing") }
     static var aiSettingsToggle: String { tr(localized: "settings.ai.toggle", defaultValue: "Share my messages with AI services") }
-    static var aiSettingsFooter: String { tr(localized: "settings.ai.footer", defaultValue: "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to write answers and check them for safety. If you turn this off, you will not get new answers; saved conversations stay readable.") }
+    static var aiSettingsFooter: String { tr(localized: "settings.ai.footer", defaultValue: "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to find Bible passages, write answers and check messages for safety. If you turn this off, you will not get new answers; saved conversations stay readable.") }
 }

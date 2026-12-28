@@ -276,7 +276,7 @@ struct ChatScreen: View {
         return TourTrigger(
             tourSeen: environment.preferences.tourSeen,
             replay: environment.firstLaunch.tourReplayRequested,
-            modal: environment.firstLaunch.isModalShowing,
+            modal: environment.firstLaunch.isModalShowing || shell.chat.showsAIConsent,
             chatEmpty: shell.chat.messages.isEmpty,
             historyKnown: shell.tourTargets.isKnown(.history),
             inputKnown: shell.tourTargets.isKnown(.input),

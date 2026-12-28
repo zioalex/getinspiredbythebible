@@ -14,8 +14,8 @@ protocol ChatPreferences: AnyObject {
     /// Preferred Bible translation code for the UI language; empty means "server default".
     var preferredTranslation: String { get }
     var languageCode: String { get }
-    /// BITB-531: true once the user allowed the current AI disclosure; no chat text leaves the
-    /// device without it.
+    /// BITB-531: true once the user allowed the current AI disclosure; without it no chat text is
+    /// sent for AI processing (`chat/stream`, `chat/finalize`).
     var aiProcessingAllowed: Bool { get }
     func setAIProcessingAllowed(_ allowed: Bool)
     /// Messages allowed per session before the friendly "take a break" message (BITB-023).
@@ -111,7 +111,15 @@ final class AppPreferences: ChatPreferences {
     }
 
     var aiProcessingAllowed: Bool {
-        return acceptedAIDisclosureVersion >= AppPreferences.aiDisclosureVersion
+        return AppPreferences.isDisclosureCurrent(
+            accepted: acceptedAIDisclosureVersion,
+            current: AppPreferences.aiDisclosureVersion
+        )
+    }
+
+    /// Permission counts only for the disclosure version it was given for, or a newer one.
+    static func isDisclosureCurrent(accepted: Int, current: Int) -> Bool {
+        return accepted >= current
     }
 
     func setAIProcessingAllowed(_ allowed: Bool) {
