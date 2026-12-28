@@ -59,3 +59,10 @@ def test_copilot_does_not_share_the_github_provider_token_variable() -> None:
     copilot = load("github-copilot")["credentials"][0]["env_vars"]
     github = load("github")["credentials"][0]["env_vars"]
     assert not set(copilot) & set(github)
+
+
+def test_copilot_credential_uses_the_variable_opencode_reads() -> None:
+    # OpenCode 2 reads COPILOT_GITHUB_TOKEN; GITHUB_COPILOT_TOKEN (the first version) is ignored.
+    credential = load("github-copilot")["credentials"][0]
+    assert credential["env_vars"] == ["COPILOT_GITHUB_TOKEN"]
+    assert "OAuth" in credential["description"]

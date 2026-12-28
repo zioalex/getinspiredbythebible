@@ -245,13 +245,43 @@ openshell provider create --name opencode --type opencode --from-existing
 ```
 
 GitHub Copilot is separate from the `github` provider (which pushes to the bot fork): it opens only
-the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`. Use the token of an
-account with a Copilot subscription, in `GITHUB_COPILOT_TOKEN`:
+the Copilot inference hosts and `GET /copilot_internal/**` on `api.github.com`.
+
+OpenCode reads the token from `COPILOT_GITHUB_TOKEN` (checked in the 2.6.7 binary the image
+installs). Use the OAuth token that OpenCode's own GitHub Copilot login stores (`gho_...`), of an
+account with Copilot access; a classic personal access token did not work. Log in on your own
+computer, not in the sandbox: the device login needs `POST`s to `github.com`, which the sandbox
+refuses with `ECONNREFUSED`.
+
+```bash
+opencode auth login
+```
+
+OpenCode 2 stores the login in `~/.local/share/opencode/opencode.db`. Load the token into the
+variable without printing it:
+
+```bash
+export COPILOT_GITHUB_TOKEN="$(sqlite3 -readonly ~/.local/share/opencode/opencode.db "SELECT json_extract(value,'\$.refresh') FROM credential WHERE integration_id='github-copilot' AND active=1;")"
+```
+
+Check it with the request OpenCode itself makes; `200` means GitHub accepts it. (Do not test with
+`/copilot_internal/v2/token`: OpenCode does not call it, and it refuses this token with 403.)
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $COPILOT_GITHUB_TOKEN" https://api.github.com/copilot_internal/user
+```
+
+Then, with the port-forward running (`kubectl -n openshell port-forward svc/openshell 8080:8080`;
+`connection refused` from `openshell` means it is not):
 
 ```bash
 openshell provider profile import -f providers/github-copilot.yaml --global
 openshell provider create --name github-copilot --type github-copilot --from-existing
+unset COPILOT_GITHUB_TOKEN
 ```
+
+A profile imported before 2026-12-28 names the wrong variable (`GITHUB_COPILOT_TOKEN`), which
+OpenCode ignores: delete the provider and the profile, then import again.
 
 `opencode.sh` attaches either provider to a NEW sandbox when the gateway has it. Attach to an
 existing sandbox with `openshell sandbox provider attach dev opencode --wait` (likewise
