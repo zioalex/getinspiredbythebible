@@ -30,6 +30,17 @@ final class BoldMarkdownTests: XCTestCase {
         return CitationSpan(text: text, occurrence: occurrence, book: "Luke", chapter: 1, verse: 1)
     }
 
+    /// BITB-485: answers never load outside images; the Markdown stays literal text.
+    func testAMarkdownImageCarriesNoImageAndNoLink() {
+        let answer = "Look: ![x](https://example.test/p.png?q=1)"
+        let rendered = MessageText.render(content: answer, citations: [])
+        XCTAssertEqual(plain(rendered), answer)
+        for run in rendered.attributed.runs {
+            XCTAssertNil(run.imageURL)
+            XCTAssertNil(run.link)
+        }
+    }
+
     func testPlainBoldLosesMarkersAndIsBold() {
         let rendered = MessageText.render(content: "Be **still** now", citations: [])
         XCTAssertEqual(plain(rendered), "Be still now")

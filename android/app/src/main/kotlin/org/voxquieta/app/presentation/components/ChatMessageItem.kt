@@ -884,6 +884,7 @@ fun ChatMessageItem(
                                 val bodyMedium = MaterialTheme.typography.bodyMedium
                                 // Amber colour for verse links — matches web's amber-600 link colour
                                 val amberColor = MaterialTheme.colorScheme.tertiary
+                                val imageLoader = remember(context) { blockedImageLoader(context) }
                                 MarkdownText(
                                     markdown = injectVerseQuoteHighlights(
                                         injectVerseLinks(
@@ -896,6 +897,8 @@ fun ChatMessageItem(
                                     style = bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                                     linkColor = amberColor,
                                     isTextSelectable = true,
+                                    // Answers never load outside images (BITB-485).
+                                    imageLoader = imageLoader,
                                     // MUST stay true: compose-markdowntext is built on Markwon, whose
                                     // softBreakAddsNewLine default flipped from true (0.5.x) to false (0.7.x).
                                     // With false, single newlines in assistant messages collapse into one

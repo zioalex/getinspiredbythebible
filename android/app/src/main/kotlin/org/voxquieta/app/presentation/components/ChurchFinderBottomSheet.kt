@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import org.voxquieta.app.R
 import org.voxquieta.app.domain.models.Church
 import org.voxquieta.app.presentation.viewmodels.ChurchFinderSheetState
+import org.voxquieta.app.utils.ChurchLinks
 
 /**
  * Full-screen bottom sheet for searching churches by location.
@@ -258,6 +259,7 @@ private fun ChurchResultCard(
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
+    val websiteUrl = ChurchLinks.websiteUrl(church.website)
 
     Column(
         modifier = modifier
@@ -290,10 +292,10 @@ private fun ChurchResultCard(
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (!church.website.isNullOrBlank()) {
+            if (websiteUrl != null) {
                 TextButton(
                     onClick = {
-                        runCatching { uriHandler.openUri(church.website) }
+                        runCatching { uriHandler.openUri(websiteUrl) }
                     },
                     contentPadding = PaddingValues(0.dp),
                 ) {

@@ -53,3 +53,18 @@ output prefixed `[browser console]`.
    to `PLAYS_EVERYTHING` if the engine still plays the whole answer; the "every profile is
    exercised" test fails until each profile is covered.
 3. Prove the test bites: temporarily revert the app fix, confirm the new test fails, restore it.
+
+## Security headers spec (BITB-485)
+
+`security-headers.spec.ts` (Chromium only) checks the response headers on localized pages and on a
+404. With a server built with `CSP_ENFORCE=true` it also runs a mocked chat turn, a stubbed
+Turnstile script and iframe, the share menu and the service worker, and fails on any CSP violation.
+Against a default (report-only) build those enforcement tests are skipped.
+
+```bash
+cd frontend
+CSP_ENFORCE=true NEXT_PUBLIC_API_URL=http://localhost:3000/e2e-api npm run build && npm start &
+npx playwright test e2e/security-headers.spec.ts --project=chromium
+```
+
+CI builds with `CSP_ENFORCE=true`, so the read-aloud spec also runs under the enforced policy.

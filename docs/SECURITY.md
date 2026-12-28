@@ -261,6 +261,32 @@ Turnstile site key). LLM/embedding provider and model and telemetry state are se
 LLM provider failures return a generic `503` ("The AI service is temporarily
 unavailable."); the full exception is logged server-side only.
 
+## Browser security headers
+
+The web app sends these with its pages and files (`frontend/securityHeaders.js`, BITB-485);
+`/_next/image` sends its own stricter Content-Security-Policy instead:
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Strict-Transport-Security: max-age=86400` (one day at first, no `includeSubDomains`, no
+  `preload`; BITB-525 raises it)
+- `X-Frame-Options: DENY`
+- `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'`
+- `Content-Security-Policy-Report-Only`: the full policy (scripts, styles, images, connections,
+  frames, workers)
+
+The full policy is **report-only** by default: the browser logs violations in its console and
+blocks nothing. No report endpoint is configured, so violations are not collected.
+
+**Enforce it:** build the frontend with the build arg `CSP_ENFORCE=true` (`frontend/Dockerfile`;
+the deploy workflow does not pass it yet, BITB-525). The full policy then replaces both CSP headers.
+Headers are fixed at build time, as is the API origin (`NEXT_PUBLIC_API_URL`).
+
+**Add a new outside host:** add it to the matching directive in `frontend/securityHeaders.js`
+(`script-src`, `connect-src`, `img-src`, `frame-src`, ...), update
+`frontend/src/test/security-headers.test.ts`, and run `e2e/security-headers.spec.ts` against an
+enforcing build. The API responses and anything Cloudflare adds are not covered here.
+
 ## Cloudflare Additional Protection
 
 Enable these in your Cloudflare dashboard for extra protection:
