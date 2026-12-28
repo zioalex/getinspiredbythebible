@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-28
 ---
 
 # Informativa sulla privacy
 
 > _Questa traduzione è stata generata dall'intelligenza artificiale ed è fornita esclusivamente per comodità. In caso di omissioni, ambiguità o contraddizioni rispetto all'originale inglese, prevale la versione inglese, che resta canonica._
 
-Ultimo aggiornamento: 4 dicembre 2026
+Ultimo aggiornamento: 28 dicembre 2026
 
 ## Chi siamo
 
@@ -19,6 +19,8 @@ Vox Quieta ("noi", "ci", "nostro") è un'app gratuita di ispirazione biblica. Il
 - **Messaggi della chat**: il testo che digiti viene inviato alla nostra API, che lo inoltra a fornitori terzi di servizi di IA (elencati di seguito) esclusivamente per generare una risposta basata sulle Scritture e verificarne la sicurezza. Non conserviamo i tuoi messaggi sui nostri server oltre il tempo necessario a generare la risposta, salvo i messaggi bloccati dal nostro sistema di sicurezza, che possono essere conservati fino a 30 giorni come descritto in «Conservazione dei dati». I messaggi che scegli di valutare inviando un feedback sono conservati come descritto alla voce «Feedback».
 - **Feedback**: le valutazioni opzionali (pollice su/pollice giù) che invii sulle risposte, con un motivo e un commento facoltativi. Quando invii un feedback, conserviamo il tuo messaggio, la risposta dell'IA e il tuo commento per 30 giorni, e la valutazione, il motivo, l'identificativo del messaggio e i dettagli tecnici (modello, tempo di risposta, riferimenti ai versetti) per 90 giorni, al solo scopo di migliorare le nostre risposte. L'identificativo di sessione viene conservato solo come hash unidirezionale.
 - **Modulo di contatto**: se ci scrivi tramite il modulo di contatto, conserviamo l'oggetto, il tuo messaggio e l'indirizzo e-mail che indichi per 90 giorni, al solo scopo di risponderti. L'identificativo di sessione viene conservato solo come hash unidirezionale e i dettagli del tuo browser o dispositivo non vengono memorizzati.
+- **Ricerca di chiese**: se cerchi una chiesa, la città o il luogo che digiti viene inviato alla nostra API, che lo trasmette a [disciplestoday.org](https://disciplestoday.org) per trovare le chiese in quel luogo. Non lo conserviamo e non trasmettiamo il tuo nome, il tuo indirizzo e-mail, il tuo indirizzo IP o l'identificativo di sessione. Il luogo è solo quello che digiti: non leggiamo la posizione del tuo dispositivo.
+- **Segnalazioni di bug dall'app mobile**: se scegli di inviare una segnalazione di bug, conserviamo le tue risposte, il tuo indirizzo e-mail, la versione dell'app, il modello del dispositivo, la versione del sistema operativo, la lingua dell'app e un breve registro tecnico per 90 giorni, al solo scopo di risolvere il problema e risponderti.
 
 ### Come i tuoi messaggi vengono elaborati dall'IA
 
@@ -30,6 +32,8 @@ Per rispondere alle tue domande, la nostra API invia il testo del tuo messaggio 
 - **Azure AI Content Safety (Microsoft)** — riceve il testo del tuo messaggio solo quando i nostri controlli di sicurezza precedenti non sono disponibili, per verificarne la sicurezza.
 
 Il testo del tuo messaggio viene utilizzato da questi fornitori **esclusivamente** per generare la risposta a quel messaggio o verificarne la sicurezza. Non viene utilizzato da noi — né, secondo i termini API di ciascun fornitore, dal fornitore — per addestrare i loro modelli di IA generici e non viene mai usato a fini pubblicitari né venduto. Ciascun fornitore può conservarlo secondo i propri termini di trattamento dei dati: OpenAI conserva il testo dei messaggi che riceve per un massimo di 30 giorni per il monitoraggio degli abusi, dopodiché viene eliminato, salvo diversi obblighi di legge. Consulta l'[informativa sulla privacy di OpenRouter](https://openrouter.ai/privacy), l'[informativa sulla privacy di Microsoft](https://privacy.microsoft.com) e gli [impegni di OpenAI sulla privacy dei dati API](https://openai.com/enterprise-privacy/) per le rispettive pratiche di trattamento dei dati.
+
+**Il tuo permesso nell'app per iPhone e iPad**: prima che venga inviato il tuo primo messaggio, l'app indica questi servizi di IA e chiede il tuo permesso. Puoi revocarlo in qualsiasi momento in **Impostazioni > Elaborazione con IA**. Dopo la revoca, nessun messaggio viene inviato a questi servizi finché non lo consenti di nuovo.
 
 ### Dati raccolti automaticamente
 
@@ -64,6 +68,7 @@ Puoi visualizzare, rinominare, eliminare o cancellare questa cronologia in quals
 | OpenAI                              | Controllo di sicurezza dei contenuti di riserva (solo quando il controllo principale non è disponibile)     | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
 | Azure AI Content Safety (Microsoft) | Controllo di sicurezza dei contenuti di riserva (solo quando i controlli precedenti non sono disponibili)   | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
 | SMTP2GO                             | Notifiche e-mail all'operatore su feedback e messaggi di contatto; non contengono il contenuto dei messaggi | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Disciples Today                     | Ricerca di chiese: trova le chiese vicino al luogo che digiti                                               | [disciplestoday.org](https://disciplestoday.org)                        |
 
 ## Lettura ad alta voce
 

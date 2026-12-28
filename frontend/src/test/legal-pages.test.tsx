@@ -261,6 +261,76 @@ describe("privacy policy carves blocked messages out of 'not stored' (BITB-326)"
   }
 });
 
+// BITB-532: the church finder passes the typed place to disciplestoday.org, app bug reports carry
+// device details, and the iOS app asks before sharing chat text; all in every language.
+describe("privacy policy discloses the church finder, bug reports and iOS permission (BITB-532)", () => {
+  const settingsPath: Record<string, string> = {
+    en: "Settings > AI processing",
+    it: "Impostazioni > Elaborazione con IA",
+    de: "Einstellungen > KI-Verarbeitung",
+    es: "Configuración > Procesamiento con IA",
+    fr: "Paramètres > Traitement par IA",
+    pt: "Definições > Processamento por IA",
+    ru: "Настройки > Обработка с помощью ИИ",
+    zh: "设置 > AI 处理",
+    ko: "설정 > AI 처리",
+    ar: "الإعدادات > المعالجة بالذكاء الاصطناعي",
+    hi: "सेटिंग्स > AI प्रोसेसिंग",
+  };
+  const deviceModel: Record<string, string> = {
+    en: "device model",
+    it: "modello del dispositivo",
+    de: "Gerätemodell",
+    es: "modelo del dispositivo",
+    fr: "modèle de l'appareil",
+    pt: "modelo do dispositivo",
+    ru: "модель устройства",
+    zh: "设备型号",
+    ko: "기기 모델",
+    ar: "طراز جهازك",
+    hi: "डिवाइस का मॉडल",
+  };
+
+  for (const locale of Object.keys(settingsPath)) {
+    const file =
+      locale === "en" ? "privacy-policy.md" : `privacy-policy.${locale}.md`;
+    const lines = readFileSync(join(legalDir, file), "utf8").split("\n");
+
+    describe(locale, () => {
+      it("names disciplestoday.org in a bullet and in the third-party table", () => {
+        const named = lines.filter((l) =>
+          l.includes("https://disciplestoday.org"),
+        );
+        expect(named).toHaveLength(2);
+        expect(named[0]).toMatch(/^- \*\*/);
+        expect(named[1]).toMatch(/^\|\s*Disciples Today\s*\|/);
+      });
+
+      it("says app bug reports store the device model for 90 days", () => {
+        const bullet = lines.find(
+          (l) =>
+            l.startsWith("- **") &&
+            l.includes(deviceModel[locale]) &&
+            !l.includes("Crashlytics"),
+        );
+        expect(bullet).toBeDefined();
+        expect(bullet).toMatch(/(?<!\d)90(?!\d)/);
+      });
+
+      it("says where to withdraw the permission for AI services", () => {
+        const paragraph = lines.find((l) => l.includes(settingsPath[locale]));
+        expect(paragraph).toBeDefined();
+        expect(paragraph).toContain("iPad");
+      });
+
+      it("has lastUpdated >= 2026-12-28", () => {
+        const m = lines.join("\n").match(/^lastUpdated:\s*(\S+)\s*$/m);
+        expect(m![1] >= "2026-12-28").toBe(true);
+      });
+    });
+  }
+});
+
 // BITB-329: feedback text, contact-form data and the SMTP2GO notification e-mails are stored /
 // sent, so the policy must disclose them with the retention numbers (30 / 90 / 90 days) in every
 // language. The backend test api/tests/test_feedback_retention.py ties the same numbers to the

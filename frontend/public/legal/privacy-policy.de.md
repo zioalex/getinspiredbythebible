@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-28
 ---
 
 # Datenschutzrichtlinie
 
 > _Diese Übersetzung wurde von einer KI erstellt und dient ausschließlich der Bequemlichkeit. Bei Auslassungen, Unklarheiten oder Widersprüchen zum englischen Original ist die englische Fassung verbindlich und vorrangig._
 
-Letzte Aktualisierung: 4. Dezember 2026
+Letzte Aktualisierung: 28. Dezember 2026
 
 ## Wer wir sind
 
@@ -19,6 +19,8 @@ Vox Quieta („wir", „uns", „unser") ist eine kostenlose App zur Bibelinspir
 - **Chat-Nachrichten**: Der von dir eingegebene Text wird an unsere API gesendet, die ihn ausschließlich zur Erzeugung einer auf der Heiligen Schrift basierenden Antwort und zur Sicherheitsprüfung an Dritt-KI-Dienstleister (siehe unten) weiterleitet. Wir speichern deine Nachrichten nicht länger auf unseren Servern, als es zur Generierung einer Antwort notwendig ist – ausgenommen Nachrichten, die unser Sicherheitssystem blockiert; diese können bis zu 30 Tage gespeichert werden, wie unter „Datenspeicherung“ beschrieben. Nachrichten, die du durch das Absenden von Feedback bewertest, werden wie unter „Feedback“ beschrieben gespeichert.
 - **Feedback**: Optionale Daumen-hoch-/Daumen-runter-Bewertungen, die du für Antworten abgibst, mit optionalem Grund und Kommentar. Wenn du Feedback sendest, speichern wir deine Nachricht, die KI-Antwort und deinen Kommentar 30 Tage lang sowie die Bewertung, den Grund, die Nachrichten-ID und technische Angaben (Modell, Antwortzeit, Bibelstellenangaben) 90 Tage lang – ausschließlich, um unsere Antworten zu verbessern. Deine Sitzungs-ID wird nur als Einweg-Hash gespeichert.
 - **Kontaktformular**: Wenn du uns über das Kontaktformular schreibst, speichern wir den Betreff, deine Nachricht und die von dir angegebene E-Mail-Adresse 90 Tage lang – ausschließlich, um dir zu antworten. Deine Sitzungs-ID wird nur als Einweg-Hash gespeichert; Angaben zu deinem Browser oder Gerät werden nicht gespeichert.
+- **Gemeindesuche**: Wenn du nach einer Gemeinde suchst, wird die Stadt oder der Ort, den du eingibst, an unsere API gesendet, die ihn an [disciplestoday.org](https://disciplestoday.org) weitergibt, um dort Gemeinden zu finden. Wir speichern ihn nicht und geben weder deinen Namen noch deine E-Mail-Adresse, IP-Adresse oder Sitzungs-ID weiter. Der Ort ist nur das, was du eingibst: Wir lesen den Standort deines Geräts nicht aus.
+- **Fehlerberichte aus der mobilen App**: Wenn du dich entscheidest, einen Fehlerbericht zu senden, speichern wir deine Antworten, deine E-Mail-Adresse, die App-Version, das Gerätemodell, die Betriebssystemversion, die App-Sprache und ein kurzes technisches Protokoll 90 Tage lang – ausschließlich, um das Problem zu beheben und dir zu antworten.
 
 ### Wie deine Nachrichten durch KI verarbeitet werden
 
@@ -30,6 +32,8 @@ Um deine Fragen zu beantworten, sendet unsere API den Text deiner Nachricht an d
 - **Azure AI Content Safety (Microsoft)** — erhält deinen Nachrichtentext nur dann, wenn unsere vorherigen Sicherheitsprüfungen nicht verfügbar sind, um ihn auf Sicherheit zu prüfen.
 
 Dein Nachrichtentext wird von diesen Anbietern **ausschließlich** verwendet, um die Antwort auf diese Nachricht zu erzeugen oder auf Sicherheit zu prüfen. Er wird weder von uns noch — gemäß den API-Bedingungen des jeweiligen Anbieters — vom Anbieter zum Training ihrer allgemeinen KI-Modelle verwendet und niemals für Werbung genutzt oder verkauft. Jeder Anbieter darf ihn nach seinen eigenen Datenverarbeitungsbedingungen speichern: OpenAI bewahrt den Nachrichtentext, den es erhält, bis zu 30 Tage zur Missbrauchsüberwachung auf; danach wird er gelöscht, sofern das Gesetz nichts anderes verlangt. Siehe die [Datenschutzrichtlinie von OpenRouter](https://openrouter.ai/privacy), die [Datenschutzerklärung von Microsoft](https://privacy.microsoft.com) und die [Datenschutzzusagen von OpenAI für die API](https://openai.com/enterprise-privacy/) für die jeweiligen Datenverarbeitungspraktiken.
+
+**Deine Erlaubnis in der App für iPhone und iPad**: Bevor deine erste Nachricht gesendet wird, nennt die App diese KI-Dienste und bittet um deine Erlaubnis. Du kannst sie jederzeit unter **Einstellungen > KI-Verarbeitung** widerrufen. Danach wird keine Nachricht mehr an diese Dienste gesendet, bis du es wieder erlaubst.
 
 ### Automatisch erhobene Daten
 
@@ -64,6 +68,7 @@ Du kannst diesen Verlauf jederzeit ansehen, umbenennen, löschen oder vollständ
 | OpenAI                              | Ersatz-Inhaltssicherheitsprüfung (nur wenn die primäre Prüfung nicht verfügbar ist)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
 | Azure AI Content Safety (Microsoft) | Ersatz-Inhaltssicherheitsprüfung (nur wenn die vorherigen Prüfungen nicht verfügbar sind)                             | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
 | SMTP2GO                             | E-Mail-Benachrichtigungen an den Betreiber zu Feedback und Kontaktnachrichten; sie enthalten keine Nachrichteninhalte | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Disciples Today                     | Gemeindesuche: findet Gemeinden in der Nähe des eingegebenen Ortes                                                    | [disciplestoday.org](https://disciplestoday.org)                        |
 
 ## Vorlesen
 

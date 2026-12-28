@@ -1,10 +1,10 @@
 ---
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-28
 ---
 
 # Privacy Policy
 
-Last updated: December 4, 2026
+Last updated: December 28, 2026
 
 ## Who We Are
 
@@ -21,6 +21,8 @@ Vox Quieta ("we", "us", "our") is a free Bible inspiration app. Our website is [
   up to 30 days as described under Data Retention. Messages you choose to rate by submitting feedback are kept as described under Feedback.
 - **Feedback**: Optional thumbs-up/thumbs-down ratings you submit on responses, with an optional reason and comment. When you submit feedback, we store your message, the AI's reply and your comment for 30 days, and the rating, reason, message identifier and technical details (model, response time, verse references) for 90 days, only to improve our answers. Your session identifier is stored only as a one-way hash.
 - **Contact form**: If you write to us through the contact form, we store the subject, your message and the email address you give for 90 days, only to answer you. Your session identifier is stored only as a one-way hash, and your browser or device details are not stored.
+- **Church finder**: If you search for a church, the city or place you type is sent to our API, which passes it to [disciplestoday.org](https://disciplestoday.org) to find churches there. We do not store it, and we do not pass on your name, email address, IP address or session identifier. The place is only what you type: we do not read your device's location.
+- **Bug reports from the mobile app**: If you choose to send a bug report, we store your answers, your email address, the app version, your device model, operating system version, app language and a short technical log for 90 days, only to fix the problem and answer you.
 
 ### How Your Messages Are Processed by AI
 
@@ -45,6 +47,8 @@ law requires otherwise. See [OpenRouter's privacy policy](https://openrouter.ai/
 [Microsoft's privacy statement](https://privacy.microsoft.com) and
 [OpenAI's API data privacy commitments](https://openai.com/enterprise-privacy/) for each
 provider's own data-handling practices.
+
+**Your permission in the iPhone and iPad app**: Before your first message is sent, the app names these AI services and asks for your permission. You can withdraw it at any time in **Settings > AI processing**. After that, no message is sent to them until you allow it again.
 
 ### Data Collected Automatically
 
@@ -85,6 +89,7 @@ with a passphrase only you know, so it stays in your hands even in transit.
 | OpenAI                              | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
 | Azure AI Content Safety (Microsoft) | Backup content-safety screening (only when earlier checks are unavailable)                               | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
 | SMTP2GO                             | Email notifications to the operator about feedback and contact messages; they contain no message content | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Disciples Today                     | Church finder: finds churches near the place you type                                                    | [disciplestoday.org](https://disciplestoday.org)                        |
 
 ## Read Aloud
 

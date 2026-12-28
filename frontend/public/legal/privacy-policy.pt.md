@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-28
 ---
 
 # Política de Privacidade
 
 > _Esta tradução foi gerada por inteligência artificial e é fornecida apenas como conveniência. Em caso de omissão, ambiguidade ou contradição com o original em inglês, prevalece a versão em inglês, que é a canônica._
 
-Última atualização: 4 de dezembro de 2026
+Última atualização: 28 de dezembro de 2026
 
 ## Quem somos
 
@@ -19,6 +19,8 @@ Vox Quieta ("nós", "nos", "nosso") é um aplicativo gratuito de inspiração b�
 - **Mensagens do chat**: o texto que você digita é enviado para nossa API, que o encaminha a provedores terceirizados de serviços de IA (listados abaixo) exclusivamente para gerar uma resposta baseada nas Escrituras e verificar sua segurança. Não armazenamos suas mensagens em nossos servidores além do tempo necessário para gerar uma resposta, exceto mensagens bloqueadas pelo nosso sistema de segurança, que podem ser mantidas por até 30 dias, conforme descrito em "Retenção de dados". As mensagens que você avalia ao enviar feedback são mantidas conforme descrito em "Feedback".
 - **Feedback**: avaliações opcionais de polegar para cima/para baixo que você envia sobre as respostas, com motivo e comentário opcionais. Quando você envia feedback, armazenamos sua mensagem, a resposta da IA e seu comentário por 30 dias, e a avaliação, o motivo, o identificador da mensagem e detalhes técnicos (modelo, tempo de resposta, referências de versículos) por 90 dias, apenas para melhorar nossas respostas. Seu identificador de sessão é armazenado somente como um hash unidirecional.
 - **Formulário de contato**: se você nos escreve pelo formulário de contato, armazenamos o assunto, sua mensagem e o endereço de e-mail que você informar por 90 dias, apenas para responder a você. Seu identificador de sessão é armazenado somente como um hash unidirecional, e os dados do seu navegador ou dispositivo não são armazenados.
+- **Busca de igrejas**: se você procura uma igreja, a cidade ou o lugar que digita é enviado à nossa API, que o repassa a [disciplestoday.org](https://disciplestoday.org) para encontrar igrejas nesse local. Não o armazenamos e não repassamos seu nome, endereço de e-mail, endereço IP nem identificador de sessão. O lugar é apenas o que você digita: não lemos a localização do seu dispositivo.
+- **Relatórios de erro do aplicativo móvel**: se você optar por enviar um relatório de erro, armazenamos suas respostas, seu endereço de e-mail, a versão do aplicativo, o modelo do dispositivo, a versão do sistema operacional, o idioma do aplicativo e um breve registro técnico por 90 dias, apenas para corrigir o problema e responder a você.
 
 ### Como suas mensagens são processadas por IA
 
@@ -30,6 +32,8 @@ Para responder às suas perguntas, nossa API envia o texto da sua mensagem aos s
 - **Azure AI Content Safety (Microsoft)** — recebe o texto da sua mensagem apenas quando as nossas verificações de segurança anteriores estão indisponíveis, para verificar a sua segurança.
 
 O texto da sua mensagem é usado por esses provedores **exclusivamente** para gerar ou verificar a segurança da resposta àquela mensagem. Ele não é usado por nós — nem, conforme os termos de API de cada provedor, pelo provedor — para treinar seus modelos de IA de uso geral e nunca é usado para publicidade nem vendido. Cada provedor pode retê-lo segundo seus próprios termos de tratamento de dados: a OpenAI mantém o texto das mensagens que recebe por até 30 dias para monitoramento de abusos e, depois disso, o exclui, salvo se a lei exigir de outra forma. Consulte a [política de privacidade da OpenRouter](https://openrouter.ai/privacy), a [declaração de privacidade da Microsoft](https://privacy.microsoft.com) e os [compromissos de privacidade de dados da API da OpenAI](https://openai.com/enterprise-privacy/) para conhecer as práticas de tratamento de dados de cada provedor.
+
+**Sua permissão no aplicativo para iPhone e iPad**: antes do envio da sua primeira mensagem, o aplicativo informa quais são esses serviços de IA e pede sua permissão. Você pode retirá-la a qualquer momento em **Definições > Processamento por IA**. Depois disso, nenhuma mensagem é enviada a eles até que você permita novamente.
 
 ### Dados coletados automaticamente
 
@@ -64,6 +68,7 @@ Você pode visualizar, renomear, excluir ou limpar esse histórico a qualquer mo
 | OpenAI                              | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)      | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
 | Azure AI Content Safety (Microsoft) | Verificação de segurança de conteúdo de reserva (somente quando as verificações anteriores estão indisponíveis) | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
 | SMTP2GO                             | Notificações por e-mail ao operador sobre feedback e mensagens de contato; não contêm o conteúdo das mensagens  | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
+| Disciples Today                     | Busca de igrejas: encontra igrejas perto do lugar que você digita                                               | [disciplestoday.org](https://disciplestoday.org)                        |
 
 ## Leitura em voz alta
 

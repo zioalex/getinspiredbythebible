@@ -135,6 +135,38 @@ class TestChurchSearchEndpoint:
             assert "503" in logged
             assert "https://upstream.example/api" in logged
 
+    @pytest.mark.parametrize("place", ["Zürich", "Roma", "서울", "القاهرة"])
+    @pytest.mark.parametrize(
+        "upstream",
+        ["found", "empty", "error_body", "not_json", "timeout", "connect", "unexpected_shape"],
+    )
+    def test_the_typed_place_is_never_logged(self, place, upstream):
+        """The policy says the place is not stored, so no log call may carry it (BITB-532)."""
+        request = httpx.Request("POST", "https://upstream.example/api")
+        outcomes = {
+            "found": httpx.Response(
+                200,
+                json={"success": True, "results": [{"name": f"Church of {place}", "city": place}]},
+                request=request,
+            ),
+            "empty": httpx.Response(200, json={"success": True, "results": []}, request=request),
+            "error_body": httpx.Response(500, text=f"No match for {place}", request=request),
+            "not_json": httpx.Response(200, text=f"<p>{place}</p>", request=request),
+            "timeout": httpx.TimeoutException("timed out"),
+            "connect": httpx.ConnectError("refused"),
+            "unexpected_shape": httpx.Response(200, json=[place], request=request),
+        }
+        with (
+            patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
+            patch("routes.church.logger") as mock_logger,
+        ):
+            mock_post.side_effect = [outcomes[upstream]]
+            client.post("/api/v1/church/search", json={"location": place})
+
+        assert mock_post.await_count == 1
+        assert mock_logger.mock_calls  # the request is still logged, just without the place
+        assert place not in "\n".join(str(call) for call in mock_logger.mock_calls)
+
     @pytest.mark.parametrize("upstream_status", [401, 403, 429, 500, 503])
     def test_search_churches_http_error_hides_upstream_status(self, upstream_status):
         """No upstream status code reaches the public body (BITB-351)."""

@@ -344,11 +344,13 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   `DiagnosticLog.shared.record(.info, .category, "fixed text")`.
 - **Privacy.** The contact form and the bug report send an email address and free text that the
   server keeps for 90 days; a church search sends a typed place. `PrivacyInfo.xcprivacy` declares, conservatively
-  (over- rather than under-declared), Email Address, Customer Support and Other Diagnostic Data (the
-  bug report uploads the device model, iOS version and app log): all linked, none used for tracking,
-  purpose App Functionality; pinned by `scripts/test_ios_privacy_manifest.py`. **The owner must
-  confirm these categories in the App Store Connect App Privacy answers (BITB-088)**, including
-  whether a typed church place counts as Coarse Location.
+  (over- rather than under-declared), Email Address, Customer Support, Other Diagnostic Data (the
+  bug report uploads the device model, iOS version and app log), Other User Content (rated and blocked
+  chat text, kept up to 30 days; also purpose Analytics) and Coarse Location (the typed church place:
+  the server neither stores nor logs it, but passes it to disciplestoday.org, whose retention we do not
+  control, BITB-532): all linked, none used for tracking, purpose App Functionality; pinned by
+  `scripts/test_ios_privacy_manifest.py`. **The App Privacy answers in App Store Connect must match
+  this file**; they are listed in `docs/ios/app-store-compliance.md`.
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
 ## Build and test

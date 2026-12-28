@@ -63,14 +63,13 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
 
     Proxies to disciplestoday.org's church finder API.
     """
+    # Never log the typed place, at any level, nor upstream bodies, which can repeat it: the
+    # privacy policy says we do not store it, and logs are kept for 30 days (BITB-532).
     location = request.location.strip()
     logger.info("Church search request received")
 
     # Record metrics
     church_search_counter.add(1)
-
-    # Log location at debug level only to avoid PII in production logs
-    logger.debug(f"Church search location: '{location}'")
 
     if not location:
         logger.warning("Church search rejected: empty location")
@@ -87,8 +86,6 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            # Log at debug level only to avoid PII in production logs
-            logger.debug(f"Sending POST to {api_url} with body: {request_body}")
             response = await client.post(api_url, json=request_body, headers=headers)
 
             logger.info(
@@ -98,12 +95,12 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
 
             if response.status_code != 200:
                 logger.error(
-                    f"Non-200 response: status={response.status_code}, body={response.text[:500]}"
+                    f"Non-200 response: status={response.status_code}, "
+                    f"body_length={len(response.text)}"
                 )
 
             response.raise_for_status()
             data = response.json()
-            logger.debug(f"Response JSON: {data}")
 
     except httpx.TimeoutException as e:
         logger.error(f"Timeout connecting to church finder: {e}")
@@ -111,7 +108,7 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
     except httpx.HTTPStatusError as e:
         logger.warning(
             f"HTTP error from church finder: status={e.response.status_code}, "
-            f"url={e.request.url}, body={e.response.text[:500]}"
+            f"url={e.request.url}, body_length={len(e.response.text)}"
         )
         raise HTTPException(
             status_code=502,
@@ -130,7 +127,7 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
 
     # Normalize the response data
     churches = _normalize_churches(data)
-    logger.info(f"Church search completed: found {len(churches)} churches for '{location}'")
+    logger.info(f"Church search completed: found {len(churches)} churches")
 
     return ChurchSearchResponse(
         churches=churches,
