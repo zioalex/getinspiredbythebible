@@ -364,4 +364,17 @@ enum L10n {
     static var readerNextChapter: String { tr(localized: "reader.nextChapter", defaultValue: "Next chapter") }
     static var sidebarShow: String { tr(localized: "sidebar.show", defaultValue: "Show conversations") }
     static var sidebarHide: String { tr(localized: "sidebar.hide", defaultValue: "Hide conversations") }
+
+    // AI permission (BITB-530): the sheet before the first message and its Settings switch
+    static var aiConsentTitle: String { tr(localized: "aiConsent.title", defaultValue: "Before your message is sent") }
+    static var aiConsentBody: String { tr(localized: "aiConsent.body", defaultValue: "To answer you, Vox Quieta sends your message and the recent messages in this chat to our server, which shares them with these AI services:") }
+    static var aiConsentOpenRouter: String { tr(localized: "aiConsent.openRouter", defaultValue: "OpenRouter: writes the answer and checks messages for safety") }
+    static var aiConsentAzure: String { tr(localized: "aiConsent.azure", defaultValue: "Microsoft Azure: finds matching Bible passages and, as a backup, checks messages for safety") }
+    static var aiConsentOpenAI: String { tr(localized: "aiConsent.openAI", defaultValue: "OpenAI: as a backup, checks messages for safety") }
+    static var aiConsentChoice: String { tr(localized: "aiConsent.choice", defaultValue: "Your message is only sent if you allow it. You can change this at any time in Settings.") }
+    static var aiConsentAllow: String { tr(localized: "aiConsent.allow", defaultValue: "Allow and send") }
+    static var aiConsentNotNow: String { tr(localized: "aiConsent.notNow", defaultValue: "Not now") }
+    static var aiSettingsSection: String { tr(localized: "settings.ai.section", defaultValue: "AI processing") }
+    static var aiSettingsToggle: String { tr(localized: "settings.ai.toggle", defaultValue: "Share my messages with AI services") }
+    static var aiSettingsFooter: String { tr(localized: "settings.ai.footer", defaultValue: "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to write answers and check them for safety. If you turn this off, you will not get new answers; saved conversations stay readable.") }
 }

@@ -116,6 +116,13 @@ struct ChatScreen: View {
                     aboutURL: webURL(.about)
                 )
             }
+            .sheet(isPresented: aiConsentBinding) {
+                AIConsentSheet(
+                    onAllow: { shell.chat.allowAIProcessing() },
+                    onDecline: { shell.chat.declineAIConsent() },
+                    privacyURL: webURL(.privacy)
+                )
+            }
             .sheet(isPresented: whatsNewBinding) {
                 if let entry = environment.firstLaunch.whatsNew {
                     WhatsNewSheet(
@@ -236,6 +243,14 @@ struct ChatScreen: View {
         return Binding(
             get: { environment.firstLaunch.showAboutIntro },
             set: { if !$0 { environment.firstLaunch.dismissAboutIntro() } }
+        )
+    }
+
+    /// A swipe down counts as Not now (BITB-530).
+    private var aiConsentBinding: Binding<Bool> {
+        return Binding(
+            get: { shell.chat.showsAIConsent },
+            set: { if !$0 { shell.chat.declineAIConsent() } }
         )
     }
 

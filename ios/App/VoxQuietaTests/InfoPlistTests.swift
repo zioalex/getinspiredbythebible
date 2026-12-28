@@ -36,6 +36,12 @@ final class InfoPlistTests: XCTestCase {
         XCTAssertEqual(orientations, ["UIInterfaceOrientationPortrait"])
     }
 
+    /// BITB-530: the version entered in App Store Connect.
+    func testTheVersionIsAtLeastOne() throws {
+        let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)
+        XCTAssertNotEqual(version.compare("1.0.0", options: .numeric), .orderedAscending, version)
+    }
+
     func testSplitViewAndSlideOverAreNotOptedOut() {
         let requiresFullScreen = info["UIRequiresFullScreen"] as? Bool
         XCTAssertTrue(requiresFullScreen == nil || requiresFullScreen == false)

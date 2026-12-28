@@ -26,6 +26,8 @@ final class ChatViewModel {
     private(set) var languageSuggestion: String?
     /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
     private(set) var churchPrompt = ChurchPrompt()
+    /// BITB-530: the AI permission sheet is up because a send is waiting for it.
+    private(set) var showsAIConsent = false
 
     @ObservationIgnored private let api: any ChatAPI
     @ObservationIgnored private let store: any ConversationStoring
@@ -105,6 +107,11 @@ final class ChatViewModel {
     func send() {
         refreshSessionState()
         guard canSend, !sendPending else { return }
+        // BITB-530: ask before any chat text leaves the device; the input keeps the text.
+        guard preferences.aiProcessingAllowed else {
+            showsAIConsent = true
+            return
+        }
         let text = inputText
         sendPending = true
         let queuedGeneration = generation
@@ -114,6 +121,19 @@ final class ChatViewModel {
             guard queuedGeneration == self.generation else { return }
             await self.perform(text)
         }
+    }
+
+    /// Allow on the permission sheet: stores it and sends the waiting message once (BITB-530).
+    func allowAIProcessing() {
+        guard showsAIConsent else { return }
+        preferences.setAIProcessingAllowed(true)
+        showsAIConsent = false
+        send()
+    }
+
+    /// Not now, or a swipe down: nothing is sent and the text stays in the input.
+    func declineAIConsent() {
+        showsAIConsent = false
     }
 
     /// Sends a starter-question chip as a message (BITB-437): the chip's text replaces whatever is
@@ -180,6 +200,7 @@ final class ChatViewModel {
         currentConversationId = nil
         errorMessage = nil
         languageSuggestion = nil
+        showsAIConsent = false
         isStreaming = false
         inputText = ""
         preferences.resetSession()
@@ -232,6 +253,7 @@ final class ChatViewModel {
         isStreaming = false
         errorMessage = nil
         languageSuggestion = nil
+        showsAIConsent = false
         currentConversationId = id
         messages = (try? store.messages(conversationId: id)) ?? []
     }
@@ -240,7 +262,8 @@ final class ChatViewModel {
     func perform(_ rawText: String) async {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         refreshSessionState()
-        guard !text.isEmpty, !isStreaming, !isSessionLimitReached else { return }
+        guard !text.isEmpty, !isStreaming, !isSessionLimitReached,
+              preferences.aiProcessingAllowed else { return }
         errorMessage = nil
         languageSuggestion = nil
         inputText = ""
@@ -399,7 +422,8 @@ final class ChatViewModel {
             }
             var recovered: FinalizeResult?
             // The backend counts code points, not grapheme clusters (Hindi combining marks).
-            if accumulated.unicodeScalars.count <= ChatViewModel.maxFinalizeAssistantChars {
+            if accumulated.unicodeScalars.count <= ChatViewModel.maxFinalizeAssistantChars
+                && preferences.aiProcessingAllowed {
                 recovered = await recoverCompletion(FinalizeRequest(
                     message: text,
                     assistantText: accumulated,
@@ -699,6 +723,8 @@ final class ChatViewModel {
     /// One `chat/finalize` attempt plus one silent retry after a short delay.
     private func recoverCompletion(_ request: FinalizeRequest) async -> FinalizeResult? {
         for attempt in 0..<ChatViewModel.finalizeAttempts {
+            // BITB-530: permission may have been withdrawn since the reply started.
+            guard preferences.aiProcessingAllowed else { return nil }
             do {
                 return try await api.finalizeChat(request)
             } catch {

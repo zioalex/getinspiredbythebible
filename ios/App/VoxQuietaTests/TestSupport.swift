@@ -22,14 +22,20 @@ enum TestSupport {
     static func makePreferences(
         max: Int = 10,
         defaults: UserDefaults? = nil,
-        clock: TestClock? = nil
+        clock: TestClock? = nil,
+        aiAllowed: Bool = true
     ) -> AppPreferences {
-        return AppPreferences(
+        let preferences = AppPreferences(
             defaults: defaults ?? makeDefaults(),
             languageCode: "en",
             sessionMaxRequests: max,
             now: { clock?.date ?? Date() }
         )
+        // BITB-530: most tests are about what happens after permission was given.
+        if aiAllowed {
+            preferences.setAIProcessingAllowed(true)
+        }
+        return preferences
     }
 
     @MainActor
@@ -72,6 +78,8 @@ final class FakeChatAPI: ChatAPI {
     var finalizeResult = FinalizeResult()
     /// The next N finalize calls throw a network error.
     var finalizeFailures = 0
+    /// Runs when a finalize call was recorded, before it returns or throws.
+    var onFinalize: (() -> Void)?
     private(set) var requests: [ChatRequest] = []
     private(set) var finalizeRequests: [FinalizeRequest] = []
     private(set) var feedbackRequests: [FeedbackRequest] = []
@@ -137,6 +145,7 @@ final class FakeChatAPI: ChatAPI {
 
     func finalizeChat(_ request: FinalizeRequest) async throws -> FinalizeResult {
         finalizeRequests.append(request)
+        onFinalize?()
         if finalizeFailures > 0 {
             finalizeFailures -= 1
             throw URLError(.notConnectedToInternet)

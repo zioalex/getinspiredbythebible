@@ -14,6 +14,10 @@ protocol ChatPreferences: AnyObject {
     /// Preferred Bible translation code for the UI language; empty means "server default".
     var preferredTranslation: String { get }
     var languageCode: String { get }
+    /// BITB-530: true once the user allowed the current AI disclosure; no chat text leaves the
+    /// device without it.
+    var aiProcessingAllowed: Bool { get }
+    func setAIProcessingAllowed(_ allowed: Bool)
     /// Messages allowed per session before the friendly "take a break" message (BITB-023).
     var sessionMaxRequests: Int { get }
     var interactionCount: Int { get }
@@ -41,6 +45,9 @@ final class AppPreferences: ChatPreferences {
     static let defaultSessionMaxRequests = 10
     /// BITB-471: the server forgets a session after about an hour idle.
     static let sessionExpiry: TimeInterval = 60 * 60
+    /// BITB-530: version of the AI disclosure the permission was given for. Raise it when a new
+    /// recipient of chat text is added; everyone is then asked again.
+    static let aiDisclosureVersion = 1
 
     enum Keys {
         static let theme = "theme_mode"
@@ -51,6 +58,7 @@ final class AppPreferences: ChatPreferences {
         /// When the last counted message was counted (seconds since 1970).
         static let lastInteractionAt = "interaction_count_updated_at"
         static let crisisRegionOverride = "crisis_region_override"
+        static let aiDisclosureAccepted = "ai_disclosure_version_accepted"
         /// First-launch overlays (BITB-444); the same names as Android's `about_intro_seen`,
         /// `tour_seen` and `last_seen_version_code` (the notes version replaces the version code).
         static let aboutIntroSeen = "about_intro_seen"
@@ -71,6 +79,8 @@ final class AppPreferences: ChatPreferences {
     private(set) var preferredTranslation: String
     private(set) var interactionCount: Int
     private(set) var crisisRegionOverride: String?
+    /// 0 when permission was never given or was withdrawn.
+    private(set) var acceptedAIDisclosureVersion: Int
     private(set) var aboutIntroSeen: Bool
     private(set) var tourSeen: Bool
     /// The notes version of the last What's New sheet shown (or recorded); nil until the first launch.
@@ -94,9 +104,24 @@ final class AppPreferences: ChatPreferences {
         self.preferredTranslation = defaults.string(forKey: Keys.translation(resolved)) ?? ""
         self.interactionCount = defaults.integer(forKey: Keys.interactionCount)
         self.crisisRegionOverride = defaults.string(forKey: Keys.crisisRegionOverride).flatMap { $0.isEmpty ? nil : $0 }
+        self.acceptedAIDisclosureVersion = defaults.integer(forKey: Keys.aiDisclosureAccepted)
         self.aboutIntroSeen = defaults.bool(forKey: Keys.aboutIntroSeen)
         self.tourSeen = defaults.bool(forKey: Keys.tourSeen)
         self.lastSeenWhatsNewVersion = defaults.string(forKey: Keys.lastSeenWhatsNewVersion).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    var aiProcessingAllowed: Bool {
+        return acceptedAIDisclosureVersion >= AppPreferences.aiDisclosureVersion
+    }
+
+    func setAIProcessingAllowed(_ allowed: Bool) {
+        if allowed {
+            acceptedAIDisclosureVersion = AppPreferences.aiDisclosureVersion
+            defaults.set(AppPreferences.aiDisclosureVersion, forKey: Keys.aiDisclosureAccepted)
+        } else {
+            acceptedAIDisclosureVersion = 0
+            defaults.removeObject(forKey: Keys.aiDisclosureAccepted)
+        }
     }
 
     func markAboutIntroSeen() {

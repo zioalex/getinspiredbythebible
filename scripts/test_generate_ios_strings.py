@@ -400,6 +400,22 @@ AUTHORED_KEYS = {
     "sidebar.hide",
 }
 
+# BITB-530: the AI permission sheet and its Settings switch (iOS only, an Apple rule).
+AI_CONSENT_KEYS = [
+    "aiConsent.title",
+    "aiConsent.body",
+    "aiConsent.openRouter",
+    "aiConsent.azure",
+    "aiConsent.openAI",
+    "aiConsent.choice",
+    "aiConsent.allow",
+    "aiConsent.notNow",
+    "settings.ai.section",
+    "settings.ai.toggle",
+    "settings.ai.footer",
+]
+AUTHORED_KEYS.update(AI_CONSENT_KEYS)
+
 IPAD_KEYS = sorted(k for k in AUTHORED_KEYS if k.startswith(("chat.pane", "reader.", "sidebar.")))
 # "Chat" is the same word in four languages.
 IPAD_SAME_AS_ENGLISH_OK = {("chat.pane", lang) for lang in ("it", "de", "es", "pt")}
@@ -540,3 +556,21 @@ def test_message_rail_strings_are_complete(catalog, lang):
         text = value(catalog, key, lang)
         assert text.strip(), f"{key} [{lang}]"
         assert gen.placeholders(text) == [], f"{key} [{lang}]"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_ai_permission_strings_name_the_providers(catalog, lang):
+    """BITB-530: the sheet and the Settings footer say who receives the messages."""
+    assert "OpenRouter" in value(catalog, "aiConsent.openRouter", lang)
+    assert "Microsoft Azure" in value(catalog, "aiConsent.azure", lang)
+    assert "OpenAI" in value(catalog, "aiConsent.openAI", lang)
+    for provider in ("OpenRouter", "Microsoft Azure", "OpenAI"):
+        assert provider in value(catalog, "settings.ai.footer", lang), provider
+
+
+@pytest.mark.parametrize("lang", NON_ENGLISH)
+def test_ai_permission_strings_are_translated(catalog, lang):
+    for key in AI_CONSENT_KEYS:
+        text = value(catalog, key, lang)
+        assert text.strip(), f"{key} [{lang}]"
+        assert text != value(catalog, key, "en"), f"{key} [{lang}] equals English"

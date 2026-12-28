@@ -285,6 +285,574 @@
         }
       }
     },
+    "aiConsent.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السماح والإرسال"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlauben und senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow and send"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir y enviar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser et envoyer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुमति दें और भेजें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti e invia"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용하고 보내기"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir e enviar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешить и отправить"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许并发送"
+          }
+        }
+      }
+    },
+    "aiConsent.azure": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: يجد المقاطع الكتابية المناسبة، ويفحص سلامة الرسائل كخيار احتياطي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: findet passende Bibelstellen und prüft Nachrichten ersatzweise auf Sicherheit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: finds matching Bible passages and, as a backup, checks messages for safety"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: encuentra pasajes bíblicos adecuados y, como respaldo, revisa la seguridad de los mensajes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure : trouve les passages bibliques adaptés et, en secours, vérifie la sécurité des messages"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: उपयुक्त बाइबल अंश ढूँढता है और बैकअप के रूप में संदेशों की सुरक्षा जाँचता है"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: trova i passi biblici adatti e, come riserva, controlla la sicurezza dei messaggi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: 알맞은 성경 구절을 찾고, 예비 수단으로 메시지의 안전성을 확인합니다"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: encontra passagens bíblicas adequadas e, como reserva, verifica a segurança das mensagens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure: находит подходящие места Библии и, как резерв, проверяет сообщения на безопасность"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microsoft Azure：查找相关的圣经经文，并在备用情况下检查消息的安全性"
+          }
+        }
+      }
+    },
+    "aiConsent.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للرد عليك، يرسل Vox Quieta رسالتك والرسائل الأخيرة في هذه المحادثة إلى خادمنا، الذي يشاركها مع خدمات الذكاء الاصطناعي التالية:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um dir zu antworten, sendet Vox Quieta deine Nachricht und die letzten Nachrichten dieses Chats an unseren Server, der sie an diese KI-Dienste weitergibt:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To answer you, Vox Quieta sends your message and the recent messages in this chat to our server, which shares them with these AI services:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para responderte, Vox Quieta envía tu mensaje y los mensajes recientes de este chat a nuestro servidor, que los comparte con estos servicios de IA:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour vous répondre, Vox Quieta envoie votre message et les messages récents de cette conversation à notre serveur, qui les partage avec ces services d'IA :"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपको उत्तर देने के लिए, Vox Quieta आपका संदेश और इस चैट के हाल के संदेश हमारे सर्वर को भेजता है, जो उन्हें इन AI सेवाओं के साथ साझा करता है:"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per risponderti, Vox Quieta invia il tuo messaggio e i messaggi recenti di questa chat al nostro server, che li condivide con questi servizi di IA:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변을 드리기 위해 Vox Quieta는 회원님의 메시지와 이 대화의 최근 메시지를 저희 서버로 보내며, 서버는 이를 다음 AI 서비스와 공유합니다:"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para responder, o Vox Quieta envia sua mensagem e as mensagens recentes desta conversa ao nosso servidor, que as compartilha com estes serviços de IA:"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы ответить вам, Vox Quieta отправляет ваше сообщение и недавние сообщения этого чата на наш сервер, который передаёт их следующим сервисам ИИ:"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为了回答您，Vox Quieta 会将您的消息和本次对话中最近的消息发送到我们的服务器，服务器会将其共享给以下 AI 服务："
+          }
+        }
+      }
+    },
+    "aiConsent.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن تُرسل رسالتك إلا إذا سمحت بذلك. يمكنك تغيير هذا في أي وقت من الإعدادات."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachricht wird nur gesendet, wenn du zustimmst. Du kannst das jederzeit in den Einstellungen ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your message is only sent if you allow it. You can change this at any time in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mensaje solo se envía si lo permites. Puedes cambiarlo en cualquier momento en Configuración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre message n'est envoyé que si vous l'autorisez. Vous pouvez changer d'avis à tout moment dans les Paramètres."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपका संदेश तभी भेजा जाएगा जब आप अनुमति देंगे। आप इसे सेटिंग्स में कभी भी बदल सकते हैं।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il messaggio parte solo se dai il consenso. Puoi cambiare idea in qualsiasi momento nelle Impostazioni."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용하신 경우에만 메시지가 전송됩니다. 설정에서 언제든지 변경할 수 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua mensagem só é enviada se você permitir. Você pode mudar isso a qualquer momento nas Definições."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщение будет отправлено, только если вы разрешите. Это можно изменить в любое время в настройках."
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有在您允许后，消息才会发送。您可以随时在设置中更改。"
+          }
+        }
+      }
+    },
+    "aiConsent.notNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس الآن"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी नहीं"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ora"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        }
+      }
+    },
+    "aiConsent.openAI": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: يفحص سلامة الرسائل كخيار احتياطي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: prüft Nachrichten ersatzweise auf Sicherheit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: as a backup, checks messages for safety"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: como respaldo, revisa la seguridad de los mensajes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI : en secours, vérifie la sécurité des messages"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: बैकअप के रूप में संदेशों की सुरक्षा जाँचता है"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: come riserva, controlla la sicurezza dei messaggi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: 예비 수단으로 메시지의 안전성을 확인합니다"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: como reserva, verifica a segurança das mensagens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI: как резерв, проверяет сообщения на безопасность"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI：在备用情况下检查消息的安全性"
+          }
+        }
+      }
+    },
+    "aiConsent.openRouter": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: يكتب الإجابة ويفحص سلامة الرسائل"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: schreibt die Antwort und prüft Nachrichten auf Sicherheit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: writes the answer and checks messages for safety"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: escribe la respuesta y revisa la seguridad de los mensajes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter : rédige la réponse et vérifie la sécurité des messages"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: उत्तर लिखता है और संदेशों की सुरक्षा जाँचता है"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: scrive la risposta e controlla la sicurezza dei messaggi"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: 답변을 작성하고 메시지의 안전성을 확인합니다"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: escreve a resposta e verifica a segurança das mensagens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter: пишет ответ и проверяет сообщения на безопасность"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter：撰写回答并检查消息的安全性"
+          }
+        }
+      }
+    },
+    "aiConsent.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قبل إرسال رسالتك"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bevor deine Nachricht gesendet wird"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before your message is sent"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de enviar tu mensaje"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avant l'envoi de votre message"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपका संदेश भेजने से पहले"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima di inviare il messaggio"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지를 보내기 전에"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de enviar sua mensagem"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прежде чем отправить сообщение"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送消息之前"
+          }
+        }
+      }
+    },
     "app.name": {
       "extractionState": "manual",
       "localizations": {
@@ -16682,6 +17250,219 @@
           "stringUnit": {
             "state": "translated",
             "value": "关于 Vox Quieta"
+          }
+        }
+      }
+    },
+    "settings.ai.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتم مشاركة رسالتك والرسائل الأخيرة في المحادثة مع OpenRouter وMicrosoft Azure وOpenAI لكتابة الإجابات وفحص السلامة. عند إيقاف هذا الخيار، لن تتلقى إجابات جديدة، وتبقى المحادثات المحفوظة قابلة للقراءة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachricht und die letzten Nachrichten des Chats werden an OpenRouter, Microsoft Azure und OpenAI weitergegeben, um Antworten zu schreiben und die Sicherheit zu prüfen. Wenn du das ausschaltest, erhältst du keine neuen Antworten; gespeicherte Gespräche bleiben lesbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your message and the recent messages in the chat are shared with OpenRouter, Microsoft Azure and OpenAI to write answers and check them for safety. If you turn this off, you will not get new answers; saved conversations stay readable."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mensaje y los mensajes recientes del chat se comparten con OpenRouter, Microsoft Azure y OpenAI para escribir respuestas y revisar la seguridad. Si lo desactivas, no recibirás respuestas nuevas; las conversaciones guardadas se pueden seguir leyendo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre message et les messages récents de la conversation sont partagés avec OpenRouter, Microsoft Azure et OpenAI pour rédiger les réponses et vérifier la sécurité. Si vous désactivez cette option, vous ne recevrez plus de nouvelles réponses ; les conversations enregistrées restent lisibles."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उत्तर लिखने और सुरक्षा जाँचने के लिए आपका संदेश और चैट के हाल के संदेश OpenRouter, Microsoft Azure और OpenAI के साथ साझा किए जाते हैं। इसे बंद करने पर आपको नए उत्तर नहीं मिलेंगे; सहेजी गई बातचीत पढ़ी जा सकेंगी।"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo messaggio e i messaggi recenti della chat vengono condivisi con OpenRouter, Microsoft Azure e OpenAI per scrivere le risposte e controllarne la sicurezza. Se disattivi l'opzione, non riceverai nuove risposte; le conversazioni salvate restano leggibili."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답변을 작성하고 안전성을 확인하기 위해 회원님의 메시지와 대화의 최근 메시지가 OpenRouter, Microsoft Azure, OpenAI와 공유됩니다. 이 옵션을 끄면 새 답변을 받을 수 없으며, 저장된 대화는 계속 읽을 수 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua mensagem e as mensagens recentes da conversa são compartilhadas com OpenRouter, Microsoft Azure e OpenAI para escrever respostas e verificar a segurança. Se você desativar esta opção, não receberá novas respostas; as conversas salvas continuam disponíveis para leitura."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше сообщение и недавние сообщения чата передаются OpenRouter, Microsoft Azure и OpenAI, чтобы писать ответы и проверять безопасность. Если отключить, новых ответов не будет; сохранённые беседы останутся доступны для чтения."
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "您的消息和对话中最近的消息会共享给 OpenRouter、Microsoft Azure 和 OpenAI，用于撰写回答和检查安全性。关闭后，您将无法获得新的回答；已保存的对话仍可阅读。"
+          }
+        }
+      }
+    },
+    "settings.ai.section": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المعالجة بالذكاء الاصطناعي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Verarbeitung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI processing"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procesamiento con IA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traitement par IA"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI प्रोसेसिंग"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elaborazione con IA"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 처리"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processamento por IA"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обработка с помощью ИИ"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 处理"
+          }
+        }
+      }
+    },
+    "settings.ai.toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة رسائلي مع خدمات الذكاء الاصطناعي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Nachrichten an KI-Dienste weitergeben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share my messages with AI services"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir mis mensajes con servicios de IA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager mes messages avec les services d'IA"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेरे संदेश AI सेवाओं के साथ साझा करें"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi i miei messaggi con i servizi di IA"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 메시지를 AI 서비스와 공유"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar minhas mensagens com serviços de IA"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавать мои сообщения сервисам ИИ"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 AI 服务共享我的消息"
           }
         }
       }

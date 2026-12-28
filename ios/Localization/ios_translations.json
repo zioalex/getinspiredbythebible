@@ -1,5 +1,5 @@
 {
-  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). The iPad layout pane labels, reader empty state, chapter buttons and sidebar toggle labels (BITB-428) are included. They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
+  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). The iPad layout pane labels, reader empty state, chapter buttons and sidebar toggle labels (BITB-428) are included. The AI permission sheet and its Settings switch (BITB-530) are included. They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
   "chat.a11y.you": {
     "it": "Tu",
     "de": "Du",
@@ -167,5 +167,137 @@
     "zh": "隐藏对话",
     "hi": "बातचीत छिपाएँ",
     "ko": "대화 숨기기"
+  },
+  "aiConsent.title": {
+    "it": "Prima di inviare il messaggio",
+    "de": "Bevor deine Nachricht gesendet wird",
+    "es": "Antes de enviar tu mensaje",
+    "fr": "Avant l'envoi de votre message",
+    "pt": "Antes de enviar sua mensagem",
+    "ar": "قبل إرسال رسالتك",
+    "ru": "Прежде чем отправить сообщение",
+    "zh": "发送消息之前",
+    "hi": "आपका संदेश भेजने से पहले",
+    "ko": "메시지를 보내기 전에"
+  },
+  "aiConsent.body": {
+    "it": "Per risponderti, Vox Quieta invia il tuo messaggio e i messaggi recenti di questa chat al nostro server, che li condivide con questi servizi di IA:",
+    "de": "Um dir zu antworten, sendet Vox Quieta deine Nachricht und die letzten Nachrichten dieses Chats an unseren Server, der sie an diese KI-Dienste weitergibt:",
+    "es": "Para responderte, Vox Quieta envía tu mensaje y los mensajes recientes de este chat a nuestro servidor, que los comparte con estos servicios de IA:",
+    "fr": "Pour vous répondre, Vox Quieta envoie votre message et les messages récents de cette conversation à notre serveur, qui les partage avec ces services d'IA :",
+    "pt": "Para responder, o Vox Quieta envia sua mensagem e as mensagens recentes desta conversa ao nosso servidor, que as compartilha com estes serviços de IA:",
+    "ar": "للرد عليك، يرسل Vox Quieta رسالتك والرسائل الأخيرة في هذه المحادثة إلى خادمنا، الذي يشاركها مع خدمات الذكاء الاصطناعي التالية:",
+    "ru": "Чтобы ответить вам, Vox Quieta отправляет ваше сообщение и недавние сообщения этого чата на наш сервер, который передаёт их следующим сервисам ИИ:",
+    "zh": "为了回答您，Vox Quieta 会将您的消息和本次对话中最近的消息发送到我们的服务器，服务器会将其共享给以下 AI 服务：",
+    "hi": "आपको उत्तर देने के लिए, Vox Quieta आपका संदेश और इस चैट के हाल के संदेश हमारे सर्वर को भेजता है, जो उन्हें इन AI सेवाओं के साथ साझा करता है:",
+    "ko": "답변을 드리기 위해 Vox Quieta는 회원님의 메시지와 이 대화의 최근 메시지를 저희 서버로 보내며, 서버는 이를 다음 AI 서비스와 공유합니다:"
+  },
+  "aiConsent.openRouter": {
+    "it": "OpenRouter: scrive la risposta e controlla la sicurezza dei messaggi",
+    "de": "OpenRouter: schreibt die Antwort und prüft Nachrichten auf Sicherheit",
+    "es": "OpenRouter: escribe la respuesta y revisa la seguridad de los mensajes",
+    "fr": "OpenRouter : rédige la réponse et vérifie la sécurité des messages",
+    "pt": "OpenRouter: escreve a resposta e verifica a segurança das mensagens",
+    "ar": "OpenRouter: يكتب الإجابة ويفحص سلامة الرسائل",
+    "ru": "OpenRouter: пишет ответ и проверяет сообщения на безопасность",
+    "zh": "OpenRouter：撰写回答并检查消息的安全性",
+    "hi": "OpenRouter: उत्तर लिखता है और संदेशों की सुरक्षा जाँचता है",
+    "ko": "OpenRouter: 답변을 작성하고 메시지의 안전성을 확인합니다"
+  },
+  "aiConsent.azure": {
+    "it": "Microsoft Azure: trova i passi biblici adatti e, come riserva, controlla la sicurezza dei messaggi",
+    "de": "Microsoft Azure: findet passende Bibelstellen und prüft Nachrichten ersatzweise auf Sicherheit",
+    "es": "Microsoft Azure: encuentra pasajes bíblicos adecuados y, como respaldo, revisa la seguridad de los mensajes",
+    "fr": "Microsoft Azure : trouve les passages bibliques adaptés et, en secours, vérifie la sécurité des messages",
+    "pt": "Microsoft Azure: encontra passagens bíblicas adequadas e, como reserva, verifica a segurança das mensagens",
+    "ar": "Microsoft Azure: يجد المقاطع الكتابية المناسبة، ويفحص سلامة الرسائل كخيار احتياطي",
+    "ru": "Microsoft Azure: находит подходящие места Библии и, как резерв, проверяет сообщения на безопасность",
+    "zh": "Microsoft Azure：查找相关的圣经经文，并在备用情况下检查消息的安全性",
+    "hi": "Microsoft Azure: उपयुक्त बाइबल अंश ढूँढता है और बैकअप के रूप में संदेशों की सुरक्षा जाँचता है",
+    "ko": "Microsoft Azure: 알맞은 성경 구절을 찾고, 예비 수단으로 메시지의 안전성을 확인합니다"
+  },
+  "aiConsent.openAI": {
+    "it": "OpenAI: come riserva, controlla la sicurezza dei messaggi",
+    "de": "OpenAI: prüft Nachrichten ersatzweise auf Sicherheit",
+    "es": "OpenAI: como respaldo, revisa la seguridad de los mensajes",
+    "fr": "OpenAI : en secours, vérifie la sécurité des messages",
+    "pt": "OpenAI: como reserva, verifica a segurança das mensagens",
+    "ar": "OpenAI: يفحص سلامة الرسائل كخيار احتياطي",
+    "ru": "OpenAI: как резерв, проверяет сообщения на безопасность",
+    "zh": "OpenAI：在备用情况下检查消息的安全性",
+    "hi": "OpenAI: बैकअप के रूप में संदेशों की सुरक्षा जाँचता है",
+    "ko": "OpenAI: 예비 수단으로 메시지의 안전성을 확인합니다"
+  },
+  "aiConsent.choice": {
+    "it": "Il messaggio parte solo se dai il consenso. Puoi cambiare idea in qualsiasi momento nelle Impostazioni.",
+    "de": "Deine Nachricht wird nur gesendet, wenn du zustimmst. Du kannst das jederzeit in den Einstellungen ändern.",
+    "es": "Tu mensaje solo se envía si lo permites. Puedes cambiarlo en cualquier momento en Configuración.",
+    "fr": "Votre message n'est envoyé que si vous l'autorisez. Vous pouvez changer d'avis à tout moment dans les Paramètres.",
+    "pt": "Sua mensagem só é enviada se você permitir. Você pode mudar isso a qualquer momento nas Definições.",
+    "ar": "لن تُرسل رسالتك إلا إذا سمحت بذلك. يمكنك تغيير هذا في أي وقت من الإعدادات.",
+    "ru": "Сообщение будет отправлено, только если вы разрешите. Это можно изменить в любое время в настройках.",
+    "zh": "只有在您允许后，消息才会发送。您可以随时在设置中更改。",
+    "hi": "आपका संदेश तभी भेजा जाएगा जब आप अनुमति देंगे। आप इसे सेटिंग्स में कभी भी बदल सकते हैं।",
+    "ko": "허용하신 경우에만 메시지가 전송됩니다. 설정에서 언제든지 변경할 수 있습니다."
+  },
+  "aiConsent.allow": {
+    "it": "Consenti e invia",
+    "de": "Erlauben und senden",
+    "es": "Permitir y enviar",
+    "fr": "Autoriser et envoyer",
+    "pt": "Permitir e enviar",
+    "ar": "السماح والإرسال",
+    "ru": "Разрешить и отправить",
+    "zh": "允许并发送",
+    "hi": "अनुमति दें और भेजें",
+    "ko": "허용하고 보내기"
+  },
+  "aiConsent.notNow": {
+    "it": "Non ora",
+    "de": "Nicht jetzt",
+    "es": "Ahora no",
+    "fr": "Pas maintenant",
+    "pt": "Agora não",
+    "ar": "ليس الآن",
+    "ru": "Не сейчас",
+    "zh": "暂不",
+    "hi": "अभी नहीं",
+    "ko": "나중에"
+  },
+  "settings.ai.section": {
+    "it": "Elaborazione con IA",
+    "de": "KI-Verarbeitung",
+    "es": "Procesamiento con IA",
+    "fr": "Traitement par IA",
+    "pt": "Processamento por IA",
+    "ar": "المعالجة بالذكاء الاصطناعي",
+    "ru": "Обработка с помощью ИИ",
+    "zh": "AI 处理",
+    "hi": "AI प्रोसेसिंग",
+    "ko": "AI 처리"
+  },
+  "settings.ai.toggle": {
+    "it": "Condividi i miei messaggi con i servizi di IA",
+    "de": "Meine Nachrichten an KI-Dienste weitergeben",
+    "es": "Compartir mis mensajes con servicios de IA",
+    "fr": "Partager mes messages avec les services d'IA",
+    "pt": "Compartilhar minhas mensagens com serviços de IA",
+    "ar": "مشاركة رسائلي مع خدمات الذكاء الاصطناعي",
+    "ru": "Передавать мои сообщения сервисам ИИ",
+    "zh": "与 AI 服务共享我的消息",
+    "hi": "मेरे संदेश AI सेवाओं के साथ साझा करें",
+    "ko": "내 메시지를 AI 서비스와 공유"
+  },
+  "settings.ai.footer": {
+    "it": "Il tuo messaggio e i messaggi recenti della chat vengono condivisi con OpenRouter, Microsoft Azure e OpenAI per scrivere le risposte e controllarne la sicurezza. Se disattivi l'opzione, non riceverai nuove risposte; le conversazioni salvate restano leggibili.",
+    "de": "Deine Nachricht und die letzten Nachrichten des Chats werden an OpenRouter, Microsoft Azure und OpenAI weitergegeben, um Antworten zu schreiben und die Sicherheit zu prüfen. Wenn du das ausschaltest, erhältst du keine neuen Antworten; gespeicherte Gespräche bleiben lesbar.",
+    "es": "Tu mensaje y los mensajes recientes del chat se comparten con OpenRouter, Microsoft Azure y OpenAI para escribir respuestas y revisar la seguridad. Si lo desactivas, no recibirás respuestas nuevas; las conversaciones guardadas se pueden seguir leyendo.",
+    "fr": "Votre message et les messages récents de la conversation sont partagés avec OpenRouter, Microsoft Azure et OpenAI pour rédiger les réponses et vérifier la sécurité. Si vous désactivez cette option, vous ne recevrez plus de nouvelles réponses ; les conversations enregistrées restent lisibles.",
+    "pt": "Sua mensagem e as mensagens recentes da conversa são compartilhadas com OpenRouter, Microsoft Azure e OpenAI para escrever respostas e verificar a segurança. Se você desativar esta opção, não receberá novas respostas; as conversas salvas continuam disponíveis para leitura.",
+    "ar": "تتم مشاركة رسالتك والرسائل الأخيرة في المحادثة مع OpenRouter وMicrosoft Azure وOpenAI لكتابة الإجابات وفحص السلامة. عند إيقاف هذا الخيار، لن تتلقى إجابات جديدة، وتبقى المحادثات المحفوظة قابلة للقراءة.",
+    "ru": "Ваше сообщение и недавние сообщения чата передаются OpenRouter, Microsoft Azure и OpenAI, чтобы писать ответы и проверять безопасность. Если отключить, новых ответов не будет; сохранённые беседы останутся доступны для чтения.",
+    "zh": "您的消息和对话中最近的消息会共享给 OpenRouter、Microsoft Azure 和 OpenAI，用于撰写回答和检查安全性。关闭后，您将无法获得新的回答；已保存的对话仍可阅读。",
+    "hi": "उत्तर लिखने और सुरक्षा जाँचने के लिए आपका संदेश और चैट के हाल के संदेश OpenRouter, Microsoft Azure और OpenAI के साथ साझा किए जाते हैं। इसे बंद करने पर आपको नए उत्तर नहीं मिलेंगे; सहेजी गई बातचीत पढ़ी जा सकेंगी।",
+    "ko": "답변을 작성하고 안전성을 확인하기 위해 회원님의 메시지와 대화의 최근 메시지가 OpenRouter, Microsoft Azure, OpenAI와 공유됩니다. 이 옵션을 끄면 새 답변을 받을 수 없으며, 저장된 대화는 계속 읽을 수 있습니다."
   }
 }
