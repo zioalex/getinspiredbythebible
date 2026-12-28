@@ -57,7 +57,7 @@ A run on `main` saves the caches. A pull request saves only when it finds no cac
 `build` is saved with `fresh: "true"`, so jars that were upgraded away do not stay in it: the nightly
 CVE scan reads them. Until `main` has saved a new `build` cache, the scan still sees the older one.
 On `main` the `build` job makes no release bundle, so what only a release build needs is still
-downloaded by `android-publish.yml` and by pull requests (BITB-493).
+downloaded by `android-publish.yml` and by pull requests.
 
 When you add an Android job:
 
@@ -67,15 +67,82 @@ When you add an Android job:
 - Add it to the table. `scripts/test_android_gradle_cache.py` fails if a job runs Gradle without
   the action or if a scope does not have exactly one saver.
 
-GitHub removes caches when the repository passes 10 GB, so a job must also work without one. With
-`mirror: "true"` the action makes Gradle try Google's mirror of Maven Central first; a file the mirror
-lacks still comes from Maven Central. Robolectric uses only the mirror. All jobs in `android-ci.yml` and
-`android-compose-tests.yml` set it. If the mirror is down, remove the input to go back.
+GitHub removes caches when the repository passes 10 GB, so a job must also work without one. The action
+makes Gradle try Google's mirror of Maven Central first, in every job, the Google Play release included.
+A file the mirror lacks still comes from Maven Central. Robolectric uses only the mirror. What Gradle
+downloads is checked, see below. If the mirror is down, remove the step "Use the Maven Central mirror".
 
-`android-publish.yml` does not use the mirror (owner decision, 2026-12-28). It restores the `build`
-cache, but Gradle checks each cached file against the checksum from Maven Central before using it.
-Those checks are about two requests per file, so a rate limit can fail a release build even with a full
-cache (BITB-493); re-run it.
+### Android library checksums (BITB-493)
+
+`android/gradle/verification-metadata.xml` lists the SHA-256 of every Android library and plugin, and of
+the files that describe them (POM and `.module`). Gradle stops any build, on CI or on your machine, when a
+file is not on the list or does not match. It does not matter which server the file came from. The
+description files are checked because a changed one could add another library, which the refresh would
+then list. Never edit the list to make an error go away without finding out why the file is different.
+
+**When you change a library, you do nothing.** The workflow `android-verification.yml` runs on the pull
+request:
+
+1. `generate` asks Gradle for everything the builds need and writes the list again. It starts without
+   cached libraries, because Gradle can leave a cached description file out of the list.
+2. `check` compares each new file with the original repository (Google, Maven Central, the Gradle plugin
+   portal or JitPack), never with the mirror. Eight runners share the files.
+3. `commit` puts the list on the branch and comments which libraries were added. Old entries stay.
+
+If the build in `generate` fails for another reason (a lint error, code that needs adapting), the list it
+got so far is still checked and committed, and `generate` stays red. The comment says that the list may be
+incomplete. Fix the build and push: the list is completed then.
+
+Android CI can fail on the commit before that one, because the new library is not listed yet. It runs
+again on the new commit. Pull requests from forks get no update.
+
+**A person is needed in two cases** (apart from a failing build).
+
+- **"The Android checksum list was NOT accepted"** (job `check`). A recorded checksum changed, or a
+  downloaded file differs from the original. Nothing was committed. Treat it as a possible attack. Read
+  the file names in the job summary. Download the file from the original repository and compare its
+  `sha256sum` with the list. Do not merge until you know why it differs. JitPack builds files on
+  demand, so a rebuild there can raise this alarm without an attack. If you are sure the new file is good,
+  change that one checksum by hand in the pull request and say why.
+- **"could not be checked, re-run"** (exit code 3). A repository did not answer, often with `429`. Use
+  "Re-run failed jobs" later: only the runners that failed start again.
+
+After 3 days the files are gone: use "Re-run all jobs". If two pull requests changed the list and conflict,
+merge `main`, keep the list from `main`, and push: the workflow adds what is missing.
+
+A note "published .sha1 is wrong" in a `check` summary needs nothing from you: the file itself matched.
+
+The commit needs the secret `AUTO_UPDATE_PR_TOKEN` (or `RELEASE_PLEASE_TOKEN`), so that CI runs on the
+new commit. Dependabot does not update Android libraries today. If that changes, add the token as a
+Dependabot secret too, because its pull requests see no others. Without a token, run
+the workflow by hand ("Run workflow") and choose the branch.
+
+**To refresh by hand** (JDK 17, from the repository root; a release signing key must be set, any throwaway
+key works, see the `generate` job):
+
+```bash
+cd android
+./gradlew --write-verification-metadata sha256 --no-configuration-cache \
+  help assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug bundleRelease
+cd ..
+python3 scripts/android_verification.py add-platforms --file android/gradle/verification-metadata.xml
+git diff android/gradle/verification-metadata.xml
+```
+
+The files of the instrumented test runner are only complete when the workflow makes the list.
+Do this with an empty `GRADLE_USER_HOME` (for example `export GRADLE_USER_HOME=$(mktemp -d)`), or
+description files that are already cached can be missing.
+
+A list refreshed by hand is not compared with the original repositories, and `check` does not look at
+entries that are already committed. Prefer the workflow. Look for `also-trust` in the diff: Gradle adds it
+silently when a recorded file changed. It must not be committed.
+
+**What is not covered:**
+
+- The Robolectric Android jars. Robolectric downloads them itself, and only tests use them.
+- Gradle itself (the distribution the wrapper downloads).
+- Whether a library was safe when it was first recorded.
+- Source and javadoc jars, which Android Studio downloads. They are trusted by name.
 
 ### Scripts tests catch-all (BITB-274)
 
