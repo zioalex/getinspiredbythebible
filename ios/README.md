@@ -99,8 +99,8 @@ defaults live in `Presentation/Support/Strings.swift` (`L10n`); the other 10 lan
 
 **One wording for both apps.** Whenever a string means the same thing on Android, the iOS default
 in `Strings.swift` is Android's exact English text, so the reviewed Android translations are reused
-and the two apps read the same. Today 249 of the 255 keys come from Android (the feedback, crisis and verses text of slices P2 and P3, the 100 welcome-screen starter prompts of BITB-437, the intro, What's New and tour text of BITB-444 and the church finder, contact form and bug report text of BITB-439 included);
-the authored ones are `chat.a11y.you`, the VoiceOver label for the user's own messages, and five `diagnostic.*` strings of the report preview and Copy button (Android has no twin). The app carries no
+and the two apps read the same. Today 260 of the 285 keys come from Android (the feedback, crisis and verses text of slices P2 and P3, the 100 welcome-screen starter prompts of BITB-437, the intro, What's New and tour text of BITB-444 and the church finder, contact form and bug report text of BITB-439 included);
+the 25 authored ones (Android has no twin) are `chat.a11y.you`, the VoiceOver label for the user's own messages, five `diagnostic.*` strings of the report preview and Copy button, eight iPad layout strings (BITB-428) and the eleven strings of the AI permission sheet and switch (BITB-531). The app carries no
 developer-facing text in the catalog: the configuration error screen shows the generic error text,
 and the names of missing build settings appear in `#if DEBUG` builds only, as plain text.
 
@@ -254,7 +254,7 @@ its `about_intro_*`, `whats_new_*` and `tour_*` strings.
   switch does not show a sheet again) applies it once per cold start. The intro is marked seen when it
   closes (Continue, Read more or a swipe), not at launch.
   **Difference from Android:** Android compares version codes and records the version on the second
-  launch. The iPhone app has no real version yet, so it compares the *notes* version and records it
+  launch. The iPhone app's version does not follow the release notes, so it compares the *notes* version and records it
   on the same launch that shows the intro. A new user never gets What's New right after the intro,
   and the notes of the install release are not shown.
 - **About intro** (`AboutIntroSheet`): title, body, Continue, Read more (the website About page,
@@ -279,6 +279,24 @@ its `about_intro_*`, `whats_new_*` and `tour_*` strings.
   it (Android has the same entry), also on a non-empty chat.
 - **Not verified by a compiler or on a device** when written (no Swift toolchain): the macOS CI job is
   the compile gate, and the toolbar buttons' global frames (the cutout position) need a look on a phone.
+
+## AI permission before the first message (BITB-531)
+
+App Review Guideline 5.1.2(i) asks for a clear disclosure and explicit permission before personal
+data goes to third-party AI. The app asks at the first send, not at launch, so people can look
+around first.
+
+- **One check in the send path** (`ChatViewModel.send`, again in `perform`) covers typed messages,
+  starter questions and follow-up chips. Without permission nothing goes to `chat/stream` or
+  `chat/finalize`; history, the chapter reader, the church finder and Settings keep working.
+- **The sheet** (`AIConsentSheet`) names what is sent, who receives it (OpenRouter, Microsoft Azure,
+  OpenAI) and why, and links the privacy policy. **Allow and send** stores the permission and sends
+  the waiting message once; **Not now** or a swipe down sends nothing and keeps the text.
+- **Settings > AI processing** grants or withdraws it. Withdrawing also stops a pending
+  `chat/finalize` call.
+- **Adding a recipient:** name it in `aiConsent.*` and `settings.ai.footer` (`Strings.swift` and
+  `ios/Localization/ios_translations.json`) and in `frontend/public/legal/privacy-policy.md`, then
+  raise `AppPreferences.aiDisclosureVersion`. Everyone is asked again at their next send.
 
 ## Church finder, contact form and diagnostic report (BITB-439, slice P4c)
 
@@ -428,8 +446,8 @@ Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
-(archive and export with signing, no upload), then again with it cleared to upload. The build
-the marketing version stays `0.1.0` until BITB-088.
+(archive and export with signing, no upload), then again with it cleared to upload. The
+marketing version is `1.0.0` (`MARKETING_VERSION` in `project.yml`, BITB-531).
 
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
 
