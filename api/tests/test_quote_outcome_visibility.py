@@ -9,11 +9,14 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import ProgrammingError
 
+from chat.service import FinalizeRequest
 from chat.verse_grounding import Correction
 from reports.weekly_report import MismatchStats, build_weekly_report, render_html, render_text
+from scripture.search import VerseResult
 from tests.test_chat_coverage import _make_chat_service
 from tests.test_loose_mismatch_visibility import _WORKBOOK, _drain, _session_factory
 from tests.test_quote_grounding_connectors import CASES, IDS
+from tests.test_quote_kept_when_unrelated import LANGS, _prayer_text, _verses
 from tests.test_verse_grounding import FakeVerse
 from tests.test_weekly_report import NOW, _db_with, _result
 from utils import loose_mismatches
@@ -93,17 +96,20 @@ async def test_replaced_quote_is_counted(case):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("lang", [c[0] for c in CASES])
-async def test_kept_quote_is_counted(lang):
+@pytest.mark.parametrize("lang", LANGS)
+async def test_kept_quote_is_counted_and_logged(lang):
     service, _, _ = _make_chat_service()
     factory, session = _session_factory(AsyncMock())
     with (
         patch("scripture.database.async_session_factory", factory),
-        patch("chat.service.ground_response", return_value=("x", [_correction("unrelated")])),
+        patch("chat.service.logger") as log,
     ):
-        await service._apply_verse_grounding("x", None, "t", lang, resolved_verses=[])
+        await service._apply_verse_grounding(
+            _prayer_text(lang), None, "t", lang, resolved_verses=_verses(lang)
+        )
         await _drain()
-    assert _written(session) == [(lang, "1 John", "kept", 1)]
+    assert _written(session) == [(lang, "Philippians", "kept", 1)]
+    assert KEPT_QUOTE_LOG_MESSAGE in [c.args[0] for c in log.info.call_args_list]
 
 
 @pytest.mark.asyncio
@@ -260,3 +266,24 @@ async def test_replaced_quote_is_logged_with_the_message_the_readers_search_for(
             resolved_verses=[FakeVerse(*case[3], case[4])],
         )
     assert [c.args[0] for c in log.warning.call_args_list] == [REPLACED_QUOTE_LOG_MESSAGE]
+
+
+@pytest.mark.asyncio
+async def test_finalize_corrects_the_answer_without_counting_it_again():
+    case = CASES[0]
+    book, chapter, verse = case[3]
+    service, _, _ = _make_chat_service()
+    service.search_service = AsyncMock()
+    service.search_service.get_verse.return_value = VerseResult(
+        reference=f"{book} {chapter}:{verse}",
+        text=case[4],
+        book=book,
+        chapter=chapter,
+        verse=verse,
+        translation="kjv",
+    )
+    request = FinalizeRequest(message="Hi", assistant_text=_replaced_answer(case), reason="eof")
+    with patch("chat.service.schedule_loose_mismatches") as schedule:
+        result = await service.finalize(request)
+    assert case[4] in result["corrected_message"]
+    schedule.assert_not_called()

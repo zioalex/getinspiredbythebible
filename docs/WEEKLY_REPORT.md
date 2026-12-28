@@ -73,13 +73,16 @@ also drops writes that fail or exceed the pending limit.
 
 Always shown, also when the count is zero (BITB-528). **These answers were changed.** `replaced`
 means an altered quote was swapped for the real verse; `kept` means a quote that is not the verse
-stayed, with the real verse shown beside it (BITB-513). Removed quotes (no verse text available) and
+stayed, with the real verse shown beside it (BITB-513). `kept` counts added verses: once per reference in
+an answer, and not when the answer already shows the verse, so quotes that are not the verse are more
+frequent than this number. Removed quotes (no verse text available) and
 paraphrase detections are not counted. It uses the same table (the outcome is stored as the reason),
 and the log-only section leaves these rows out. To read examples, open the workbook section
 "Scripture quotes corrected" (Time Range 7 days), or search the logs for
 `Scripture fidelity issue corrected` or `Quote kept, real verse shown beside it`. The workbook counts
 come from the `chat.verse_grounding.corrections` metric by reason (`unrelated` = kept, `fabricated`
-and `mismatched` = replaced) and can differ from the email for the reasons given above.
+and `mismatched` = replaced) and can differ from the email for the reasons given above. A turn
+grounded only by the `finalize` recovery is in the workbook but not in the email.
 
 ## Configuration
 
