@@ -54,7 +54,8 @@ chat_stage_duration_histogram = meter.create_histogram(
 
 # ── Verse grounding / scripture-fidelity metrics ──────────────────────────
 # Post-generation grounding rewrites fabricated/mismatched inline verse quotes
-# to the canonical DB text. These metrics make recurrences visible and track the
+# to the canonical DB text, or (BITB-513) keeps a quote that is not the verse and
+# adds the text beside it. These metrics make recurrences visible and track the
 # latency the step adds, so we never trade correctness for a silent slowdown.
 verse_grounding_quotes_checked_counter = meter.create_counter(
     name="chat.verse_grounding.quotes_checked",
@@ -66,7 +67,7 @@ verse_grounding_corrections_counter = meter.create_counter(
     name="chat.verse_grounding.corrections",
     description="Inline verse quotes found fabricated/mismatched/unresolved during grounding",
     unit="1",
-)  # attributes: language, reason (fabricated|mismatched|unresolved), corrected (bool), book
+)  # attributes: language, reason (fabricated|mismatched|unresolved|unrelated), corrected (bool), book
 
 verse_grounding_duration_histogram = meter.create_histogram(
     name="chat.verse_grounding.duration_ms",
