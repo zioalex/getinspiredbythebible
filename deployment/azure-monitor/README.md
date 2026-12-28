@@ -17,6 +17,7 @@ Azure Portal blades.
 | 🚨 Error Analysis | Root-cause investigation | Error breakdown, slowest requests, failed requests, exceptions |
 | 🖥️ Infrastructure | Container health | CPU/memory trend, restart events |
 | 📖 Scripture quote mismatches (log only) | Quote grounding (BITB-502) | Counts by language/book/reason, latest example log lines |
+| 📖 Scripture quotes corrected | Quotes the check changed (BITB-528) | Counts by language/book/reason (kept and replaced), latest example log lines |
 
 ---
 
