@@ -11,6 +11,7 @@ import re
 import subprocess
 from collections import Counter
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 import yaml
@@ -174,21 +175,23 @@ def test_sdk_levels_on_synthetic_trees(tmp_path: Path, source: str | None, expec
 
 
 MIRROR_STEP = next(s for s in STEPS if s.get("name") == "Use the Maven Central mirror")
-MIRROR_WORKFLOWS = ("android-ci.yml:", "android-compose-tests.yml:")
+VERIFICATION_LIST = ROOT / "android" / "gradle" / "verification-metadata.xml"
+VERIFICATION_NS = "{https://schema.gradle.org/dependency-verification}"
+REFRESH_WORKFLOW = "android-verification.yml"
+# Every way of switching Gradle's dependency verification off or making it only warn.
+VERIFICATION_OFF = re.compile(
+    r"dependency\.verification|dependencyverification|--dependency-verification", re.IGNORECASE
+)
+# -F (verification mode) and -M (rewrite the list), with whatever value, where Gradle is run.
+GRADLE_RUN = re.compile(r"\bgradlew?\b")
+GRADLE_FLAG = re.compile(r"(?<![\w-])-[FM]")
+WRITE_FLAG = re.compile(r"--write-verification-metadata", re.IGNORECASE)
 
 
-def test_only_ci_test_and_build_jobs_use_the_mirror() -> None:
-    """The Google Play release keeps downloading from Maven Central (owner decision)."""
-    assert ACTION["inputs"]["mirror"]["default"] == "false"
-    assert MIRROR_STEP["if"] == "inputs.mirror == 'true'"
-    for name, job in JOBS.items():
-        for step in job.get("steps") or []:
-            if step.get("uses") == ACTION_REF:
-                expected = "true" if name.startswith(MIRROR_WORKFLOWS) else "false"
-                assert step["with"].get("mirror", "false") == expected, name
-
-
-def test_mirror_step_installs_the_init_script(tmp_path: Path) -> None:
+def test_every_job_uses_the_mirror(tmp_path: Path) -> None:
+    """The release too (BITB-493): every library is checked, wherever it came from."""
+    assert "mirror" not in ACTION["inputs"]
+    assert "if" not in MIRROR_STEP
     subprocess.run(
         ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", MIRROR_STEP["run"]],
         env={
@@ -216,14 +219,161 @@ def test_init_script_covers_plugins_and_dependencies() -> None:
     assert script.count("repository.name == 'MavenRepo'") == 1
 
 
-def test_mirror_cannot_reach_the_release_build() -> None:
-    """Caching ~/.gradle/init.d, or installing the script elsewhere, would do that."""
+def test_the_mirror_requires_an_enforced_checksum_list() -> None:
+    """Gradle enforces the list whenever the file exists; these are the ways it could be hollow."""
+    text = VERIFICATION_LIST.read_text()
+    # Gradle's parser stops at a comment inside a value, Python's does not.
+    assert "<!" not in text and text.count("<verify-metadata>true</verify-metadata>") == 1
+    root = ElementTree.fromstring(text)
+    configuration = root.find(f"{VERIFICATION_NS}configuration")
+    assert configuration is not None
+    assert [
+        (c.tag.removeprefix(VERIFICATION_NS), (c.text or "").strip()) for c in configuration
+    ] == [
+        # true: a mirror could otherwise add a library to a POM or .module file.
+        ("verify-metadata", "true"),
+        ("verify-signatures", "false"),
+        ("trusted-artifacts", ""),
+    ]
+    trusted = configuration.find(f"{VERIFICATION_NS}trusted-artifacts")
+    assert [t.attrib for t in trusted] == [{"file": ".*-(sources|javadoc)[.]jar", "regex": "true"}]
+    assert not root.findall(f".//{VERIFICATION_NS}also-trust")
+
+
+def test_the_committed_list_is_filled() -> None:
+    root = ElementTree.fromstring(VERIFICATION_LIST.read_text())
+    artifacts = {
+        (component.get("name"), artifact.get("name"))
+        for component in root.iter(f"{VERIFICATION_NS}component")
+        for artifact in component
+    }
+    hint = (
+        "android/gradle/verification-metadata.xml is not filled yet: every Android build fails "
+        "until the workflow android-verification.yml has committed it (BITB-493)"
+    )
+    assert artifacts, hint
+    aapt2 = [file for name, file in artifacts if name == "aapt2"]
+    for system in ("linux", "osx", "windows"):
+        assert any(f.endswith(f"-{system}.jar") for f in aapt2), f"no aapt2 for {system}: {hint}"
+
+
+def _logical_lines(text: str) -> list[str]:
+    """Lines with their continuations (shell backslash, open call or argument list) joined."""
+    return re.sub(r"\\\n|(?<=[(,])[ \t]*\n", " ", text).splitlines()
+
+
+def _yaml_strings(node: object) -> list[str]:
+    """Folded scalars (`run: >-`) are one command although written on several lines."""
+    if isinstance(node, str):
+        return [node]
+    children = node.values() if isinstance(node, dict) else node if isinstance(node, list) else []
+    return [text for child in children for text in _yaml_strings(child)]
+
+
+def _switches_off(text: str, is_yaml: bool = False) -> bool:
+    texts = [text, *(_yaml_strings(yaml.safe_load(text)) if is_yaml else [])]
+    return any(VERIFICATION_OFF.search(t) for t in texts) or any(
+        GRADLE_RUN.search(line) and GRADLE_FLAG.search(line)
+        for t in texts
+        for line in _logical_lines(t)
+    )
+
+
+SCANNED = {".yml", ".yaml", ".gradle", ".sh"}
+BINARY = {".png", ".jpg", ".webp", ".jar", ".keystore", ".jks", ".ttf", ".otf", ".md"}
+
+
+def _build_files() -> list[Path]:
+    android = [
+        path
+        for path in (ROOT / "android").rglob("*")
+        if path.is_file()
+        and path.suffix not in BINARY
+        and path.name not in {"gradlew", "gradlew.bat", VERIFICATION_LIST.name}
+        and not {"build", ".gradle"} & set(path.relative_to(ROOT).parts)
+    ]
+    github = [p for p in (ROOT / ".github").rglob("*") if p.suffix in SCANNED]
+    return [*android, *github, ROOT / "Makefile"]
+
+
+def test_nothing_switches_verification_off() -> None:
+    files = _build_files()
+    assert ROOT / "android" / "gradle.properties" in files
+    assert ROOT / "android" / "fastlane" / "Fastfile" in files
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in files
+        if _switches_off(path.read_text(errors="replace"), path.suffix in {".yml", ".yaml"})
+    ]
+    assert not offenders, offenders
+    # Gradle's own start script has shell flags like -M, so only the property is searched there.
+    assert not VERIFICATION_OFF.search((ROOT / "android" / "gradlew").read_text())
+
+
+def test_nothing_removes_the_checksum_list() -> None:
+    removes = re.compile(r"\b(rm|mv|unlink|truncate)\b[^\n]*verification-metadata")
+    offenders = [p.name for p in _build_files() if removes.search(p.read_text(errors="replace"))]
+    assert not offenders, offenders
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "./gradlew build -M sha256",
+        "./gradlew build -Msha256",
+        "./gradlew build -F OFF",
+        "./gradlew build -F  off",
+        "./gradlew build -F 'off'",
+        './gradlew build -F "$MODE"',
+        "./gradlew build -Foff",
+        "gradle build -F=lenient",
+        "./gradlew build \\\n  --no-daemon \\\n  -F off",
+        'gradle(task: "bundle",\n  flags: "-F lenient")',
+        "startParameter.dependencyVerificationMode = DependencyVerificationMode.OFF",
+        "resolutionStrategy.disableDependencyVerification()",
+        "resolutionStrategy { enableDependencyVerification(); deactivateDependencyVerification() }",
+        "./gradlew build -Dorg.gradle.dependency.verification=off",
+        "org.gradle.dependency.verification=off",
+        "ORG.GRADLE.DEPENDENCY.VERIFICATION=lenient",
+        "./gradlew build --dependency-verification off",
+    ],
+)
+def test_switching_verification_off_is_recognised(text: str) -> None:
+    assert _switches_off(text)
+
+
+def test_folded_yaml_command_is_one_line() -> None:
+    assert _switches_off("run: >-\n  ./gradlew build\n  -F off\n", is_yaml=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "./gradlew assembleDebug -PfrontendUrl=https://example.org",
+        'curl -F file=@report.xml "$URL"',
+        '<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">',
+    ],
+)
+def test_ordinary_commands_are_not_flagged(text: str) -> None:
+    assert not _switches_off(text)
+
+
+def test_only_the_generate_job_writes_the_list() -> None:
+    writers = {
+        str(path.relative_to(ROOT)): len(WRITE_FLAG.findall(path.read_text(errors="replace")))
+        for path in _build_files()
+        if WRITE_FLAG.search(path.read_text(errors="replace"))
+    }
+    assert writers == {f".github/workflows/{REFRESH_WORKFLOW}": 1}
+    runs = "\n".join(s.get("run", "") for s in JOBS[f"{REFRESH_WORKFLOW}:generate"]["steps"])
+    assert "--write-verification-metadata sha256 " in runs
+
+
+def test_cache_holds_only_downloads() -> None:
+    """Caching ~/.gradle/init.d would carry build logic from one job into the next."""
     for step in CACHE_STEPS:
         assert step["with"]["path"].split() == [
             "~/.gradle/caches/modules-2",
             "~/.gradle/wrapper",
             "~/.m2/repository/org/robolectric",
         ]
-    for path in WORKFLOWS:
-        text = path.read_text()
-        assert INIT_SCRIPT not in text and "init.d" not in text, path.name
