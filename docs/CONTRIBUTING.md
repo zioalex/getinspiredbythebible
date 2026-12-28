@@ -6,7 +6,7 @@ Most workflows are path-filtered so they only run when relevant files change:
 
 | Workflow             | Runs when these paths change                                                      |
 | -------------------- | -------------------------------------------------------------------------------- |
-| `android-ci.yml`     | `android/**`, the workflow file itself                                            |
+| `android-ci.yml`     | `android/**`, `tests/**`, `.github/actions/android-gradle-cache/**`, the workflow |
 | `azure-deploy.yml`   | `api/**`, `frontend/**`, `scripts/**`, `deployment/**`, the workflow file        |
 | `test_update.yml`    | `api/**`, `frontend/**`, `docker-compose*.yml`, `scripts/**`, the workflow file  |
 | `pre-commit.yml`     | every PR (lints docs, configs, and code)                                          |
@@ -36,11 +36,52 @@ Run the first two locally: `python3 scripts/check_configured_models.py` (set `AN
 the Claude check) or `python3 scripts/report_dependency_majors.py`. Their tests are
 `scripts/test_check_configured_models.py` and `scripts/test_report_dependency_majors.py`.
 
+### Android Gradle cache (BITB-492)
+
+Every Android job that runs Gradle calls `.github/actions/android-gradle-cache` after
+"Set up JDK 17". Do not use `setup-java`'s `cache: gradle`. It gave all jobs one key, so most
+libraries were downloaded again on every run and Maven Central answered `429`.
+
+The action caches the files Gradle downloaded, the Gradle wrapper and the Robolectric Android jars.
+Each scope has one job that saves it. All other jobs only restore it (`save: "false"`).
+
+| Scope | Saved by (`android-ci.yml`) | Restored only by |
+| ----- | --------------------------- | ---------------- |
+| `unit` | `unit-tests` | `android-compose-tests.yml` |
+| `lint` | `lint` | |
+| `compile` | `compile-check` | |
+| `emulator` | `instrumented-tests` | `api-compatibility` |
+| `build` | `build` | `android-publish.yml`, `android-debug.yml`, `android-dependency-check.yml` |
+
+A run on `main` saves the caches. A pull request saves only when it finds no cache for the scope.
+`build` is saved with `fresh: "true"`, so jars that were upgraded away do not stay in it: the nightly
+CVE scan reads them. Until `main` has saved a new `build` cache, the scan still sees the older one.
+On `main` the `build` job makes no release bundle, so what only a release build needs is still
+downloaded by `android-publish.yml` and by pull requests (BITB-493).
+
+When you add an Android job:
+
+- Call the action with the scope that fits best and `save: "false"`.
+- If the job needs many libraries of its own, give it a new scope and let it save. A matrix job
+  must not save.
+- Add it to the table. `scripts/test_android_gradle_cache.py` fails if a job runs Gradle without
+  the action or if a scope does not have exactly one saver.
+
+GitHub removes caches when the repository passes 10 GB, so a job must also work without one. With
+`mirror: "true"` the action makes Gradle try Google's mirror of Maven Central first; a file the mirror
+lacks still comes from Maven Central. Robolectric uses only the mirror. All jobs in `android-ci.yml` and
+`android-compose-tests.yml` set it. If the mirror is down, remove the input to go back.
+
+`android-publish.yml` does not use the mirror (owner decision, 2026-12-28). It restores the `build`
+cache, but Gradle checks each cached file against the checksum from Maven Central before using it.
+Those checks are about two requests per file, so a rate limit can fail a release build even with a full
+cache (BITB-493); re-run it.
+
 ### Scripts tests catch-all (BITB-274)
 
 `scripts-tests.yml` runs `make test-scripts` on every PR/push that touches `scripts/**`, the
-`Makefile` or the workflow itself. The target globs `scripts/test_*.py`, so a new test file runs
-with no CI edit. The dedicated workflows (`opencode-ci`, `parity-ci`, `backlog`, ...) stay as the
+`Makefile`, `.github/workflows/**`, `.github/actions/**` or some iOS files. The target globs
+`scripts/test_*.py`, so a new test file runs with no CI edit. The dedicated workflows (`opencode-ci`, `parity-ci`, `backlog`, ...) stay as the
 fast path for their own areas; the catch-all only guarantees nothing ships unexecuted.
 
 Run it locally with the project venv (the API requirements must be installed, because some
