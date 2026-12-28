@@ -13,12 +13,14 @@ run-name: >-
     paths:
       - "android/**"
       - ".github/workflows/android-compose-tests.yml"
+      - ".github/actions/android-gradle-cache/**"
   push:
     branches:
       - main
     paths:
       - "android/**"
       - ".github/workflows/android-compose-tests.yml"
+      - ".github/actions/android-gradle-cache/**"
   workflow_dispatch:
 
 # Cancel in-flight runs when a newer push supersedes them.
@@ -50,7 +52,12 @@ jobs:
         with:
           java-version: "17"
           distribution: "temurin"
-          cache: gradle
+
+      - name: Restore Gradle cache
+        uses: ./.github/actions/android-gradle-cache
+        with:
+          scope: unit
+          save: "false"
 
       - name: Grant gradlew execute permission
         run: chmod +x android/gradlew

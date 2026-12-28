@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "collect_cost_evidence.py"
 WRAPPER = ROOT / "scripts" / "collect_cost_evidence.sh"
 DOCKERFILE = ROOT / "scripts" / "Dockerfile.cost-collector"
-WEEKLY = ROOT / ".github" / "workflows" / "cost-evidence-weekly.yml"
+WORKFLOWS = ROOT / ".github" / "workflows"
+GITIGNORE = ROOT / ".gitignore"
 README = ROOT / "scripts" / "README_COST_COLLECTION.md"
 
 SUB = "00000000-0000-0000-0000-0000000000aa"
@@ -1711,11 +1712,16 @@ class DockerAndWorkflowContractTest(unittest.TestCase):
         self.assertTrue(any(line.startswith("ENTRYPOINT") for line in instructions))
         self.assertFalse([line for line in instructions if "DATABASE_URL" in line])
 
-    def test_weekly_workflow_forwards_database_url_at_runtime_only(self):
-        text = WEEKLY.read_text()
-        self.assertIn("-e DATABASE_URL \\", text)
-        self.assertNotIn("DATABASE_URL=", text)
-        self.assertNotIn("--build-arg", text)
+    def test_evidence_cannot_be_published_from_this_public_repository(self):
+        # BITB-529: CI may build the collector, but never run it with real credentials.
+        users = [
+            path
+            for path in sorted(WORKFLOWS.glob("*.y*ml"))
+            if "cost-collector" in path.read_text() or "collect_cost_evidence" in path.read_text()
+        ]
+        self.assertEqual([path.name for path in users], ["cost-collector-build.yml"])
+        self.assertNotIn("secrets.", users[0].read_text())
+        self.assertIn("/cost-evidence/", GITIGNORE.read_text().splitlines())
 
     def test_readme_docker_command_forwards_database_url_and_checks_it_silently(self):
         text = README.read_text()
