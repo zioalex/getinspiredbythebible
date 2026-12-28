@@ -36,9 +36,11 @@ def _correction(reason: str, **kwargs) -> Correction:
 
 
 def _replaced_answer(case) -> str:
-    """An answer quoting the wrong words right after the reference (strict pairing)."""
-    _lang, _lead, quoted, (book, chapter, verse), _canonical = case
-    return f'{book} {chapter}:{verse}: "{quoted}"'
+    """An answer with an altered verse (its start, then other words) after the reference."""
+    _lang, _lead, quoted, (book, chapter, verse), canonical = case
+    cut = len(canonical) * 7 // 10
+    altered = canonical[:cut] + quoted[: len(canonical) - cut]
+    return f'{book} {chapter}:{verse}: "{altered}"'
 
 
 def _written(session) -> list[tuple[str, str, str, int]]:
