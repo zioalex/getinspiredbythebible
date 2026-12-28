@@ -19,6 +19,7 @@ integration.
 
 import html
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
@@ -27,7 +28,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from feedback.models import ContactSubmission, Feedback
 from utils.logging_config import get_logger
-from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE
+from utils.loose_mismatches import (
+    KEPT_QUOTE_LOG_MESSAGE,
+    LOOSE_MISMATCH_LOG_MESSAGE,
+    QUOTE_OUTCOMES,
+    REPLACED_QUOTE_LOG_MESSAGE,
+)
 
 # How many recent negative comments to surface in the digest.
 MAX_NEGATIVE_COMMENTS = 10
@@ -153,7 +159,11 @@ MAX_MISMATCH_BOOKS = 10
 
 
 class MismatchStats(BaseModel):
-    """Log-only verse-quote mismatches (BITB-502), from ``loose_quote_mismatch_daily``."""
+    """Verse-quote counts from ``loose_quote_mismatch_daily``.
+
+    Used for the log-only mismatches (BITB-502) and, with the outcome (``kept`` /
+    ``replaced``) as the reason, for the corrected quotes (BITB-528).
+    """
 
     available: bool = True
     total: int = 0
@@ -209,6 +219,7 @@ class WeeklyReport(BaseModel):
     new_sessions_prev: int
     tts: TtsStats = Field(default_factory=_empty_tts)
     mismatches: MismatchStats = Field(default_factory=lambda: MismatchStats(available=False))
+    quote_outcomes: MismatchStats = Field(default_factory=lambda: MismatchStats(available=False))
 
 
 def _empty_engagement() -> EngagementStats:
@@ -262,7 +273,8 @@ async def build_weekly_report(
     7. new sessions in the previous window (delta)
     8. read-aloud funnel from ``tts_event_daily`` (BITB-247; tolerant of a missing table)
     9. quote mismatches, this and the previous window, from ``loose_quote_mismatch_daily``
-       (BITB-502; tolerant of a missing table)
+       (BITB-502; tolerant of a missing table); the same rows also hold the corrected
+       quotes (BITB-528), split here by reason
     """
     end = now or datetime.now(UTC)
     start = end - timedelta(days=window_days)
@@ -447,7 +459,7 @@ async def build_weekly_report(
         )
         tts = _empty_tts(available=False)
 
-    # 9. Log-only quote mismatches (BITB-502). Tolerant of r0013 not being applied yet.
+    # 9. Quote mismatches (BITB-502) and corrections (BITB-528); r0013 may be missing.
     try:
         mismatch_rows = (
             await db.execute(
@@ -466,7 +478,10 @@ async def build_weekly_report(
                 },
             )
         ).all()
-        mismatches = _build_mismatch_stats(list(mismatch_rows))
+        mismatches = _build_mismatch_stats(
+            [row for row in mismatch_rows if row[2] not in QUOTE_OUTCOMES]
+        )
+        outcomes = _build_mismatch_stats([row for row in mismatch_rows if row[2] in QUOTE_OUTCOMES])
     except ProgrammingError as exc:
         if not _is_missing_table(exc, "loose_quote_mismatch_daily"):
             raise
@@ -476,6 +491,7 @@ async def build_weekly_report(
             extra={"error": str(exc)},
         )
         mismatches = MismatchStats(available=False)
+        outcomes = MismatchStats(available=False)
 
     return WeeklyReport(
         window_start=start,
@@ -488,6 +504,7 @@ async def build_weekly_report(
         new_sessions_prev=new_sessions_prev,
         tts=tts,
         mismatches=mismatches,
+        quote_outcomes=outcomes,
     )
 
 
@@ -554,7 +571,10 @@ def render_text(report: WeeklyReport) -> str:
     lines.extend(_tts_text_lines(r.tts))
     lines.append("")
 
-    lines.extend(_mismatch_text_lines(r.mismatches))
+    lines.extend(_mismatch_text_lines(r.mismatches, _MISMATCH_SECTION))
+    lines.append("")
+
+    lines.extend(_mismatch_text_lines(r.quote_outcomes, _OUTCOME_SECTION))
     lines.append("")
 
     return "\n".join(lines).strip()
@@ -587,49 +607,80 @@ def _tts_text_lines(tts: TtsStats) -> list[str]:
     return lines
 
 
-_MISMATCH_TITLE = "Scripture quote mismatches (log only)"
-_MISMATCH_NOTE = (
-    "These answers were NOT changed: a quote introduced by connecting words did not match the "
-    "verse, and was only counted."
-)
-_MISMATCH_WHERE = (
-    "Examples: Azure workbook 'Performance Dashboard', section 'Scripture quote mismatches "
-    "(log only)' (set Time Range to 7 days, it opens on 1 hour), or search the logs for "
-    f'"{LOOSE_MISMATCH_LOG_MESSAGE}".'
-)
+class _QuoteSection(NamedTuple):
+    """Wording of one quote-count section."""
+
+    title: str
+    note: str
+    where: str
+    reason_heading: str
+
+
 _MISMATCH_UNAVAILABLE = "Not available (loose_quote_mismatch_daily table not found)"
 
 
-def _mismatch_groups(stats: MismatchStats) -> list[tuple[str, list[tuple[str, int]]]]:
+def _where_to_read(section: str, *messages: str) -> str:
+    searches = " or ".join(f'"{message}"' for message in messages)
+    return (
+        f"Examples: Azure workbook 'Performance Dashboard', section '{section}' "
+        f"(set Time Range to 7 days, it opens on 1 hour), or search the logs for {searches}."
+    )
+
+
+_MISMATCH_SECTION = _QuoteSection(
+    title="Scripture quote mismatches (log only)",
+    note=(
+        "These answers were NOT changed: a quote introduced by connecting words did not match "
+        "the verse, and was only counted."
+    ),
+    where=_where_to_read("Scripture quote mismatches (log only)", LOOSE_MISMATCH_LOG_MESSAGE),
+    reason_heading="By reason",
+)
+_OUTCOME_SECTION = _QuoteSection(
+    title="Scripture quotes corrected",
+    note=(
+        "These answers WERE changed. replaced: an altered quote was swapped for the real verse. "
+        "kept: a quote that is not the verse stayed, with the real verse shown beside it."
+    ),
+    where=_where_to_read(
+        "Scripture quotes corrected", REPLACED_QUOTE_LOG_MESSAGE, KEPT_QUOTE_LOG_MESSAGE
+    ),
+    reason_heading="By outcome",
+)
+
+
+def _mismatch_groups(
+    stats: MismatchStats, section: _QuoteSection
+) -> list[tuple[str, list[tuple[str, int]]]]:
     return [
         ("By language", stats.by_language),
         (f"By book (top {MAX_MISMATCH_BOOKS})", stats.by_book),
-        ("By reason", stats.by_reason),
+        (section.reason_heading, stats.by_reason),
     ]
 
 
-def _mismatch_text_lines(stats: MismatchStats) -> list[str]:
-    lines = [_MISMATCH_TITLE.upper()]
+def _mismatch_text_lines(stats: MismatchStats, section: _QuoteSection) -> list[str]:
+    lines = [section.title.upper()]
     if not stats.available:
         lines.append(f"  {_MISMATCH_UNAVAILABLE}")
     else:
         lines.append(f"  Total: {stats.total} ({_delta(stats.total, stats.total_prev)})")
-        for title, counts in _mismatch_groups(stats):
+        for title, counts in _mismatch_groups(stats, section):
             if counts:
                 lines.append(f"  {title}:")
                 lines.extend(f"    {name}: {count}" for name, count in counts)
-    lines.append(f"  {_MISMATCH_NOTE}")
-    lines.append(f"  {_MISMATCH_WHERE}")
+    lines.append(f"  {section.note}")
+    lines.append(f"  {section.where}")
     return lines
 
 
-def _mismatch_html(stats: MismatchStats) -> str:
-    footer = f"<p>{html.escape(_MISMATCH_NOTE)}<br>{html.escape(_MISMATCH_WHERE)}</p>"
-    heading = f"<h3>{_MISMATCH_TITLE}</h3>"
+def _mismatch_html(stats: MismatchStats, section: _QuoteSection) -> str:
+    footer = f"<p>{html.escape(section.note)}<br>{html.escape(section.where)}</p>"
+    heading = f"<h3>{section.title}</h3>"
     if not stats.available:
         return f'{heading}<p style="color: #888;"><em>{_MISMATCH_UNAVAILABLE}.</em></p>{footer}'
     parts = [heading, f"<p>Total: {stats.total} ({_delta(stats.total, stats.total_prev)})</p>"]
-    for title, counts in _mismatch_groups(stats):
+    for title, counts in _mismatch_groups(stats, section):
         if not counts:
             continue
         rows = "".join(
@@ -772,7 +823,9 @@ def render_html(report: WeeklyReport) -> str:
 
     {_tts_html(r.tts)}
 
-    {_mismatch_html(r.mismatches)}
+    {_mismatch_html(r.mismatches, _MISMATCH_SECTION)}
+
+    {_mismatch_html(r.quote_outcomes, _OUTCOME_SECTION)}
 
     <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
     <p style="font-size: 12px; color: #888;">

@@ -637,6 +637,56 @@
           }
         ]
       }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "title": "📖 Scripture quotes corrected",
+        "expandable": true,
+        "expanded": true,
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "## Scripture quotes corrected\n\nInline verse quotes the quote check changed (BITB-528). **These answers were changed.** To match the weekly email, set Time Range to 7 days (the workbook opens on 1 hour).\n\n- **replaced** (reason `fabricated`: the verse was not in the Scripture Context; `mismatched`: it was): an altered quote was swapped for the real verse.\n- **kept** (reason `unrelated`): a quote that is not the verse stayed, with the real verse shown beside it.\n- **Counts**: the `chat.verse_grounding.corrections` metric by language, book and reason.\n- **Examples**: the log lines `Scripture fidelity issue corrected` and `Quote kept, real verse shown beside it`, with the model's quote and the corrected text (each cut to 160 characters)."
+            }
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "customMetrics\n| where timestamp > {timeRange:start}\n| where name == \"chat.verse_grounding.corrections\"\n| extend Language = tostring(customDimensions[\"language\"]), Book = tostring(customDimensions[\"book\"]), Reason = tostring(customDimensions[\"reason\"])\n| where Reason in (\"unrelated\", \"fabricated\", \"mismatched\")\n| summarize Quotes = toint(sum(value)) by Language, Book, Reason\n| order by Quotes desc",
+              "size": 0,
+              "title": "Corrected quotes by language / book / reason",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "timeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table"
+            }
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "traces\n| where timestamp > {timeRange:start}\n| where message in (\"Scripture fidelity issue corrected\", \"Quote kept, real verse shown beside it\")\n| extend Language = tostring(customDimensions[\"language\"]), Reference = tostring(customDimensions[\"reference\"]), Reason = tostring(customDimensions[\"reason\"]), Quote = tostring(customDimensions[\"original_quote\"]), Shown = tostring(customDimensions[\"corrected_quote\"])\n| where Reason in (\"unrelated\", \"fabricated\", \"mismatched\")\n| project timestamp, Language, Reference, Reason, Quote, Shown\n| order by timestamp desc\n| take 100",
+              "size": 0,
+              "title": "Latest examples (newest 100)",
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "timeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.insights/components",
+              "visualization": "table"
+            }
+          }
+        ]
+      }
     }
   ],
   "styleSettings": {},

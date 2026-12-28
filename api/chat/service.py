@@ -56,7 +56,13 @@ from utils.language import (
     resolve_translation,
 )
 from utils.logging_config import get_logger
-from utils.loose_mismatches import LOOSE_MISMATCH_LOG_MESSAGE, schedule_loose_mismatches
+from utils.loose_mismatches import (
+    KEPT_QUOTE_LOG_MESSAGE,
+    LOOSE_MISMATCH_LOG_MESSAGE,
+    REPLACED_QUOTE_LOG_MESSAGE,
+    quote_outcomes,
+    schedule_loose_mismatches,
+)
 from utils.metrics import (
     chat_clarification_requested_counter,
     chat_crisis_card_shown_counter,
@@ -1843,7 +1849,8 @@ Keep it under 120 words."""
         if record_counts:
             schedule_loose_mismatches(
                 language,
-                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose],
+                [(c.reference.rsplit(" ", 1)[0], c.reason) for c in corrections if c.loose]
+                + quote_outcomes(corrections),
             )
         for c in corrections:
             if c.loose:
@@ -1905,9 +1912,9 @@ Keep it under 120 words."""
             }
             # BITB-513: a kept prayer or saying is not a fidelity failure.
             log, message = (
-                (logger.info, "Quote kept, real verse shown beside it")
+                (logger.info, KEPT_QUOTE_LOG_MESSAGE)
                 if c.reason == "unrelated"
-                else (logger.warning, "Scripture fidelity issue corrected")
+                else (logger.warning, REPLACED_QUOTE_LOG_MESSAGE)
             )
             log(message, extra=details)
         return corrected, corrections
