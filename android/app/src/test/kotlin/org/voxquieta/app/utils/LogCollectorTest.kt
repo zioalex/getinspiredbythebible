@@ -1,8 +1,15 @@
 package org.voxquieta.app.utils
 
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import timber.log.Timber
 
 /**
  * Priority int values matching android.util.Log constants (avoid importing android.util.Log
@@ -29,6 +36,48 @@ class LogCollectorTest {
         LogCollector.log(6 /* ERROR */, "Tag", "Error occurred", ex)
         val log = LogCollector.getLog()
         assertTrue(log.contains("boom"))
+    }
+
+    /** Logs through Timber as the app does: Timber puts the raw stack trace into the message. */
+    private fun logThroughTimber(error: Throwable): String {
+        val tree = LogCollectorTree()
+        Timber.plant(tree)
+        try {
+            Timber.w(error, "attempt %d failed", 1)
+        } finally {
+            Timber.uproot(tree)
+        }
+        return LogCollector.getLog()
+    }
+
+    @Test
+    fun `a JSON decoding error is logged without the JSON it quotes`() {
+        val decoding = runCatching {
+            Json.decodeFromString(ListSerializer(String.serializer()), """{"q":"private answer"}""")
+        }.exceptionOrNull()!!
+        assertTrue(decoding is SerializationException)
+        assertTrue("the raw message quotes the JSON", decoding.message!!.contains("private answer"))
+
+        listOf(
+            decoding,
+            RuntimeException("wrapped: ${decoding.message}", decoding),
+            RuntimeException("suppressing").apply { addSuppressed(decoding) },
+        ).forEach { error ->
+            LogCollector.clear()
+            val log = logThroughTimber(error)
+            assertFalse(log.contains("private answer"))
+            assertTrue(log.contains("attempt 1 failed"))
+            assertTrue(log.contains(decoding.javaClass.name))
+            assertTrue(log.contains("\tat "))
+        }
+    }
+
+    @Test
+    fun `an ordinary error keeps its messages and is logged once`() {
+        val log = logThroughTimber(IllegalStateException("boom", RuntimeException("inner")))
+        assertTrue(log.contains("attempt 1 failed"))
+        assertTrue(log.contains("inner"))
+        assertEquals(1, log.split("IllegalStateException: boom").size - 1)
     }
 
     @Test

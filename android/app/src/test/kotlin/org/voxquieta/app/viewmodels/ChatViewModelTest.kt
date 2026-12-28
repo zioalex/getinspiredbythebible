@@ -78,6 +78,7 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.Locale
+import timber.log.Timber
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
@@ -2296,6 +2297,29 @@ class ChatViewModelTest {
             "Network error. Please check your connection.",
             (state as ChurchFinderSheetState.Error).message,
         )
+    }
+
+    @Test
+    fun `a failed church search never logs the typed place`() = runTest {
+        val tree = object : Timber.Tree() {
+            val lines = mutableListOf<String>()
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                lines.add(message + (t?.stackTraceToString() ?: ""))
+            }
+        }
+        Timber.plant(tree)
+        try {
+            coEvery { churchRepository.searchChurches(any()) } throws
+                IllegalStateException("bad body: {\"location\":\"Reykjavik\"}")
+
+            viewModel.searchChurches("Reykjavik")
+            testDispatcher.scheduler.advanceUntilIdle()
+        } finally {
+            Timber.uproot(tree)
+        }
+
+        assertTrue(tree.lines.any { it.contains("searchChurches error: IllegalStateException") })
+        assertFalse(tree.lines.any { it.contains("Reykjavik") })
     }
 
     @Test
