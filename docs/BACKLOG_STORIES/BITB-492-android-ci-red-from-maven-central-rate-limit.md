@@ -1,6 +1,6 @@
 ---
 id: BITB-492
-status: in-progress
+status: done
 priority: P1
 kind: chore
 size: S
@@ -52,9 +52,10 @@ which this story does not cover.
 
 - [x] A test fails if a workflow goes back to `cache: gradle`, if a job runs Gradle without the action,
       or if two jobs save the same scope.
-- [ ] Android CI is green on the PR both without any cache and with every scope restored.
+- [x] Android CI is green on the PR without any cache (`dd7dfd68`), and on `main` with every scope restored
+      (run 52372506617).
 - [x] `docs/CONTRIBUTING.md` explains the scopes and what to do when a job is added.
-- [ ] After merge: a run on `main` saves the scopes and the next one restores them.
+- [x] After merge: a run on `main` saves the scopes (52358812606) and the next one restores them (52372506617).
 
 ## Follow-ups
 
