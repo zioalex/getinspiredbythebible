@@ -1,12 +1,12 @@
 ---
 id: BITB-267
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: S
 created: 2026-11-05
-prs: [1458]
+prs: [1458, 1535]
 follow_ups: [BITB-453]
 ---
 
@@ -50,7 +50,7 @@ or grounding for that citation.
 - [x] Bold around the reference no longer breaks quote/reference adjacency for grounding
 - [x] A hyphen directly after a numbered-book digit (`1-John 1:9`) is not an opener; `5-1 John 1:9` still parses
 - [x] AGENTS.md pitfall #2 note about the known gap removed
-- [ ] Owner step: after deploy, ask a question on iPhone and check a bold verse reference is a tappable amber link
+- [x] Owner step: after deploy, ask a question on iPhone and check a bold verse reference is a tappable amber link (owner confirmed 2026-12-28)
 
 ## Follow-ups
 
