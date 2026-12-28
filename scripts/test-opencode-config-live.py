@@ -40,9 +40,13 @@ Empirically verified opencode 1.18.31 behaviors this gate depends on
   task-reliability plugin as a plain `file:///…` string, and 1.18.31 loads
   it (proved live by the dispatch phase's registry lines) — the gate tracks
   file:// entries of BOTH shapes for its strict zero-failure assertion.
-* A fresh scratch can transiently stall before instance init (npm plugin
-  resolution). Signature: log has config-loading lines but no `message=init`.
-  The gate retries once, then fails loudly.
+* opencode installs `@opencode-ai/plugin` with npm before instance init, and
+  npm's audit step then computes advisories against every published version of
+  the opencode packages: minutes at full CPU (BITB-427, over 4 min against 22 s
+  without the audit). The scratch environment turns the audit off.
+* A boot that still stalls has config-loading lines in its log but no
+  `message=init`. The gate retries once, then fails loudly. A gate that is
+  killed prints its phase, elapsed time and the end of the boot log.
 
 Usage:
   scripts/test-opencode-config-live.py                 # normal mode
@@ -173,6 +177,8 @@ def scratch_env(scratch: pathlib.Path, *, with_keys: bool) -> dict:
     if not with_keys:
         for key in ("OPENROUTER_API_KEY", "OPENCODE_API_KEY"):
             env.pop(key, None)
+    # BITB-427: see the module docstring. Test-only: the deployed config is untouched.
+    env["npm_config_audit"] = "false"
     return env
 
 
@@ -271,7 +277,42 @@ def run_opencode(
         return "", f"gate timeout after {timeout_s}s", 124
 
 
-def boot_until_evidence(binary: str, env: dict, prompt: str, timeout_s: int) -> tuple:
+# What is booting right now, for the report of a killed gate (BITB-427).
+CURRENT_BOOT: dict = {}
+LOG_TAIL_LINES = 20
+
+
+def boot_report(phase: str, elapsed_s: float, log_text: str) -> str:
+    lines = log_text.splitlines()[-LOG_TAIL_LINES:] or ["(the boot log is empty)"]
+    return "\n".join(
+        [f"phase={phase} elapsed={elapsed_s:.0f}s, end of the boot log:"]
+        + [f"      | {line}" for line in lines]
+    )
+
+
+def on_kill(signum, _frame) -> None:
+    """Say where the gate was, stop the scratch opencode (it has its own session,
+    so it would outlive the gate) and exit with the usual 128+signal code."""
+    name = signal.Signals(signum).name
+    if CURRENT_BOOT:
+        report = boot_report(
+            CURRENT_BOOT["phase"],
+            time.time() - CURRENT_BOOT["started"],
+            read_log(CURRENT_BOOT["scratch"]),
+        )
+        log(f"\nGATE KILLED by {name}: {report}")
+        try:
+            os.killpg(CURRENT_BOOT["pid"], signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    else:
+        log(f"\nGATE KILLED by {name}: no scratch opencode was booting")
+    os._exit(128 + signum)
+
+
+def boot_until_evidence(
+    binary: str, env: dict, prompt: str, timeout_s: int, phase: str
+) -> tuple:
     """Launch a keyless `opencode run` and poll the scratch log for the init
     line — plugin loading (the thing under test) completes BEFORE init, and a
     keyless run would otherwise slog through the fallback plugin's retry
@@ -288,6 +329,10 @@ def boot_until_evidence(binary: str, env: dict, prompt: str, timeout_s: int) -> 
         env=env,
         start_new_session=True,
     )
+    # start_new_session makes the child the leader of its own process group.
+    CURRENT_BOOT.update(
+        phase=phase, started=time.time(), scratch=scratch_of(env), pid=proc.pid
+    )
     deadline = time.time() + timeout_s
     log_text = ""
     reached = False
@@ -303,6 +348,7 @@ def boot_until_evidence(binary: str, env: dict, prompt: str, timeout_s: int) -> 
             log_text = read_log(scratch_of(env))
             break
     _kill_process_group(proc)
+    CURRENT_BOOT.clear()
     return log_text, reached
 
 
@@ -336,15 +382,17 @@ def parse_load_failures(log_text: str) -> list:
 
 
 def boot_with_retry(binary, env, prompt, timeout_s, phase: str) -> str:
-    """boot_until_evidence with one retry on the pre-init stall signature
-    (known transient: fresh-scratch npm plugin resolution)."""
+    """boot_until_evidence with one retry on the pre-init stall signature."""
     for attempt in (1, 2):
-        log_text, reached = boot_until_evidence(binary, env, prompt, timeout_s)
-        if reached or attempt == 2:
+        started = time.time()
+        log_text, reached = boot_until_evidence(binary, env, prompt, timeout_s, phase)
+        elapsed = time.time() - started
+        if reached:
+            log(f"      {phase}: scratch opencode reached init in {elapsed:.0f}s")
             return log_text
         log(
-            f"[WARN] {phase}: scratch boot stalled before instance init "
-            "(known transient: npm plugin resolution); retrying once"
+            f"[WARN] {phase}: scratch boot {attempt} of 2 did not reach instance init; "
+            + boot_report(phase, elapsed, log_text)
         )
     return log_text
 
@@ -769,6 +817,8 @@ def self_test(binary: str, args) -> int:
 
 
 def main() -> int:
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, on_kill)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--print-version", action="store_true")
@@ -790,5 +840,3 @@ if __name__ == "__main__":
     except GateError as exc:
         print(f"GATE FAILED: {exc}", file=sys.stderr)
         sys.exit(EXIT_FAIL)
-    except KeyboardInterrupt:
-        sys.exit(130)

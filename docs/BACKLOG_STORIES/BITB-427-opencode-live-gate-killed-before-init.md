@@ -1,6 +1,6 @@
 ---
 id: BITB-427
-status: todo
+status: in-progress
 priority: P2
 kind: chore
 size: S
@@ -61,27 +61,46 @@ filter working as written; whether `Makefile` belongs in it is a design question
 - The pre-init stall (npm plugin resolution in a fresh scratch) is real and documented in the
   script, but a stall alone is handled by the retry; it is not proven to be the cause of the kills.
 
+**Cause of the slow boot (found 2026-12-28).** OpenCode 1.18.31 installs `@opencode-ai/plugin` with npm
+before instance init. The packages arrive within seconds; then npm's audit step finds advisories in
+the dependency tree (`cross-spawn` 7.0.6 among others) and checks them against every published version
+of `@opencode-ai/plugin` and `@opencode-ai/sdk` (about 28 MB of metadata each), on one CPU core at 100%.
+Reproduced outside CI: a cold boot had not reached `message=init` after 285 s, past the gate's 240 s limit, and
+took 22 s with `npm_config_audit=false`. Plain `npm i @opencode-ai/plugin@1.18.31` was stopped unfinished after
+more than a minute and takes 7 s with `--no-audit`. This is the "known transient" stall.
+
+**The kills.** Every recorded exit 143 fell inside a boot, and the runner reported "The runner has
+received a shutdown signal" (also on `main`, 2026-12-03, 12-19 and 12-23). Memory is an unlikely cause: the boot stayed
+near 1.1 GB for the whole 285 s (measured outside CI, not on a runner). Who sends the signal is still not known. The
+fix removes the minutes of full load in which the kills happened; it does not prove they were caused by it.
+
+**Decision on `Makefile` in the `paths:` filter.** It stays: the gate runs through Makefile targets
+(`test-opencode-config-live`, `-selftest`, `verify-opencode-config`), so an edit there can break it, and a run is now
+short.
+
 **Acceptance criteria.**
 
-- [ ] Root cause of the exit-143 kill is identified from the job logs and, if needed, a reproduction
+- [ ] (The slow boot is explained above; the sender of the signal is open. Close this when the gate has run
+      for two weeks without an exit 143, or from the new kill report if one happens.)
+      Root cause of the exit-143 kill is identified from the job logs and, if needed, a reproduction
       (record who sent the signal and when relative to the boot), written up in this story.
-- [ ] Fix matched to the cause. Candidates, only after the cause is known: pre-warm or cache the
+- [x] Fix matched to the cause (audit off in the scratch environment, `timeout-minutes`, clear failure output). Candidates, only after the cause is known: pre-warm or cache the
       npm plugin resolution so the scratch boot does not depend on a cold fetch; give the job an
       explicit `timeout-minutes` and make the gate print a clear, labelled failure (which step,
       which phase, last log lines) instead of a bare `Terminated`; stop the scratch process from
       signalling the gate's own process group if that is the cause.
-- [ ] Decide whether `Makefile` (a file almost every PR touches) should stay in the workflow's
+- [x] Decide whether `Makefile` (a file almost every PR touches) should stay in the workflow's
       `paths:` filter, or the gate should run only when a path that affects opencode loading
       changes. Record the decision and its reason; do not narrow the filter without checking what
       `make verify-opencode-config` and the gate read from the Makefile.
-- [ ] A failing boot or kill leaves an actionable message in the job log (step name, phase, elapsed
+- [x] A failing boot or kill leaves an actionable message in the job log (step name, phase, elapsed
       time, last 20 log lines), not just exit code 143.
-- [ ] The gate still catches the 18:51 bug class: `make test-opencode-config-live` and
+- [x] The gate still catches the 18:51 bug class: `make test-opencode-config-live` and
       `make test-opencode-config-live-selftest` pass, and the selftest still fails when the canary
       plugin is injected (BITB-280).
-- [ ] Unit tests cover any new logic in `scripts/test-opencode-config-live.py`, per the repo's
+- [x] Unit tests cover any new logic in `scripts/test-opencode-config-live.py`, per the repo's
       testing rule, and `make test-opencode-plugin` stays green.
-- [ ] `k8s/kubeopencode/README.md` (pre-merge checklist for opencode config changes) is updated if
+- [x] `k8s/kubeopencode/README.md` (pre-merge checklist for opencode config changes) is updated if
       the gate's behaviour or failure messages change.
 
 **Out of scope.** Raising `BOOT_TIMEOUT_S` or adding blind retries before the cause is known, and

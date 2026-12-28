@@ -226,6 +226,10 @@ with 26 green unit tests was dead on arrival in the live loader with
    every `.opencode/**`/`opencode.json`/generator/Makefile change — but run
    them locally first; a scratch boot takes seconds and the failure output
    is richer than the CI log excerpt.
+   The scratch boot runs with npm's audit off: on 1.18.31 the audit of
+   `@opencode-ai/plugin` alone kept a cold boot busy for over four minutes
+   (BITB-427). When a boot stalls or the gate is killed, the output names the
+   phase and the elapsed time and shows the end of the boot log.
 2. **Zero `failed to load plugin` for every config-listed `file://` plugin and every
    plugin in `.opencode/plugin/`**
    is a hard requirement. npm-plugin resolution failures in the scratch env

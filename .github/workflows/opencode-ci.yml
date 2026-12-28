@@ -150,6 +150,8 @@ jobs:
   opencode-live-gate:
     name: opencode Live Config Gate
     runs-on: ubuntu-latest
+    # Normally about two minutes (BITB-427); each boot has its own limit in the script.
+    timeout-minutes: 25
 
     steps:
       - name: Checkout code
