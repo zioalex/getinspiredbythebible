@@ -1,6 +1,6 @@
 ---
 id: BITB-448
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
@@ -40,8 +40,8 @@ asterisks) is BITB-267, a separate PR.
 - [x] `MessageText.plainText` used for the VoiceOver label and the emptiness checks (copy by text selection uses the rendered text; the app has no copy or read-aloud button)
 - [x] App tests: bold around a citation, `** luca 1:1 **`, bold across a quote, repeated
       occurrences, a bold citation in all 11 languages, no `**` left after rendering
-- [ ] Owner step: on a TestFlight build ask a question and check bold verse references show bold
-      and tappable (needs BITB-267 deployed)
+- [x] Owner step: on a TestFlight build ask a question and check bold verse references show bold
+      and tappable (needs BITB-267 deployed) (owner confirmed 2026-12-28)
 
 ## Follow-up
 
