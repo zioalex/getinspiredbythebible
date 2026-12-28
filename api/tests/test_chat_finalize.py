@@ -385,11 +385,21 @@ class TestFinalizeVerses:
         service.search_service.get_verse = AsyncMock(
             return_value=_verse(text="For God so loved the world, that he gave his only Son")
         )
-        wrong = '"For God hated nobody and gave nothing" (John 3:16)'
+        wrong = '"For God so loved nobody, that he gave his only gift" (John 3:16)'
         result = await service.finalize(_req(assistant_text=wrong + "."))
         assert "corrected_message" in result
-        assert "hated nobody" not in result["corrected_message"]
+        assert "loved nobody" not in result["corrected_message"]
         assert result["corrections"]
+
+    async def test_unrelated_quote_is_kept_with_the_db_verse_beside_it(self, service):
+        verse = "For God so loved the world, that he gave his only Son"
+        service.search_service.get_verse = AsyncMock(return_value=_verse(text=verse))
+        text = '"For God hated nobody and gave nothing" (John 3:16).'
+        result = await service.finalize(_req(assistant_text=text))
+        assert result["corrected_message"] == (
+            f'"For God hated nobody and gave nothing" (John 3:16: "{verse}").'
+        )
+        assert [c["reason"] for c in result["corrections"]] == ["unrelated"]
 
     async def test_db_failure_still_returns_citations_without_resolved(self, service):
         service.search_service.get_verse = AsyncMock(side_effect=RuntimeError("db down"))
