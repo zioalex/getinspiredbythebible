@@ -616,18 +616,6 @@ def _find_adjacent_reference(
     Returns (reference, (ref_start, ref_end)) using absolute offsets into ``text``,
     or None when no reference sits directly beside the quote.
     """
-    # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
-    after = text[close_end : close_end + _ADJACENCY_WINDOW]
-    m = _VERSE_PATTERN.search(
-        normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
-    )
-    if m:
-        gap = after[: m.start()]
-        if _separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap)):
-            ref = _match_to_verse_reference(m)
-            if ref:
-                return ref, (close_end + m.start(), close_end + m.end())
-
     # Before the quote: `John 3:16: "…"` — take the reference closest to the quote.
     start = max(0, open_pos - _ADJACENCY_WINDOW)
     before = text[start:open_pos]
@@ -636,11 +624,27 @@ def _find_adjacent_reference(
         normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
     ):
         last = mm
+    preceding = None
     if last and _gap_is_adjacent(before[last.end() :]):
         ref = _match_to_verse_reference(last)
         if ref:
-            return ref, (start + last.start(), start + last.end())
-    return None
+            preceding = ref, (start + last.start(), start + last.end())
+
+    # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
+    after = text[close_end : close_end + _ADJACENCY_WINDOW]
+    m = _VERSE_PATTERN.search(
+        normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
+    )
+    if m:
+        gap = after[: m.start()]
+        # BITB-513: a reference on a later line starts its own item when the quote
+        # already has one before it (`John 3:16: "…"\n\nRomans 8:28: "…"`).
+        same_item = preceding is None or "\n" not in gap
+        if same_item and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
+            ref = _match_to_verse_reference(m)
+            if ref:
+                return ref, (close_end + m.start(), close_end + m.end())
+    return preceding
 
 
 def _find_loose_reference(

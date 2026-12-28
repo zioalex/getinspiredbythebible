@@ -9,7 +9,9 @@ fortirò"). Prompt rules alone (BITB-038) don't fully prevent this.
 This module adds a mechanical safety net: after generation, every inline-quoted
 verse is compared against the canonical text already resolved from the database,
 and a fabricated or mismatched quote is rewritten to the canonical wording (the
-reference and surrounding prose are preserved). It is a pure function — all DB
+reference and surrounding prose are preserved). A quote that is not the verse at
+all (a prayer, a saying: BITB-513) is kept and the canonical wording is added
+beside the reference instead. It is a pure function — all DB
 access happens upstream in the caller — so it is fast and trivially testable.
 """
 
@@ -21,7 +23,9 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
+from utils.loose_quote_guards import introduces_prayer, sentence_before
 from utils.verse_parser import (
+    _HAN_CHAR,
     InlineQuote,
     VerseReference,
     extract_inline_quotes,
@@ -49,6 +53,15 @@ GROUNDING_SIMILARITY_THRESHOLD = 0.90
 # false-positive risk), so it is left untouched.
 MIN_QUOTE_LEN = 12
 
+# --- Is the quote an altered verse, or something else? (BITB-513) ---
+# Share of the quote's character n-grams found in the verse; below it the quote is
+# not the verse and is kept. Two random verses rarely reach 45% on trigrams. Han
+# text carries far more per character, hence bigrams and a lower bar.
+RESEMBLANCE_NGRAM = 3
+RESEMBLANCE_THRESHOLD: float = 0.45
+RESEMBLANCE_NGRAM_HAN = 2
+RESEMBLANCE_THRESHOLD_HAN: float = 0.28
+
 # --- Paraphrase detection thresholds (BITB-053) ---
 # Minimum token-overlap ratio (|cand ∩ canon| / |canon|) for a sentence to be
 # treated as paraphrasing the cited verse.  Calibrated across 11 languages so
@@ -71,6 +84,16 @@ _OVERLAP_TOKEN_MIN_LEN: int = 3
 _PUNCT_RE = re.compile(r"[^\w\s]", flags=re.UNICODE)
 _WS_RE = re.compile(r"\s+")
 _ELLIPSIS_RE = re.compile(r"(\.{3,}|…)")
+
+# What may sit between a reference and the verse added beside it, including markdown
+# bold / italic closers and the CJK / Korean "verse" suffix.
+_REFERENCE_TAIL = re.compile(
+    r"(?:[a-c](?![^\W\d_]))?"  # half verse: 4:6b
+    r"(?:\s?[,，、–-]\s?\d{1,3}(?!\d|[:：,]\d|\s+[^\W\d_]))*"  # more verses: 4:6, 7
+    r"[*節节절]*"
+    r"(?:\]\([^()\s]*\)\**)?"  # rest of a markdown link
+)
+_SINGLE_QUOTES: frozenset[str] = frozenset("'‘’")
 
 # Closing half of verse_parser._BRACKET_TO_SPACE. Used to detect when a
 # paraphrase append (inserted right after a reference) lands before a closing
@@ -110,7 +133,9 @@ class Correction:
     """A detected scripture-fidelity issue and what was done about it."""
 
     reference: str
-    reason: str  # "fabricated" | "mismatched" | "unresolved" | "paraphrased"
+    # "fabricated" | "mismatched" | "unresolved" | "paraphrased" | "unrelated"
+    # ("unrelated": the quote was kept and the verse added beside it, BITB-513).
+    reason: str
     original_quote: str
     corrected_quote: str | None  # None when no canonical text was available
     # Only meaningful for reason == "paraphrased": True when the canonical-text
@@ -153,9 +178,57 @@ def _classify(quoted: str, canonical: str, in_context: bool) -> str | None:
     nc = _normalize_for_compare(canonical)
     if nq in nc:
         return None
-    if difflib.SequenceMatcher(None, nq, nc).ratio() >= GROUNDING_SIMILARITY_THRESHOLD:
+    # The two quick ratios are upper bounds, so they only skip needless work.
+    matcher = difflib.SequenceMatcher(None, nq, nc)
+    if all(
+        ratio() >= GROUNDING_SIMILARITY_THRESHOLD
+        for ratio in (matcher.real_quick_ratio, matcher.quick_ratio, matcher.ratio)
+    ):
         return None
     return "mismatched" if in_context else "fabricated"
+
+
+def _ngrams(s: str, n: int) -> set[str]:
+    return {s[i : i + n] for i in range(len(s) - n + 1)}
+
+
+def _resembles(quoted: str, canonical: str) -> bool:
+    """True when the quote reads as a (possibly altered) version of the verse."""
+    han = bool(_HAN_CHAR.search(quoted))
+    n = RESEMBLANCE_NGRAM_HAN if han else RESEMBLANCE_NGRAM
+    threshold = RESEMBLANCE_THRESHOLD_HAN if han else RESEMBLANCE_THRESHOLD
+    grams = _ngrams(_normalize_for_compare(quoted), n)
+    if not grams:
+        return False
+    return len(grams & _ngrams(_normalize_for_compare(canonical), n)) / len(grams) >= threshold
+
+
+def _words_around(text: str, quote: InlineQuote) -> str:
+    """The words that introduce a quote, without the reference itself.
+
+    That is the sentence before it and anything between the quote and a reference
+    that follows. A quote on a line of its own is introduced by the line above.
+    """
+    open_pos = quote.span[0] - 1
+    ref_start, ref_end = quote.ref_span
+    if ref_end > open_pos:
+        lead_end, between = open_pos, text[quote.span[1] + 1 : ref_start]
+    else:
+        lead_end, between = ref_start, text[ref_end:open_pos]
+    lead = sentence_before(text, lead_end)
+    line_start = text.rfind("\n", 0, lead_end) + 1
+    if not any(ch.isalpha() for ch in text[line_start:lead_end]):
+        above = text[:line_start].rstrip().rstrip(".!?。！？।")
+        lead = sentence_before(above, len(above))
+    # Words inside an earlier quotation ("... by prayer ...") introduce nothing.
+    lead = lead[max(lead.rfind(mark) for mark in _QUOTE_CHARS) + 1 :]
+    return f"{lead} {between}"
+
+
+def _shows_whole_verse(quoted: str, canonical: str) -> bool:
+    """True when a faithful quote covers (nearly) all of the verse, not a fragment."""
+    whole = len(_normalize_for_compare(canonical))
+    return len(_normalize_for_compare(quoted)) >= GROUNDING_SIMILARITY_THRESHOLD * whole
 
 
 def _token_overlap_ratio(candidate_norm: str, canonical_norm: str) -> tuple[float, int]:
@@ -328,6 +401,137 @@ def count_checked_quotes(text: str, resolved_verses: list, language: str | None 
     return len(_checkable_quotes(text, _canonical_by_key(resolved_verses), language))
 
 
+def _loose_correction(quote: InlineQuote, reason: str, canonical: str) -> Correction:
+    """Log-only report for a loose pairing: too uncertain to edit on (BITB-502)."""
+    return Correction(
+        reference=str(quote.reference),
+        reason=reason,
+        original_quote=quote.quoted_text,
+        corrected_quote=canonical,
+        applied=False,
+        loose=True,
+    )
+
+
+def _unresolved_edit(
+    text: str, quote: InlineQuote, behavior: UnresolvedBehavior, language: str
+) -> tuple[int, int, str] | None:
+    if behavior == "strip":
+        return _strip_edit(text, quote)
+    if behavior == "notice":
+        return quote.span[0], quote.span[1], get_unresolved_verse_notice(language)
+    return None
+
+
+def _apply_quote_grounding(
+    text: str,
+    canonical_by_key: dict[tuple[str, int, int], str],
+    context_refs: set[tuple[str, int, int]],
+    unresolved_behavior: UnresolvedBehavior,
+    language: str,
+    edits: list[tuple[int, int, str]],
+    corrections: list[Correction],
+) -> set[tuple[str, int, int]]:
+    """Pass 1: check each inline quote against its verse.
+
+    Returns the (book, chapter, verse_start) keys handled here, which the
+    paraphrase pass must not process again.
+    """
+    handled_ref_keys: set[tuple[str, int, int]] = set()
+    passages = _resolved_passages(canonical_by_key)
+    shown: set[str] = set()  # references whose verse the answer already quotes
+    kept: list[tuple[InlineQuote, str]] = []  # quotes that are not the verse
+    for q in _checkable_quotes(text, canonical_by_key, language):
+        ref = q.reference
+        canonical = _canonical_text(ref, canonical_by_key)
+        in_context = any(k in context_refs for k in _ref_keys(ref))
+        reason = _classify(q.quoted_text, canonical, in_context)
+        if q.loose:
+            # Not marked handled, so pass 2 treats it as if the quote had not been paired.
+            if reason is not None:
+                corrections.append(_loose_correction(q, reason, canonical))
+            continue
+        handled_ref_keys.add((ref.book.lower(), ref.chapter, ref.verse_start))
+        if reason is None:
+            if _shows_whole_verse(q.quoted_text, canonical):
+                shown.add(str(ref))
+            continue
+        if any(_classify(q.quoted_text, p, True) is None for p in passages):
+            continue  # a correct quote of another cited verse
+        corrected: str | None = None
+        if reason == "unresolved":
+            # `corrected_quote` stays None even in "strip"/"notice" mode: it means
+            # "canonical text substituted", not "text edited".
+            edit = _unresolved_edit(text, q, unresolved_behavior, language)
+        elif introduces_prayer(_words_around(text, q)) or not _resembles(q.quoted_text, canonical):
+            kept.append((q, canonical))
+            continue
+        else:
+            corrected = canonical
+            shown.add(str(ref))
+            edit = (q.span[0], q.span[1], canonical)
+        if edit:
+            edits.append(edit)
+        corrections.append(
+            Correction(
+                reference=str(ref),
+                reason=reason,
+                original_quote=q.quoted_text,
+                corrected_quote=corrected,
+            )
+        )
+    _show_verse_beside(text, kept, shown, edits, corrections)
+    return handled_ref_keys
+
+
+def _verse_beside(text: str, quote: InlineQuote, canonical: str, pos: int) -> str:
+    """The canonical verse, formatted for insertion at ``pos``."""
+    opening, closing = text[quote.span[0] - 1], text[quote.span[1]]
+    if opening in _SINGLE_QUOTES or closing in canonical:
+        opening = closing = '"'
+    verse = f"{opening}{canonical}{closing}"
+    if not _append_lands_before_close_bracket(text, pos):
+        return f" ({verse})"
+    # Inside parentheses already: don't nest another pair.
+    bracket = text[pos:].lstrip()[0]
+    return f": {verse}" if bracket in ")]" else f"：{verse}"
+
+
+def _show_verse_beside(
+    text: str,
+    kept: list[tuple[InlineQuote, str]],
+    shown: set[str],
+    edits: list[tuple[int, int, str]],
+    corrections: list[Correction],
+) -> None:
+    """Add the real verse after the reference of each kept quote, once per reference.
+
+    Runs after every quote is classified: a reference quoted faithfully (or
+    corrected) anywhere in the answer needs nothing added.
+    """
+    answer = _normalize_for_compare(text)
+    done = set(shown)
+    for quote, canonical in kept:
+        reference = str(quote.reference)
+        if reference in done or _normalize_for_compare(canonical) in answer:
+            continue
+        tail = _REFERENCE_TAIL.match(text, quote.ref_span[1])
+        pos = tail.end() if tail else quote.ref_span[1]
+        # A digit here means the reference was matched only partly.
+        if text[pos : pos + 1].isdigit() or any(start < pos < end for start, end, _ in edits):
+            continue
+        edits.append((pos, pos, _verse_beside(text, quote, canonical, pos)))
+        done.add(reference)
+        corrections.append(
+            Correction(
+                reference=reference,
+                reason="unrelated",
+                original_quote=quote.quoted_text,
+                corrected_quote=canonical,
+            )
+        )
+
+
 def ground_response(
     text: str,
     resolved_verses: list,
@@ -338,6 +542,11 @@ def ground_response(
     paraphrase_mode: ParaphraseMode = "append",
 ) -> tuple[str, list[Correction]]:
     """Correct fabricated/mismatched inline verse quotes in ``text``.
+
+    A quote that does not match its verse is handled in this order (BITB-513):
+    left alone when it is faithful to another cited verse; kept, with the real
+    verse added after the reference (reason ``unrelated``), when the sentence
+    introduces it as a prayer or the user's own words, or it shares too little text with the verse; otherwise replaced.
 
     A quote paired only loosely (introduced by connecting words, BITB-502) is
     log-only: a mismatch is reported with ``applied=False`` and ``loose=True``,
@@ -373,65 +582,20 @@ def ground_response(
         when nothing needed fixing.
     """
     canonical_by_key = _canonical_by_key(resolved_verses)
-    quotes = _checkable_quotes(text, canonical_by_key, language)
-
     corrections: list[Correction] = []
     # (start, end, replacement) edits, applied right-to-left so offsets stay valid.
     edits: list[tuple[int, int, str]] = []
 
-    # --- Pass 1: quoted-verse grounding (existing behaviour) ---
-    # Track which (book, chapter, verse_start) keys are already handled so the
-    # paraphrase pass doesn't double-process the same reference.
-    handled_ref_keys: set[tuple[str, int, int]] = set()
-    for q in quotes:
-        canonical = _canonical_text(q.reference, canonical_by_key)
-        in_context = any(k in context_refs for k in _ref_keys(q.reference))
-        reason = _classify(q.quoted_text, canonical, in_context)
-        if q.loose:
-            # The pairing is too uncertain to edit on. The reference is not marked
-            # handled, so pass 2 treats it as if the quote had not been paired.
-            if reason is not None:
-                corrections.append(
-                    Correction(
-                        reference=str(q.reference),
-                        reason=reason,
-                        original_quote=q.quoted_text,
-                        corrected_quote=canonical,
-                        applied=False,
-                        loose=True,
-                    )
-                )
-            continue
-        if reason is None:
-            # Quote is faithful — still mark as handled so paraphrase pass skips it.
-            handled_ref_keys.add(
-                (q.reference.book.lower(), q.reference.chapter, q.reference.verse_start)
-            )
-            continue
-        if reason == "unresolved":
-            # No canonical DB text was available, so `corrected_quote` stays None
-            # even in "strip"/"notice" mode — this field means "canonical text
-            # substituted", not "text edited".
-            corrected = None
-            if unresolved_behavior == "strip":
-                edits.append(_strip_edit(text, q))
-            elif unresolved_behavior == "notice":
-                notice = get_unresolved_verse_notice(language)
-                edits.append((q.span[0], q.span[1], notice))
-        else:
-            corrected = canonical
-            edits.append((q.span[0], q.span[1], canonical))
-        handled_ref_keys.add(
-            (q.reference.book.lower(), q.reference.chapter, q.reference.verse_start)
-        )
-        corrections.append(
-            Correction(
-                reference=str(q.reference),
-                reason=reason,
-                original_quote=q.quoted_text,
-                corrected_quote=corrected,
-            )
-        )
+    # --- Pass 1: quoted-verse grounding ---
+    handled_ref_keys = _apply_quote_grounding(
+        text,
+        canonical_by_key,
+        context_refs,
+        unresolved_behavior,
+        language,
+        edits,
+        corrections,
+    )
 
     # --- Pass 2: unquoted / paraphrased citation grounding (BITB-053) ---
     _apply_paraphrase_grounding(
