@@ -960,7 +960,7 @@ class TestChatServiceChat:
         service.search_service.get_verse_range = AsyncMock(return_value=[])
         llm.chat = AsyncMock(
             return_value=LLMResponse(
-                content=f"「神非常喜欢这个世界，所以派了他唯一的孩子来」 {citation}。愿你得安慰。",
+                content=f"「神爱世人，甚至把他唯一的儿子赐给了他们」 {citation}。愿你得安慰。",
                 provider="test",
                 model="m",
             )
@@ -979,7 +979,7 @@ class TestChatServiceChat:
         assert set(calls) == {("John", 3, 16, "cuv")}
         # Corrected to the canonical text.
         assert canonical in response.message
-        assert "神非常喜欢这个世界" not in response.message
+        assert "甚至把他唯一的儿子" not in response.message
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1016,7 +1016,7 @@ class TestChatServiceChat:
         service.search_service.get_verse_range = AsyncMock(return_value=[])
         llm.chat = AsyncMock(
             return_value=LLMResponse(
-                content=f"「神非常喜欢这个世界，所以派了他唯一的孩子来」{citation}。愿你得安慰。",
+                content=f"「神爱世人，甚至把他唯一的儿子赐给了他们」{citation}。愿你得安慰。",
                 provider="test",
                 model="m",
             )
@@ -1035,7 +1035,7 @@ class TestChatServiceChat:
         assert set(calls) == {("John", 3, 16, "cuv")}
         # Corrected to the canonical text.
         assert canonical in response.message
-        assert "神非常喜欢这个世界" not in response.message
+        assert "甚至把他唯一的儿子" not in response.message
 
 
 class TestBITB055ObservabilityCounters:
@@ -1513,8 +1513,8 @@ class TestChatServiceChatStream:
 
         async def mock_stream(*args, **kwargs):
             yield (
-                'John 3:16 reminds us: "God adored the whole planet so much he '
-                'sent his one and only child down." Take heart.'
+                'John 3:16 reminds us: "For God so loved the whole world that he '
+                'sent his one and only Son." Take heart.'
                 "\n<!-- VERSES: John 3:16 -->"
             )
 
@@ -1527,7 +1527,7 @@ class TestChatServiceChatStream:
         completion = next(c for c in chunks if c["type"] == "completion")
         assert "corrected_message" in completion
         assert canonical in completion["corrected_message"]
-        assert "God adored the whole planet" not in completion["corrected_message"]
+        assert "loved the whole world" not in completion["corrected_message"]
         assert completion["corrections"] == [{"reference": "John 3:16", "reason": "fabricated"}]
 
     @pytest.mark.asyncio
@@ -1564,8 +1564,8 @@ class TestChatServiceChatStream:
         async def mock_stream(*args, **kwargs):
             # Reworded quote, parenthesized reference, and NO structured comment.
             yield (
-                "Un altro passaggio utile: «Non aver paura perche ti fortifico io "
-                "sempre e ti aiuto» (Isaia 41:10). Spero ti aiuti."
+                "Un altro passaggio utile: «Non temere, perché io sono con te e "
+                "ti faccio forte» (Isaia 41:10). Spero ti aiuti."
             )
 
         llm.chat_stream = mock_stream
@@ -1583,7 +1583,7 @@ class TestChatServiceChatStream:
         # And the reworded quote is corrected to the canonical DB text.
         assert "corrected_message" in completion
         assert canonical in completion["corrected_message"]
-        assert "Non aver paura perche ti fortifico" not in completion["corrected_message"]
+        assert "ti faccio forte" not in completion["corrected_message"]
         assert completion["corrections"] == [{"reference": "Isaiah 41:10", "reason": "fabricated"}]
 
     @pytest.mark.asyncio
@@ -1619,7 +1619,7 @@ class TestChatServiceChatStream:
         service.search_service.get_verse_range = AsyncMock(return_value=[])
 
         async def mock_stream(*args, **kwargs):
-            yield f"「神非常喜欢这个世界，所以派了他唯一的孩子来」 {citation}。愿你得安慰。"
+            yield f"「神爱世人，甚至把他唯一的儿子赐给了他们」 {citation}。愿你得安慰。"
 
         llm.chat_stream = mock_stream
 
@@ -1638,7 +1638,7 @@ class TestChatServiceChatStream:
             calls.append((bound["book"], bound["chapter"], bound["verse"], bound["translation"]))
         assert set(calls) == {("John", 3, 16, "cuv")}
         assert canonical in completion["corrected_message"]
-        assert "神非常喜欢这个世界" not in completion["corrected_message"]
+        assert "甚至把他唯一的儿子" not in completion["corrected_message"]
         assert completion["corrections"] == [{"reference": "John 3:16", "reason": "fabricated"}]
 
     @pytest.mark.asyncio
@@ -1674,7 +1674,7 @@ class TestChatServiceChatStream:
         service.search_service.get_verse_range = AsyncMock(return_value=[])
 
         async def mock_stream(*args, **kwargs):
-            yield f"「神非常喜欢这个世界，所以派了他唯一的孩子来」{citation}。愿你得安慰。"
+            yield f"「神爱世人，甚至把他唯一的儿子赐给了他们」{citation}。愿你得安慰。"
 
         llm.chat_stream = mock_stream
 
@@ -1693,7 +1693,7 @@ class TestChatServiceChatStream:
             calls.append((bound["book"], bound["chapter"], bound["verse"], bound["translation"]))
         assert set(calls) == {("John", 3, 16, "cuv")}
         assert canonical in completion["corrected_message"]
-        assert "神非常喜欢这个世界" not in completion["corrected_message"]
+        assert "甚至把他唯一的儿子" not in completion["corrected_message"]
         assert completion["corrections"] == [{"reference": "John 3:16", "reason": "fabricated"}]
 
     @pytest.mark.asyncio
