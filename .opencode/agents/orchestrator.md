@@ -4,6 +4,7 @@ mode: primary
 model: openrouter/z-ai/glm-5.3
 fallback_models:
   - openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+  - openrouter/z-ai/glm-5.3:free
   - openrouter/deepseek/deepseek-v3.2-exp
 tools:
   bash: true
