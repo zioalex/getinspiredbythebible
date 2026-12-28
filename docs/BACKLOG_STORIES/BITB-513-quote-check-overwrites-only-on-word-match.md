@@ -5,7 +5,7 @@ priority: P1
 kind: fix
 milestone: R2
 size: M
-prs: [1522]
+prs: [1522, 1532]
 created: 2026-12-27
 follow_ups: [BITB-523, BITB-524]
 depends_on: [BITB-502]
