@@ -5,7 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1515, 1517]
+prs: [1515, 1517, 1544]
 depends_on: [BITB-500]
 ---
 
@@ -44,4 +44,4 @@ and a fork's schedules stop after 60 days without activity.
       `vq-devbot0/getinspiredbythebible` `main` equals this repository's `main`. Checked 2026-12-26:
       the push run for merge commit `ae593a0` logged "merge_type: fast-forward - Successfully
       fetched and fast-forwarded from upstream zioalex:main", and both `main` branches point at it.
-- [x] Owner step: record the token's expiry date in `docs/secrets-inventory.yaml` (2027-12-26, one year).
+- [x] Owner step: record the token's expiry date in `docs/secrets-inventory.yaml` (2027-12-25, the date GitHub reports).
