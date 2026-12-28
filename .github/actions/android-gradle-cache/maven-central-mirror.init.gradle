@@ -1,0 +1,39 @@
+// CI only (BITB-492): try Google's mirror of Maven Central right before Maven Central itself, because
+// Maven Central answers 429 to GitHub runners. A file the mirror does not have (404) still comes from
+// Maven Central. The action copies this file to ~/.gradle/init.d when its input `mirror` is "true".
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2'
+
+def addMirror = { repositories ->
+    def current = repositories.toList()
+    if (!current.any { it.name == 'MavenRepo' }) {
+        return
+    }
+    repositories.clear()
+    current.each { repository ->
+        if (repository.name == 'MavenRepo') {
+            repositories.maven {
+                name = 'MavenCentralMirror'
+                url = mirrorUrl
+                // Google's own repository serves these.
+                content {
+                    excludeGroupByRegex('com\\.android.*')
+                    excludeGroupByRegex('androidx.*')
+                }
+            }
+        }
+        repositories.add(repository)
+    }
+}
+
+settingsEvaluated { settings ->
+    addMirror(settings.pluginManagement.repositories)
+    addMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+// Robolectric downloads its Android jars itself, inside the test JVM, and has no fallback.
+allprojects {
+    tasks.withType(Test).configureEach {
+        systemProperty 'robolectric.dependency.repo.id', 'mavenCentralMirror'
+        systemProperty 'robolectric.dependency.repo.url', mirrorUrl
+    }
+}
