@@ -20,7 +20,7 @@ remains there pointing here.)
 | `agent-default-wf2.yaml` | The `default-wf2` `Agent`, self-contained and **converging with the live object** (BITB-171/172): full config via `configRef` → the `opencode-config` ConfigMap, PVC-backed persistence (workspace 20Gi + sessions 2Gi, BITB-128), the three provider credentials, and the pinned custom `agentImage` + `ghcr-pull` pull secret. Over the live object it converges; standalone it needs the secrets, ConfigMap, and RBAC below. Kept in whole-spec parity with `default-wf3` by `scripts/test_kubeopencode_manifests.py` (T7/T8). |
 | `agent-default-wf3.yaml` | Second Agent (`default-wf3`) for testing the custom agent image — identical shape to `default-wf2` (configRef, persistence, credentials, image wiring) with its own PVCs; validated on the home cluster 2026-09-30 (BITB-172) and re-verified against the live export 2026-11-09 (BITB-283: `kubectl diff` empty). |
 | `agent-desktop.yaml` | The `desktop` Agent — a **suspended experiment, verified against the live export 2026-11-09** (BITB-283): strict-tier annotations, sessions-only persistence, standby scale-to-zero, `suspend: true` (generation 2). Sets **no configRef and no credentials** — it runs the controller default config, NOT the synced `opencode.json`. The manifest pins `agentImage` + `ghcr-pull` as **desired state** (live has neither yet); the pin keeps its opencode binary contract-consistent with wf2/wf3 whenever it wakes — an unsuspend without the pull secret would ImagePullBackOff. Apply (or delete the Agent entirely) is an open owner decision — see the [BITB-283 story](../../docs/BACKLOG_STORIES/BITB-283-agent-manifest-coverage-gap-wf3-desktop.md). |
-| `agents.md` | The 12-agent model table (primary + 2-hop fallbacks per agent) mirroring the `agent` section of the generated `opencode.json`; `.opencode/agents/*.md` frontmatter is the source of truth. Moved here from the obsolete deployment folder (BITB-285). |
+| `agents.md` | The 12-agent model table (primary + fallbacks per agent) mirroring the `agent` section of the generated `opencode.json`; `.opencode/agents/*.md` frontmatter is the source of truth. Moved here from the obsolete deployment folder (BITB-285). |
 | `service-mobile.yaml` | Stable Service both remote paths target (also carries Tailscale annotations). |
 | `cloudflared-deployment.yaml` | In-cluster `cloudflared` connector (token mode) for the Cloudflare WARP + private-route path. |
 | `mobile-access.md` | Plan/runbook for reaching the agent from the phone app (Cloudflare WARP + Tailscale). |
@@ -549,14 +549,14 @@ kubectl -n kubeopencode-system describe agent default-wf2
 
 ## Fallback resilience
 
-Every agent uses a **2-hop fallback chain** (free first, paid last, BITB-173)
+Every agent uses a **fallback chain** (free first, paid last, BITB-173; two free hops on most lanes, BITB-526)
 that ends on OpenRouter. The `opencode-runtime-fallback@0.3.1` plugin retries on
-`[400, 401, 402, 403, 429, 500, 502, 503, 504]` (auth/quota 4xx included, so a
+`[400, 401, 402, 403, 404, 429, 500, 502, 503, 504]` (auth/quota 4xx included, so a
 provider returning "subscription exhausted" still fails over) with
-`max_fallback_attempts: 2`:
+`max_fallback_attempts: 3`:
 
 ```text
-Primary model ──429/5xx──▶ Tier 1 fallback ──429/5xx──▶ Tier 2 fallback
+Primary model ──▶ free fallback ──▶ second free fallback ──▶ paid fallback
 ```
 
 The tier-1 hop is always a free `openrouter/:free` model — free models draw
