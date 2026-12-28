@@ -61,7 +61,7 @@ provider's own data-handling practices.
 ### Data We Do NOT Collect
 
 - We do not require account registration.
-- We do not collect your name, email address, or phone number, except the email address you choose to give in the contact form.
+- We do not collect your name, email address, or phone number, except the email address you choose to give in the contact form or in a bug report.
 - We do not track your location.
 - **Approximate country, for emergency numbers only**: If your message suggests that you or someone else may be in danger, we infer your country from your connection (Cloudflare's country header) or your device language, solely to show the right local emergency and crisis phone numbers. It is never stored on our servers; the card itself is saved only with your conversation, on your device. If you pick a different country on the card, that country is sent to us only to look up its numbers and is not stored on our servers.
 - We do not sell your data to third parties.
@@ -80,16 +80,16 @@ with a passphrase only you know, so it stays in your hands even in transit.
 
 ## Third-Party Services
 
-| Service                             | Purpose                                                                                                  | Privacy Policy                                                          |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Crash reporting                                                                                          | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)         | Anonymised usage analytics                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                          | AI response generation and content-safety screening                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)            | Text embeddings for Scripture search                                                                     | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                              | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| Azure AI Content Safety (Microsoft) | Backup content-safety screening (only when earlier checks are unavailable)                               | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| SMTP2GO                             | Email notifications to the operator about feedback and contact messages; they contain no message content | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
-| Disciples Today                     | Church finder: finds churches near the place you type                                                    | [disciplestoday.org](https://disciplestoday.org)                        |
+| Service                             | Purpose                                                                                                  | Privacy Policy                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Crash reporting                                                                                          | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Anonymised usage analytics                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| OpenRouter                          | AI response generation and content-safety screening                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
+| Azure OpenAI (Microsoft)            | Text embeddings for Scripture search                                                                     | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| OpenAI                              | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
+| Azure AI Content Safety (Microsoft) | Backup content-safety screening (only when earlier checks are unavailable)                               | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| SMTP2GO                             | Email notifications to the operator about feedback and contact messages; they contain no message content | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                         |
+| Disciples Today                     | Church finder: finds churches near the place you type                                                    | [disciplestoday.org/privacy-policy](https://disciplestoday.org/privacy-policy/) |
 
 ## Read Aloud
 
@@ -118,7 +118,7 @@ We count read-aloud use anonymously, by language, browser family and operating s
   and we do not store your IP address, account, or any user-agent string
   with it. These records are used only to improve search quality.
 - **Feedback**: Your message, the AI's reply and your comment are kept for 30 days and then deleted. The rest of the feedback record (rating, reason, message identifier, model, response time, verse references and a one-way hash of the session identifier) is kept for 90 days and then deleted. The notification emails we receive contain no message text.
-- **Contact form messages**: The subject, message, email address you gave and a one-way hash of the session identifier are kept for 90 days and then deleted. They are used only to answer you.
+- **Contact form messages**: The subject, message, email address you gave and a one-way hash of the session identifier are kept for 90 days and then deleted. They are used only to answer you. Bug reports from the mobile app are kept for the same time.
 - **Crash reports & analytics**: Retained by Google for up to 14 months per their standard policy.
 - **Local conversation history**: Stored on your device until you delete it via the app or uninstall the app.
 
@@ -133,7 +133,7 @@ If you are in the European Economic Area, you have the right to:
 We do not ask for an account, so most requests can be fulfilled by clearing
 your local conversation history within the app. Feedback and contact-form data can be found and
 deleted on request: send us the message identifier or the approximate date and time you sent it (feedback) or the email address you used
-(contact form) at the address below. Records of messages
+(contact form or bug report) at the address below. Records of messages
 blocked by our safety system are stored without your IP address, account or device details and
 are deleted automatically within 30 days; because they are not linked to your identity, we usually cannot tell which
 record is yours, but you can contact us about them at the address below. For crash/analytics data held by

@@ -515,8 +515,8 @@ Tracked on BITB-087.
 - [ ] If the archive step reports no devices, register your iPhone in the developer portal Devices
       list.
 - [ ] Optional: move the secrets to a `main`-only GitHub Environment (see *Who can run it*).
-- [ ] App Store Connect App Privacy questionnaire: declare that user chat text is sent to the Vox
-      Quieta server (the privacy manifest is separate and lists no tracking).
+- [ ] App Store Connect App Privacy questionnaire: enter the five answers in
+      `docs/ios/app-store-compliance.md`; they match the privacy manifest.
 - [ ] Dispatch `iOS TestFlight` with `dry_run` ticked and confirm archive and export succeed.
 - [ ] Dispatch it again without `dry_run` and confirm the build appears in TestFlight.
 - [ ] Add yourself as an internal tester and install the build.

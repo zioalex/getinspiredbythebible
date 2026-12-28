@@ -43,7 +43,7 @@ O texto da sua mensagem é usado por esses provedores **exclusivamente** para ge
 ### Dados que NÃO coletamos
 
 - Não exigimos cadastro de conta.
-- Não coletamos seu nome, endereço de e-mail ou número de telefone, exceto o endereço de e-mail que você optar por informar no formulário de contato.
+- Não coletamos seu nome, endereço de e-mail ou número de telefone, exceto o endereço de e-mail que você optar por informar no formulário de contato ou em um relatório de erro.
 - Não rastreamos sua localização.
 - **País aproximado, apenas para números de emergência**: se a sua mensagem sugerir que você ou outra pessoa pode estar em perigo, deduzimos o seu país a partir da sua conexão (o cabeçalho de país da Cloudflare) ou do idioma do seu dispositivo, somente para mostrar os números locais corretos de emergência e de apoio. Ele nunca é armazenado em nossos servidores; o cartão é salvo apenas junto com a sua conversa, no seu dispositivo. Se você escolher outro país no cartão, esse país é enviado a nós somente para consultar os números dele e não é armazenado em nossos servidores.
 - Não vendemos seus dados a terceiros.
@@ -59,16 +59,16 @@ Você pode visualizar, renomear, excluir ou limpar esse histórico a qualquer mo
 
 ## Serviços de terceiros
 
-| Serviço                             | Finalidade                                                                                                      | Política de Privacidade                                                 |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Relatórios de falhas                                                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)         | Análises de uso anonimizadas                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                          | Geração de respostas de IA e verificação de segurança de conteúdo                                               | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)            | Embeddings de texto para busca de passagens bíblicas                                                            | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                              | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)      | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| Azure AI Content Safety (Microsoft) | Verificação de segurança de conteúdo de reserva (somente quando as verificações anteriores estão indisponíveis) | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| SMTP2GO                             | Notificações por e-mail ao operador sobre feedback e mensagens de contato; não contêm o conteúdo das mensagens  | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
-| Disciples Today                     | Busca de igrejas: encontra igrejas perto do lugar que você digita                                               | [disciplestoday.org](https://disciplestoday.org)                        |
+| Serviço                             | Finalidade                                                                                                      | Política de Privacidade                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Relatórios de falhas                                                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Análises de uso anonimizadas                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| OpenRouter                          | Geração de respostas de IA e verificação de segurança de conteúdo                                               | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
+| Azure OpenAI (Microsoft)            | Embeddings de texto para busca de passagens bíblicas                                                            | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| OpenAI                              | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)      | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
+| Azure AI Content Safety (Microsoft) | Verificação de segurança de conteúdo de reserva (somente quando as verificações anteriores estão indisponíveis) | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| SMTP2GO                             | Notificações por e-mail ao operador sobre feedback e mensagens de contato; não contêm o conteúdo das mensagens  | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                         |
+| Disciples Today                     | Busca de igrejas: encontra igrejas perto do lugar que você digita                                               | [disciplestoday.org/privacy-policy](https://disciplestoday.org/privacy-policy/) |
 
 ## Leitura em voz alta
 
@@ -101,7 +101,7 @@ Contamos o uso da leitura em voz alta de forma anônima, por idioma, família de
   de user-agent junto a ele. Esses registros são usados apenas para
   melhorar a qualidade da busca.
 - **Feedback**: sua mensagem, a resposta da IA e seu comentário são mantidos por 30 dias e depois excluídos. O restante do registro de feedback (avaliação, motivo, identificador da mensagem, modelo, tempo de resposta, referências de versículos e um hash unidirecional do identificador de sessão) é mantido por 90 dias e depois excluído. Os e-mails de notificação que recebemos não contêm o texto das mensagens.
-- **Mensagens do formulário de contato**: o assunto, a mensagem, o endereço de e-mail informado e um hash unidirecional do identificador de sessão são mantidos por 90 dias e depois excluídos. São usados apenas para responder a você.
+- **Mensagens do formulário de contato**: o assunto, a mensagem, o endereço de e-mail informado e um hash unidirecional do identificador de sessão são mantidos por 90 dias e depois excluídos. São usados apenas para responder a você. Os relatórios de erro do aplicativo móvel são mantidos pelo mesmo período.
 - **Relatórios de falhas e análises**: retidos pelo Google por até 14 meses conforme sua política padrão.
 - **Histórico local de conversas**: armazenado em seu dispositivo até que você o exclua pelo aplicativo ou desinstale o aplicativo.
 
@@ -113,7 +113,7 @@ Se você estiver no Espaço Econômico Europeu, tem o direito de:
 - solicitar a exclusão de seus dados,
 - opor-se ao processamento de seus dados.
 
-Não pedimos uma conta, por isso a maioria das solicitações pode ser atendida limpando seu histórico de conversas local no aplicativo. Os dados de feedback e das mensagens do formulário de contato podem ser localizados e excluídos mediante solicitação: envie-nos o identificador da mensagem ou a data e a hora aproximadas do envio (feedback) ou o endereço de e-mail usado (formulário de contato) para o endereço abaixo. Os registros de mensagens bloqueadas pelo nosso sistema de segurança são armazenados sem seu endereço IP, conta ou dados do dispositivo e são excluídos automaticamente em até 30 dias; como não estão vinculados à sua identidade, normalmente não conseguimos identificar qual registro é seu, mas você pode entrar em contato conosco sobre eles no endereço abaixo. Para dados de falhas/análises mantidos pelo Google, consulte os controles de privacidade do Google em [myaccount.google.com](https://myaccount.google.com). Para dados tratados por nossos provedores de IA, consulte as políticas de privacidade da OpenRouter, da Microsoft e da OpenAI indicadas acima.
+Não pedimos uma conta, por isso a maioria das solicitações pode ser atendida limpando seu histórico de conversas local no aplicativo. Os dados de feedback e das mensagens do formulário de contato podem ser localizados e excluídos mediante solicitação: envie-nos o identificador da mensagem ou a data e a hora aproximadas do envio (feedback) ou o endereço de e-mail usado (formulário de contato ou relatório de erro) para o endereço abaixo. Os registros de mensagens bloqueadas pelo nosso sistema de segurança são armazenados sem seu endereço IP, conta ou dados do dispositivo e são excluídos automaticamente em até 30 dias; como não estão vinculados à sua identidade, normalmente não conseguimos identificar qual registro é seu, mas você pode entrar em contato conosco sobre eles no endereço abaixo. Para dados de falhas/análises mantidos pelo Google, consulte os controles de privacidade do Google em [myaccount.google.com](https://myaccount.google.com). Para dados tratados por nossos provedores de IA, consulte as políticas de privacidade da OpenRouter, da Microsoft e da OpenAI indicadas acima.
 
 Para quaisquer dúvidas sobre privacidade, entre em contato conosco em: **<privacy@voxquieta.org>**
 

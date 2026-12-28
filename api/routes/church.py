@@ -101,6 +101,7 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
 
             response.raise_for_status()
             data = response.json()
+            churches = _normalize_churches(data)
 
     except httpx.TimeoutException as e:
         logger.error(f"Timeout connecting to church finder: {e}")
@@ -120,13 +121,12 @@ async def search_churches(request: ChurchSearchRequest) -> ChurchSearchResponse:
             status_code=502, detail="Failed to connect to church finder service"
         ) from None
     except Exception as e:
-        logger.exception(f"Unexpected error in church search: {type(e).__name__}: {e}")
+        # Type only: the message and traceback of a parsing error quote the upstream data.
+        logger.error(f"Unexpected error in church search: {type(e).__name__}")
         raise HTTPException(
             status_code=500, detail="Internal error processing church search"
         ) from None
 
-    # Normalize the response data
-    churches = _normalize_churches(data)
     logger.info(f"Church search completed: found {len(churches)} churches")
 
     return ChurchSearchResponse(

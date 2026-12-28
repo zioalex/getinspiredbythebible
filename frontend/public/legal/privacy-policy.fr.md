@@ -43,7 +43,7 @@ Le texte de votre message est utilisé par ces fournisseurs **uniquement** pour 
 ### Données que nous ne collectons PAS
 
 - Nous n'exigeons pas d'inscription à un compte.
-- Nous ne collectons pas votre nom, adresse e-mail ni numéro de téléphone, à l'exception de l'adresse e-mail que vous choisissez d'indiquer dans le formulaire de contact.
+- Nous ne collectons pas votre nom, adresse e-mail ni numéro de téléphone, à l'exception de l'adresse e-mail que vous choisissez d'indiquer dans le formulaire de contact ou dans un rapport de bug.
 - Nous ne suivons pas votre localisation.
 - **Pays approximatif, uniquement pour les numéros d'urgence** : si votre message laisse penser que vous ou quelqu'un d'autre pourriez être en danger, nous déduisons votre pays de votre connexion (l'en-tête de pays de Cloudflare) ou de la langue de votre appareil, uniquement pour afficher les bons numéros d'urgence et d'aide locaux. Il n'est jamais enregistré sur nos serveurs ; la carte n'est conservée qu'avec votre conversation, sur votre appareil. Si vous choisissez un autre pays sur la carte, ce pays nous est envoyé uniquement pour rechercher ses numéros et n'est pas enregistré sur nos serveurs.
 - Nous ne vendons pas vos données à des tiers.
@@ -59,16 +59,16 @@ Vous pouvez consulter, renommer, supprimer ou effacer cet historique à tout mom
 
 ## Services tiers
 
-| Service                             | Objectif                                                                                                                                | Politique de confidentialité                                            |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Rapports de plantage                                                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics (Google)         | Analyses d'utilisation anonymisées                                                                                                      | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                          | Génération de réponses IA et contrôle de sécurité du contenu                                                                            | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI (Microsoft)            | Embeddings de texte pour la recherche de passages bibliques                                                                             | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                              | Contrôle de sécurité du contenu de secours (uniquement si le contrôle principal est indisponible)                                       | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| Azure AI Content Safety (Microsoft) | Contrôle de sécurité du contenu de secours (uniquement si les contrôles précédents sont indisponibles)                                  | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| SMTP2GO                             | Notifications par e-mail à l'exploitant au sujet des retours et des messages de contact ; elles ne contiennent aucun contenu de message | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
-| Disciples Today                     | Recherche d'églises : trouve des églises près du lieu que vous saisissez                                                                | [disciplestoday.org](https://disciplestoday.org)                        |
+| Service                             | Objectif                                                                                                                                | Politique de confidentialité                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Firebase Crashlytics (Google)       | Rapports de plantage                                                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Analyses d'utilisation anonymisées                                                                                                      | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| OpenRouter                          | Génération de réponses IA et contrôle de sécurité du contenu                                                                            | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
+| Azure OpenAI (Microsoft)            | Embeddings de texte pour la recherche de passages bibliques                                                                             | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| OpenAI                              | Contrôle de sécurité du contenu de secours (uniquement si le contrôle principal est indisponible)                                       | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
+| Azure AI Content Safety (Microsoft) | Contrôle de sécurité du contenu de secours (uniquement si les contrôles précédents sont indisponibles)                                  | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| SMTP2GO                             | Notifications par e-mail à l'exploitant au sujet des retours et des messages de contact ; elles ne contiennent aucun contenu de message | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                         |
+| Disciples Today                     | Recherche d'églises : trouve des églises près du lieu que vous saisissez                                                                | [disciplestoday.org/privacy-policy](https://disciplestoday.org/privacy-policy/) |
 
 ## Lecture à voix haute
 
@@ -103,7 +103,7 @@ Nous comptabilisons l'utilisation de la lecture à voix haute de manière anonym
   aucune chaîne user-agent avec lui. Ces enregistrements ne sont utilisés
   que pour améliorer la qualité de la recherche.
 - **Retours et évaluations** : votre message, la réponse de l'IA et votre commentaire sont conservés 30 jours, puis supprimés. Le reste de l'enregistrement (évaluation, motif, identifiant du message, modèle, temps de réponse, références de versets et un hachage à sens unique de l'identifiant de session) est conservé 90 jours, puis supprimé. Les e-mails de notification que nous recevons ne contiennent aucun texte de message.
-- **Messages du formulaire de contact** : l'objet, le message, l'adresse e-mail que vous avez indiquée et un hachage à sens unique de l'identifiant de session sont conservés 90 jours, puis supprimés. Ils servent uniquement à vous répondre.
+- **Messages du formulaire de contact** : l'objet, le message, l'adresse e-mail que vous avez indiquée et un hachage à sens unique de l'identifiant de session sont conservés 90 jours, puis supprimés. Ils servent uniquement à vous répondre. Les rapports de bug depuis l'application mobile sont conservés pendant la même durée.
 - **Rapports de plantage et analyses** : conservés par Google jusqu'à 14 mois conformément à leur politique standard.
 - **Historique local des conversations** : stocké sur votre appareil jusqu'à ce que vous le supprimiez via l'application ou désinstalliez l'application.
 
@@ -115,7 +115,7 @@ Si vous vous trouvez dans l'Espace économique européen, vous avez le droit :
 - de demander la suppression de vos données,
 - de vous opposer au traitement de vos données.
 
-Nous ne vous demandons pas de compte : la plupart des demandes peuvent donc être satisfaites en effaçant votre historique de conversation local dans l'application. Les données de retours et les messages du formulaire de contact peuvent être retrouvés et supprimés sur demande : envoyez-nous l'identifiant du message ou la date et l'heure approximatives de l'envoi (retours) ou l'adresse e-mail utilisée (formulaire de contact) à l'adresse indiquée ci-dessous. Les enregistrements des messages bloqués par notre système de sécurité sont conservés sans votre adresse IP, votre compte ni les informations de votre appareil, et sont supprimés automatiquement sous 30 jours ; comme ils ne sont pas liés à votre identité, nous ne pouvons généralement pas savoir lequel vous concerne, mais vous pouvez nous contacter à ce sujet à l'adresse indiquée ci-dessous. Pour les données de plantage/analyses détenues par Google, veuillez consulter les contrôles de confidentialité de Google sur [myaccount.google.com](https://myaccount.google.com). Pour les données traitées par nos fournisseurs d'IA, consultez les politiques de confidentialité d'OpenRouter, de Microsoft et d'OpenAI mentionnées ci-dessus.
+Nous ne vous demandons pas de compte : la plupart des demandes peuvent donc être satisfaites en effaçant votre historique de conversation local dans l'application. Les données de retours et les messages du formulaire de contact peuvent être retrouvés et supprimés sur demande : envoyez-nous l'identifiant du message ou la date et l'heure approximatives de l'envoi (retours) ou l'adresse e-mail utilisée (formulaire de contact ou rapport de bug) à l'adresse indiquée ci-dessous. Les enregistrements des messages bloqués par notre système de sécurité sont conservés sans votre adresse IP, votre compte ni les informations de votre appareil, et sont supprimés automatiquement sous 30 jours ; comme ils ne sont pas liés à votre identité, nous ne pouvons généralement pas savoir lequel vous concerne, mais vous pouvez nous contacter à ce sujet à l'adresse indiquée ci-dessous. Pour les données de plantage/analyses détenues par Google, veuillez consulter les contrôles de confidentialité de Google sur [myaccount.google.com](https://myaccount.google.com). Pour les données traitées par nos fournisseurs d'IA, consultez les politiques de confidentialité d'OpenRouter, de Microsoft et d'OpenAI mentionnées ci-dessus.
 
 Pour toute question relative à la confidentialité, contactez-nous à : **<privacy@voxquieta.org>**
 

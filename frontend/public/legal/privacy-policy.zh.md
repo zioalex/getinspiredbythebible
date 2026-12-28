@@ -33,7 +33,7 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 
 这些提供商**仅**将您的消息文本用于生成对该消息的回应或进行安全检查。我们不会——且根据各提供商的 API 条款，提供商也不会——将其用于训练其通用 AI 模型；该文本也绝不会用于广告或被出售。各提供商可能会按照自身的数据处理条款保留该文本：OpenAI 会将其收到的消息文本保留最长 30 天用于滥用监测，之后将予以删除，法律另有要求的除外。有关各提供商的数据处理做法，请参阅 [OpenRouter 隐私政策](https://openrouter.ai/privacy)、[Microsoft 隐私声明](https://privacy.microsoft.com)和 [OpenAI 的 API 数据隐私承诺](https://openai.com/enterprise-privacy/)。
 
-**iPhone 和 iPad 应用中的授权**：在发送您的第一条消息之前，应用会列出这些 AI 服务并征求您的许可。您可以随时在**设置 > AI 处理**中撤回许可。撤回后，在您再次允许之前，不会向这些服务发送任何消息。
+**您在 iPhone 和 iPad 应用中的许可**：在发送您的第一条消息之前，应用会列出这些 AI 服务并征求您的许可。您可以随时在**设置 > AI 处理**中撤回许可。撤回后，在您再次允许之前，不会向这些服务发送任何消息。
 
 ### 自动收集的数据
 
@@ -43,7 +43,7 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 ### 我们不收集的数据
 
 - 我们不要求账号注册。
-- 我们不收集您的姓名、电子邮件地址或电话号码，但您自行在联系表单中提供的电子邮件地址除外。
+- 我们不收集您的姓名、电子邮件地址或电话号码，但您自行在联系表单或错误报告中提供的电子邮件地址除外。
 - 我们不追踪您的位置。
 - **大致所在国家，仅用于显示紧急电话**：如果您的消息表明您或他人可能处于危险之中，我们会根据您的网络连接（Cloudflare 的国家标头）或设备语言推断您所在的国家，仅用于显示正确的当地紧急求助和危机援助电话。该信息绝不会存储在我们的服务器上；该卡片仅随您的对话一起保存在您的设备上。如果您在卡片上选择了其他国家，该国家仅会发送给我们用于查询其电话号码，且不会存储在我们的服务器上。
 - 我们不向第三方出售您的数据。
@@ -59,16 +59,16 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 
 ## 第三方服务
 
-| 服务                                 | 用途                                                             | 隐私政策                                                                |
-| ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Firebase Crashlytics（Google）       | 崩溃报告                                                         | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| Firebase Analytics（Google）         | 匿名使用分析                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)      |
-| OpenRouter                           | AI 回应生成及内容安全检查                                        | [openrouter.ai/privacy](https://openrouter.ai/privacy)                  |
-| Azure OpenAI（Microsoft）            | 用于圣经段落检索的文本嵌入                                       | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| OpenAI                               | 备用内容安全检查（仅在主要检查不可用时）                         | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/) |
-| Azure AI Content Safety（Microsoft） | 备用内容安全检查（仅在之前的检查不可用时）                       | [privacy.microsoft.com](https://privacy.microsoft.com)                  |
-| SMTP2GO                              | 向运营者发送有关反馈和联系消息的电子邮件通知；通知不包含消息内容 | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                 |
-| Disciples Today                      | 教会查找：查找您输入地点附近的教会                               | [disciplestoday.org](https://disciplestoday.org)                        |
+| 服务                                 | 用途                                                             | 隐私政策                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Firebase Crashlytics（Google）       | 崩溃报告                                                         | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics（Google）         | 匿名使用分析                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| OpenRouter                           | AI 回应生成及内容安全检查                                        | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
+| Azure OpenAI（Microsoft）            | 用于圣经段落检索的文本嵌入                                       | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| OpenAI                               | 备用内容安全检查（仅在主要检查不可用时）                         | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
+| Azure AI Content Safety（Microsoft） | 备用内容安全检查（仅在之前的检查不可用时）                       | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
+| SMTP2GO                              | 向运营者发送有关反馈和联系消息的电子邮件通知；通知不包含消息内容 | [smtp2go.com/privacy](https://www.smtp2go.com/privacy/)                         |
+| Disciples Today                      | 教会查找：查找您输入地点附近的教会                               | [disciplestoday.org/privacy-policy](https://disciplestoday.org/privacy-policy/) |
 
 ## 朗读
 
@@ -92,7 +92,7 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
   识的单向哈希。它绝不包含您的消息或回复的文本，我们也不会将您的 IP 地址、
   账户或任何 user-agent 字符串与其一起保存。这些记录仅用于提升检索质量。
 - **反馈**：您的消息、AI 回复和您的评论保留 30 天，之后删除。反馈记录的其余部分（评分、原因、消息标识符、模型、响应时间、经文引用以及会话标识符的单向哈希）保留 90 天，之后删除。我们收到的通知邮件不包含消息文本。
-- **联系表单消息**：主题、消息、您提供的电子邮件地址以及会话标识符的单向哈希保留 90 天，之后删除。这些数据仅用于回复您。
+- **联系表单消息**：主题、消息、您提供的电子邮件地址以及会话标识符的单向哈希保留 90 天，之后删除。这些数据仅用于回复您。移动应用的错误报告保留时间相同。
 - **崩溃报告和分析**：根据 Google 的标准政策，由 Google 保留最长 14 个月。
 - **本地对话历史记录**：存储在您的设备上，直至您通过应用程序将其删除或卸载该应用程序。
 
@@ -104,7 +104,7 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 - 请求删除您的数据，
 - 反对处理您的数据。
 
-我们不会要求您创建账户，因此大多数请求可通过在应用程序内清除本地对话历史记录来完成。反馈数据和通过联系表单发送的消息可应您的请求查找并删除：请通过下方地址向我们提供消息标识符或发送消息的大致日期和时间（反馈）或您使用的电子邮件地址（联系表单）。被我们的安全系统拦截的消息记录在存储时不包含您的 IP 地址、账户或设备信息，并会在 30 天内自动删除；由于这些记录与您的身份没有关联，我们通常无法确定哪条记录属于您，但您可以通过下方地址就此联系我们。对于 Google 持有的崩溃/分析数据，请参阅 [myaccount.google.com](https://myaccount.google.com) 上 Google 的隐私控制选项。对于由我们的 AI 提供商处理的数据，请参阅上文链接的 OpenRouter、Microsoft 和 OpenAI 隐私政策。
+我们不会要求您创建账户，因此大多数请求可通过在应用程序内清除本地对话历史记录来完成。反馈数据和通过联系表单发送的消息可应您的请求查找并删除：请通过下方地址向我们提供消息标识符或发送消息的大致日期和时间（反馈）或您使用的电子邮件地址（联系表单或错误报告）。被我们的安全系统拦截的消息记录在存储时不包含您的 IP 地址、账户或设备信息，并会在 30 天内自动删除；由于这些记录与您的身份没有关联，我们通常无法确定哪条记录属于您，但您可以通过下方地址就此联系我们。对于 Google 持有的崩溃/分析数据，请参阅 [myaccount.google.com](https://myaccount.google.com) 上 Google 的隐私控制选项。对于由我们的 AI 提供商处理的数据，请参阅上文链接的 OpenRouter、Microsoft 和 OpenAI 隐私政策。
 
 如有任何隐私问题，请通过以下方式联系我们：**<privacy@voxquieta.org>**
 

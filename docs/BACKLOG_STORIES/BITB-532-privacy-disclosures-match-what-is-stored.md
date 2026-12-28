@@ -7,7 +7,7 @@ milestone: R3
 size: S
 created: 2026-12-28
 prs: [1549]
-follow_ups: []
+follow_ups: [BITB-533]
 depends_on: [BITB-439, BITB-531]
 ---
 
@@ -29,34 +29,48 @@ what really happens to what I type, **so that** I can decide what to share.
 3. The policy said device details are not stored, but bug reports from the mobile apps carry them.
 4. `PrivacyInfo.xcprivacy` left out chat text (rated and blocked messages are kept up to 30 days) and
    the typed place.
-5. The policy did not say how to withdraw the permission added by BITB-531 (Guideline 5.1.1(i)).
+5. The Android app wrote the typed place, and answer text it could not parse, to the log that bug
+   reports send (found in review).
+6. The policy did not say how to withdraw the permission added by BITB-531 (Guideline 5.1.1(i)).
 
 ## Requirements
 
 - No log call in the church route carries the typed place or an upstream body, at any level.
-- The policy covers points 2, 3 and 5 in all 11 languages; the English text stays canonical.
+- The Android log carries neither the typed place nor answer text.
+- The policy covers points 2, 3 and 6 in all 11 languages; the English text stays canonical.
 - `PrivacyInfo.xcprivacy` declares Other User Content (App Functionality, Analytics) and Coarse
   Location (App Functionality), linked, not used for tracking. The answers for App Store Connect are in
   `docs/ios/app-store-compliance.md`.
 
 ## Decision
 
-Coarse Location stays declared after the log fix: the place still goes to disciplestoday.org, and we do
-not know how long that site keeps it.
+Coarse Location stays declared after the log fix: the place still goes to disciplestoday.org. According
+to a search summary of its [privacy policy](https://disciplestoday.org/privacy-policy/) (the page is not
+reachable from the build environment), it keeps information it receives for an unspecified time.
+
+Not declared, for the owner to review when entering the answers: the session id (a random id that is
+reset after an hour without messages and stored only as a hash with chat records), and Sensitive Info
+(chats can touch on faith, but Apple's guidance puts free-form text under Other User Content).
+
+Installed Android versions keep the old log line until they are updated.
 
 ## Acceptance criteria
 
 - [ ] The typed place never appears in a church route log call, on success and on every error path (pytest).
+- [ ] A failed church search or an unreadable answer chunk on Android logs neither text (JVM tests).
 - [ ] The policy names disciplestoday.org, the bug report data and the permission setting in all 11
       languages (Vitest).
 - [ ] The privacy file declares the five types (pytest).
 - [ ] iOS CI builds the app with the new privacy file.
-- [ ] Owner step: check that disciplestoday.org has a privacy page and, if so, send its address so the
-      policy can link it (the site is not reachable from the build environment).
+- [x] The policy links the privacy page of disciplestoday.org (address given by the owner, 2026-12-28).
 - [ ] Owner step: enter the five App Privacy answers in App Store Connect and submit a build made after
       this change, not build 251.
 - [ ] Owner step: check the Google Play Data safety form against the church finder and bug report
       disclosures.
+
+## Follow-ups
+
+- BITB-533: the weekly report email quotes feedback comments, which the policy says emails never do.
 
 ## Out of scope
 

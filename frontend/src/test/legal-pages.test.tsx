@@ -291,6 +291,20 @@ describe("privacy policy discloses the church finder, bug reports and iOS permis
     hi: "डिवाइस का मॉडल",
   };
 
+  const bugReport: Record<string, RegExp> = {
+    en: /bug report/i,
+    it: /segnalazion[ei] di bug/i,
+    de: /Fehlerbericht/,
+    es: /informes? de error/i,
+    fr: /rapports? de bug/i,
+    pt: /relatórios? de erro/i,
+    ru: /отчёт\S* об ошибк/i,
+    zh: /错误报告/,
+    ko: /버그 신고/,
+    ar: /(تقرير|تقارير) (ال)?(خطأ|أخطاء)/,
+    hi: /बग रिपोर्ट/,
+  };
+
   for (const locale of Object.keys(settingsPath)) {
     const file =
       locale === "en" ? "privacy-policy.md" : `privacy-policy.${locale}.md`;
@@ -304,6 +318,9 @@ describe("privacy policy discloses the church finder, bug reports and iOS permis
         expect(named).toHaveLength(2);
         expect(named[0]).toMatch(/^- \*\*/);
         expect(named[1]).toMatch(/^\|\s*Disciples Today\s*\|/);
+        expect(named[1]).toContain(
+          "https://disciplestoday.org/privacy-policy/",
+        );
       });
 
       it("says app bug reports store the device model for 90 days", () => {
@@ -315,6 +332,15 @@ describe("privacy policy discloses the church finder, bug reports and iOS permis
         );
         expect(bullet).toBeDefined();
         expect(bullet).toMatch(/(?<!\d)90(?!\d)/);
+      });
+
+      it("covers bug reports in the email exception, retention and deletion rights", () => {
+        const mentions = lines
+          .join("\n")
+          .split(/\n(?=- |\s*\n)/)
+          .filter((block) => bugReport[locale].test(block));
+        // Collected bullet, email exception, retention bullet, GDPR paragraph.
+        expect(mentions).toHaveLength(4);
       });
 
       it("says where to withdraw the permission for AI services", () => {

@@ -138,7 +138,16 @@ class TestChurchSearchEndpoint:
     @pytest.mark.parametrize("place", ["Zürich", "Roma", "서울", "القاهرة"])
     @pytest.mark.parametrize(
         "upstream",
-        ["found", "empty", "error_body", "not_json", "timeout", "connect", "unexpected_shape"],
+        [
+            "found",
+            "empty",
+            "error_body",
+            "not_json",
+            "timeout",
+            "connect",
+            "unexpected_shape",
+            "wrong_type",
+        ],
     )
     def test_the_typed_place_is_never_logged(self, place, upstream):
         """The policy says the place is not stored, so no log call may carry it (BITB-532)."""
@@ -155,15 +164,23 @@ class TestChurchSearchEndpoint:
             "timeout": httpx.TimeoutException("timed out"),
             "connect": httpx.ConnectError("refused"),
             "unexpected_shape": httpx.Response(200, json=[place], request=request),
+            "wrong_type": httpx.Response(
+                200,
+                json={"success": True, "results": [{"name": "Church", "city": [place]}]},
+                request=request,
+            ),
         }
         with (
             patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
             patch("routes.church.logger") as mock_logger,
         ):
             mock_post.side_effect = [outcomes[upstream]]
-            client.post("/api/v1/church/search", json={"location": place})
+            response = client.post("/api/v1/church/search", json={"location": place})
 
         assert mock_post.await_count == 1
+        if upstream == "wrong_type":
+            assert response.status_code == 500
+            assert response.json() == {"detail": "Internal error processing church search"}
         assert mock_logger.mock_calls  # the request is still logged, just without the place
         assert place not in "\n".join(str(call) for call in mock_logger.mock_calls)
 

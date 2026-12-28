@@ -22,7 +22,7 @@ Must match `ios/App/VoxQuieta/PrivacyInfo.xcprivacy` (pinned by `scripts/test_io
 | Email Address | Contact form and bug report, 90 days | App Functionality |
 | Customer Support | Contact messages, 90 days | App Functionality |
 | Other Diagnostic Data | Device model, iOS version and log in bug reports, 90 days | App Functionality |
-| Other User Content | Rated chats and messages blocked by the safety system, up to 30 days | App Functionality, Analytics |
+| Other User Content | Chat text: rated chats and messages blocked by the safety system (up to 30 days with us); AI services may also keep what they receive (OpenAI up to 30 days) | App Functionality, Analytics |
 | Coarse Location | Place typed in the church finder: not stored or logged by us, passed to disciplestoday.org | App Functionality |
 
 ## General checklist for future Apple policy announcements

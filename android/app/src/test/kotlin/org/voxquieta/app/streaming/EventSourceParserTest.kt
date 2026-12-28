@@ -427,6 +427,28 @@ class EventSourceParserTest {
     }
 
     /**
+     * A bad chunk is answer text, and bug reports send the log, so the log must not carry it.
+     */
+    @Test
+    fun `malformed chunk is logged without its text`() = runTest {
+        val tree = object : Timber.Tree() {
+            val lines = mutableListOf<String>()
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                lines.add(message + (t?.stackTraceToString() ?: ""))
+            }
+        }
+        Timber.plant(tree)
+        try {
+            bodyOf("data: {\"content\":\"private answer\n").toChunkFlow().collect { }
+        } finally {
+            Timber.uproot(tree)
+        }
+
+        assertTrue(tree.lines.any { it.contains("failed to parse chunk") })
+        assertFalse(tree.lines.any { it.contains("private answer") })
+    }
+
+    /**
      * 22. Completion event with a malformed (non-array) follow_ups value — degrades
      *     to an empty list without crashing the flow.
      */
