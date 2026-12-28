@@ -74,7 +74,8 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
   `docs/android/play-console-compliance.md`, the settled position is: chat message text **is shared
   with third-party AI processors** (OpenRouter, Azure OpenAI) to generate and safety-screen
   responses (the PR #900 disclosure), and **no location data is collected**. The two stores must not
-  end up telling users different stories about the same backend.
+  end up telling users different stories about the same backend. (Updated by BITB-532: a typed church
+  place counts as Coarse Location; the answers are in `docs/ios/app-store-compliance.md`.)
 - **Age rating questionnaire.** Two things to answer honestly rather than optimistically: the app
   discusses grief, violence, and death **in a biblical context** (this is the same tension BITB-020
   solved for the content filter — "David killed Goliath" must not be treated as violent content),

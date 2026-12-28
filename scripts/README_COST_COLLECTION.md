@@ -2,8 +2,8 @@
 
 Automated, non-interactive collection of all Phase 0 cost evidence for
 [BITB-150](../BACKLOG_STORIES/BITB-150-azure-cost-analysis-monitoring-and-database.md).
-Run once for the initial analysis, then weekly (via the committed GitHub Actions
-workflow) to catch cost drift and new optimisation opportunities.
+Run it locally: once for the initial analysis, then whenever you want to check for
+cost drift and new optimisation opportunities.
 
 ## Scripts Inventory
 
@@ -15,7 +15,6 @@ workflow) to catch cost drift and new optimisation opportunities.
 | `scripts/Dockerfile.cost-collector` | Container image — Debian slim + Azure CLI via pip + `psql` (built and smoke-tested in CI) |
 | `tests/test_collect_cost_evidence.py` | Offline regression tests (no cloud, no database) — run by the PR gate |
 | `.github/workflows/cost-collector-build.yml` | PR gate — runs the regression tests, builds the image and smoke-tests `az`/`psql`/wrapper/`DATABASE_URL` forwarding whenever the collector files change |
-| `.github/workflows/cost-evidence-weekly.yml` | Weekly scheduled run (Mon 06:00 UTC); commits complete evidence, uploads partial evidence as an artifact and fails the job |
 | `docs/BACKLOG_STORIES/cost-evidence-collection-report.md` | Phase 0 report template — paste evidence outputs into its placeholders |
 
 ## Prerequisites (one-time)
@@ -69,7 +68,7 @@ az role assignment create --assignee <SP_APP_ID> \
 # ...repeat per role
 ```
 
-### 3. Set the required secrets
+### 3. Set the required environment variables
 
 | Env var | Source |
 |---------|--------|
@@ -260,32 +259,14 @@ Notes on the evidence:
 
 ## Recurring Runs
 
-### GitHub Actions (weekly) — configured at `.github/workflows/cost-evidence-weekly.yml`
-
-Runs every Monday 06:00 UTC:
-
-1. Builds the collector Docker image
-2. Runs evidence collection against production Azure (`DATABASE_URL` is forwarded at runtime)
-3. Uploads the evidence directory as a workflow artifact (also when collection failed, so partial evidence is not lost)
-4. Commits new evidence to `cost-evidence/cost-evidence-<timestamp>/` — **only when the collection succeeded**
-5. Cleans up directories older than 4 weeks
-6. Fails the job when any collection failed
+There is **no scheduled CI job**, on purpose (BITB-529): this repository is public, so a workflow
+artifact or commit would publish costs, resource names, alert history and database sizes. Run the
+collector on your own machine when you need the numbers. `cost-evidence/` is gitignored; keep it that
+way, and do not add these credentials as repository secrets.
 
 The collector exits non-zero when any collection fails; `MANIFEST.json` then has
 `status: partial` plus per-file `failures`. Skipped optional steps (no
 `DATABASE_URL`) give `status: complete_with_skips` and exit 0.
-
-**Required repository secrets** (Settings → Secrets and variables → Actions):
-
-| Secret | Description |
-|--------|-------------|
-| `AZURE_CLIENT_ID` | SP App ID from `create_cost_collection_spn.sh` |
-| `AZURE_CLIENT_SECRET` | SP secret (shown once at creation) |
-| `AZURE_TENANT_ID` | Azure AD tenant ID |
-| `AZURE_SUBSCRIPTION_ID` | `f5bc5a63-92f8-4ab6-ad94-84673eeebb56` |
-| `DATABASE_URL` | PostgreSQL connection string (optional, runtime-only, for SQL queries) |
-
-**Manual trigger:** Actions → Weekly Cost Evidence Collection → Run workflow
 
 ### Local cron
 
@@ -304,7 +285,7 @@ The collector exits non-zero when any collection fails; `MANIFEST.json` then has
 | `ResourceNotFound` for `bible-app-mb0172` | Legacy hard-coded server name. The collector now discovers the server in the resource group; rebuild the image. If it reports several servers, set `POSTGRES_SERVER_NAME` |
 | `resolve-postgres` / `resolve-workspace` in `failures` | Zero or several matches in the resource group, or the SP cannot list them. Read the message in `MANIFEST.json`, set the override env var, or check the SP's Reader roles |
 | Logs query `Command timed out after 240s` or `PartialError` | The workspace query itself was too heavy or hit a service limit; the file records the exact `error`. Re-run later or narrow the query — the failure is surfaced, never silently written as evidence |
-| `DATABASE_URL not set — skipped` | Export `DATABASE_URL` on the host and add `-e DATABASE_URL` to `docker run` (the weekly workflow already does) |
+| `DATABASE_URL not set — skipped` | Export `DATABASE_URL` on the host and add `-e DATABASE_URL` to `docker run` |
 | `Too Many Requests` … `still failing after 5 attempts` | The Cost Management/ARM API stayed throttled through the bounded retries. Wait a few minutes and re-run; the Cost Management Query API has a small per-tenant quota, so avoid parallel runs |
 | `07-alert-firing-history.json`: `refusing to follow unexpected nextLink (reason)` | Read `next_link_rejection` in the file (host, path, parameter names). A legitimate Azure link that is refused means the Alerts API changed shape — update `normalize_next_link` with evidence, do not relax it blindly |
 | `az rest` returns `AuthorizationFailed` | The SP is missing **Cost Management Reader** on the resource group — re-run `create_cost_collection_spn.sh` |
@@ -337,5 +318,5 @@ cost-evidence/cost-evidence-20261022-143000/
 └── 09-web-tests.json
 ```
 
-Share the entire directory (zip/tar) for analysis, or let the weekly workflow
-commit it to the repo.
+Share the entire directory (zip/tar) privately for analysis. Never commit it: the
+repository is public.
