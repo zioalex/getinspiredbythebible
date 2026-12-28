@@ -1,0 +1,124 @@
+name: iOS Store Screenshots
+
+# BITB-536: takes the App Store screenshots on simulators, so nobody needs a Mac. Run it by hand
+# (Actions, "iOS Store Screenshots", Run workflow) and download the `app-store-screenshots` artifact.
+# The app talks to a mock server on the runner with sample conversations: no secrets, no production.
+# It also runs on pull requests that change the screenshot setup itself.
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-screenshots.yml"
+      - "ios/screenshots.yml"
+      - "ios/Screenshots/**"
+      - "scripts/ios_screenshots.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  screenshots:
+    name: Take App Store screenshots
+    # Same runner image as ios-ci.yml (see the capacity note there).
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The same Xcode as the TestFlight build, so the screenshots look like the released app.
+      - name: Select Xcode
+        run: |
+          APP="$(python3 scripts/ios_testflight.py pick-xcode --requested "")"
+          sudo xcode-select -s "$APP/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          python3 scripts/generate_ios_whats_new.py
+          cd ios
+          xcodegen generate --spec screenshots.yml
+
+      - name: Pick the simulators
+        run: |
+          IPHONE_UDID="$(python3 scripts/ios_screenshots.py pick-device iphone)"
+          IPAD_UDID="$(python3 scripts/ios_screenshots.py pick-device ipad)"
+          echo "IPHONE_UDID=$IPHONE_UDID" >> "$GITHUB_ENV"
+          echo "IPAD_UDID=$IPAD_UDID" >> "$GITHUB_ENV"
+
+      # The site key is a placeholder: the bot check fails open and the mock server ignores it.
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild build-for-testing \
+            -project VoxQuieta.xcodeproj \
+            -scheme VoxQuietaScreenshots \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -destination "platform=iOS Simulator,id=$IPAD_UDID" \
+            -derivedDataPath build/DerivedData \
+            API_BASE_URL=http://127.0.0.1:8787 TURNSTILE_SITE_KEY=screenshots FRONTEND_URL=
+
+      - name: Take the screenshots
+        env:
+          OUT: ${{ runner.temp }}/screenshots
+        run: |
+          python3 scripts/ios_screenshots.py serve > "$RUNNER_TEMP/mock-server.log" 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER"; cat "$RUNNER_TEMP/mock-server.log"' EXIT
+          take() {
+            local family="$1" udid="$2"
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time 9:41 \
+              --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+            # Skips the "slide to type" tip that covers the keyboard on a new simulator.
+            xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences \
+              DidShowContinuousPathIntroduction -bool true
+            (
+              cd ios
+              TEST_RUNNER_SCREENSHOT_DIR="$OUT/$family" xcodebuild test-without-building \
+                -project VoxQuieta.xcodeproj \
+                -scheme VoxQuietaScreenshots \
+                -destination "platform=iOS Simulator,id=$udid" \
+                -derivedDataPath build/DerivedData \
+                -resultBundlePath "build/screenshots-$family.xcresult"
+            )
+            xcrun simctl shutdown "$udid"
+          }
+          take iphone "$IPHONE_UDID"
+          take ipad "$IPAD_UDID"
+
+      - name: Check sizes
+        run: python3 scripts/ios_screenshots.py check "$RUNNER_TEMP/screenshots"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-store-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-screenshots-xcresult
+          path: ios/build/screenshots-*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

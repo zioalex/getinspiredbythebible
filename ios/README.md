@@ -420,6 +420,21 @@ Owner steps on a real iPad (not provable in CI): portrait, landscape, Split View
 resizing with a chat open; a hardware keyboard (Return, Shift+Return, Cmd+N); Arabic; the largest
 Dynamic Type size; VoiceOver pane order.
 
+## App Store screenshots (BITB-536)
+
+No Mac needed: on GitHub open Actions, "iOS Store Screenshots", Run workflow, then download the
+`app-store-screenshots` artifact (kept 30 days). It holds `iphone/` (portrait) and `ipad/` (landscape, 13")
+PNGs in sizes App Store Connect accepts.
+
+- `Screenshots/StoreScreenshots.swift` walks the real app on both simulators and takes the pictures.
+- `scripts/ios_screenshots.py` is the mock server with the sample conversations (`CONVERSATIONS`; the verse
+  text comes from `data/bible/kjv.json`), picks the simulators and checks the sizes. Its tests:
+  `python -m pytest scripts/test_ios_screenshots.py`.
+- `screenshots.yml` is a separate XcodeGen spec on top of `project.yml`, so nothing of this is in the app.
+
+To change a question, edit it in both the script and the Swift file; a test compares them. The workflow also
+runs on pull requests that change these files.
+
 ## TestFlight upload (slice 4)
 
 `.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
