@@ -1,4 +1,11 @@
-"""Daily count of log-only verse-quote mismatches (BITB-502).
+"""Daily count of verse-quote findings, per language, book and reason.
+
+Two kinds of rows share ``loose_quote_mismatch_daily`` (the name predates the second):
+
+- log-only mismatches (BITB-502), the answer was not changed: reasons ``mismatched``
+  and ``fabricated``;
+- quotes the answer was changed for (BITB-528): reasons ``kept`` (the quote stayed and
+  the real verse is shown beside it, BITB-513) and ``replaced`` (swapped for the verse).
 
 ``schedule_loose_mismatches`` increments ``loose_quote_mismatch_daily`` in a
 background task with its own database session, so a failure (including a missing
@@ -8,7 +15,9 @@ transaction. Only counts are stored, never answer or quote text.
 
 import asyncio
 from collections import Counter
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy.dialects.postgresql import insert
 
@@ -20,6 +29,20 @@ logger = get_logger(__name__)
 # The log line carrying the example (reference, quote, verse). The weekly report tells the
 # reader to search for it and the Azure workbook queries it.
 LOOSE_MISMATCH_LOG_MESSAGE = "Scripture mismatch after connecting words detected (not corrected)"
+# The log lines carrying the examples of changed answers (same readers).
+REPLACED_QUOTE_LOG_MESSAGE = "Scripture fidelity issue corrected"
+KEPT_QUOTE_LOG_MESSAGE = "Quote kept, real verse shown beside it"
+
+# Stored in the ``reason`` column for quotes the answer was changed for.
+KEPT_OUTCOME = "kept"
+REPLACED_OUTCOME = "replaced"
+QUOTE_OUTCOMES = frozenset({KEPT_OUTCOME, REPLACED_OUTCOME})
+# Correction.reason -> outcome; other reasons (paraphrased, unresolved) are not counted.
+_OUTCOME_BY_REASON = {
+    "unrelated": KEPT_OUTCOME,
+    "fabricated": REPLACED_OUTCOME,
+    "mismatched": REPLACED_OUTCOME,
+}
 
 # The language comes from the client, so anything unsupported is stored as "other".
 _LANGUAGES = frozenset({"en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"})
@@ -40,6 +63,18 @@ def _write_semaphore() -> asyncio.Semaphore:
     return _SEMAPHORE[1]
 
 
+def quote_outcomes(corrections: Iterable[Any]) -> list[tuple[str, str]]:
+    """``(book, outcome)`` for each correction (``Correction``) that changed the answer."""
+    return [
+        (c.reference.rsplit(" ", 1)[0], _OUTCOME_BY_REASON[c.reason])
+        for c in corrections
+        if not c.loose
+        and c.applied
+        and c.corrected_quote is not None
+        and c.reason in _OUTCOME_BY_REASON
+    ]
+
+
 def build_loose_mismatch_upsert(*, day: date, language: str, book: str, reason: str, count: int):
     """The atomic upsert statement (separate so tests can compile it)."""
     stmt = insert(LooseQuoteMismatchDaily).values(
@@ -57,7 +92,7 @@ def build_loose_mismatch_upsert(*, day: date, language: str, book: str, reason: 
 
 
 async def record_loose_mismatches(language: str, mismatches: list[tuple[str, str]]) -> bool:
-    """Add ``(book, reason)`` mismatches to today's (UTC) rows. Never raises."""
+    """Add ``(book, reason)`` findings to today's (UTC) rows. Never raises."""
     try:
         from scripture.database import async_session_factory
 

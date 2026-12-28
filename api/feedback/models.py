@@ -232,7 +232,10 @@ class TtsEventDaily(Base):
 
 class LooseQuoteMismatchDaily(Base):
     """
-    Daily count of log-only verse-quote mismatches (BITB-502).
+    Daily count of verse-quote findings.
+
+    Log-only mismatches (BITB-502; reasons ``mismatched``/``fabricated``) and quotes the
+    answer was changed for (BITB-528; reasons ``kept``/``replaced``).
 
     One row per (day, language, book, reason); ``count`` is incremented with an atomic
     ``INSERT ... ON CONFLICT DO UPDATE``. Never holds answer, quote or user text.
