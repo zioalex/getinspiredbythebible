@@ -115,7 +115,7 @@ class TestGroundResponse:
         assert corrected.startswith("Un altro passaggio utile è:")
 
     def test_mismatch_when_verse_was_in_context(self):
-        text = 'John 3:16 says: "God really loved the entire planet a whole lot."'
+        text = 'John 3:16 says: "For God so loved the whole world that he gave his one Son."'
         jn = FakeVerse("John", 3, 16, JOHN_3_16_EN)
         corrected, corrections = ground_response(text, [jn], context_refs={("john", 3, 16)})
         assert len(corrections) == 1
@@ -213,7 +213,7 @@ class TestGroundingAcrossLanguages:
             3,
             16,
             "For God so loved the world, that he gave his only begotten Son.",
-            "He said «God adored the planet so much he sent his single child» (John 3:16).",
+            "He said «For God so loved the earth that he gave his only Son» (John 3:16).",
         ),
         (
             "it-leadin",
@@ -221,7 +221,7 @@ class TestGroundingAcrossLanguages:
             41,
             10,
             "Non temere, perché io sono con te; io ti rendo forte.",
-            "La Bibbia, in Isaia 41:10, dove Dio dice: «Non aver paura perche ti fortifico io».",
+            "La Bibbia, in Isaia 41:10, dove Dio dice: «Non temere, io sono con te e ti faccio forte».",
         ),
         (
             "it-long-leadin",
@@ -229,7 +229,7 @@ class TestGroundingAcrossLanguages:
             41,
             10,
             "Non temere, perché io sono con te; io ti rendo forte.",
-            "Isaia 41:10 ci parla con queste parole: «Non aver paura perche ti fortifico io».",
+            "Isaia 41:10 ci parla con queste parole: «Non temere, io sono con te e ti faccio forte».",
         ),
         (
             "it-quote-first",
@@ -237,7 +237,7 @@ class TestGroundingAcrossLanguages:
             41,
             10,
             "Non temere, perché io sono con te; io ti rendo forte.",
-            "«Non aver paura perche ti fortifico sempre io», come dice Isaia 41:10.",
+            "«Non temere, io sono con te e ti faccio forte», come dice Isaia 41:10.",
         ),
         (
             "de",
@@ -253,7 +253,7 @@ class TestGroundingAcrossLanguages:
             23,
             1,
             "Jehová es mi pastor; nada me faltará.",
-            "Leemos «El Senor cuida de mi como un pastor y nada me falta jamas» (Salmos 23:1).",
+            "Leemos «Jehová es el pastor mío; nada me ha de faltar» (Salmos 23:1).",
         ),
         (
             "fr",
@@ -261,7 +261,7 @@ class TestGroundingAcrossLanguages:
             3,
             16,
             "Car Dieu a tant aimé le monde qu il a donné son Fils unique.",
-            "Il dit «Dieu a aimé la terre entiere au point d envoyer son enfant» (Jean 3:16).",
+            "Il dit «Car Dieu a aimé le monde et il a donné son Fils» (Jean 3:16).",
         ),
         (
             "pt",
@@ -277,7 +277,7 @@ class TestGroundingAcrossLanguages:
             3,
             16,
             "Ибо так возлюбил Бог мир, что отдал Сына Своего.",
-            "Сказано «Бог настолько полюбил весь мир, что послал единственного Сына» (Иоанна 3:16).",
+            "Сказано «Ибо так полюбил Бог этот мир, что отдал Своего Сына» (Иоанна 3:16).",
         ),
         (
             "ar",
@@ -301,7 +301,7 @@ class TestGroundingAcrossLanguages:
             3,
             16,
             "神爱世人，甚至将他的独生子赐给他们。",
-            "经上说「神如此疼爱全世界的人，竟然赐下他唯一的孩子」（约翰福音 3:16）。",
+            "经上说「神爱世人，甚至把他唯一的儿子赐给了他们」（约翰福音 3:16）。",
         ),
         (
             "ko",
@@ -309,7 +309,7 @@ class TestGroundingAcrossLanguages:
             3,
             16,
             "하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니",
-            "성경은 「하나님이 온 세상을 너무 사랑하셔서 외아들을 보내셨다」 (요한복음 3:16) 라고 합니다.",
+            "성경은 「하나님이 세상을 이렇게 사랑하셔서 독생자를 주셨다」 (요한복음 3:16) 라고 합니다.",
         ),
     ]
 
@@ -468,7 +468,7 @@ class TestGroundParaphrase:
 
     def test_quoted_verse_not_double_processed(self):
         # A quoted verse handled by pass-1 must not also get a paraphrase append.
-        text = 'John 3:16 says: "God loved the whole planet greatly and sent his child."'
+        text = 'John 3:16 says: "For God so loved the whole world that he gave his one child."'
         jn = FakeVerse("John", 3, 16, JOHN_3_16_EN_FULL)
         out, corrections = ground_response(text, [jn], context_refs={("john", 3, 16)})
         # Pass-1 corrects the quote; pass-2 must not add a second append.
@@ -519,7 +519,7 @@ class TestGroundParaphrase:
     def test_detect_mode_does_not_touch_pass_1(self):
         # Pass 1 (quoted-verse grounding) still corrects in detect mode — the
         # mode only gates pass 2's text edits.
-        text = 'John 3:16 says: "God loved the whole planet greatly and sent his child."'
+        text = 'John 3:16 says: "For God so loved the whole world that he gave his one child."'
         jn = FakeVerse("John", 3, 16, JOHN_3_16_EN_FULL)
         out, corrections = ground_response(
             text, [jn], context_refs={("john", 3, 16)}, paraphrase_mode="detect"
