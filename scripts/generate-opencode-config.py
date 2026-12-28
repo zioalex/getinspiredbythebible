@@ -35,7 +35,7 @@ SCHEMA = "https://opencode.ai/config.json"
 # the paid key is exhausted.
 #
 # Chain design — paid primary on workhorse/skeptic lanes, tier-1 always a
-# free `openrouter/:free` model, tier-2 always PAID (the OTHER paid model
+# free `openrouter/:free` model, the last hop always PAID (the OTHER paid model
 # of the pair):
 #   - Workhorse/Builders (6 agents + global builtins + orchestrator):
 #     primary — `openrouter/z-ai/glm-5.3` (paid), tier 1 —
@@ -51,9 +51,12 @@ SCHEMA = "https://opencode.ai/config.json"
 #     `openrouter/nvidia/nemotron-3.5-lightning:free` (the safety net when
 #     the local server is unreachable), tier 2 — `openrouter/z-ai/glm-5.3`
 #     (paid).
+#   - BITB-526: the lanes with the ultra-free tier 1 have a second free hop,
+#     OR_SECOND_FREE, before the paid one. It is served by another provider
+#     than NVIDIA, so one provider dropping a model does not end the chain.
 #   - small_model (title/summary/compaction) — lightning-free: cheap ops
 #     stay free-tier and light.
-#   - tier 2 is ALWAYS paid and always OpenRouter (enforce_openrouter_for_paid
+#   - the last hop is ALWAYS paid and always OpenRouter (enforce_openrouter_for_paid
 #     — whose one exemption is the zero-cost self-hosted llama-cpp provider).
 DEFAULT_MODEL = "openrouter/z-ai/glm-5.3"
 DEFAULT_SMALL_MODEL = "openrouter/nvidia/nemotron-3.5-lightning:free"
@@ -63,6 +66,7 @@ DEFAULT_SMALL_MODEL = "openrouter/nvidia/nemotron-3.5-lightning:free"
 GLM_5_3 = "openrouter/z-ai/glm-5.3"
 DEEPSEEK_V3_2_EXP = "openrouter/deepseek/deepseek-v3.2-exp"
 OR_STRONG_FREE = "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+OR_SECOND_FREE = "openrouter/z-ai/glm-5.3:free"
 
 # Built-in (non-.md) agents still need a fallback so they degrade instead of
 # hard-failing when the primary provider returns 429/5xx.
@@ -82,13 +86,14 @@ BUILTIN_AGENTS = {
 # is inert. 401/402/403 are included because a provider returning an auth or
 # quota error (e.g. GitHub Copilot subscription credits exhausted → 403, or
 # the PAT-rejected "not supported for this endpoint" 400) must still fail over
-# to a different provider rather than hard-failing the agent.
+# to a different provider rather than hard-failing the agent. 404 is a model its
+# provider no longer serves (NVIDIA, 2026-12-28, BITB-526).
 PLUGIN = [
     [
         "opencode-runtime-fallback@0.3.1",
         {
             "enabled": True,
-            "retry_on_errors": [400, 401, 402, 403, 429, 500, 502, 503, 504],
+            "retry_on_errors": [400, 401, 402, 403, 404, 429, 500, 502, 503, 504],
             "retryable_error_patterns": [
                 "upstream error",
                 "temporarily overloaded",
@@ -101,7 +106,7 @@ PLUGIN = [
                 "not supported for this endpoint",
                 "bad request",
             ],
-            "max_fallback_attempts": 2,
+            "max_fallback_attempts": 3,
             "cooldown_seconds": 120,
             "timeout_seconds": 45,
             "notify_on_fallback": True,
@@ -332,7 +337,7 @@ def parse_agent_md(path: pathlib.Path):
         "prompt": body,
     }
 
-    fallback = fm.get("fallback_models") or [OR_STRONG_FREE, DEEPSEEK_V3_2_EXP]
+    fallback = fm.get("fallback_models") or [OR_STRONG_FREE, OR_SECOND_FREE, DEEPSEEK_V3_2_EXP]
     agent["fallback_models"] = fallback
 
     # Only forwarded when declared, so the generated config stays minimal.
@@ -396,7 +401,7 @@ def main():
     # Builtins inherit the global model (GLM-5.3); their chain is the global
     # one: strong free tier-1, paid DeepSeek-V3.2-Exp last (BITB-279).
     builtins = {
-        name: {**spec, "fallback_models": [OR_STRONG_FREE, DEEPSEEK_V3_2_EXP]}
+        name: {**spec, "fallback_models": [OR_STRONG_FREE, OR_SECOND_FREE, DEEPSEEK_V3_2_EXP]}
         for name, spec in BUILTIN_AGENTS.items()
     }
 
