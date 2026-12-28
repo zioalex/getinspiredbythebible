@@ -57,6 +57,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: unit
+          mirror: "true"
           save: "false"
 
       - name: Grant gradlew execute permission

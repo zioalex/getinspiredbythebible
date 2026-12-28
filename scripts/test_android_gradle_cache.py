@@ -18,9 +18,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
 ACTION_REF = "./.github/actions/android-gradle-cache"
-ACTION = yaml.safe_load(
-    (ROOT / ".github" / "actions" / "android-gradle-cache" / "action.yml").read_text()
-)
+ACTION_DIR = ROOT / ".github" / "actions" / "android-gradle-cache"
+INIT_SCRIPT = "maven-central-mirror.init.gradle"
+ACTION = yaml.safe_load((ACTION_DIR / "action.yml").read_text())
 STEPS = ACTION["runs"]["steps"]
 SDK_STEP = next(s for s in STEPS if s.get("id") == "sdk")
 CACHE_STEPS = [s for s in STEPS if str(s.get("uses", "")).startswith("actions/cache")]
@@ -109,10 +109,10 @@ def test_cache_steps_share_paths_and_keys() -> None:
     lookup, save, restore = (s["with"]["restore-keys"].splitlines() for s in CACHE_STEPS)
     assert lookup == restore and lookup[0] == save[0]
     # Only the saving step can drop the scope-wide fallback (input `fresh`).
-    assert lookup[1:] == ["android-gradle-v1-${{ runner.os }}-${{ inputs.scope }}-"]
+    assert lookup[1:] == ["android-gradle-v2-${{ runner.os }}-${{ inputs.scope }}-"]
     assert save[1:] == [
         "${{ inputs.fresh != 'true' && "
-        "format('android-gradle-v1-{0}-{1}-', runner.os, inputs.scope) || '' }}"
+        "format('android-gradle-v2-{0}-{1}-', runner.os, inputs.scope) || '' }}"
     ]
     paths = CACHE_STEPS[0]["with"]["path"].split()
     assert "~/.m2/repository/org/robolectric" in paths
@@ -171,3 +171,59 @@ def test_sdk_levels_on_synthetic_trees(tmp_path: Path, source: str | None, expec
         tests.mkdir(parents=True)
         (tests / "ATest.kt").write_text(source)
     assert _sdk_levels(tmp_path, tmp_path) == expected
+
+
+MIRROR_STEP = next(s for s in STEPS if s.get("name") == "Use the Maven Central mirror")
+MIRROR_WORKFLOWS = ("android-ci.yml:", "android-compose-tests.yml:")
+
+
+def test_only_ci_test_and_build_jobs_use_the_mirror() -> None:
+    """The Google Play release keeps downloading from Maven Central (owner decision)."""
+    assert ACTION["inputs"]["mirror"]["default"] == "false"
+    assert MIRROR_STEP["if"] == "inputs.mirror == 'true'"
+    for name, job in JOBS.items():
+        for step in job.get("steps") or []:
+            if step.get("uses") == ACTION_REF:
+                expected = "true" if name.startswith(MIRROR_WORKFLOWS) else "false"
+                assert step["with"].get("mirror", "false") == expected, name
+
+
+def test_mirror_step_installs_the_init_script(tmp_path: Path) -> None:
+    subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", MIRROR_STEP["run"]],
+        env={
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "GITHUB_ACTION_PATH": str(ACTION_DIR),
+        },
+        check=True,
+    )
+    installed = list((tmp_path / ".gradle" / "init.d").iterdir())
+    assert [f.name for f in installed] == [INIT_SCRIPT]
+    script = installed[0].read_text()
+    # The mirror goes in front of Maven Central, which stays as the fallback.
+    mirror = script.index("name = 'MavenCentralMirror'")
+    assert mirror < script.index("repositories.add(repository)")
+    assert "robolectric.dependency.repo.url" in script
+
+
+def test_init_script_covers_plugins_and_dependencies() -> None:
+    script = (ACTION_DIR / INIT_SCRIPT).read_text()
+    assert "addMirror(settings.pluginManagement.repositories)" in script
+    assert "addMirror(settings.dependencyResolutionManagement.repositories)" in script
+    # Gradle's name for mavenCentral(). Any other name would switch the mirror off silently.
+    assert script.count("it.name == 'MavenRepo'") == 1
+    assert script.count("repository.name == 'MavenRepo'") == 1
+
+
+def test_mirror_cannot_reach_the_release_build() -> None:
+    """Caching ~/.gradle/init.d, or installing the script elsewhere, would do that."""
+    for step in CACHE_STEPS:
+        assert step["with"]["path"].split() == [
+            "~/.gradle/caches/modules-2",
+            "~/.gradle/wrapper",
+            "~/.m2/repository/org/robolectric",
+        ]
+    for path in WORKFLOWS:
+        text = path.read_text()
+        assert INIT_SCRIPT not in text and "init.d" not in text, path.name

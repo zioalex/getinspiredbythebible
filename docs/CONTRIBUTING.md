@@ -42,7 +42,7 @@ Every Android job that runs Gradle calls `.github/actions/android-gradle-cache` 
 "Set up JDK 17". Do not use `setup-java`'s `cache: gradle`. It gave all jobs one key, so most
 libraries were downloaded again on every run and Maven Central answered `429`.
 
-The action caches the Gradle caches, the Gradle wrapper and the Robolectric Android jars.
+The action caches the files Gradle downloaded, the Gradle wrapper and the Robolectric Android jars.
 Each scope has one job that saves it. All other jobs only restore it (`save: "false"`).
 
 | Scope | Saved by (`android-ci.yml`) | Restored only by |
@@ -67,8 +67,15 @@ When you add an Android job:
 - Add it to the table. `scripts/test_android_gradle_cache.py` fails if a job runs Gradle without
   the action or if a scope does not have exactly one saver.
 
-A new or changed dependency is still downloaded once from Maven Central. A rate limit can still
-fail that run; re-run it.
+GitHub removes caches when the repository passes 10 GB, so a job must also work without one. With
+`mirror: "true"` the action makes Gradle try Google's mirror of Maven Central first; a file the mirror
+lacks still comes from Maven Central. Robolectric uses only the mirror. All jobs in `android-ci.yml` and
+`android-compose-tests.yml` set it. If the mirror is down, remove the input to go back.
+
+`android-publish.yml` does not use the mirror (owner decision, 2026-12-28). It restores the `build`
+cache, but Gradle checks each cached file against the checksum from Maven Central before using it.
+Those checks are about two requests per file, so a rate limit can fail a release build even with a full
+cache (BITB-493); re-run it.
 
 ### Scripts tests catch-all (BITB-274)
 

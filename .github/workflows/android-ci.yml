@@ -95,6 +95,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: unit
+          mirror: "true"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -138,6 +139,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: lint
+          mirror: "true"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -197,6 +199,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: compile
+          mirror: "true"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -243,6 +246,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: emulator
+          mirror: "true"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
@@ -345,6 +349,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: emulator
+          mirror: "true"
           save: "false"
 
       - name: Grant execute permission for gradlew
@@ -406,6 +411,7 @@ jobs:
         uses: ./.github/actions/android-gradle-cache
         with:
           scope: build
+          mirror: "true"
           fresh: "true"
 
       - name: Grant execute permission for gradlew
