@@ -1,6 +1,6 @@
 ---
 id: BITB-529
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
@@ -25,18 +25,20 @@ on all 10 scheduled runs since 2026-10-26 (and on its 5 push runs on 2026-10-22)
    artifact would expose costs, resource names, alert history and, with `DATABASE_URL`, table and
    index sizes.
 
-## Decision needed (owner)
+## Decision (owner, 2026-12-28): A
 
 - **A (recommended):** remove the schedule, artifact and commit from CI, and run the collector locally
   when needed (`scripts/README_COST_COLLECTION.md`). BITB-150 needs one good collection, not a weekly one.
 - **B:** keep it weekly, with the read-only account, and store the evidence privately (for example an
   Azure storage container) instead of in this repository.
 
-Do not add the secrets before this is decided.
+Done: the workflow and its five secrets-inventory entries are removed, `cost-evidence/` is gitignored,
+and a test fails if a workflow runs the collector with secrets. The collector, its image build check
+and the local instructions stay.
 
 ## Acceptance criteria
 
-- [ ] Owner step: choose A or B
-- [ ] The scheduled job is removed, or completes a green run
-- [ ] No cost or database evidence is committed to, or uploaded as an artifact of, this repository
-- [ ] `scripts/README_COST_COLLECTION.md` and `docs/secrets-inventory.yaml` match the choice
+- [x] Owner step: choose A or B
+- [x] The scheduled job is removed, or completes a green run
+- [x] No cost or database evidence is committed to, or uploaded as an artifact of, this repository
+- [x] `scripts/README_COST_COLLECTION.md` and `docs/secrets-inventory.yaml` match the choice
