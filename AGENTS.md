@@ -88,7 +88,8 @@ environments. Backend unit tests that need no database, `ruff`, `black`, `mypy`,
 `pre-commit` run there (`make venv`, then `pip install -r api/requirements-dev.txt`; `pip` is
 offline by design). The database, frontend, Android and iOS suites stay in CI. When you change
 `api/requirements*.txt` or `.pre-commit-config.yaml`, update the copies in `k8s/openshell/image/`
-(`api/tests/test_openshell_image_inputs.py` fails otherwise).
+(`api/tests/test_openshell_image_inputs.py` fails otherwise). The npm plugin in `opencode.json` is baked in
+too (BITB-521): change `OPENCODE_PLUGIN` in the image's Dockerfile with it.
 
 **When a suite can't run in the sandbox** (e.g. Android Gradle can't fetch the
 AGP plugin behind the agent proxy), both Build and Verify must say so
