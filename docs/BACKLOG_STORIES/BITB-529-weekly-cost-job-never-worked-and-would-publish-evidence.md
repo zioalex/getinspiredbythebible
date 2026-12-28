@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-28
+prs: [1544]
 ---
 
 # BITB-529: The Weekly Cost Job Has Never Worked, and Would Publish Its Evidence
