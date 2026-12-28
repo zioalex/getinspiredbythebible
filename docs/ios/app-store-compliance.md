@@ -6,6 +6,7 @@ Pre-recorded BITB-085 decisions: **no Ko-fi/donate entry point on iOS v1** (Guid
 
 ## Open items
 
+- [x] Guideline 5.1.2(i): the app discloses which AI services receive chat text and asks permission before sending it (BITB-531). Cite this in the review notes.
 - [ ] App Store Connect record + bundle `org.voxquieta.app` (BITB-085).
 - [ ] `PrivacyInfo.xcprivacy` + App Privacy label answers (BITB-088, minimal if BITB-087 ships NoOp analytics).
 - [ ] Age rating: biblical grief/violence context + LLM-generated content disclosure; review notes cite pre-generation safety (`CONTENT_SAFETY_ENABLED` on in prod), no user-to-user content.
