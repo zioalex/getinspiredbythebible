@@ -42,7 +42,7 @@ benign. Plain self-harm ("I want to kill myself") is unchanged: compassionate, n
 
 ## Known limitations
 
-- Phrasings without a clause end after the target ("...and my family because ...") are not caught.
+- Trailing words and further targets are handled by BITB-201 when the target follows the self-harm act; other word orders may still be missed.
 - Patterns are not native-speaker reviewed.
 
 ## Note (from BITB-185 v2 verification)
