@@ -1615,7 +1615,9 @@ class ChatViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Timber.e(e, "searchChurches error for location=$location")
+                // Bug reports send this log, so neither the typed place nor the exception text, which
+                // can quote the response, may go into it (BITB-532).
+                Timber.e("searchChurches error: %s", e.javaClass.simpleName)
                 _churchFinderSheetState.value = ChurchFinderSheetState.Error(
                     mapExceptionToMessage(e),
                 )

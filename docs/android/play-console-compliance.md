@@ -45,6 +45,14 @@ None of these require touching the codebase — do them directly in Play
 Console. Once complete, check the boxes above by editing this file in a
 follow-up commit (or link the resolving PR/commit here).
 
+## Open items — December 2026 privacy review (BITB-532)
+
+- [ ] **Data safety form**: check it against two disclosures added to the privacy policy. The church
+  finder sends the place a user types to disciplestoday.org (we do not store it; the app does not read
+  the device location). Bug reports store an email address, device model, Android version and a
+  technical log for 90 days. The iOS answers count the typed place as Coarse Location
+  (`docs/ios/app-store-compliance.md`), so the two stores should tell the same story.
+
 ## General checklist for future policy announcements
 
 When a new Google Play policy announcement arrives, work through this list
