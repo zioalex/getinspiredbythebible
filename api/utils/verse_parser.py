@@ -6,6 +6,7 @@ to enable direct lookup instead of relying solely on semantic search.
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from utils.book_names import normalize_book_name
@@ -608,26 +609,23 @@ def _gap_is_adjacent(gap: str) -> bool:
     return _separators_only(gap) or bool(_QUOTE_INTRO_GAP.match(gap))
 
 
+def _is_attribution(before_ref: str) -> bool:
+    """True when the text before a reference ends in a dash or opening bracket (`— John 3:16`)."""
+    return before_ref.rstrip(" \t*").endswith(("—", "–", "-", "(", "（", "[", "【"))
+
+
 def _find_adjacent_reference(
-    text: str, open_pos: int, close_end: int
+    text: str, open_pos: int, close_end: int, claimed: Collection[int] = ()
 ) -> tuple[VerseReference, tuple[int, int]] | None:
     """Find a verse reference immediately before or after a quotation.
 
     Returns (reference, (ref_start, ref_end)) using absolute offsets into ``text``,
-    or None when no reference sits directly beside the quote.
+    or None when no reference sits directly beside the quote. With one on each side,
+    the one fewer line breaks away wins (BITB-513). On a tie that is the later one on
+    the same line, else the earlier one, unless only the later one is set off by a
+    dash or bracket, or the earlier one's start is in ``claimed``: it then
+    already belongs to the quote above it (`"…"\\n— John 3:16\\n"…"\\n— Romans 8:28`).
     """
-    # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
-    after = text[close_end : close_end + _ADJACENCY_WINDOW]
-    m = _VERSE_PATTERN.search(
-        normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
-    )
-    if m:
-        gap = after[: m.start()]
-        if _separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap)):
-            ref = _match_to_verse_reference(m)
-            if ref:
-                return ref, (close_end + m.start(), close_end + m.end())
-
     # Before the quote: `John 3:16: "…"` — take the reference closest to the quote.
     start = max(0, open_pos - _ADJACENCY_WINDOW)
     before = text[start:open_pos]
@@ -636,11 +634,39 @@ def _find_adjacent_reference(
         normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
     ):
         last = mm
+    preceding = None
+    breaks_before = 0
     if last and _gap_is_adjacent(before[last.end() :]):
         ref = _match_to_verse_reference(last)
         if ref:
-            return ref, (start + last.start(), start + last.end())
-    return None
+            preceding = ref, (start + last.start(), start + last.end())
+            breaks_before = before[last.end() :].count("\n")
+
+    # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
+    after = text[close_end : close_end + _ADJACENCY_WINDOW]
+    m = _VERSE_PATTERN.search(
+        normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
+    )
+    if m:
+        gap = after[: m.start()]
+        breaks_after = gap.count("\n")
+        belongs = (
+            preceding is None
+            or breaks_after == 0
+            or breaks_after < breaks_before
+            or (
+                breaks_after == breaks_before
+                and (
+                    preceding[1][0] in claimed
+                    or (_is_attribution(gap) and not _is_attribution(text[: preceding[1][0]]))
+                )
+            )
+        )
+        if belongs and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
+            ref = _match_to_verse_reference(m)
+            if ref:
+                return ref, (close_end + m.start(), close_end + m.end())
+    return preceding
 
 
 def _find_loose_reference(
@@ -704,25 +730,29 @@ def extract_inline_quotes(text: str, language: str | None = None) -> list[Inline
     quotes: list[InlineQuote] = []
     seen_spans: set[tuple[int, int]] = set()
     unpaired: list[re.Match] = []
-    for pattern in _QUOTE_PATTERNS:
-        for m in pattern.finditer(text):
-            span = (m.start(1), m.end(1))
-            if span in seen_spans:
-                continue
-            found = _find_adjacent_reference(text, m.start(), m.end())
-            if not found:
-                unpaired.append(m)
-                continue
-            ref, ref_span = found
-            seen_spans.add(span)
-            quotes.append(
-                InlineQuote(
-                    reference=ref,
-                    quoted_text=m.group(1),
-                    span=span,
-                    ref_span=ref_span,
-                )
+    trailing: set[int] = set()  # starts of references that follow their quote
+    # In text order, not per mark style: ``trailing`` depends on the quotes above.
+    matches = [m for pattern in _QUOTE_PATTERNS for m in pattern.finditer(text)]
+    for m in sorted(matches, key=lambda m: m.start(1)):
+        span = (m.start(1), m.end(1))
+        if span in seen_spans:
+            continue
+        found = _find_adjacent_reference(text, m.start(), m.end(), trailing)
+        if not found:
+            unpaired.append(m)
+            continue
+        ref, ref_span = found
+        seen_spans.add(span)
+        if ref_span[0] >= m.end():
+            trailing.add(ref_span[0])
+        quotes.append(
+            InlineQuote(
+                reference=ref,
+                quoted_text=m.group(1),
+                span=span,
+                ref_span=ref_span,
             )
+        )
     # Loose pairing is a second pass so it can never displace or overlap a strict one.
     for m in unpaired:
         span = (m.start(1), m.end(1))
