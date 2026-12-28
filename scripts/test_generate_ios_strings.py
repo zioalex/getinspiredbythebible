@@ -400,7 +400,7 @@ AUTHORED_KEYS = {
     "sidebar.hide",
 }
 
-# BITB-530: the AI permission sheet and its Settings switch (iOS only, an Apple rule).
+# BITB-531: the AI permission sheet and its Settings switch (iOS only, an Apple rule).
 AI_CONSENT_KEYS = [
     "aiConsent.title",
     "aiConsent.body",
@@ -560,7 +560,7 @@ def test_message_rail_strings_are_complete(catalog, lang):
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_ai_permission_strings_name_the_providers(catalog, lang):
-    """BITB-530: the sheet and the Settings footer say who receives the messages."""
+    """BITB-531: the sheet and the Settings footer say who receives the messages."""
     assert "OpenRouter" in value(catalog, "aiConsent.openRouter", lang)
     assert "Microsoft Azure" in value(catalog, "aiConsent.azure", lang)
     assert "OpenAI" in value(catalog, "aiConsent.openAI", lang)

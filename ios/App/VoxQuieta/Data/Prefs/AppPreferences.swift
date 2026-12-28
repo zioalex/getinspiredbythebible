@@ -14,7 +14,7 @@ protocol ChatPreferences: AnyObject {
     /// Preferred Bible translation code for the UI language; empty means "server default".
     var preferredTranslation: String { get }
     var languageCode: String { get }
-    /// BITB-530: true once the user allowed the current AI disclosure; no chat text leaves the
+    /// BITB-531: true once the user allowed the current AI disclosure; no chat text leaves the
     /// device without it.
     var aiProcessingAllowed: Bool { get }
     func setAIProcessingAllowed(_ allowed: Bool)
@@ -45,7 +45,7 @@ final class AppPreferences: ChatPreferences {
     static let defaultSessionMaxRequests = 10
     /// BITB-471: the server forgets a session after about an hour idle.
     static let sessionExpiry: TimeInterval = 60 * 60
-    /// BITB-530: version of the AI disclosure the permission was given for. Raise it when a new
+    /// BITB-531: version of the AI disclosure the permission was given for. Raise it when a new
     /// recipient of chat text is added; everyone is then asked again.
     static let aiDisclosureVersion = 1
 

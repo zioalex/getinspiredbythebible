@@ -1,5 +1,5 @@
 ---
-id: BITB-530
+id: BITB-531
 status: in-progress
 priority: P1
 kind: feature
@@ -11,7 +11,7 @@ follow_ups: []
 depends_on: [BITB-087]
 ---
 
-# BITB-530: iOS App Ready to Submit — AI Permission Before the First Message, and Version 1.0.0
+# BITB-531: iOS App Ready to Submit — AI Permission Before the First Message, and Version 1.0.0
 
 Two gaps found while filling in the App Store Connect listing (BITB-088).
 

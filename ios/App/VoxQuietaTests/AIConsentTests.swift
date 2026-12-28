@@ -2,7 +2,7 @@ import XCTest
 import VoxQuietaCore
 @testable import VoxQuieta
 
-/// Permission before chat text goes to third-party AI services (BITB-530).
+/// Permission before chat text goes to third-party AI services (BITB-531).
 @MainActor
 final class AIConsentTests: XCTestCase {
     private struct Harness {

@@ -31,7 +31,7 @@ enum TestSupport {
             sessionMaxRequests: max,
             now: { clock?.date ?? Date() }
         )
-        // BITB-530: most tests are about what happens after permission was given.
+        // BITB-531: most tests are about what happens after permission was given.
         if aiAllowed {
             preferences.setAIProcessingAllowed(true)
         }

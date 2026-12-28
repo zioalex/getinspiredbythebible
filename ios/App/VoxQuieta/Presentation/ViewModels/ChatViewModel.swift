@@ -26,7 +26,7 @@ final class ChatViewModel {
     private(set) var languageSuggestion: String?
     /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
     private(set) var churchPrompt = ChurchPrompt()
-    /// BITB-530: the AI permission sheet is up because a send is waiting for it.
+    /// BITB-531: the AI permission sheet is up because a send is waiting for it.
     private(set) var showsAIConsent = false
 
     @ObservationIgnored private let api: any ChatAPI
@@ -107,7 +107,7 @@ final class ChatViewModel {
     func send() {
         refreshSessionState()
         guard canSend, !sendPending else { return }
-        // BITB-530: ask before any chat text leaves the device; the input keeps the text.
+        // BITB-531: ask before any chat text leaves the device; the input keeps the text.
         guard preferences.aiProcessingAllowed else {
             showsAIConsent = true
             return
@@ -123,7 +123,7 @@ final class ChatViewModel {
         }
     }
 
-    /// Allow on the permission sheet: stores it and sends the waiting message once (BITB-530).
+    /// Allow on the permission sheet: stores it and sends the waiting message once (BITB-531).
     func allowAIProcessing() {
         guard showsAIConsent else { return }
         preferences.setAIProcessingAllowed(true)
@@ -723,7 +723,7 @@ final class ChatViewModel {
     /// One `chat/finalize` attempt plus one silent retry after a short delay.
     private func recoverCompletion(_ request: FinalizeRequest) async -> FinalizeResult? {
         for attempt in 0..<ChatViewModel.finalizeAttempts {
-            // BITB-530: permission may have been withdrawn since the reply started.
+            // BITB-531: permission may have been withdrawn since the reply started.
             guard preferences.aiProcessingAllowed else { return nil }
             do {
                 return try await api.finalizeChat(request)

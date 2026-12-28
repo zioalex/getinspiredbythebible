@@ -246,7 +246,7 @@ struct ChatScreen: View {
         )
     }
 
-    /// A swipe down counts as Not now (BITB-530).
+    /// A swipe down counts as Not now (BITB-531).
     private var aiConsentBinding: Binding<Bool> {
         return Binding(
             get: { shell.chat.showsAIConsent },

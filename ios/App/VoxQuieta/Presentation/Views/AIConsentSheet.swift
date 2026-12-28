@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Asked before the first message is sent (BITB-530, App Review Guideline 5.1.2(i)): what is sent,
+/// Asked before the first message is sent (BITB-531, App Review Guideline 5.1.2(i)): what is sent,
 /// which AI services receive it and why. Both buttons stay outside the scrolling text, so they are
 /// reachable at every Dynamic Type size.
 @MainActor

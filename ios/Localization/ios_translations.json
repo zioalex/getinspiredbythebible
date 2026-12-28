@@ -1,5 +1,5 @@
 {
-  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). The iPad layout pane labels, reader empty state, chapter buttons and sidebar toggle labels (BITB-428) are included. The AI permission sheet and its Settings switch (BITB-530) are included. They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
+  "_note": "Machine-drafted translations for the iOS-only strings (no Android string with the same meaning): the VoiceOver label for the user's own messages and the diagnostic report preview and Copy button (BITB-439). The iPad layout pane labels, reader empty state, chapter buttons and sidebar toggle labels (BITB-428) are included. The AI permission sheet and its Settings switch (BITB-531) are included. They need native-speaker review (BITB-430). scripts/generate_ios_strings.py merges this file with the Android translations into Localizable.xcstrings.",
   "chat.a11y.you": {
     "it": "Tu",
     "de": "Du",
