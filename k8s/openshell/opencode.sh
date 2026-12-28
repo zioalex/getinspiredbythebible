@@ -297,5 +297,18 @@ openshell sandbox exec --name "$SANDBOX" -- sh -c \
     'mkdir -p "$HOME/.cache" && ln -sfn /usr/local/share/pre-commit-cache "$HOME/.cache/pre-commit"' ||
     echo "Could not restore the pre-commit cache link; pre-commit hooks may not work offline." >&2
 
+# Same for the OpenCode plugins baked into the image: the sandbox cannot download them (BITB-521).
+# A failed download leaves an empty directory where the link belongs, so that is replaced. Images
+# from before BITB-521 have none, and nothing happens.
+# shellcheck disable=SC2016 # expanded inside the sandbox
+openshell sandbox exec --name "$SANDBOX" -- sh -c \
+    'cache="$HOME/.cache/opencode/npm"
+for plugin in "$1"/*; do
+    [ -d "$plugin" ] || continue
+    link="$cache/${plugin##*/}"
+    mkdir -p "$cache" && rm -rf "$link" && ln -s "$plugin" "$link" || exit 1
+done' sh /usr/local/share/opencode-plugins ||
+    echo "Could not link the baked OpenCode plugins; fallback models may not work." >&2
+
 [ $# -gt 0 ] || set -- opencode --standalone
 openshell sandbox exec --name "$SANDBOX" --workdir "$REPO_DIR" -- "$@"
