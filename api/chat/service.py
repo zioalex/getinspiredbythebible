@@ -1795,6 +1795,8 @@ Keep it under 120 words."""
     ) -> tuple[str, list]:
         """Rewrite fabricated/mismatched inline verse quotes to canonical DB text.
 
+        A quote that is not the verse is kept, with the text added beside it.
+
         Returns (possibly-corrected text, list[Correction]). Reuses pre-resolved
         cited verses when the caller already has them (streaming path) to avoid a
         second DB pass; otherwise resolves the references it finds in ``text``.
@@ -1894,16 +1896,20 @@ Keep it under 120 words."""
                 "book": c.reference.rsplit(" ", 1)[0],
             }
             verse_grounding_corrections_counter.add(1, correction_attrs)
-            logger.warning(
-                "Scripture fidelity issue corrected",
-                extra={
-                    "reference": c.reference,
-                    "reason": c.reason,
-                    "original_quote": c.original_quote[:160],
-                    "corrected_quote": (c.corrected_quote or "")[:160],
-                    "language": language,
-                },
+            details = {
+                "reference": c.reference,
+                "reason": c.reason,
+                "original_quote": c.original_quote[:160],
+                "corrected_quote": (c.corrected_quote or "")[:160],
+                "language": language,
+            }
+            # BITB-513: a kept prayer or saying is not a fidelity failure.
+            log, message = (
+                (logger.info, "Quote kept, real verse shown beside it")
+                if c.reason == "unrelated"
+                else (logger.warning, "Scripture fidelity issue corrected")
             )
+            log(message, extra=details)
         return corrected, corrections
 
     @timed_stage("grounding")
