@@ -120,6 +120,7 @@ final class LanguagePickerNewChatTests: XCTestCase {
         let device = LanguageSupport.deviceLanguageCode()
         for kind in PickerKind.allCases {
             let preferences = AppPreferences(defaults: TestSupport.makeDefaults(), languageCode: device)
+            preferences.setAIProcessingAllowed(true)
             let harness = try makeHarness(preferences: preferences)
             await finishOneTurn(harness)
             let conversation = try XCTUnwrap(harness.model.currentConversationId)
@@ -138,6 +139,7 @@ final class LanguagePickerNewChatTests: XCTestCase {
         let other = device == "de" ? "fr" : "de"
         for kind in PickerKind.allCases {
             let preferences = AppPreferences(defaults: TestSupport.makeDefaults(), languageCode: other)
+            preferences.setAIProcessingAllowed(true)
             let harness = try makeHarness(preferences: preferences)
             await finishOneTurn(harness)
             let conversation = try XCTUnwrap(harness.model.currentConversationId)
