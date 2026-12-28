@@ -1,5 +1,10 @@
 package org.voxquieta.app.utils
 
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,6 +34,25 @@ class LogCollectorTest {
         LogCollector.log(6 /* ERROR */, "Tag", "Error occurred", ex)
         val log = LogCollector.getLog()
         assertTrue(log.contains("boom"))
+    }
+
+    @Test
+    fun `a JSON decoding error is logged without the JSON it quotes`() {
+        val decoding = runCatching {
+            Json.decodeFromString(ListSerializer(String.serializer()), """{"q":"private answer"}""")
+        }.exceptionOrNull()!!
+        assertTrue(decoding is SerializationException)
+        assertTrue("the raw message quotes the JSON", decoding.message!!.contains("private answer"))
+
+        listOf(decoding, RuntimeException("wrapped: ${decoding.message}", decoding)).forEach { error ->
+            LogCollector.clear()
+            LogCollector.log(5 /* WARN */, "Tag", "failed to parse follow_ups", error)
+            val log = LogCollector.getLog()
+            assertFalse(log.contains("private answer"))
+            assertTrue(log.contains("failed to parse follow_ups"))
+            assertTrue(log.contains(decoding.javaClass.name))
+            assertTrue(log.contains("\tat "))
+        }
     }
 
     @Test

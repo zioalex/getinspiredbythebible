@@ -44,9 +44,10 @@ what really happens to what I type, **so that** I can decide what to share.
 
 ## Decision
 
-Coarse Location stays declared after the log fix: the place still goes to disciplestoday.org. According
-to a search summary of its [privacy policy](https://disciplestoday.org/privacy-policy/) (the page is not
-reachable from the build environment), it keeps information it receives for an unspecified time.
+Coarse Location stays declared after the log fix: the place still goes to disciplestoday.org. Its
+[privacy policy](https://disciplestoday.org/privacy-policy/) (text supplied by the owner, 2026-12-28) says
+collected information is archived "for a period of time", without a limit, and does not mention church
+searches.
 
 Not declared, for the owner to review when entering the answers: the session id (a random id that is
 reset after an hour without messages and stored only as a hash with chat records), and Sensitive Info
@@ -56,11 +57,11 @@ Installed Android versions keep the old log line until they are updated.
 
 ## Acceptance criteria
 
-- [ ] The typed place never appears in a church route log call, on success and on every error path (pytest).
-- [ ] A failed church search or an unreadable answer chunk on Android logs neither text (JVM tests).
-- [ ] The policy names disciplestoday.org, the bug report data and the permission setting in all 11
+- [x] The typed place never appears in a church route log call, on success and on every error path (pytest).
+- [x] A failed church search or undecodable reply data on Android logs neither text (JVM tests).
+- [x] The policy names disciplestoday.org, the bug report data and the permission setting in all 11
       languages (Vitest).
-- [ ] The privacy file declares the five types (pytest).
+- [x] The privacy file declares the five types (pytest).
 - [ ] iOS CI builds the app with the new privacy file.
 - [x] The policy links the privacy page of disciplestoday.org (address given by the owner, 2026-12-28).
 - [ ] Owner step: enter the five App Privacy answers in App Store Connect and submit a build made after

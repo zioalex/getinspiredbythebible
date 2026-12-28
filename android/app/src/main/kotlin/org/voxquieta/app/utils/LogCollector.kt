@@ -1,5 +1,6 @@
 package org.voxquieta.app.utils
 
+import kotlinx.serialization.SerializationException
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -23,6 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 object LogCollector {
 
     private const val maxEntries = 500
+    private const val MAX_CAUSES = 10
     private val entries = CopyOnWriteArrayList<String>()
 
     fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
@@ -35,9 +37,21 @@ object LogCollector {
             else -> '?'
         }
         val line = "$priorityChar/${tag ?: "App"}: $message" +
-            (t?.let { "\n${it.stackTraceToString()}" } ?: "")
+            (t?.let { "\n${describe(it)}" } ?: "")
         if (entries.size >= maxEntries) entries.removeAt(0)
         entries.add(line)
+    }
+
+    /**
+     * The stack trace, without exception messages when JSON decoding failed: those messages quote the
+     * JSON, which can be answer text, and bug reports send this log (BITB-532).
+     */
+    private fun describe(t: Throwable): String {
+        val chain = generateSequence(t) { it.cause }.take(MAX_CAUSES).toList()
+        if (chain.none { it is SerializationException }) return t.stackTraceToString()
+        return chain.joinToString("\nCaused by: ") { cause ->
+            (listOf(cause.javaClass.name) + cause.stackTrace.map { "\tat $it" }).joinToString("\n")
+        }
     }
 
     fun getLog(): String = entries.joinToString("\n")
