@@ -1,0 +1,41 @@
+---
+id: BITB-529
+status: todo
+priority: P2
+kind: chore
+size: S
+created: 2026-12-28
+---
+
+# BITB-529: The Weekly Cost Job Has Never Worked, and Would Publish Its Evidence
+
+## Problem
+
+`Weekly Cost Evidence Collection` (`.github/workflows/cost-evidence-weekly.yml`, BITB-150) has failed
+on all 10 scheduled runs since 2026-10-26 (and on its 5 push runs on 2026-10-22). Checked 2026-12-28:
+
+1. **No Azure login.** In the run of 2026-12-28 `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`,
+   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `DATABASE_URL` are all empty, so the collector stops
+   at "set AZURE_CLIENT_ID, ...". The other Azure workflows use the `ARM_*` secrets. Those belong to
+   the deploy account; the collector was designed for a separate read-only one.
+2. **It cannot commit its result.** `Commit evidence` pushes to `main`, whose ruleset requires a pull
+   request with one approval. Adding the secrets would only move the failure to this step.
+3. **It would publish the evidence.** The repository is public. Both the commit and the 30-day
+   artifact would expose costs, resource names, alert history and, with `DATABASE_URL`, table and
+   index sizes.
+
+## Decision needed (owner)
+
+- **A (recommended):** remove the schedule, artifact and commit from CI, and run the collector locally
+  when needed (`scripts/README_COST_COLLECTION.md`). BITB-150 needs one good collection, not a weekly one.
+- **B:** keep it weekly, with the read-only account, and store the evidence privately (for example an
+  Azure storage container) instead of in this repository.
+
+Do not add the secrets before this is decided.
+
+## Acceptance criteria
+
+- [ ] Owner step: choose A or B
+- [ ] The scheduled job is removed, or completes a green run
+- [ ] No cost or database evidence is committed to, or uploaded as an artifact of, this repository
+- [ ] `scripts/README_COST_COLLECTION.md` and `docs/secrets-inventory.yaml` match the choice
