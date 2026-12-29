@@ -1,13 +1,13 @@
 ---
 id: BITB-539
-status: todo
+status: in-progress
 priority: P1
 kind: feature
 milestone: R3
 size: M
 created: 2026-12-29
 prs: []
-follow_ups: []
+follow_ups: [BITB-540]
 depends_on: [BITB-084, BITB-088]
 ---
 
@@ -49,6 +49,8 @@ Every app announcement on the web is Android-only today:
 | Coming-soon surfaces | `/app`, welcome card **and** the homepage banner |
 | Badges | Official localized store badges (Apple "Download on the App Store", Google "Get it on Google Play") |
 | Web app "Add to Home Screen" path | Kept during coming soon. **Removed from `/app` when live**; people who saved it keep it. |
+| Mockups | Approved 2026-12-29 (canvas "Vox Quieta website — iOS app announcement mockups"): six screens, coming soon and live. |
+| Hero picture | Stays as it is in this story, although it says "web and Android"; replacing it is BITB-540. |
 
 ## Functional Requirements
 
@@ -159,6 +161,10 @@ Every app announcement on the web is Android-only today:
 - Changes to the Android or iOS apps, or the What's New release notes (a release-notes entry for the
   iOS launch belongs to BITB-088's release).
 - Renaming `testerLinks.ts` consumers beyond the re-export.
+
+## Follow-ups
+
+- BITB-540: the `/app` hero picture says "11 languages · web and Android".
 
 ## Open Questions
 
