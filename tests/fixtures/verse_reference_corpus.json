@@ -620,6 +620,608 @@
       "origin": "BITB-267 negative control — a letter-glued start is not a reference.",
       "skip": ["android"],
       "skipReason": "Tracked divergence: the Android regex has no start boundary and rewinds past the rejected glued letters, so it links 'John' in 'abcJohn 3:16'; backend and web reject it."
+    },
+    {
+      "id": "bitb509_ko_chapter_verse_markers",
+      "input": "로마서 12장 12절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 12,
+        "verseStart": 12,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_marker_range",
+      "input": "로마서 5장 3-5절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_no_spaces",
+      "input": "로마서5장3절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_colon_with_marker",
+      "input": "로마서 8:28절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 8,
+        "verseStart": 28,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_catholic_2_corinthians",
+      "input": "2코린토서 7장 4절",
+      "language": "ko",
+      "expected": {
+        "book": "2 corinthians",
+        "chapter": 7,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_catholic_1_corinthians",
+      "input": "1코린토서 13:4",
+      "language": "ko",
+      "expected": {
+        "book": "1 corinthians",
+        "chapter": 13,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_zh_chapter_verse_markers",
+      "input": "罗马书 5章3节",
+      "language": "zh",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_zh_marker_range_parens",
+      "input": "（罗马书5章3-5节）",
+      "language": "zh",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_zh_traditional_markers",
+      "input": "羅馬書 5章3節",
+      "language": "zh",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_hi_psalm_transliterated",
+      "input": "प्सल्म 31:7",
+      "language": "hi",
+      "expected": {
+        "book": "psalms",
+        "chapter": 31,
+        "verseStart": 7,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_numbered_without_dot",
+      "input": "2 Korinther 1,4",
+      "language": "de",
+      "expected": {
+        "book": "2 corinthians",
+        "chapter": 1,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_mose_without_dot",
+      "input": "1 Mose 1:1",
+      "language": "de",
+      "expected": {
+        "book": "genesis",
+        "chapter": 1,
+        "verseStart": 1,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ar_philippians_short_spelling",
+      "input": "فيلبي 2:27",
+      "language": "ar",
+      "expected": {
+        "book": "philippians",
+        "chapter": 2,
+        "verseStart": 27,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ru_galatians_prepositional",
+      "input": "В Галатях 5:22",
+      "language": "ru",
+      "expected": {
+        "book": "galatians",
+        "chapter": 5,
+        "verseStart": 22,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — citation style that used to return nothing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_en",
+      "input": "(John 3:16)",
+      "language": "en",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_it",
+      "input": "(Salmo 23:1)",
+      "language": "it",
+      "expected": {
+        "book": "psalms",
+        "chapter": 23,
+        "verseStart": 1,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_de",
+      "input": "Johannes 3,16",
+      "language": "de",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_es",
+      "input": "(Juan 3:16)",
+      "language": "es",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_fr",
+      "input": "(Jean 3:16)",
+      "language": "fr",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_pt",
+      "input": "(João 3:16)",
+      "language": "pt",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_ar",
+      "input": "(يوحنا 3:16)",
+      "language": "ar",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_ru",
+      "input": "(Иоанна 3:16)",
+      "language": "ru",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_zh",
+      "input": "《约翰福音》3：16",
+      "language": "zh",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_hi",
+      "input": "(यूहन्ना ३:१६)",
+      "language": "hi",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_existing_style_ko",
+      "input": "「요한복음」3:16",
+      "language": "ko",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 — existing citation style, must keep parsing.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_naaga_marker",
+      "input": "나아가 5장 3절을 보면",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_deo_naaga",
+      "input": "더 나아가 12장 2절에서",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_chajaga",
+      "input": "찾아가 3장 16절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_colon",
+      "input": "나아가 5:3",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_song_of_songs_standalone",
+      "input": "아가 2장 4절",
+      "language": "ko",
+      "expected": {
+        "book": "song of solomon",
+        "chapter": 2,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_spaced_range",
+      "input": "로마서 5장 3 - 5절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_tilde_range",
+      "input": "로마서 5장 3~5절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_4_mose",
+      "input": "4 Mose 6,24",
+      "language": "de",
+      "expected": {
+        "book": "numbers",
+        "chapter": 6,
+        "verseStart": 24,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_5_mose",
+      "input": "5 Mose 6,4",
+      "language": "de",
+      "expected": {
+        "book": "deuteronomy",
+        "chapter": 6,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_4_mose_dotted",
+      "input": "4. Mose 6,24",
+      "language": "de",
+      "expected": {
+        "book": "numbers",
+        "chapter": 6,
+        "verseStart": 24,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_5_mose_dotted",
+      "input": "5. Mose 6,4",
+      "language": "de",
+      "expected": {
+        "book": "deuteronomy",
+        "chapter": 6,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_newline_heading_then_verse",
+      "input": "## 로마서 5장\n\n3절:",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [
+        "android"
+      ],
+      "skipReason": "Android links the chapter alone (로마서 5장), as before; VerseCitationStylesTest covers it."
+    },
+    {
+      "id": "bitb509_newline_marker_split",
+      "input": "로마서 5장\n3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [
+        "android"
+      ],
+      "skipReason": "Android links the chapter alone (로마서 5장), as before; VerseCitationStylesTest covers it."
+    },
+    {
+      "id": "bitb509_newline_bullet_not_range",
+      "input": "### 요한복음 3:16\n\n- 17절은",
+      "language": "ko",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_newline_dash_not_range",
+      "input": "John 3:16\n- 17 people",
+      "language": "en",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_spaced_tilde_not_range",
+      "input": "John 3:16 ~ 5 minutes",
+      "language": "en",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_uimiga",
+      "input": "의미가 5장 3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_pilyona",
+      "input": "필요나 2장 3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_micah_standalone",
+      "input": "선지자 미가 5장 2절",
+      "language": "ko",
+      "expected": {
+        "book": "micah",
+        "chapter": 5,
+        "verseStart": 2,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_jonah_standalone",
+      "input": "(요나 2:3)",
+      "language": "ko",
+      "expected": {
+        "book": "jonah",
+        "chapter": 2,
+        "verseStart": 3,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
     }
   ]
 }
