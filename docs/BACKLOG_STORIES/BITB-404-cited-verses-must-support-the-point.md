@@ -1,6 +1,6 @@
 ---
 id: BITB-404
-status: in-review
+status: done
 priority: P1
 kind: fix
 milestone: R2
@@ -38,7 +38,8 @@ Psalm 40:17 for "trust God's timing".
 ## Acceptance criteria
 
 - [x] Prompt rule added; unit test on the built prompt (`api/tests/test_prompts_citation_fit.py`)
-- [ ] Golden-set cases in all 11 languages; live pass rate recorded before and after
+- [x] Golden-set cases in all 11 languages; live pass rate recorded: 22/22 on 2026-12-26
+      (`live-20261226-103028-b86335`). The "before" rate was dropped (owner, 2026-12-29): production already had the fix.
 
 ## Implementation notes
 
@@ -48,8 +49,7 @@ Psalm 40:17 for "trust God's timing".
 - Golden set: `api/golden_set/test_cases/verse_fit.yaml` (22 cases, 2 questions x 11 languages)
   fails an answer that cites Psalm 142:6 or 40:17. It does not judge other verses; read the saved
   answers.
-- Owner step: after merge, dispatch **Golden Set Live** with category `verse_fit` and record the
-  pass rate here. The "before" rate needs an API built from the commit before #1411.
+- Live result and the dropped "before" rate are recorded on the acceptance criterion above.
 
 ## Live result (2026-12-26)
 
