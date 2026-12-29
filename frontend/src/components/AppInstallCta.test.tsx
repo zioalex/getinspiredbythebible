@@ -8,87 +8,131 @@ import AppInstallCta from "./AppInstallCta";
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 
+const IPAD_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+
 const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36";
 
+const DESKTOP_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+
+const LIVE = "https://apps.apple.com/app/vox-quieta/id1234567890";
+
 const props = {
+  locale: "en",
   iconAlt: "Vox Quieta app icon",
-  ctaSub: "Free on Android",
-  ctaButton: "Get it on Google Play",
-  iosCtaTitle: "Add Vox Quieta to your Home Screen",
+  ctaSub: "Free · no account needed",
+  iosCtaTitle: "Use it on your iPhone today",
   iosCtaBody: 'Tap the Share button, then choose "Add to Home Screen."',
-  iosCtaSub: "Free, no account needed",
+  comingSoonCaption: "Coming soon to iPhone and iPad",
+  appStoreAlt: "Download on the App Store",
+  playAlt: "Get it on Google Play",
   playStoreUrl: "https://play.google.com/store/apps/details?id=test",
+  appStoreUrl: null as string | null,
 };
 
-function setUserAgent(userAgent: string) {
+function setDevice(userAgent: string, maxTouchPoints = 0) {
   Object.defineProperty(window.navigator, "userAgent", {
     value: userAgent,
     configurable: true,
   });
+  Object.defineProperty(window.navigator, "maxTouchPoints", {
+    value: maxTouchPoints,
+    configurable: true,
+  });
 }
+
+const alts = () =>
+  screen
+    .getAllByRole("img")
+    .map((i) => i.getAttribute("alt"))
+    .filter((alt) => alt !== props.iconAlt);
+
+const BOTH_PLAY_FIRST = [props.playAlt, props.appStoreAlt];
+const BOTH_APPLE_FIRST = [props.appStoreAlt, props.playAlt];
 
 describe("AppInstallCta", () => {
   afterEach(() => {
-    setUserAgent("");
+    setDevice("");
   });
 
-  it("renders the Play Store CTA on first render for an Android user agent, and it stays put after effects flush", async () => {
-    setUserAgent(ANDROID_UA);
+  describe("coming soon", () => {
+    it.each([
+      ["Android", ANDROID_UA, 5, BOTH_PLAY_FIRST],
+      ["desktop", DESKTOP_UA, 0, BOTH_PLAY_FIRST],
+      ["iPad", IPAD_UA, 5, BOTH_APPLE_FIRST],
+    ] as const)(
+      "%s: Play link and disabled App Store badge, no web app text",
+      async (_label, ua, touch, order) => {
+        setDevice(ua, touch);
+        render(<AppInstallCta {...props} />);
+        await waitFor(() => expect(alts()).toEqual(order));
+        expect(
+          screen.getByRole("link", { name: props.playAlt }),
+        ).toHaveAttribute("href", props.playStoreUrl);
+        expect(screen.getAllByRole("link")).toHaveLength(1);
+        expect(screen.getByText(props.comingSoonCaption)).toBeInTheDocument();
+        expect(screen.queryByText(props.iosCtaBody)).not.toBeInTheDocument();
+      },
+    );
 
-    render(<AppInstallCta {...props} />);
-
-    expect(screen.getByText(props.ctaButton)).toBeInTheDocument();
-    expect(screen.queryByText(props.iosCtaTitle)).not.toBeInTheDocument();
-
-    // Give any pending effects a chance to flush, then confirm nothing
-    // changed — it should never flash to the iOS text.
-    await waitFor(() => {
-      expect(screen.getByText(props.ctaButton)).toBeInTheDocument();
+    it("iPhone: disabled App Store badge, web app instructions, no Play badge", async () => {
+      setDevice(IPHONE_UA, 5);
+      render(<AppInstallCta {...props} />);
+      await waitFor(() =>
+        expect(screen.getByText(props.iosCtaTitle)).toBeInTheDocument(),
+      );
+      expect(screen.getByText(props.iosCtaBody)).toBeInTheDocument();
+      expect(screen.getByText(props.comingSoonCaption)).toBeInTheDocument();
+      expect(alts()).toEqual([props.appStoreAlt]);
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
     });
-    const link = screen.getByText(props.ctaButton).closest("a");
-    expect(link).toHaveAttribute("href", props.playStoreUrl);
-    expect(screen.queryByText(props.iosCtaTitle)).not.toBeInTheDocument();
   });
 
-  it("swaps to the iOS Add to Home Screen instructions after mount for an iPhone user agent", async () => {
-    setUserAgent(IPHONE_UA);
-
-    render(<AppInstallCta {...props} />);
-
-    await waitFor(() => {
-      expect(screen.getByText(props.iosCtaTitle)).toBeInTheDocument();
-    });
-    expect(screen.getByText(props.iosCtaBody)).toBeInTheDocument();
-    expect(screen.getByText(props.iosCtaSub)).toBeInTheDocument();
-    expect(screen.queryByText(props.ctaButton)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /google play/i }),
-    ).not.toBeInTheDocument();
+  describe("live", () => {
+    it.each([
+      ["iPhone", IPHONE_UA, 5, BOTH_APPLE_FIRST],
+      ["iPad", IPAD_UA, 5, BOTH_APPLE_FIRST],
+      ["Android", ANDROID_UA, 5, BOTH_PLAY_FIRST],
+      ["desktop", DESKTOP_UA, 0, BOTH_PLAY_FIRST],
+    ] as const)(
+      "%s: both badges are links, no web app text",
+      async (_label, ua, touch, order) => {
+        setDevice(ua, touch);
+        render(<AppInstallCta {...props} appStoreUrl={LIVE} />);
+        await waitFor(() => expect(alts()).toEqual(order));
+        expect(
+          screen.getByRole("link", { name: props.appStoreAlt }),
+        ).toHaveAttribute("href", LIVE);
+        expect(
+          screen.getByRole("link", { name: props.playAlt }),
+        ).toHaveAttribute("href", props.playStoreUrl);
+        expect(screen.queryByText(props.iosCtaTitle)).not.toBeInTheDocument();
+        expect(screen.queryByText(props.iosCtaBody)).not.toBeInTheDocument();
+        expect(
+          screen.queryByText(props.comingSoonCaption),
+        ).not.toBeInTheDocument();
+      },
+    );
   });
 
-  // These two cases exercise the actual SSR -> hydrate handoff (rather than
-  // client-only `render()`, whose act() wrapper flushes the mount effect
-  // before returning and so can't observe a pre-effect DOM state). A real
-  // server never sees `navigator`, so it always emits the `isIOS === false`
-  // (Play Store) markup; hydrating that same markup on a client whose UA
-  // *is* an iPhone is exactly the case that would warn if the default state
-  // did not match the server output.
-  for (const [label, userAgent] of [
+  // The actual SSR -> hydrate handoff: a server never sees `navigator`, so it
+  // always emits the desktop markup, which every client must hydrate cleanly.
+  it.each([
     ["iPhone", IPHONE_UA],
+    ["iPad", IPAD_UA],
     ["Android", ANDROID_UA],
-  ] as const) {
-    it(`hydrates cleanly with no mismatch warning for a ${label} user agent (SSR-safe default)`, async () => {
-      setUserAgent(userAgent);
-
+  ])(
+    "hydrates cleanly with no mismatch warning on %s",
+    async (label, userAgent) => {
+      setDevice(userAgent, 5);
       const consoleError = vi
         .spyOn(console, "error")
         .mockImplementation(() => {});
 
-      // What a real server would send: no `navigator`, so `isIOS` starts
-      // (and stays, server-side) `false`.
       const html = renderToString(<AppInstallCta {...props} />);
-      expect(html).toContain(props.ctaButton);
+      expect(html).toContain(props.playAlt);
       expect(html).not.toContain(props.iosCtaTitle);
 
       const container = document.createElement("div");
@@ -99,30 +143,19 @@ describe("AppInstallCta", () => {
         hydrateRoot(container, <AppInstallCta {...props} />);
       });
 
-      const hydrationWarnings = consoleError.mock.calls.filter(([msg]) =>
-        typeof msg === "string" ? /hydrat/i.test(msg) : false,
-      );
-      expect(hydrationWarnings).toEqual([]);
+      expect(
+        consoleError.mock.calls.filter(([msg]) => /hydrat/i.test(String(msg))),
+      ).toEqual([]);
       consoleError.mockRestore();
 
       if (label === "iPhone") {
-        await waitFor(() => {
+        await waitFor(() =>
           expect(
             within(container).getByText(props.iosCtaTitle),
-          ).toBeInTheDocument();
-        });
-      } else {
-        await waitFor(() => {
-          expect(
-            within(container).getByText(props.ctaButton),
-          ).toBeInTheDocument();
-        });
-        expect(
-          within(container).queryByText(props.iosCtaTitle),
-        ).not.toBeInTheDocument();
+          ).toBeInTheDocument(),
+        );
       }
-
       document.body.removeChild(container);
-    });
-  }
+    },
+  );
 });

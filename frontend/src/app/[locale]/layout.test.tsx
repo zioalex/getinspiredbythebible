@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
+import { renderToString } from "react-dom/server";
+import { describe, it, expect, vi, afterEach } from "vitest";
 
 // layout.tsx's component tree pulls in next-intl's client navigation
 // (@/i18n/navigation, via FooterGate/WhatsNewModal), which this test has no
@@ -11,6 +12,16 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({}),
   redirect: vi.fn(),
 }));
+
+vi.mock("next-intl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl")>()),
+  NextIntlClientProvider: ({ children }: React.PropsWithChildren) => children,
+}));
+vi.mock("./providers", () => ({
+  Providers: ({ children }: React.PropsWithChildren) => children,
+}));
+vi.mock("@/components/FooterGate", () => ({ default: () => null }));
+vi.mock("@/components/WhatsNewModal", () => ({ default: () => null }));
 
 // Real per-locale catalogs back the mocked server translator so we can assert
 // on the actual shipped copy for every locale.
@@ -27,7 +38,7 @@ vi.mock("next-intl/server", () => ({
   setRequestLocale: vi.fn(),
 }));
 
-import { generateMetadata, viewport } from "./layout";
+import LocaleLayout, { generateMetadata, viewport } from "./layout";
 import { routing } from "@/i18n/routing";
 
 const catalogs = Object.fromEntries(
@@ -76,4 +87,63 @@ describe("generateMetadata (home page)", () => {
       expect(md.twitter?.description).toBe(description);
     },
   );
+});
+
+describe("store app announcements in <head>", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const LIVE = "https://apps.apple.com/app/vox-quieta/id1234567890";
+
+  async function render(locale: string, url: string) {
+    vi.stubEnv("NEXT_PUBLIC_APP_STORE_URL", url);
+    const html = renderToString(
+      await LocaleLayout({
+        children: null,
+        params: Promise.resolve({ locale }),
+      }),
+    );
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const graph = JSON.parse(
+      doc.querySelector('script[type="application/ld+json"]')!.textContent!,
+    )["@graph"] as Record<string, unknown>[];
+    return {
+      doc,
+      apps: graph.filter((n) => n["@type"] === "MobileApplication"),
+    };
+  }
+
+  it("coming soon: Android node only, no Smart App Banner", async () => {
+    const { doc, apps } = await render("en", "");
+    expect(doc.querySelector('meta[name="apple-itunes-app"]')).toBeNull();
+    expect(apps).toEqual([
+      {
+        "@type": "MobileApplication",
+        name: "Vox Quieta",
+        operatingSystem: "Android",
+        applicationCategory: "LifestyleApplication",
+        offers: { "@type": "Offer", price: "0" },
+        installUrl:
+          "https://play.google.com/store/apps/details?id=org.voxquieta",
+      },
+    ]);
+  });
+
+  it("live: Smart App Banner and an iOS node", async () => {
+    const { doc, apps } = await render("en", LIVE);
+    expect(
+      doc
+        .querySelector('meta[name="apple-itunes-app"]')
+        ?.getAttribute("content"),
+    ).toBe("app-id=1234567890");
+    expect(apps.map((n) => n.operatingSystem)).toEqual([
+      "Android",
+      "iOS, iPadOS",
+    ]);
+    expect(apps[1].installUrl).toBe(LIVE);
+  });
+
+  it("renders Arabic right-to-left", async () => {
+    const { doc } = await render("ar", "");
+    expect(doc.documentElement.getAttribute("dir")).toBe("rtl");
+  });
 });
