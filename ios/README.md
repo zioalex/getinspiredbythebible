@@ -311,10 +311,12 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   (`ChurchFinderSheet`, `ChurchFinderViewModel`) has Android's states: idle prompt, loading, error with
   Retry, "No churches found" and the result list (name, city/state/country, address, Website and Email
   buttons; only http(s) websites and valid addresses open, `ChurchLinks`). The prompt rule
-  (`ChurchPrompt`, pure and tested) is Android's exactly: the banner above the input appears at the
-  third finished exchange and goes at the next one, the inline card in the message list from the fifth,
-  Find a Church turns the banner into the card, and a new chat clears both. Like Android, dismissal is
-  per session and in memory (it is not stored across launches). The entry in Settings (Support >
+  (`ChurchPrompt`, pure and tested) offers it once per chat (BITB-553): the banner above the input
+  appears after the third finished exchange and goes at the next one, Find a Church turns it into the
+  card in the message list, and once offered or closed it does not come back, also after "Continue".
+  A new chat offers it again; a saved chat opened from history offers nothing. It is in memory only
+  (not stored across launches). Android keeps the older, repeating rule until BITB-555.
+  The entry in Settings (Support >
   "Search a community") is the iPhone counterpart of Android's drawer item.
   *Difference:* no "Found N churches" count line (Android uses a plural string; the iOS string
   generator has no plural support yet).
