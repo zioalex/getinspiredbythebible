@@ -49,10 +49,13 @@ export const CHAPTER_VERSE_SEPARATORS: string[] = [":", ",", "："];
 
 export const RANGE_SEPARATORS: string[] = ["-", "–", "～", "〜", "~"];
 
+// prettier-ignore
 export const CHAPTER_MARKERS: string[] = ["장", "章"];
 
+// prettier-ignore
 export const VERSE_MARKERS: string[] = ["절", "节", "節"];
 
+// prettier-ignore
 export const HANGUL_WORD_START_ONLY_BOOKS: string[] = ["아가", "애가", "미가", "요나"];
 
 export interface NonAsciiDigitRange {

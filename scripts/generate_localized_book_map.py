@@ -298,6 +298,7 @@ def render_grammar_typescript(grammar: dict) -> str:
         ("HANGUL_WORD_START_ONLY_BOOKS", "hangul_word_start_only_books"),
     ):
         lines.append(
+            "// prettier-ignore\n"
             f"export const {name}: string[] = ["
             + ", ".join(_ts_string_literal(s) for s in grammar[key])
             + "];\n\n"

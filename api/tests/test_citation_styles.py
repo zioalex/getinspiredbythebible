@@ -90,7 +90,8 @@ def test_existing_style_still_parses(language, text, expected):
     [
         "나아가 5장 3절을 보면",
         "더 나아가 12장 2절에서",
-        "찾아가 3장 16절" "의미가 5장 3절",
+        "찾아가 3장 16절",
+        "의미가 5장 3절",
         "필요나 2장 3절",
     ],
 )
