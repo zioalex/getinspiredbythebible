@@ -67,7 +67,7 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
 - [x] Every new string exists in all 11 languages (`SupportStringsTests`, `scripts/test_generate_ios_strings.py`).
 - [x] Parity registry rows `church-finder`, `contact-form` and `diagnostic-report` are `synced` for iOS.
 - [x] macOS CI green (the Swift was written without a compiler; CI is the first compile).
-- [ ] Owner step: try church search, the contact form and the diagnostic share on a TestFlight build
+- [x] Owner step: try church search, the contact form and the diagnostic share on a TestFlight build (owner confirmed 2026-12-29)
   (Arabic layout, large text, VoiceOver, offline error).
 - [x] `PrivacyInfo.xcprivacy` declares, conservatively, Email Address, Customer Support and Other
   Diagnostic Data (the bug report uploads device model, iOS version and the app log) as collected and
