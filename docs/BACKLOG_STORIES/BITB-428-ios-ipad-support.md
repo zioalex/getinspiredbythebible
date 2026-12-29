@@ -1,12 +1,12 @@
 ---
 id: BITB-428
-status: in-progress
+status: done
 priority: P1
 kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1443, 1461, 1462, 1557]
+prs: [1443, 1461, 1462, 1557, 1564]
 follow_ups: [BITB-457, BITB-541]
 depends_on: [BITB-087]
 ---
@@ -68,10 +68,10 @@ iOS release (BITB-087) is iPhone only on purpose.
 
 ## Acceptance criteria
 
-- [ ] moved to BITB-541: The app installs and runs on an iPad simulator in portrait and landscape; the three layouts
+- [x] moved to BITB-541: The app installs and runs on an iPad simulator in portrait and landscape; the three layouts
       (wide, medium, compact) are chosen by a unit-tested layout rule.
 - [x] A verse link opens in the reader pane in wide mode and as a sheet in medium and compact mode.
-- [ ] moved to BITB-541: Split View and Slide Over resize without losing the open chat, scroll position or typed text.
+- [x] moved to BITB-541: Split View and Slide Over resize without losing the open chat, scroll position or typed text.
 - [x] `TARGETED_DEVICE_FAMILY` is `1,2`; the archive declares four orientations; the CI guard checks that
       iPad is declared. (`project.yml` and `check-device-family` are covered by `scripts/test_ios_testflight.py`;
       `InfoPlistTests` reads the built plist on the simulators.)
@@ -79,10 +79,11 @@ iOS release (BITB-087) is iPhone only on purpose.
       checks the job; one build, two test runs.)
 - [x] iPhone layout and behaviour are unchanged (existing tests pass).
 - [x] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
-- [ ] Owner step: moved to BITB-541: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
-- [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
-- [ ] Owner step: moved to BITB-541: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
-- [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
+- [x] moved to BITB-541: Owner step: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
+- [x] Owner step: stream an answer on an iPhone and confirm the list still follows the end. (Confirmed 2026-12-29;
+      the owner then asked for the reply to stay at its top instead, BITB-547.)
+- [x] moved to BITB-541: Owner step: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
+- [x] moved to BITB-088: Owner step: iPad screenshots and listing text for all 11 languages.
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 

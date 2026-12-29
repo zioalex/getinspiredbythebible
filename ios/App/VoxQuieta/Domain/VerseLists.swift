@@ -27,6 +27,15 @@ struct VersesPanelLists: Equatable {
     }
 }
 
+extension ChatMessage {
+    /// The verses shown as cards under a finished answer: the cited ones the server sent with text
+    /// (BITB-550). Placeholder texts are left out.
+    var verseCards: [Verse] {
+        guard role == .assistant, kind == .normal, !isStreaming else { return [] }
+        return VerseList.unique(resolvedVerses).filter { !VerseList.isPlaceholder($0.text) }
+    }
+}
+
 enum VerseList {
     /// Identity of a verse for de-duplication (the English book name is stable across languages).
     static func key(_ verse: Verse) -> String {
