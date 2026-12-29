@@ -29,6 +29,7 @@ language, **so that** I get the same companion Android users already have.
 **Release goal.** The next release train (R2) ships an iPhone app **as a TestFlight build**
 (Tier 1 below). The public App Store listing (BITB-088) follows R2, because App Review latency and
 possible rejection are outside our control and must not slip the release.
+**Changed 2026-12-28 (owner):** BITB-088 is now part of R2, so R2 also waits for the App Store listing.
 
 **Approach.** Native SwiftUI, iOS 17.0 minimum, iPhone-only; consume server `citations` spans (no
 verse regex); SwiftData; NoOp analytics; no donate entry point; KMP deferred. This confirms
