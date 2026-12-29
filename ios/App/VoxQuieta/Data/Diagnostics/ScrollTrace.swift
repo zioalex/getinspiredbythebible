@@ -11,7 +11,8 @@ final class ScrollTrace {
     private let log: DiagnosticLog
     private let now: () -> Date
     private let settleSeconds: Double
-    private var rows: Set<Int> = []
+    /// The built rows by message id: indices alone would mix up two conversations.
+    private var rows: [String: Int] = [:]
     private var lastDrag = Date.distantPast
     private var lastStreaming = Date.distantPast
     private var sawText = false
@@ -22,8 +23,8 @@ final class ScrollTrace {
         self.settleSeconds = settleSeconds
     }
 
-    func rowAppeared(_ index: Int) { rows.insert(index) }
-    func rowDisappeared(_ index: Int) { rows.remove(index) }
+    func rowAppeared(_ id: String, index: Int) { rows[id] = index }
+    func rowDisappeared(_ id: String) { rows[id] = nil }
 
     /// Logs the position now and again once the layout has settled.
     func note(_ event: String, messages: Int) {
@@ -71,18 +72,25 @@ final class ScrollTrace {
         return view as? UIScrollView
     }
 
+    /// A broken layout can hold a value that is not a number, which `Int` would crash on.
+    private func whole(_ value: CGFloat) -> String {
+        return value.isFinite && abs(value) < 1e9 ? String(Int(value)) : "bad"
+    }
+
     /// "end" is how far the list is past its last position (negative: above it).
     private func record(_ event: String, messages: Int) {
         var line = "scroll \(event):"
         if let list = scrollView {
-            let last = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
-            line += " y \(Int(list.contentOffset.y)) of \(Int(list.contentSize.height))"
-            line += " view \(Int(list.bounds.height)) top \(Int(list.adjustedContentInset.top))"
-            line += " end \(Int(list.contentOffset.y - last))"
+            let inset = list.adjustedContentInset
+            // Content shorter than the list rests at the top, not above it.
+            let last = max(-inset.top, list.contentSize.height + inset.bottom - list.bounds.height)
+            line += " y \(whole(list.contentOffset.y)) of \(whole(list.contentSize.height))"
+            line += " view \(whole(list.bounds.height)) top \(whole(inset.top))"
+            line += " end \(whole(list.contentOffset.y - last))"
         } else {
             line += " no list"
         }
-        line += " rows \(rows.count) from \(rows.min() ?? -1) to \(rows.max() ?? -1) msgs \(messages)"
+        line += " rows \(rows.count) from \(rows.values.min() ?? -1) to \(rows.values.max() ?? -1) msgs \(messages)"
         log.record(.info, .chat, line)
     }
 }

@@ -713,8 +713,8 @@ private struct MessageList: View {
                             }
                         }
                         .id(message.id)
-                        .onAppear { trace.rowAppeared(index) }
-                        .onDisappear { trace.rowDisappeared(index) }
+                        .onAppear { trace.rowAppeared(message.id, index: index) }
+                        .onDisappear { trace.rowDisappeared(message.id) }
                     }
                     // The inline church-finder card (after "Find a Church"), after the thread.
                     if model.churchPrompt.showsInlineCard {
@@ -756,7 +756,8 @@ private struct MessageList: View {
                 }
             }
             .onChange(of: model.messages.count) { _, count in
-                trace.note(count == 0 ? "new chat" : "count", messages: count)
+                // A send is logged as "reply start"; only an emptied chat needs its own line.
+                if count == 0 { trace.note("new chat", messages: count) }
                 userHasScrolled = false
                 scrollToEnd(proxy)
             }

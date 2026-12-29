@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import VoxQuieta
@@ -27,10 +28,10 @@ final class ScrollTraceTests: XCTestCase {
     func testALineHoldsThePositionAndTheRows() {
         let list = makeList()
         let trace = makeTrace(list)
-        trace.rowAppeared(7)
-        trace.rowAppeared(9)
-        trace.rowAppeared(8)
-        trace.rowDisappeared(7)
+        trace.rowAppeared("g", index: 7)
+        trace.rowAppeared("i", index: 9)
+        trace.rowAppeared("h", index: 8)
+        trace.rowDisappeared("g")
 
         trace.note("new chat", messages: 10)
 
@@ -43,8 +44,39 @@ final class ScrollTraceTests: XCTestCase {
         )
     }
 
+    func testShortContentRestingAtTheTopIsNotPastTheEnd() {
+        let list = makeList()
+        list.contentSize = CGSize(width: 375, height: 300)
+        list.contentOffset = .zero
+        let trace = makeTrace(list)
+
+        trace.note("new chat", messages: 0)
+
+        XCTAssertTrue(log.lines[0].contains(" end 0 rows 0 "), log.lines[0])
+        withExtendedLifetime(list) {}
+    }
+
+    /// The probe has to find the scroll view SwiftUI builds, or every line says "no list".
+    func testTheProbeFindsASwiftUIScrollView() async throws {
+        let trace = ScrollTrace(log: log, settleSeconds: 60)
+        let host = UIHostingController(rootView: ScrollView {
+            LazyVStack { Text("row") }.background(ScrollViewProbe(trace: trace))
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 500_000_000)
+
+        trace.note("probe", messages: 0)
+
+        XCTAssertTrue(log.lines[0].contains("scroll probe: y "), log.lines[0])
+    }
+
     func testOneDragIsLoggedOnce() {
-        let trace = makeTrace(makeList())
+        let list = makeList()
+        let trace = makeTrace(list)
+        defer { withExtendedLifetime(list) {} }
 
         trace.dragChanged(messages: 2)
         clock.advance(0.5)
@@ -59,7 +91,9 @@ final class ScrollTraceTests: XCTestCase {
     }
 
     func testAStreamingReplyIsLoggedAtItsFirstTextAndThenEveryTwoSeconds() {
-        let trace = makeTrace(makeList())
+        let list = makeList()
+        let trace = makeTrace(list)
+        defer { withExtendedLifetime(list) {} }
 
         trace.textChanged(hasText: false, streaming: true, messages: 2)
         trace.textChanged(hasText: true, streaming: false, messages: 2)
