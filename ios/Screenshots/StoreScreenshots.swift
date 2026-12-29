@@ -17,8 +17,24 @@ final class StoreScreenshots: XCTestCase {
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
+    /// Ends the walkthrough when a screen really is missing.
+    private struct MissingElement: Error {
+        let what: String
+    }
+
     override func setUp() {
-        continueAfterFailure = false
+        // `require` decides when to stop; see `record`.
+        continueAfterFailure = true
+    }
+
+    /// Simulators on shared runners stall for 30 s at a time and XCTest reports that as a failure.
+    /// It is only logged here: `require` tries again, and a missing screen still fails the run.
+    override func record(_ issue: XCTIssue) {
+        if issue.compactDescription.contains("main thread busy") {
+            print("SIMULATOR STALL: \(issue.compactDescription)")
+            return
+        }
+        super.record(issue)
     }
 
     @MainActor
@@ -29,23 +45,23 @@ final class StoreScreenshots: XCTestCase {
         // The first launch records the What's New notes as seen, so no sheet covers later launches.
         launch(app, introSeen: false)
         let introButton = app.buttons["Continue"].firstMatch
-        require(introButton, "intro sheet", in: app)
+        try require(introButton, "intro sheet", in: app)
         introButton.tap()
 
         launch(app, introSeen: true)
         for (index, conversation) in conversations.enumerated() {
             if index > 0 { app.buttons["New chat"].firstMatch.tap() }
-            ask(conversation.question, in: app)
-            require(app.buttons[conversation.firstFollowUp].firstMatch, "reply to: \(conversation.question)", in: app)
+            try ask(conversation.question, in: app)
+            try require(app.buttons[conversation.firstFollowUp].firstMatch, "reply to: \(conversation.question)", in: app)
         }
 
         // A fresh launch shows the welcome screen, and later the chat, without the keyboard.
         launch(app, introSeen: true)
-        require(app.staticTexts["Get inspired daily by God's Word"].firstMatch, "welcome screen", in: app)
+        try require(app.staticTexts["Get inspired daily by God's Word"].firstMatch, "welcome screen", in: app)
         try capture(isPad ? "02-welcome" : "03-welcome")
 
         app.buttons["Language"].firstMatch.tap()
-        require(app.buttons["Italiano"].firstMatch, "language list", in: app)
+        try require(app.buttons["Italiano"].firstMatch, "language list", in: app)
         if !isPad { app.swipeUp() }
         try capture(isPad ? "03-languages" : "04-languages")
         app.buttons["Done"].firstMatch.tap()
@@ -54,18 +70,18 @@ final class StoreScreenshots: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", String(shown.prefix(20)))).firstMatch
         if !isPad {
             app.buttons["Conversations"].firstMatch.tap()
-            require(row, "history", in: app)
+            try require(row, "history", in: app)
             try capture("05-history")
         }
-        require(row, "conversation row", in: app)
+        try require(row, "conversation row", in: app)
         row.tap()
 
         let link = app.links[citation].firstMatch
-        require(link, "verse link", in: app)
+        try require(link, "verse link", in: app)
         if !isPad { try capture("01-chat") }
         link.tap()
         let chapter = app.staticTexts["Psalms 34"].firstMatch
-        require(chapter, "chapter reader", in: app)
+        try require(chapter, "chapter reader", in: app)
         try capture(isPad ? "01-chat-and-reader" : "02-verse")
     }
 
@@ -86,29 +102,29 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
-    private func ask(_ question: String, in app: XCUIApplication) {
+    private func ask(_ question: String, in app: XCUIApplication) throws {
         // A growing SwiftUI TextField is a text view or a text field depending on the iOS version.
         let isInput = NSPredicate(format: "elementType == %d OR elementType == %d",
                                   XCUIElement.ElementType.textField.rawValue,
                                   XCUIElement.ElementType.textView.rawValue)
         let input = app.descendants(matching: .any).matching(isInput).firstMatch
-        require(input, "message field", in: app)
+        try require(input, "message field", in: app)
         input.tap()
         input.typeText(question)
         // By label: the keyboard's return key also has the identifier "Send" (its label is "send"),
         // and tapping it only adds a line break here.
         let send = app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch
-        require(send, "send button", in: app)
+        try require(send, "send button", in: app)
         send.tap()
     }
 
     /// Waits for an element. When it never appears, the screen's elements go to the job log, so a
     /// failure can be understood without opening the result bundle on a Mac.
     @MainActor
-    private func require(_ element: XCUIElement, _ what: String, in app: XCUIApplication) {
-        if element.waitForExistence(timeout: timeout) { return }
+    private func require(_ element: XCUIElement, _ what: String, in app: XCUIApplication) throws {
+        for _ in 1...3 where element.waitForExistence(timeout: timeout) { return }
         print("SCREEN CONTENT, missing \(what):\n\(app.debugDescription)")
-        XCTFail("not on screen: \(what)")
+        throw MissingElement(what: what)
     }
 
     @MainActor
