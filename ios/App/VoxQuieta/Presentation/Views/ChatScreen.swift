@@ -686,6 +686,8 @@ private struct MessageList: View {
     }
 
     @State private var userHasScrolled = false
+    /// Records where the list is, for the diagnostic report (BITB-558).
+    @State private var trace = ScrollTrace()
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -711,6 +713,8 @@ private struct MessageList: View {
                             }
                         }
                         .id(message.id)
+                        .onAppear { trace.rowAppeared(message.id, index: index) }
+                        .onDisappear { trace.rowDisappeared(message.id) }
                     }
                     // The inline church-finder card (after "Find a Church"), after the thread.
                     if model.churchPrompt.showsInlineCard {
@@ -721,16 +725,25 @@ private struct MessageList: View {
                 .readableWidth(capped: capsReadableWidth)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .background(ScrollViewProbe(trace: trace))
             }
             .scrollPosition(id: $shell.scrollAnchorId, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
             // A drag means the reader has taken over: stop moving the list (BITB-547).
-            .simultaneousGesture(DragGesture().onChanged { _ in userHasScrolled = true })
+            .simultaneousGesture(DragGesture().onChanged { _ in
+                userHasScrolled = true
+                trace.dragChanged(messages: model.messages.count)
+            })
             .onAppear {
                 // A layout change rebuilds this list: scroll back to where the reader was.
                 restoreScrollPosition(proxy)
             }
-            .onChange(of: model.messages.last?.content) { _, _ in
+            .onChange(of: model.messages.last?.content) { _, content in
+                trace.textChanged(
+                    hasText: !(content ?? "").isEmpty,
+                    streaming: model.isStreaming,
+                    messages: model.messages.count
+                )
                 scrollToEnd(proxy)
             }
             // Another saved conversation can hold as many messages. The first save of a new one
@@ -742,7 +755,9 @@ private struct MessageList: View {
                     scrollToEnd(proxy, evenAtLimit: true)
                 }
             }
-            .onChange(of: model.messages.count) { _, _ in
+            .onChange(of: model.messages.count) { _, count in
+                // A send is logged as "reply start"; only an emptied chat needs its own line.
+                if count == 0 { trace.note("new chat", messages: count) }
                 userHasScrolled = false
                 scrollToEnd(proxy)
             }
@@ -756,6 +771,7 @@ private struct MessageList: View {
                 scrollToEnd(proxy)
             }
             .onChange(of: model.isStreaming) { _, streaming in
+                trace.replyChanged(streaming: streaming, messages: model.messages.count)
                 if !streaming { scrollToEnd(proxy) }
             }
         }
