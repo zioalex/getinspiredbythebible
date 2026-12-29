@@ -3,9 +3,11 @@ id: BITB-088
 status: todo
 priority: P3
 kind: feature
+milestone: R2
 size: L
 rank: 260
 created: 2026-07-29
+prs: [1545]
 depends_on: [BITB-087]
 ---
 
@@ -72,7 +74,8 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
   `docs/android/play-console-compliance.md`, the settled position is: chat message text **is shared
   with third-party AI processors** (OpenRouter, Azure OpenAI) to generate and safety-screen
   responses (the PR #900 disclosure), and **no location data is collected**. The two stores must not
-  end up telling users different stories about the same backend.
+  end up telling users different stories about the same backend. (Updated by BITB-532: a typed church
+  place counts as Coarse Location; the answers are in `docs/ios/app-store-compliance.md`.)
 - **Age rating questionnaire.** Two things to answer honestly rather than optimistically: the app
   discusses grief, violence, and death **in a biblical context** (this is the same tension BITB-020
   solved for the content filter — "David killed Goliath" must not be treated as violent content),
@@ -93,6 +96,22 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 - **No donate link** — BITB-085's recorded decision. Apple's donation rules (Guideline 3.2.1(vi))
   are materially stricter than the Play carve-out BITB-074 relies on, so the Ko-fi entry point stays
   off iOS until someone deliberately revisits it.
+- **China mainland is excluded from distribution** (owner decision, 2026-12-28). Deselect it under
+  App Store Connect → Pricing and Availability; every other storefront stays, and Chinese stays an
+  app language. Reasons:
+  - **Religious content permit:** Apple requires an Internet Religious Information Permit
+    ([reference](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)).
+    Per unofficial translations, Chinese rules bar foreign organizations and individuals from
+    providing these services. Removing the AI chat would not change this.
+  - **AI declaration and Security Assessment:** Apple names AI chatbots and distributing
+    AI-generated content as triggers, and asks for the model's Chinese filing number, its owner's
+    authorization, and a passed assessment with a sealed report
+    ([Apple](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information)).
+    We know of no such filing for the models we use.
+  - An ICP filing number and a book publishing permit may also be needed.
+
+  Apps already in that storefront need verified declarations by 2027-01-31 to stay there. Revisit
+  only with advice from a Chinese lawyer.
 - **`docs/ios/app-store-compliance.md`** — the running checklist of App-Store-Connect-only items,
   modelled on `docs/android/play-console-compliance.md` including its "check off and archive, don't
   delete" discipline, so future Apple policy waves have a home in the repo.
@@ -141,6 +160,7 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
       `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten).
 - [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
       policy URLs pointing at `voxquieta.org`.
+- [ ] Owner step: China mainland deselected in App Store Connect → Pricing and Availability.
 - [ ] **App approved and downloadable from the App Store.**
 - [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
@@ -174,6 +194,7 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 
 ## Out of Scope
 
+- China mainland distribution (see the decision in Part B).
 - App Store **Search Ads** or any paid promotion.
 - Localizing the store listing beyond English (matches the current Android listing).
 - Automated screenshot generation (fastlane `snapshot`) — nice, but not before the first release.

@@ -87,8 +87,8 @@ WEB = "For God so loved the world, that he gave his one and only Son."
 @pytest.mark.parametrize(
     "content",
     [
-        '**John 3:16**: "God loved the planet so much he sent his one child." Peace.',
-        '"God loved the planet so much he sent his one child." (**John 3:16**) Peace.',
+        '**John 3:16**: "For God so loved the planet that he gave his one child." Peace.',
+        '"For God so loved the planet that he gave his one child." (**John 3:16**) Peace.',
     ],
     ids=["ref-first", "quote-first"],
 )
@@ -137,7 +137,7 @@ async def test_chat_grounds_bold_wrapped_reference(
         assert bound["translation"] == translation
     other = WEB if canonical == KJV else KJV
     assert canonical in response.message and other not in response.message
-    assert "planet so much" not in response.message
+    assert "loved the planet" not in response.message
     spans = [s for s in extract_citation_spans(response.message) if s.text == "John 3:16"]
     assert spans and "*" not in spans[0].text
 
