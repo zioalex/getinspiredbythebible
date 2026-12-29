@@ -188,7 +188,9 @@ fun ResponseBody.toChunkFlow(): Flow<StreamChunkDto> = flow {
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Timber.w(e, "SSE: failed to parse chunk: %s", data)
+                // Bug reports send this log: never the chunk, nor the exception text, which quotes it
+                // (BITB-532).
+                Timber.w("SSE: failed to parse chunk (%d chars): %s", data.length, e.javaClass.simpleName)
             }
         }
     }

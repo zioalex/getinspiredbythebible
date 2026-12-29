@@ -1,7 +1,7 @@
 package org.voxquieta.app
 
 import android.app.Application
-import org.voxquieta.app.utils.LogCollector
+import org.voxquieta.app.utils.LogCollectorTree
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.HiltAndroidApp
@@ -25,10 +25,6 @@ class VoxQuietaApp : Application() {
             Timber.plant(Timber.DebugTree())
         }
         // Plant an in-memory collector in all builds so bug reports have logs even in release.
-        Timber.plant(object : Timber.Tree() {
-            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-                LogCollector.log(priority, tag, message, t)
-            }
-        })
+        Timber.plant(LogCollectorTree())
     }
 }

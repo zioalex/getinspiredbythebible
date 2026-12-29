@@ -14,7 +14,7 @@ Deploy the **Vox Quieta** application on Azure using Container Apps with scale-t
 | Monitoring | App Insights (workspace-based), 1 CORS-preflight web test (1 location, every 15 min), ~28 alert rules |
 
 Actual spend is measured and tracked by the Phase 0 cost-evidence tooling
-(`scripts/collect_cost_evidence.py`, weekly via `.github/workflows/cost-evidence-weekly.yml`).
+(`scripts/collect_cost_evidence.py`, run locally: see `scripts/README_COST_COLLECTION.md`).
 The historical estimate table that was here (B1ms, "~$25-40/month") was stale and
 removed — see `docs/BACKLOG_STORIES/BITB-150-azure-cost-analysis-monitoring-and-database.md`
 and its follow-up stories (BITB-223…234) for the evidence-based analysis and the
@@ -1099,6 +1099,11 @@ az postgres flexible-server firewall-rule list \
 # Test connection
 psql "host=bible-app-db-xxx.postgres.database.azure.com dbname=bibleapp user=bibleadmin sslmode=verify-full"
 ```
+
+Rules named `gha-<epoch>-...` are temporary (BITB-468): a deploy job that cannot reach the server
+adds one for its runner's address (`scripts/ci_db_firewall.sh`) and removes it when it ends. The
+daily `db-firewall-cleanup.yml` sweep deletes any older than 6 hours (left by a killed job). To
+remove one by hand: `make az-pg-remove-ip RULE=<rule-name>` (`make az-pg-list-rules` lists them).
 
 ### Cold Start Too Slow
 
