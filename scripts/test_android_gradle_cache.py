@@ -68,7 +68,7 @@ def test_no_workflow_uses_setup_java_gradle_cache() -> None:
 
 
 def test_gradle_jobs_are_detected() -> None:
-    assert "android-ci.yml:api-compatibility" in GRADLE_JOBS  # gradlew only in `with.script`
+    assert "android-ci.yml:api-compatibility" in GRADLE_JOBS
     assert "android-publish.yml:publish" in GRADLE_JOBS
 
 

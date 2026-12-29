@@ -461,6 +461,7 @@ every new az command with it before proposing it. Path-filtered; no Azure login 
 | `lint` | Kotlin lint with baseline |
 | `compile-check` | compileDebugKotlin + compileReleaseKotlin |
 | `instrumented-tests` | Android emulator (API 29) |
+| `api-compatibility` | Android emulator (API 24, 25): install, start and one TLS test through `scripts/android_api_compat.sh`; retries only an install that hangs, keeps the device log (BITB-522) |
 | `secrets-scan` | TruffleHog + detect-secrets |
 | `dependency-check` | OWASP Dependency-Check (CVE threshold 7.0) |
 | `apk-security-check` | Manifest security flags |
