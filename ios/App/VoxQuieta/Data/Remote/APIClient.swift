@@ -35,8 +35,8 @@ struct APIClient: ChatAPI, ScriptureAPI, SupportAPI {
     let coordinator: TurnstileCoordinator
     let userAgent: String
     let acceptLanguage: String?
-    /// Receives one content-free line per failed request (status or error kind, never an address,
-    /// a body or a token), for the diagnostic report.
+    /// Receives content-free lines for the diagnostic report: failed requests (status or error kind)
+    /// and the sizes and times of chat replies. Never an address, a body, a token or any text.
     let diagnostics: DiagnosticLog
 
     init(
@@ -61,6 +61,9 @@ struct APIClient: ChatAPI, ScriptureAPI, SupportAPI {
     }
 
     func streamChat(_ request: ChatRequest) async throws -> AsyncThrowingStream<StreamEvent, Error> {
+        let started = Date()
+        let diagnostics = self.diagnostics
+        diagnostics.record(.info, .chat, "stream requested")
         let urlRequest = try APIEndpoint.chatStream(request)
             .urlRequest(baseURL: baseURL, userAgent: userAgent, acceptLanguage: acceptLanguage)
         let transport = self.transport
@@ -86,12 +89,20 @@ struct APIClient: ChatAPI, ScriptureAPI, SupportAPI {
         let lines = response.lines
         return AsyncThrowingStream<StreamEvent, Error> { continuation in
             let task = Task {
+                var trace = ChatStreamTrace(started: started)
                 do {
                     for try await event in SSEParser.events(from: lines) {
+                        if let line = trace.note(event, at: Date()) {
+                            diagnostics.record(.info, .chat, line)
+                        }
                         continuation.yield(event)
                     }
+                    let outcome = Task.isCancelled ? "cancelled" : "ended"
+                    diagnostics.record(.info, .chat, trace.summary(outcome, at: Date()))
                     continuation.finish()
                 } catch {
+                    let outcome = Task.isCancelled ? "cancelled" : "broke (\(DiagnosticLog.describe(error)))"
+                    diagnostics.record(.warning, .chat, trace.summary(outcome, at: Date()))
                     continuation.finish(throwing: error)
                 }
             }
