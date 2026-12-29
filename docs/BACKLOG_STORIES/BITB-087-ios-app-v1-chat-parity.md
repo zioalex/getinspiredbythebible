@@ -49,7 +49,7 @@ blocked until they are done.
 
 - [x] Owner step: enrol in the Apple Developer Program (individual enrollment, done 2026-12-17).
 - [x] Owner step: confirm the Team ID from Membership details (`FNA6JTX2D2`, not a secret).
-- [ ] Owner step: record the listing developer name in `docs/ios/delivery-approach.md`.
+- [x] Owner step: record the listing developer name in `docs/ios/delivery-approach.md`. (owner confirmed 2026-12-29)
 - [x] Owner step: create the App Store Connect record and reserve the bundle id
       (`org.voxquieta.app` registered as an explicit App ID and the app record "Vox quieta"
       created, 2026-12-17; the bundle id cannot change after first submission).
@@ -389,16 +389,16 @@ non-obvious cost in the story and the most likely place to create permanent drif
       absent or malformed renders as readable plain text. (taps: owner device check 2026-12-28; malformed or absent: unit tests)
 - [x] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
       by reviewer diligence.
-- [ ] Conversations persist across cold launch and are readable with the network off.
+- [x] Conversations persist across cold launch and are readable with the network off. (owner confirmed 2026-12-29)
 - [ ] The session message limit shows the same friendly "take a break" message as the other clients
       (BITB-023) and offers a new session.
-- [ ] All 11 locales render, including `ar` in RTL, with no missing-key fallbacks. CI fails on a
-      missing key.
+- [x] All 11 locales render, including `ar` in RTL, with no missing-key fallbacks. CI fails on a
+      missing key. (owner confirmed 2026-12-29: language switch and Arabic; missing keys fail the `string-catalog` CI job)
 - [ ] Light and dark mode both correct; Dynamic Type at the largest accessibility size does not clip
       or truncate the chat input or verse cards; VoiceOver reads messages and verse links.
 - [ ] Safe areas correct on a notched device, including with the keyboard raised.
-- [ ] A TestFlight build is installed and used by at least one real device for a week without a
-      blocking defect.
+- [x] A TestFlight build is installed and used by at least one real device for a week without a
+      blocking defect. (owner confirmed 2026-12-29)
 - [x] No donate/Ko-fi entry point ships (BITB-085's recorded decision; BITB-074 must not add one). (checked in `ios/` 2026-12-29)
 - [x] No new permission prompts. (no `UsageDescription` key in `ios/`, checked 2026-12-29)
 - [x] Backend and other clients are untouched — the diff outside the iOS directory (plus the

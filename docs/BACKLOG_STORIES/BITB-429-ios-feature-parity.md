@@ -68,9 +68,9 @@ Generate `Localizable.xcstrings` with all 11 languages from the existing Android
 - [x] Parametrized test over the 11 languages loads the catalog and asserts the six core strings
   (chat placeholder, send, stop, new chat, settings, session limit with its number) are non-empty
   and, for the 10 non-English languages, differ from the English text.
-- [ ] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
-  left (checked on a TestFlight build).
-- [ ] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped.
+- [x] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
+  left (checked on a TestFlight build). (owner confirmed 2026-12-29)
+- [x] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped. (owner confirmed 2026-12-29)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
