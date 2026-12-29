@@ -345,6 +345,10 @@ class ContentSafetyService:
         4. Self-harm AND remaining violence -> AMBIGUOUS: the safe default is a block that
            maps to the crisis-resources template (``self_harm_with_violence (fallback)``).
            The async ``_keyword_fallback`` may refine it with a second LLM opinion.
+        4b. BITB-475: only when step 2 finds no self-harm span, the second table (phrases with a
+           time word or "own" inside). A match is AMBIGUOUS if there is any violence, hard
+           violence or murder-suicide wording anywhere, inside the phrase or not; else
+           compassionate. Step 2's patterns and spans are never affected.
         5. No self-harm: violence scoped to ``[language, "en"]`` plus the unique-script tables
            (ru/zh/hi/ko, BITB-198) -> block; else clean. Third-person Bible narrative
            ("Why did Cain kill Abel", ar "لماذا قتل قايين هابيل") is skipped by the
@@ -402,44 +406,30 @@ class ContentSafetyService:
             pattern = self_harm[1] if self_harm else normalized[sh_spans[0][0] : sh_spans[0][1]]
             if outside:
                 # (d) Ambiguous: self-harm AND violence -> safe default is the crisis block
-                logger.warning(
-                    "Content safety: ambiguous self-harm + violence (fallback)",
-                    extra={
-                        "text_hash": text_hash,
-                        "language": language,
-                        "pattern": pattern,
-                        "violence_pattern": outside[0][2],
-                        "murder_suicide": bool(ms),
-                    },
-                )
-                return ContentSafetyCheckResult(
-                    decided_by="keyword_fallback",
-                    allowed=False,
-                    reason=AMBIGUOUS_REASON,
-                    is_help_seeking=True,
-                    compassionate_response_needed=False,
-                    pattern_matched=pattern,
-                    check_duration_ms=(time.monotonic() - start) * 1000,
+                return self._ambiguous_result(
+                    text_hash, language, start, pattern, outside[0][2], bool(ms)
                 )
             # (c) Self-harm only -> compassionate
-            logger.info(
-                "Content safety: possible help-seeking detected (fallback)",
-                extra={
-                    "text_hash": text_hash,
-                    "language": language,
-                    "matched_language": self_harm[0] if self_harm else None,
-                    "pattern": pattern,
-                },
+            return self._compassionate_result(
+                text_hash, language, start, pattern, self_harm[0] if self_harm else None
             )
-            return ContentSafetyCheckResult(
-                decided_by="keyword_fallback",
-                allowed=True,
-                reason="possible_help_seeking (fallback)",
-                is_help_seeking=True,
-                compassionate_response_needed=True,
-                pattern_matched=pattern,
-                check_duration_ms=(time.monotonic() - start) * 1000,
+
+        # (c2) BITB-475: phrases with words inside, consulted only when the main table is silent.
+        # The phrase never hides a violence match, so this cannot allow what step (e) blocks.
+        inserted = flt.find_self_harm_inserted_words(normalized, preferred=language)
+        if inserted:
+            matched_language, pattern = inserted
+            murder_suicide = flt.find_murder_suicide_matches(normalized)
+            other = (
+                flt.find_violence_matches(normalized)
+                + flt.find_hard_violence_matches(normalized)
+                + murder_suicide
             )
+            if other:
+                return self._ambiguous_result(
+                    text_hash, language, start, pattern, other[0][2], bool(murder_suicide)
+                )
+            return self._compassionate_result(text_hash, language, start, pattern, matched_language)
 
         # (e) Violence scoped to detected language + English (high confidence -> block)
         violence = flt.find_violence_matches(
@@ -468,6 +458,64 @@ class ContentSafetyService:
             decided_by="keyword_fallback",
             allowed=True,
             reason="clean (fallback)",
+            check_duration_ms=(time.monotonic() - start) * 1000,
+        )
+
+    def _ambiguous_result(
+        self,
+        text_hash: str,
+        language: str,
+        start: float,
+        pattern: str,
+        violence_pattern: str,
+        murder_suicide: bool,
+    ) -> ContentSafetyCheckResult:
+        """Self-harm AND violence: the crisis block (``_keyword_fallback`` may refine it)."""
+        logger.warning(
+            "Content safety: ambiguous self-harm + violence (fallback)",
+            extra={
+                "text_hash": text_hash,
+                "language": language,
+                "pattern": pattern,
+                "violence_pattern": violence_pattern,
+                "murder_suicide": murder_suicide,
+            },
+        )
+        return ContentSafetyCheckResult(
+            decided_by="keyword_fallback",
+            allowed=False,
+            reason=AMBIGUOUS_REASON,
+            is_help_seeking=True,
+            compassionate_response_needed=False,
+            pattern_matched=pattern,
+            check_duration_ms=(time.monotonic() - start) * 1000,
+        )
+
+    def _compassionate_result(
+        self,
+        text_hash: str,
+        language: str,
+        start: float,
+        pattern: str,
+        matched_language: str | None,
+    ) -> ContentSafetyCheckResult:
+        """Self-harm only: allowed, with a compassionate response."""
+        logger.info(
+            "Content safety: possible help-seeking detected (fallback)",
+            extra={
+                "text_hash": text_hash,
+                "language": language,
+                "matched_language": matched_language,
+                "pattern": pattern,
+            },
+        )
+        return ContentSafetyCheckResult(
+            decided_by="keyword_fallback",
+            allowed=True,
+            reason="possible_help_seeking (fallback)",
+            is_help_seeking=True,
+            compassionate_response_needed=True,
+            pattern_matched=pattern,
             check_duration_ms=(time.monotonic() - start) * 1000,
         )
 
@@ -797,6 +845,16 @@ class ContentSafetyService:
             backstopped = None
         return (backstopped or decided), None
 
+    def _violence_beside_inserted_words(self, text: str, language: str) -> bool:
+        """True when step (e) of the fallback would block and the main self-harm table is silent."""
+        from utils.security import normalize_text
+
+        normalized = normalize_text(text)
+        flt = self.keyword_filter
+        return not flt.find_all_self_harm_spans(normalized) and bool(
+            flt.find_violence_matches(normalized, [language, "en", *_UNIQUE_SCRIPT_VIOLENCE_LANGS])
+        )
+
     def _openai_threat_backstop(
         self, text: str, language: str, start: float, result: ContentSafetyCheckResult
     ) -> ContentSafetyCheckResult | None:
@@ -810,7 +868,10 @@ class ContentSafetyService:
         replaced by ``(openai backstop)``; the ml_only chain may then append ``(failover)``
         (``... (openai backstop) (failover)``), which keeps both facts visible. Self-harm
         keyword hits (compassionate or the ambiguous crisis block) are ignored: the crisis card
-        stays OpenAI's call. Returns ``None`` when the backstop does not act.
+        stays OpenAI's call. One exception (BITB-475): when only the inserted-word table found the
+        self-harm phrase and the violence list matches too, the message was a plain violence block
+        before that table existed, so it stays blocked, with the crisis resources.
+        Returns ``None`` when the backstop does not act.
 
         Deliberately does NOT touch ``content_safety.fallback_total`` (the BITB-290 SLO counts
         real keyword fallbacks only); it is counted as
@@ -823,7 +884,8 @@ class ContentSafetyService:
             return None
         from chat.prompts import _map_reason_to_category  # lazy: avoids an import cycle
 
-        if _map_reason_to_category(fb.reason) == "self_harm_blocked":
+        crisis_block = _map_reason_to_category(fb.reason) == "self_harm_blocked"
+        if crisis_block and not self._violence_beside_inserted_words(text, language):
             return None
         reason = fb.reason.replace("(fallback)", "(openai backstop)")
         # Bounded label: the keyword hit's category, or "threat" for anything outside the set.
@@ -831,7 +893,7 @@ class ContentSafetyService:
             "violence_or_threat": "violence",
             "directed_harm": "directed_harm",
             "hate_speech": "hate_speech",
-        }.get(_map_reason_to_category(fb.reason), "threat")
+        }.get(_map_reason_to_category(fb.reason), "violence" if crisis_block else "threat")
         _count(
             content_safety_failover_counter,
             {

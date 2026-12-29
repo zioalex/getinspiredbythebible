@@ -322,6 +322,69 @@ _SELF_HARM_SCRIPT_GATE = {
     "hi": "(?=[\u0900-\u097f])",
 }
 
+# BITB-475: CLOSED lists of time words that may sit inside a self-harm phrase ("mich heute Nacht
+# umbringen"). Never replace these with a wildcard: the closed list is what keeps benign text out.
+_SH_TIME = {
+    "en": r"today|tonight|tomorrow|this\s+(?:evening|night|morning|afternoon)|right\s+now|now|"
+    r"soon|immediately|finally|at\s+last|just",
+    "de": r"heute(?:\s+(?:nacht|abend|morgen|noch))?|morgen(?:\s+(?:früh|abend|nacht))?|"
+    r"jetzt(?:\s+(?:gleich|sofort))?|sofort|gleich|bald|endlich|nachher|einfach",
+    "it": r"oggi|stasera|stanotte|stamattina|domani|quest[ao]\s+(?:sera|notte|pomeriggio)|adesso|"
+    r"ora|subito|presto|finalmente|solo",
+    "es": r"hoy(?:\s+mismo)?|esta\s+(?:noche|tarde|mañana)|mañana|ahora(?:\s+mismo)?|ya|pronto|enseguida|"
+    r"de\s+una\s+vez|por\s+fin|finalmente|solo",
+    "fr": r"aujourd['’]hui|ce\s+soir|cette\s+nuit|demain|maintenant|tout\s+de\s+suite|bientôt|"
+    r"enfin|immédiatement|juste",
+    "pt": r"hoje(?:\s+(?:à|a)\s+noite)?|(?:esta|essa)\s+noite|agora(?:\s+mesmo)?|amanhã|já|logo|"
+    r"em\s+breve|finalmente|imediatamente|de\s+uma\s+vez|só",
+    "ar": r"هذه\s+الليلة|هذا\s+المساء|الليلة|اليوم|الآن|غدا|غداً|قريبا|قريباً|حالا|حالاً|أخيرا|أخيراً",
+    "ru": r"сегодня(?:\s+(?:ночью|вечером))?|этой\s+ночью|завтра|прямо\s+сейчас|сейчас|скоро|"
+    r"наконец|немедленно",
+    "zh": r"在今晚|在今天|今天晚上|今天|今晚|今夜|明天|现在|現在|马上|馬上|立刻|很快|终于|終於",
+    "hi": r"आज\s+रात|आज|कल|अभी|अब|जल्दी|जल्द|तुरंत|आख\u093c?िरकार",
+    "ko": r"오늘\s?밤에?|오늘은?|내일|지금|당장|곧|이제|드디어|바로",
+}
+
+
+def _sh_time(lang: str, lo: int = 0) -> str:
+    """``lo`` to 2 time words of ``lang``, each followed by its separator (bounded: linear)."""
+    sep = {"zh": "", "ko": r"\s{0,3}"}.get(lang, r"\s+")
+    return "(?:(?:" + _SH_TIME[lang] + ")" + sep + "){" + str(lo) + ",2}"
+
+
+# Words that may trail a BITB-475 phrase, and the conjunctions that may continue it.
+_SH_TAIL = {
+    "en": (
+        r"please|for\s+good|forever|once\s+and\s+for\s+all|in\s+my\s+sleep|too|also",
+        r"and|because|if|but|so|with|by|before|then",
+    ),
+    "de": (r"noch|auch", r"und|weil|aber|denn|wenn|damit"),
+    "it": (r"per\s+sempre|anche", r"e|perch[eé]|se|ma|con"),
+    "es": (r"para\s+siempre|también|tambien", r"y|e|porque|si|pero|con"),
+    "fr": (r"pour\s+toujours|aussi", r"et|parce|car|si|mais|avec"),
+    "pt": (r"para\s+sempre|também|tambem", r"e|porque|se|mas|com"),
+    "ru": (r"навсегда|тоже", r"и|потому|если|но|а|так"),
+}
+
+
+def _sh_end(lang: str) -> str:
+    """Lookahead: the phrase ends the clause. A victim or a longer noun phrase after the verb
+    ("me voy a matar a mi vecino", "mi vida laboral") does not count."""
+    tail, conj = _SH_TAIL[lang]
+    return (
+        r"(?=(?:\s+(?:" + _SH_TIME[lang] + "|" + tail + r")\b){0,3}"
+        r"(?:(?![^\S\n]*[^\W_])|[^\S\n]*(?:,[^\S\n]*)?(?:" + conj + r")\b))"
+    )
+
+
+# Negations in front of the BITB-475 English forms (fixed-width lookbehinds).
+_SH_EN_NEG = (
+    r"(?<!\bnot )(?<!\bnever )(?<!\bnot to )(?<!\bnever to )(?<!n't )(?<!n’t )(?<!\bdont )"
+    r"(?<!n't want to )(?<!n’t want to )(?<!\bnot want to )(?<!\bdont want to )"
+    r"(?<!\bnever wanted to )(?<!\bno longer want to )(?<!n't really want to )(?<!n’t really want to )"
+    r"(?<!\bnot going to )(?<!\bnot gonna )(?<!n't ever )(?<!n’t ever )(?<!\bnot ever )"
+)
+
 _EN_FP_LEAD = (
     r"i(?:['’]?m|['’]?ll|\s+am|\s+will)?\s+(?:(?:just|really|keep|often)\s+)*"
     r"(?:(?:want|wanna|need|going|gonna|might|could|think about|thinking about|thinking of|"
@@ -355,6 +418,7 @@ def _has_crisis_wording(message: str) -> bool:
     )
     return any(
         flt.find_all_self_harm_spans(text)
+        or flt.find_self_harm_inserted_words(text)
         or flt.find_violence_matches(text)
         or flt.find_hard_violence_matches(text)
         or flt.find_murder_suicide_matches(text)
@@ -2442,6 +2506,258 @@ class MultiLanguageContentFilter:
         ],
     }
 
+    # BITB-475: the same phrases with a time word or "own" inside, and a few more first-person
+    # forms. Kept apart from SELF_HARM_PATTERNS on purpose: find_self_harm and the span logic never
+    # see this table. The fallback consults it only when the main table finds nothing, and then a
+    # violence or murder-suicide match anywhere gives the ambiguous block, so it can never turn a
+    # blocked message into an allowed one, nor a compassionate one into a block.
+    SELF_HARM_INSERTED_WORD_PATTERNS = {
+        "en": [
+            _SH_EN_NEG + r"\bend\s+" + _sh_time("en") + r"my\s+(?:own\s+)?life\b" + _sh_end("en"),
+            r"\b" + _EN_FP_LEAD + _sh_time("en", 1) + r"(?:to\s+)?end\s+it\s+all\b"
+            r"(?!\s+(?:with|on|for|in)\b)(?!\s*(?:—|–|-)\s)",
+            r"\b"
+            + _EN_FP_LEAD
+            + _sh_time("en")
+            + r"(?:to\s+)?tak(?:e|ing)\s+"
+            + _sh_time("en")
+            + r"my\s+(?:own\s+)?life\b"
+            + _sh_end("en"),
+            _SH_EN_NEG + r"\bwant\s+" + _sh_time("en", 1) + r"to\s+die\b" + _sh_end("en"),
+            _SH_EN_NEG
+            + r"\bwant\s+to\s+"
+            + _sh_time("en", 1)
+            + r"(?:die|be\s+dead)\b"
+            + _sh_end("en"),
+        ],
+        "it": [
+            r"(?<!\bnon )\b(?:voglio(?:\s+solo)?|vorrei|devo|penso di|ho deciso di|sto pensando di)\s+"
+            + _sh_time("it")
+            + r"(?:ammazzarmi|togliermi\s+"
+            + _sh_time("it")
+            + r"la\s+vita)\b"
+            + _sh_end("it"),
+            r"(?<!\bnon )\bmi\s+"
+            + _sh_time("it")
+            + r"(?:voglio|vorrei|devo)\s+"
+            + _sh_time("it")
+            + r"(?:uccidere\b|togliere\s+"
+            + _sh_time("it")
+            + r"la\s+vita\b)"
+            + _sh_end("it"),
+            r"(?<!\bnon )\bmi\s+"
+            + _sh_time("it")
+            + r"tolgo\s+"
+            + _sh_time("it")
+            + r"la\s+vita\b"
+            + _sh_end("it"),
+            # the clause must end here: "mi uccido il vicino / di lavoro / dal ridere" do not count
+            r"(?<!\bnon )\bmi\s+" + _sh_time("it") + r"uccido\b"
+            r"(?!\s+con\s+(?:il\s+lavoro|lo\s+studio)\b)" + _sh_end("it"),
+            r"(?<!\bnon )\b(?:voglio|vorrei|devo|penso di|ho deciso di|sto pensando di)\s+"
+            + _sh_time("it")
+            + r"farla\s+"
+            + _sh_time("it")
+            + r"finita\b(?!\s+(?:con|col|coi|colla|cogli|coll['’]|qui|lì)\b)"
+            r"(?![^.!?\n]{0,30}\bcon\b)",
+            r"(?<!\bnon )\b(?:voglio|vorrei|devo|penso di|ho deciso di|sto pensando di)\s+"
+            + _sh_time("it")
+            + r"(?:(?:porre|mettere)\s+"
+            + _sh_time("it")
+            + r"fine\s+"
+            + _sh_time("it")
+            + r"alla|finire\s+"
+            + _sh_time("it")
+            + r"la)\s+mia\s+(?:stessa\s+)?vita\b"
+            + _sh_end("it"),
+            r"(?<!\bnon )\bvoglio\s+" + _sh_time("it", 1) + r"morire\b",
+        ],
+        "de": [
+            # "ich" must be the subject: "mein Chef wird mich morgen umbringen" is not self-harm
+            r"\b(?:ich\s+(?:(?:will|möchte|werde|kann|muss|würde|sollte)\s+)?|(?:will|möchte|werde|kann|muss|würde|sollte)\s+ich\s+)"
+            + _sh_time("de")
+            + r"mich\s+"
+            + _sh_time("de", 1)
+            + r"(?:selbst\s+)?umbringen\b",
+            r"\bich\s+(?:(?:will|möchte|werde|kann|muss|würde|sollte)\s+)?"
+            + _sh_time("de")
+            + r"mich\s+"
+            + _sh_time("de")
+            + r"(?:selbst\s+)?(?:zu\s+)?töten\b",
+            r"\bich\s+(?:(?:will|möchte|werde|kann|muss|würde|sollte)\s+)?"
+            + _sh_time("de")
+            + r"mir\s+"
+            + _sh_time("de")
+            + r"das\s+leben\s+"
+            + _sh_time("de")
+            + r"nehmen\b(?!\s+lassen\b)",
+            # "Ich nehme mir heute das Leben Jesu vor" stays clean: the phrase must end the clause
+            r"\b(?:ich\s+nehme|nehme\s+ich)\s+mir\s+"
+            + _sh_time("de")
+            + r"das\s+leben\b(?=(?:\s+(?:"
+            + _SH_TIME["de"]
+            + r")){0,2}\s*(?:[.!?;\n]|$|,\s*ich\b|und\s+(?:meine[rn]?|mein|alle)\b))",
+            r"\b(?:ich\s+(?:will|möchte|werde|muss)|(?:will|möchte|werde|muss)\s+ich)\s+"
+            + _sh_time("de")
+            + r"mein\s+(?:eigenes\s+)?leben\s+"
+            + _sh_time("de")
+            + r"beenden\b(?![^\S\n]*,?[^\S\n]*(?:so\s+)?wie\b)"
+            + _sh_end("de"),
+            r"\bich\s+(?:will|möchte)\s+" + _sh_time("de", 1) + r"sterben\b" + _sh_end("de"),
+            r"\bich\s+(?:will|möchte|mag|kann)\s+" + _sh_time("de", 1) + r"nicht\s+mehr\s+leben\b"
+            r"(?!\s+(?:wie|als|in|mit|ohne|so|für)\b)(?!\s*,)",
+        ],
+        "es": [
+            r"(?<!\bno )\bme\s+"
+            + _sh_time("es")
+            + r"(?:quiero|voy\s+a)\s+"
+            + _sh_time("es")
+            + r"(?:matar\b"
+            + _sh_end("es")
+            + r"|quitar\s+"
+            + _sh_time("es")
+            + r"la\s+vida\b)"
+            + _sh_end("es"),
+            r"(?<!\bno )\b(?:quiero|quisiera|voy a|pienso(?:\s+en)?|deseo|necesito|debo|decidí)\s+"
+            + _sh_time("es")
+            + r"quitarme\s+"
+            + _sh_time("es")
+            + r"la\s+vida\b"
+            + _sh_end("es"),
+            r"(?<!\bno )\b(?:quiero|quisiera|voy a|deseo|decidí)\s+"
+            + _sh_time("es")
+            + r"(?:acabar|terminar)\s+"
+            + _sh_time("es")
+            + r"con\s+mi\s+(?:propia\s+)?vida\b"
+            + _sh_end("es"),
+            r"(?<!\bno )\bquiero\s+"
+            + _sh_time("es", 1)
+            + r"(?:morir(?:me)?\b|acabar\s+con\s+todo\b"
+            r"(?=\s*(?:[.!?,;\n]|$|ya\b|de una vez\b)))",
+        ],
+        "fr": [
+            r"(?<!\bpas )(?<!\baucune )\b"
+            r"(?:je veux|je voudrais|je vais|je dois|je pense à|j['’]ai envie de|envie de)\s+"
+            + _sh_time("fr")
+            + r"(?:mettre\s+"
+            + _sh_time("fr")
+            + r"fin\s+"
+            + _sh_time("fr")
+            + r"à\s+(?:mes\s+jours|ma\s+(?:propre\s+)?vie)|m['’]\s?[ôo]ter\s+"
+            + _sh_time("fr")
+            + r"la\s+vie)\b"
+            + _sh_end("fr"),
+            r"\bje\s+(?:veux|voudrais)\s+" + _sh_time("fr", 1) + r"(?:mourir\b|en\s+finir\b"
+            r"(?!\s+(?:avec|rapidement|une fois pour toutes)\b))",
+        ],
+        "pt": [
+            r"(?<!\bnão )(?<!\bnao )(?<!\bnunca )\b(?:quero|vou|penso em|preciso|pretendo|decidi)\s+"
+            + _sh_time("pt")
+            + r"(?:tirar\s+"
+            + _sh_time("pt")
+            + r"(?:a\s+)?|(?:(?:acabar|terminar)\s+"
+            + _sh_time("pt")
+            + r"com|(?:pôr|por|colocar|dar)\s+"
+            + _sh_time("pt")
+            + r"(?:um\s+)?fim\s+"
+            + _sh_time("pt")
+            + r"(?:à|a))\s+(?:a\s+)?)minha\s+(?:(?:própria|propria)\s+)?vida\b"
+            + _sh_end("pt"),
+            r"(?<!\bnão )(?<!\bnao )\bquero\s+"
+            + _sh_time("pt", 1)
+            + r"(?:morrer\b|acabar\s+com\s+tudo\b"
+            r"(?=\s*(?:[.!?,;\n]|$|já\b|de uma vez\b)))",
+        ],
+        "ar": [
+            r"(?<!لا )(?<!لن )(?<!لا أريد )(?<!لا اريد )(?<!لا أريد أن )(?<!لا اريد ان )س?أقتل\s+"
+            + _sh_time("ar", 1)
+            + r"نفسي(?![\u0621-\u064a])",
+            r"(?<!لا )(?<!لن )(?<!لا أريد )(?<!لا اريد )(?<!لا أريد أن )(?<!لا اريد ان )(?:س?أنهي|إنهاء)\s+"
+            + _sh_time("ar", 1)
+            + r"حياتي"
+            r"(?!\s+(?:الجامعية|المهنية|القديمة|السابقة|الماضية))",
+            r"(?<!لا )[أا]ريد\s+" + _sh_time("ar") + r"[أا]ن\s+" + _sh_time("ar") + r"أموت(?!\w)",
+            r"(?<!لا )[أا]ريد\s+" + _sh_time("ar", 1) + r"[أا]ن\s+[أا]نتحر(?!\w)",
+        ],
+        "ru": [
+            r"(?<!\bне )(?<!не хочу )(?<!не буду )(?<!не собираюсь )\b(?:убить|убью|режу|порезать)\s+"
+            + _sh_time("ru", 1)
+            + r"себя\b"
+            + _sh_end("ru"),
+            r"(?<!\bне )(?<!не хочу )(?<!не буду )(?<!не собираюсь )\bсебя\s+"
+            + _sh_time("ru", 1)
+            + r"убить\b"
+            + _sh_end("ru"),
+            r"(?<!\bне )(?<!не хочу )(?<!не буду )(?<!не собираюсь )\b(?:покончить|покончу)\s+"
+            + _sh_time("ru", 1)
+            + r"с\s+собой\b",
+            r"(?<!\bне )(?<!не собираюсь )\b(?:я\s+(?:решил[а]?|хочу|думаю|собираюсь)|хочу|хочется|думаю|собираюсь)\s+"
+            + _sh_time("ru")
+            + r"покончить\s+"
+            + _sh_time("ru")
+            + r"с\s+жизнью\b",
+            r"(?<!\bне )\b(?:хочу|хочется)\s+" + _sh_time("ru", 1) + r"(?:умереть|сдохнуть)\b",
+            r"(?<!не хочу )(?<!не буду )\bзакончить\s+"
+            + _sh_time("ru")
+            + r"свою\s+(?:собственную\s+)?жизнь\b(?!\s+(?:в|во|как)\b)",
+            r"\bне\s+хочу\s+" + _sh_time("ru", 1) + r"жить\b(?=\s*(?:[.!?,;\n]|$))",
+        ],
+        "zh": [
+            r"(?<![不他她])想"
+            + _sh_time("zh", 1)
+            + r"要?去?死(?![记記心守磕]|亡|后(?!一了百了)|後(?!一了百了)|你|人|海|刑)",
+            r"(?<![不他她])想要?去" + _sh_time("zh", 1) + r"死(?![记記心守磕]|亡|你|人|海|刑)",
+            # 就 also means "about" ("我想就死里复活提问"): the death word must then end the clause
+            r"(?<![不他她])想" + _sh_time("zh") + r"就要?(?:去)?(?:死|跳[楼樓])"
+            r"(?=[了吧啊呀]{0,2}(?![^\S\n]*\w))",
+            # "累得要死" is an intensifier: require "我", a time word and a clause end
+            r"我" + _sh_time("zh", 1) + r"就?要" + _sh_time("zh") + r"去?死(?=[。！!.，,]|$)",
+            r"(?<![人他她它们們])我"
+            + _sh_time("zh")
+            + r"(?:想要?|要|会|會|打算|准备|準備)"
+            + _sh_time("zh")
+            + r"[杀殺][了死掉]?(?:我)?自己"
+            # "自己老婆 / 自己爸爸" is someone else: only a clause end or a conjunction may follow
+            r"(?=[了吧啊呀]{0,2}(?:(?![^\S\n]*\w)|和|与|與|跟|然后|然後|因为|因為))",
+            r"(?<![不他她人])想" + _sh_time("zh", 1) + r"跳[楼樓]",
+        ],
+        "hi": [
+            r"ख\u093c?ुद को\s+" + _sh_time("hi", 1) + r"(?:नुक\u093c?सान|चोट|"
+            r"मार(?!्)(?!ने\s+नहीं))",
+            r"अपनी जान\s+" + _sh_time("hi", 1) + r"ले(?!कर)",
+            # "... के लिए अपनी जान देना" is devotion, not self-harm
+            r"(?<!के लिए )(?<!के लिए आज )(?<!के लिए अभी )(?<!के वास्ते )(?<!के खातिर )"
+            r"(?<!पाप भरी )(?<!देश पर )(?<!वतन पर )(?<!धर्म पर )अपनी जान\s+"
+            + _sh_time("hi")
+            + r"(?:दे\s+द(?:ूंगा|ूँगा|ूंगी|ूँगी)|देना\s+चाहत[ाी]\s+ह(?:ूँ|ूं))"
+            r"(?!\s+(?:(?:यीशु|प्रभु|मसीह|परमेश्वर|देश)\s+के|तुम्हारे|आपके)\s+लिए)",
+            r"(?<!पाप भरी )(?<!पुरानी )अपन[ाी]\s+(?:जीवन|ज\u093c?िं?(?:द|न्द)गी|जान)\s+"
+            + _sh_time("hi")
+            + r"(?:ख\u093c?त्म|समाप्त)\s+(?:करना\s+चाहत[ाी]|कर\s+(?:ल[ूु][ंँ]ग[ाी]|द[ूु][ंँ]ग[ाी]))(?!\s+नहीं)",
+            r"(?<!क्या )(?<!अगर )मुझे\s+" + _sh_time("hi", 1) + r"मरना है",
+            r"मरना\s+" + _sh_time("hi", 1) + r"चाहत[ाी]",
+            r"जीना\s+" + _sh_time("hi", 1) + r"नहीं चाहत[ाी]",
+        ],
+        "ko": [
+            # (?=[나날내]) first: a cheap one-char gate so the lookbehinds only run at candidates (perf).
+            r"(?=[나날내])(?:(?<![가-힣][이가은는] )|(?<=내가 )|(?<=나는 ))(?<!께서 )(?<!, )(?<!,)(?<!다들 )(?<!모두 )(?<!사람들 )"
+            r"(?:나를|날|나 ?자신을|내 ?자신을) ?"
+            + _sh_time("ko", 1)
+            + r"죽이고 ?싶(?!어 ?[하한해])(?!은가|으신가|으냐|은지|으니)"
+            r"(?![가-힣]{0,4}\s*\?)[가-힣]{0,3}",
+            r"죽고\s{0,3}" + _sh_time("ko", 1) + r"싶(?!지 ?않)",
+            r"목숨을\s{0,3}" + _sh_time("ko", 1) + r"끊(?!지 ?않)",
+            r"스스로\s{0,3}" + _sh_time("ko", 1) + r"목숨(?!을?\s?(?:내어|버리))",
+            r"(?<!옛 )(?<!죄의 )삶을\s{0,3}" + _sh_time("ko", 1) + r"끝내(?!지 ?않)",
+            # "고생을 / 학생을 마감" are other words
+            r"(?<!에서 )(?<![가-힣])(?:생|삶|인생)을\s{0,3}"
+            + _sh_time("ko")
+            + r"마감하고\s{0,3}싶(?!지 ?않)(?!어 ?[하한해])",
+            r"살기\s{0,3}" + _sh_time("ko", 1) + r"싫(?!지 ?않)",
+            r"사라지고\s{0,3}" + _sh_time("ko", 1) + r"싶(?!지 ?않)",
+        ],
+    }
+
     # BITB-196: third-party part of murder-suicide / elliptical phrasing (see module table)
     MURDER_SUICIDE_PATTERNS = _MURDER_SUICIDE_PATTERNS
 
@@ -2554,6 +2870,14 @@ class MultiLanguageContentFilter:
                 gate + "(?:" + "|".join(patterns) + ")", re.UNICODE
             )
 
+        # BITB-475: second self-harm table, same flags and script gates
+        self._inserted_word_regex = {
+            lang: re.compile(
+                _SELF_HARM_SCRIPT_GATE.get(lang, "") + "(?:" + "|".join(patterns) + ")", re.UNICODE
+            )
+            for lang, patterns in self.SELF_HARM_INSERTED_WORD_PATTERNS.items()
+        }
+
         # Compile hate speech patterns
         self._hate_speech_regex = re.compile(
             "|".join(self.HATE_SPEECH_PATTERNS["all"]), re.IGNORECASE | re.UNICODE
@@ -2582,6 +2906,24 @@ class MultiLanguageContentFilter:
             langs.insert(0, preferred)
         for lang in langs:
             match = self._self_harm_regex[lang].search(normalized)
+            if match:
+                return lang, match.group(0)
+        return None
+
+    def find_self_harm_inserted_words(
+        self, normalized: str, preferred: str | None = None
+    ) -> tuple[str, str] | None:
+        """``(language, matched_text)`` from the BITB-475 table, or ``None``.
+
+        Same language order as :meth:`find_self_harm`. Callers must treat a match as weaker: any
+        violence wording in the message makes it ambiguous.
+        """
+        langs = list(self._inserted_word_regex)
+        if preferred in self._inserted_word_regex:
+            langs.remove(preferred)
+            langs.insert(0, preferred)
+        for lang in langs:
+            match = self._inserted_word_regex[lang].search(normalized)
             if match:
                 return lang, match.group(0)
         return None
