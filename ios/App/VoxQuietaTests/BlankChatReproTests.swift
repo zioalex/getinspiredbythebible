@@ -27,39 +27,57 @@ final class BlankChatReproTests: XCTestCase {
     func testReplyOn10Messages() async throws { try await reply(10) }
     func testReplyOn100Messages() async throws { try await reply(100) }
     func testReplyOn374Messages() async throws { try await reply(374) }
+    func testPlusWithKeyboardOn374Messages() async throws { try await newChat(374, keyboard: true) }
+    func testReplyWithKeyboardOn374Messages() async throws { try await reply(374, keyboard: true) }
+
+    /// Proves the measurement can see a blank list: the list is pushed far past its end.
+    func testControlPastTheEndIsSeenAsBlank() async throws {
+        let (shell, root) = try await open(10)
+        let list = try listView(in: root)
+        list.contentOffset.y = list.contentSize.height + 3000
+        try await settle(0.3)
+        print("BLANKREPRO control 10: pushed past the end | ink \(inkShare(of: list, in: root))")
+        XCTAssertLessThan(inkShare(of: list, in: root), 0.005, "the measurement cannot see a blank list")
+        _ = shell
+    }
 
     // MARK: Scenarios
 
-    private func newChat(_ count: Int) async throws {
+    private func newChat(_ count: Int, keyboard: Bool = false) async throws {
         let (shell, root) = try await open(count)
-        try sample("plus \(count): before", shell, root)
+        if keyboard { try await openKeyboard(root) }
+        try sample("plus \(count)\(tag(keyboard)): before", shell, root)
         shell.startNewChat()
         try await settle(2)
-        try sample("plus \(count): after +", shell, root)
+        try sample("plus \(count)\(tag(keyboard)): after +", shell, root)
     }
 
-    private func reply(_ count: Int) async throws {
+    private func reply(_ count: Int, keyboard: Bool = false) async throws {
         let (shell, root) = try await open(count)
-        try sample("reply \(count): before", shell, root)
+        if keyboard { try await openKeyboard(root) }
+        try sample("reply \(count)\(tag(keyboard)): before", shell, root)
 
         let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
         api.scripts = [.stream(stream)]
         shell.chat.inputText = "What about hope?"
         shell.chat.send()
+        // The app drops the keyboard when a message is sent (BITB-546).
+        if keyboard { root.endEditing(true) }
         try await settle(1)
-        try sample("reply \(count): sent", shell, root)
+        try sample("reply \(count)\(tag(keyboard)): sent", shell, root)
         for index in 1...40 {
             let line = TestSupport.contentLine("Hope is patient and does not put us to shame. \\n\\n")
             continuation.yield(SSEParser.parse(lines: [line])[0])
             try await settle(0.1)
             if index % 5 == 0 {
-                try sample("reply \(count): chunk \(index)", shell, root)
+                try sample("reply \(count)\(tag(keyboard)): chunk \(index)", shell, root)
             }
         }
+        continuation.yield(SSEParser.parse(lines: [TestSupport.johnCompletion])[0])
         continuation.finish()
         await shell.chat.currentTask?.value
         try await settle(2)
-        try sample("reply \(count): finished", shell, root)
+        try sample("reply \(count)\(tag(keyboard)): finished", shell, root)
     }
 
     // MARK: Harness
@@ -67,6 +85,7 @@ final class BlankChatReproTests: XCTestCase {
     private func open(_ count: Int) async throws -> (ChatShellModel, UIView) {
         let store = try TestSupport.makeStore()
         try store.createConversation(id: "long", title: "Long", at: Date())
+        let verse = Verse(book: "Psalms", chapter: 34, verse: 18, text: "The Lord is near to them.")
         for index in 0..<count {
             let isUser = index % 2 == 0
             let text = isUser
@@ -74,7 +93,13 @@ final class BlankChatReproTests: XCTestCase {
                 : String(repeating: "The Lord is near to the brokenhearted. ", count: 1 + (index * 7) % 23)
                     + "\n\n**Psalms 34:18** and a closing thought."
             try store.save(
-                ChatMessage(id: "m\(index)", role: isUser ? .user : .assistant, content: text),
+                ChatMessage(
+                    id: "m\(index)",
+                    role: isUser ? .user : .assistant,
+                    content: text,
+                    followUps: isUser ? [] : ["What is love?", "How can I pray?"],
+                    resolvedVerses: isUser || index % 3 != 1 ? [] : [verse]
+                ),
                 conversationId: "long"
             )
         }
@@ -107,6 +132,26 @@ final class BlankChatReproTests: XCTestCase {
         return (shell, host.view)
     }
 
+    private func tag(_ keyboard: Bool) -> String {
+        return keyboard ? " kb" : ""
+    }
+
+    private func textInputs(in view: UIView) -> [UIView] {
+        let own: [UIView] = view is UITextField || view is UITextView ? [view] : []
+        return own + view.subviews.flatMap { textInputs(in: $0) }
+    }
+
+    private func openKeyboard(_ root: UIView) async throws {
+        let input = try XCTUnwrap(textInputs(in: root).last)
+        XCTAssertTrue(input.becomeFirstResponder())
+        try await settle(1.5)
+    }
+
+    private func listView(in root: UIView) throws -> UIScrollView {
+        let candidates = scrollViews(in: root).filter { !($0 is UITextView) }
+        return try XCTUnwrap(candidates.max { $0.bounds.height < $1.bounds.height })
+    }
+
     private func settle(_ seconds: Double) async throws {
         try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
@@ -118,8 +163,7 @@ final class BlankChatReproTests: XCTestCase {
 
     /// Prints where the list is and fails when its area is (almost) empty.
     private func sample(_ label: String, _ shell: ChatShellModel, _ root: UIView) throws {
-        let candidates = scrollViews(in: root).filter { !($0 is UITextView) }
-        let list = try XCTUnwrap(candidates.max { $0.bounds.height < $1.bounds.height })
+        let list = try listView(in: root)
         let ink = inkShare(of: list, in: root)
         let bottom = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
         let line = "BLANKREPRO \(label) | ink \(String(format: "%.4f", ink))"
