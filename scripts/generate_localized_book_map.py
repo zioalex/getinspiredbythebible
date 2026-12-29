@@ -141,6 +141,10 @@ def _validate_verse_grammar(grammar: dict) -> None:
         _reject_char_class_unsafe("chapter_verse_separators", sep)
     for sep in grammar["range_separators"]:
         _reject_char_class_unsafe("range_separators", sep)
+    for marker in grammar["chapter_markers"]:
+        _reject_char_class_unsafe("chapter_markers", marker)
+    for marker in grammar["verse_markers"]:
+        _reject_char_class_unsafe("verse_markers", marker)
     for r in grammar["non_ascii_digit_ranges"]:
         _reject_char_class_unsafe(f"non_ascii_digit_ranges[{r['label']!r}].start", r["start"])
         _reject_char_class_unsafe(f"non_ascii_digit_ranges[{r['label']!r}].end", r["end"])
@@ -285,6 +289,21 @@ def render_grammar_typescript(grammar: dict) -> str:
         + "];\n\n"
     )
 
+    for name, key in (
+        ("CHAPTER_MARKERS", "chapter_markers"),
+        (
+            "VERSE_MARKERS",
+            "verse_markers",
+        ),
+        ("HANGUL_WORD_START_ONLY_BOOKS", "hangul_word_start_only_books"),
+    ):
+        lines.append(
+            "// prettier-ignore\n"
+            f"export const {name}: string[] = ["
+            + ", ".join(_ts_string_literal(s) for s in grammar[key])
+            + "];\n\n"
+        )
+
     lines.append("export interface NonAsciiDigitRange {\n")
     lines.append("  label: string;\n")
     lines.append("  start: string;\n")
@@ -348,6 +367,30 @@ def render_grammar_kotlin(grammar: dict) -> str:
     lines.append(
         "    val RANGE_SEPARATORS: List<Char> = listOf("
         + ", ".join(_kt_char_literal(s) for s in range_seps)
+        + ")\n\n"
+    )
+
+    lines.append(
+        "    /** Characters that follow a chapter number in place of a separator (BITB-509). */\n"
+    )
+    lines.append(
+        "    val CHAPTER_MARKERS: List<Char> = listOf("
+        + ", ".join(_kt_char_literal(s) for s in grammar["chapter_markers"])
+        + ")\n\n"
+    )
+    lines.append("    /** Characters that follow a verse number or range (BITB-509). */\n")
+    lines.append(
+        "    val VERSE_MARKERS: List<Char> = listOf("
+        + ", ".join(_kt_char_literal(s) for s in grammar["verse_markers"])
+        + ")\n\n"
+    )
+
+    lines.append(
+        "    /** Book names that are also word endings (나아가): no Hangul may precede them. */\n"
+    )
+    lines.append(
+        "    val HANGUL_WORD_START_ONLY_BOOKS: List<String> = listOf("
+        + ", ".join(_kt_string_literal(s) for s in grammar["hangul_word_start_only_books"])
         + ")\n\n"
     )
 
