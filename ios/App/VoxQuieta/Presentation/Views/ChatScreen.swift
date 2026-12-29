@@ -512,6 +512,7 @@ private struct ChatColumn: View {
             }
             if model.isSessionLimitReached {
                 BreakBanner(
+                    message: model.sessionLimitNotice,
                     onContinue: { model.continueSession() },
                     onNewSession: { shell.startNewChat() }
                 )
@@ -733,11 +734,12 @@ private struct MessageList: View {
                 scrollToEnd(proxy)
             }
             // Another saved conversation can hold as many messages. The first save of a new one
-            // (nil to id) is the same conversation, so a drag is kept then.
+            // (nil to id) is the same conversation, so a drag is kept then. At the limit nothing can be
+            // saved, so nil to id is a chat opened from history.
             .onChange(of: model.currentConversationId) { old, _ in
-                if old != nil {
+                if old != nil || model.isSessionLimitReached {
                     userHasScrolled = false
-                    scrollToEnd(proxy)
+                    scrollToEnd(proxy, evenAtLimit: true)
                 }
             }
             .onChange(of: model.messages.count) { _, _ in
@@ -756,16 +758,6 @@ private struct MessageList: View {
             .onChange(of: model.isStreaming) { _, streaming in
                 if !streaming { scrollToEnd(proxy) }
             }
-            // BITB-554: at the limit the two buttons replace the input bar and the list changes
-            // height, so scroll to the end again once that layout is in place.
-            .onChange(of: model.isSessionLimitReached) { _, reached in
-                if reached {
-                    userHasScrolled = false
-                    DispatchQueue.main.async {
-                        scrollToEnd(proxy)
-                    }
-                }
-            }
         }
     }
 
@@ -778,7 +770,10 @@ private struct MessageList: View {
         }
     }
 
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+    /// At the message limit the input bar is swapped for the banner while the last answer ends. The
+    /// list is left where it is then: scrolling during that change left the screen blank (BITB-554).
+    private func scrollToEnd(_ proxy: ScrollViewProxy, evenAtLimit: Bool = false) {
+        guard evenAtLimit || !model.isSessionLimitReached else { return }
         if !userHasScrolled, let last = model.messages.last {
             proxy.scrollTo(last.id, anchor: ChatScrollRule.anchor(for: last))
         }
@@ -980,12 +975,28 @@ private struct ErrorBanner: View {
 
 @MainActor
 private struct BreakBanner: View {
+    let message: String
     let onContinue: () -> Void
     let onNewSession: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var notice: some View {
+        Text(message)
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.onBackground)
+            .frame(maxWidth: .infinity)
+    }
 
     var body: some View {
         // Like Android `SessionLimitActions`: continue keeps the thread, new session clears it.
         VStack(spacing: 8) {
+            // At accessibility text sizes the notice scrolls, so it cannot push the chat off screen.
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView { notice }.frame(maxHeight: 120)
+            } else {
+                notice.fixedSize(horizontal: false, vertical: true)
+            }
             Button(action: onContinue) {
                 Text(L10n.continueConversation).frame(maxWidth: .infinity)
             }
