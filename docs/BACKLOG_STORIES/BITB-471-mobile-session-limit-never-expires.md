@@ -1,12 +1,12 @@
 ---
 id: BITB-471
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: M
 created: 2026-12-23
-prs: [1490]
+prs: [1490, 1554]
 follow_ups: []
 depends_on: []
 ---
@@ -41,7 +41,7 @@ local count. iOS also shows one "New session" button (which keeps the chat) and 
 - [x] The limit screen unlocks after an hour without restarting the app (tests)
 - [x] iOS shows both buttons with existing translations in all 11 languages (translations tested; the layout is checked in the owner step)
 - [x] iOS uses the server's limit and falls back to 10 when the request fails (tests)
-- [ ] Owner step: on a TestFlight and an Android build, check the limit no longer appears after a pause of over an hour
+- [x] Owner step: on a TestFlight and an Android build, check the limit no longer appears after a pause of over an hour (owner confirmed 2026-12-29)
 
 ## Out of Scope
 
