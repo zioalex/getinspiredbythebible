@@ -62,6 +62,13 @@ struct SettingsView: View {
         )
     }
 
+    private var aiProcessingBinding: Binding<Bool> {
+        return Binding(
+            get: { preferences.aiProcessingAllowed },
+            set: { preferences.setAIProcessingAllowed($0) }
+        )
+    }
+
     /// "" means "follow the device language"; otherwise one of the 11 language codes.
     var languageBinding: Binding<String> {
         return Binding(
@@ -119,6 +126,14 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 } header: {
                     Text(L10n.themeSection).foregroundStyle(Theme.primary)
+                }
+                .listRowBackground(Theme.surface)
+                Section {
+                    Toggle(L10n.aiSettingsToggle, isOn: aiProcessingBinding)
+                } header: {
+                    Text(L10n.aiSettingsSection).foregroundStyle(Theme.primary)
+                } footer: {
+                    Text(L10n.aiSettingsFooter).foregroundStyle(Theme.onSurfaceVariant)
                 }
                 .listRowBackground(Theme.surface)
                 Section {

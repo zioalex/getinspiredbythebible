@@ -6,7 +6,7 @@ kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1457]
+prs: [1457, 1553]
 follow_ups: [BITB-451, BITB-452]
 depends_on: [BITB-437]
 ---
@@ -67,13 +67,13 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
 - [x] Every new string exists in all 11 languages (`SupportStringsTests`, `scripts/test_generate_ios_strings.py`).
 - [x] Parity registry rows `church-finder`, `contact-form` and `diagnostic-report` are `synced` for iOS.
 - [x] macOS CI green (the Swift was written without a compiler; CI is the first compile).
-- [ ] Owner step: try church search, the contact form and the diagnostic share on a TestFlight build
+- [x] Owner step: try church search, the contact form and the diagnostic share on a TestFlight build (owner confirmed 2026-12-29)
   (Arabic layout, large text, VoiceOver, offline error).
 - [x] `PrivacyInfo.xcprivacy` declares, conservatively, Email Address, Customer Support and Other
   Diagnostic Data (the bug report uploads device model, iOS version and the app log) as collected and
   linked, no tracking, purpose App Functionality (pinned by `scripts/test_ios_privacy_manifest.py`).
-- [ ] Owner step: confirm these categories in the App Store Connect App Privacy answers (BITB-088) and
-  decide whether a typed church place counts as Coarse Location. The contact form and the bug report
+- [ ] Owner step: enter these categories in the App Store Connect App Privacy answers (BITB-088). A typed
+  church place counts as Coarse Location (decided in BITB-532, which lists all answers). The contact form and the bug report
   send an email address and free text kept for 90 days; a church search sends a typed place.
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).

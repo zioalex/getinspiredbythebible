@@ -47,7 +47,7 @@ expect, and iPhone users can try the app on TestFlight.
 - Android read aloud no longer stays paused when the speech engine never starts (BITB-252, fix)
 - Headings, descriptions, the localized 404 and sitemap dates are right (BITB-300, fix)
 - An iPhone app is on TestFlight: native SwiftUI chat with tappable verse references (BITB-087,
-  feature). App Store listing (BITB-088) follows once review is passed. Needs owner steps: Apple
+  feature). The App Store listing (BITB-088) is part of R2 too. Needs owner steps: Apple
   Developer account, a Mac or macOS runners, and the Turnstile device probe (BITB-085).
 
 ## Later
