@@ -3,6 +3,7 @@ package org.voxquieta.app.components
 import org.voxquieta.app.domain.models.Message
 import org.voxquieta.app.domain.models.Verse
 import org.voxquieta.app.presentation.components.buildVerseRefRegex
+import org.voxquieta.app.presentation.components.cjkBookNamesFrom
 import org.voxquieta.app.presentation.components.injectVerseLinks
 import org.voxquieta.app.presentation.components.parseVerseLink
 import org.voxquieta.app.presentation.components.referencedVerses
@@ -88,18 +89,9 @@ class VerseCorpusParityTest {
         // the generic book-name pattern inside Alt 1 — without needing an explicit alternation.
         val multiWordNames = LOCALIZED_BOOK_TO_ENGLISH.keys.filter { it.contains(' ') && !it.first().isDigit() }
 
-        // CJK (Han) and Hangul book names, length >= 2, from the bundled fallback map (there is
-        // no runtime API map in a unit test). Both scripts must be included, not just Han:
-        // buildVerseRefRegex excludes BOTH \p{IsHan} and \p{IsHangul} from the generic
-        // book-name pattern as soon as cjkBookNames is non-empty (see its kdoc), so a Korean
-        // case like "요한복음" would stop matching via the generic pattern the moment any Han
-        // name is supplied — it must also be present in this list to still match.
-        val cjkBookNames = LOCALIZED_BOOK_TO_ENGLISH.keys.filter { key ->
-            key.length >= 2 && key.all { ch ->
-                val script = Character.UnicodeScript.of(ch.code)
-                script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HANGUL
-            }
-        }
+        // CJK (Han) and Hangul book names from the bundled fallback map (there is no runtime API
+        // map in a unit test), built exactly as ChatScreen.kt builds them.
+        val cjkBookNames = cjkBookNamesFrom(LOCALIZED_BOOK_TO_ENGLISH)
 
         val regex = buildVerseRefRegex(multiWordNames, cjkBookNames)
         val failures = mutableListOf<String>()
@@ -155,12 +147,7 @@ class VerseCorpusParityTest {
     fun `corpus cases also surface through referencedVerses (Cited-tab fallback, BITB-164)`() {
         val corpus = loadCorpus()
         val multiWordNames = LOCALIZED_BOOK_TO_ENGLISH.keys.filter { it.contains(' ') && !it.first().isDigit() }
-        val cjkBookNames = LOCALIZED_BOOK_TO_ENGLISH.keys.filter { key ->
-            key.length >= 2 && key.all { ch ->
-                val script = Character.UnicodeScript.of(ch.code)
-                script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HANGUL
-            }
-        }
+        val cjkBookNames = cjkBookNamesFrom(LOCALIZED_BOOK_TO_ENGLISH)
         val regex = buildVerseRefRegex(multiWordNames, cjkBookNames)
         val failures = mutableListOf<String>()
 

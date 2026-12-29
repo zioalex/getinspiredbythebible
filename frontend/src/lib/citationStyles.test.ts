@@ -1,0 +1,46 @@
+/**
+ * BITB-509: `5장 3절` / `5章3节` and variant book names. Recognition parity with the backend and
+ * Android is covered by tests/fixtures/verse_reference_corpus.json; this file covers negatives
+ * and what linkifying and speech do with the matched text.
+ */
+import { describe, expect, it } from "vitest";
+import { extractVerseReferences, isVerseReferenced } from "./verseExtraction";
+import { linkifyVerses, parseVerseHref } from "./linkifyVerses";
+import { normalizeForSpeech } from "./speakableText";
+
+describe("chapter/verse marker citations (BITB-509)", () => {
+  it.each([
+    "로마서 5장 3가지 이유",
+    "로마서 5장 3번",
+    "로마서 5장 3 절대",
+    "로마서 5장에는 3절이 있습니다",
+    "罗马书 5章3个要点",
+    "罗马书第5章有3节",
+  ])("does not treat %s as a citation", (text) => {
+    expect(extractVerseReferences(text).size).toBe(0);
+  });
+
+  it.each([
+    ["로마서 5장 3-5절", "로마서", 5, 3],
+    ["로마서 8:28절", "로마서", 8, 28],
+    ["罗马书 5章3节", "罗马书", 5, 3],
+    ["2코린토서 7장 4절", "2코린토서", 7, 4],
+    ["प्सल्म 31:7", "प्सल्म", 31, 7],
+  ])("links the whole of %s", (text, book, chapter, verse) => {
+    const out = linkifyVerses(`(${text})`);
+    const link = out.match(/^\(\[(.+)\]\((verse:\/\/[^)]+)\)\)$/);
+    expect(link?.[1]).toBe(text);
+    expect(parseVerseHref(link?.[2])).toEqual({ book, chapter, verse });
+  });
+
+  it("counts every verse of a marker range as referenced", () => {
+    const refs = extractVerseReferences("로마서 5장 3-5절");
+    expect(
+      isVerseReferenced({ book: "Romans", chapter: 5, verse: 4 }, refs),
+    ).toBe(true);
+  });
+
+  it("speaks a marker citation without repeating the marker", () => {
+    expect(normalizeForSpeech("로마서 5장 3절", "ko")).toBe("로마서 5장 3절");
+  });
+});

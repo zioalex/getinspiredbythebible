@@ -21,6 +21,8 @@ import {
   RANGE_SEPARATORS,
   NON_ASCII_DIGIT_RANGES,
   CJK_BRACKET_PAIRS,
+  CHAPTER_MARKERS,
+  VERSE_MARKERS,
 } from "./verseGrammar.generated";
 
 // ---------------------------------------------------------------------------
@@ -42,6 +44,12 @@ const CV_SEPARATOR_CLASS = CHAPTER_VERSE_SEPARATORS.join("");
 /** Range-separator character-class contents, e.g. "-–" (hyphen must stay first so it is
  * treated as a literal, not a range operator, when embedded in a `[...]` class). */
 const RANGE_SEPARATOR_CLASS = RANGE_SEPARATORS.join("");
+
+/** Chapter markers that can stand in for a separator, e.g. 장 in "5장 3절" (BITB-509). */
+const CHAPTER_MARKER_CLASS = CHAPTER_MARKERS.join("");
+
+/** Verse markers that follow a verse number or range, e.g. 절, 节. */
+const VERSE_MARKER_CLASS = VERSE_MARKERS.join("");
 
 /** Non-ASCII digit codepoint ranges joined for embedding after `\d` in a character class. */
 const NON_ASCII_DIGIT_CLASS = NON_ASCII_DIGIT_RANGES.map(
@@ -178,8 +186,8 @@ function getCjkAlternation(): string {
 // Lazy-cached Hangul (Korean) book name alternation
 // ---------------------------------------------------------------------------
 
-// Regex to test if a string is entirely Hangul syllable characters.
-const HANGUL_ONLY_RE = /^[\p{Script=Hangul}]+$/u;
+// Regex to test if a string is Hangul, optionally glued to a book number (1코린토서).
+const HANGUL_ONLY_RE = /^[1-3]?[\p{Script=Hangul}]+$/u;
 
 /**
  * Returns an alternation string of all known Hangul (Korean) book names from
@@ -314,6 +322,11 @@ function buildPatternSource(): string {
   // (group 4) so callers can build a full "book ch:start-end" reference
   // instead of silently truncating a range down to its start verse.
   const digitClass = `[\\d${NON_ASCII_DIGIT_CLASS}]`;
+  // BITB-509: a chapter marker separates only when a verse marker follows the verse
+  // number or range ("5장 3절", "5章3节"), so "5장 3가지" is not a citation.
+  const chapterVerseSeparator =
+    `(?:[${CV_SEPARATOR_CLASS}]|\\s*[${CHAPTER_MARKER_CLASS}]` +
+    `(?=\\s*${digitClass}+(?:\\s*[${RANGE_SEPARATOR_CLASS}]\\s*${digitClass}+)?[${VERSE_MARKER_CLASS}])\\s*)`;
 
   _cachedPatternSource =
     `(?:(?<!\\p{L})|(?<=\\p{Script=Han})|(?<=\\p{Script=Hangul})|(?<=\\p{Script=Devanagari})|(?<=[${OPEN_BRACKETS}]))(${multiWordPart}` +
@@ -322,7 +335,7 @@ function buildPatternSource(): string {
     `|${cjkPart}` +
     `${hangulPart}` +
     `${devanagariPart}` +
-    `(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]){2,})[${CLOSE_BRACKETS}]?(?:(?<=[\\p{Script=Han}])\\s*|(?<=[\\p{Script=Hangul}])\\s*|(?<=[\\p{Script=Devanagari}])\\s*|(?<=[${CLOSE_BRACKETS}])\\s*|\\s+)(${digitClass}+)[${CV_SEPARATOR_CLASS}](${digitClass}+)(?:[${RANGE_SEPARATOR_CLASS}](${digitClass}+))?`;
+    `(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]){2,})[${CLOSE_BRACKETS}]?(?:(?<=[\\p{Script=Han}])\\s*|(?<=[\\p{Script=Hangul}])\\s*|(?<=[\\p{Script=Devanagari}])\\s*|(?<=[${CLOSE_BRACKETS}])\\s*|\\s+)(${digitClass}+)${chapterVerseSeparator}(${digitClass}+)(?:[${RANGE_SEPARATOR_CLASS}](${digitClass}+))?[${VERSE_MARKER_CLASS}]?`;
 
   return _cachedPatternSource;
 }

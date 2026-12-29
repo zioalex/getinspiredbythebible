@@ -49,6 +49,10 @@ export const CHAPTER_VERSE_SEPARATORS: string[] = [":", ",", "："];
 
 export const RANGE_SEPARATORS: string[] = ["-", "–", "～", "〜"];
 
+export const CHAPTER_MARKERS: string[] = ["장", "章"];
+
+export const VERSE_MARKERS: string[] = ["절", "节", "節"];
+
 export interface NonAsciiDigitRange {
   label: string;
   start: string;

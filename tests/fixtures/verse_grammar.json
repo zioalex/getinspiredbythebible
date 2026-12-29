@@ -4,6 +4,8 @@
   "connector_repeat_max": 3,
   "chapter_verse_separators": [":", ",", "："],
   "range_separators": ["-", "–", "～", "〜"],
+  "chapter_markers": ["장", "章"],
+  "verse_markers": ["절", "节", "節"],
   "non_ascii_digit_ranges": [
     { "label": "Devanagari (Hindi)", "start": "०", "end": "९" },
     { "label": "Eastern Arabic-Indic", "start": "٠", "end": "٩" },

@@ -56,6 +56,12 @@ internal object VerseGrammar {
     /** Verse-range separator characters (hyphen, en dash, fullwidth tilde, wave dash). */
     val RANGE_SEPARATORS: List<Char> = listOf('-', '–', '～', '〜')
 
+    /** Characters that follow a chapter number in place of a separator (BITB-509). */
+    val CHAPTER_MARKERS: List<Char> = listOf('장', '章')
+
+    /** Characters that follow a verse number or range (BITB-509). */
+    val VERSE_MARKERS: List<Char> = listOf('절', '节', '節')
+
     /** Non-ASCII digit range: [start, end] Unicode codepoints, with a language label. */
     data class DigitRange(val label: String, val start: Char, val end: Char)
 
