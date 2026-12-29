@@ -672,16 +672,16 @@ final class ChatViewModel {
 
     // MARK: Internals
 
+    /// The "take a break" text shown with the two buttons at the limit.
+    var sessionLimitNotice: String {
+        return L10n.sessionLimit(preferences.sessionMaxRequests)
+    }
+
     private func reachSessionLimit() {
         guard !isSessionLimitReached else { return }
+        // No message is added to the thread: the notice is part of the banner that replaces the
+        // input bar, so the list does not have to move to show it (BITB-554).
         isSessionLimitReached = true
-        messages.append(ChatMessage(
-            id: makeID(),
-            role: .assistant,
-            content: L10n.sessionLimit(preferences.sessionMaxRequests),
-            kind: .notice,
-            createdAt: now()
-        ))
     }
 
     private func saveAbandoned(
