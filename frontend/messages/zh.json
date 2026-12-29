@@ -118,7 +118,8 @@
     "testerTitle": "帮助打造 Vox Quieta",
     "testerBody": "成为安卓测试员 — 只需一分钟。",
     "appTitle": "在手机上使用 Vox Quieta",
-    "appBody": "现已上线 Google Play — 每日灵感与以经文为引导的对话，私密且专属于你。"
+    "appBodyComingSoon": "现已上线 Google Play，即将登陆 iPhone 和 iPad — 每日灵感与以经文为引导的对话，隐私至上。",
+    "appBodyLive": "现已上线 App Store 和 Google Play — 每日灵感与以经文为引导的对话，隐私至上。"
   },
   "Chat": {
     "inputPlaceholder": "分享您心中所想...",
@@ -228,6 +229,13 @@
     "churchData": "教会数据由以下提供",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>即将登陆 iPhone 和 iPad。</b>Vox Quieta 已上线 Google Play。",
+    "learnMore": "了解更多",
+    "live": "<b>全新：iPhone 和 iPad 版 Vox Quieta。</b>可在 App Store 免费下载。",
+    "getOnAppStore": "前往 App Store 下载",
+    "dismiss": "关闭"
+  },
   "Share": {
     "share": "分享",
     "copyToClipboard": "复制到剪贴板",
@@ -304,19 +312,26 @@
     "topics": "主题"
   },
   "App": {
-    "metaTitle": "获取 Vox Quieta 应用",
-    "metaDescription": "Vox Quieta 现已上线 Google Play。随时随地获得每日圣经灵感、艰难时刻的安慰以及以经文为引导的对话 — 私密、专属、无广告。",
+    "metaTitleComingSoon": "获取 Vox Quieta 应用 — Android 现已推出，iPhone 和 iPad 即将推出",
+    "metaTitleLive": "获取适用于 iPhone、iPad 和 Android 的 Vox Quieta 应用",
+    "metaDescriptionComingSoon": "Vox Quieta 已上线 Google Play，iPhone 和 iPad 版即将推出。每日圣经灵感、艰难时刻的安慰以及以经文为引导的对话 — 私密、专属、无广告。",
+    "metaDescriptionLive": "Vox Quieta 现已登陆 iPhone、iPad 和 Android。随时随地获得每日圣经灵感、艰难时刻的安慰以及以经文为引导的对话 — 私密、专属、无广告。",
     "heroAlt": "Vox Quieta — 每日从神的话语中获得灵感",
     "iconAlt": "Vox Quieta 应用图标",
-    "title": "Vox Quieta 现已上线 Google Play",
+    "labelComingSoon": "全新 · 即将登陆 iPhone 和 iPad",
+    "labelLive": "全新 · 现已登陆 iPhone 和 iPad",
+    "titleComingSoon": "Vox Quieta 已上线 Google Play — iPhone 和 iPad 版即将推出",
+    "titleLive": "Vox Quieta 现已登陆 iPhone、iPad 和 Android",
     "storyLead": "曾经只是一个安静的想法 — 一位在你需要时于经文中与你相遇的伙伴 — 如今已成为你可以握在手中的应用。",
     "storyBody1": "有些日子你需要鼓励。有些日子你背负着悲伤、一个挥之不去的疑问，或只是渴望更亲近神。Vox Quieta 倾听，并以圣经中鲜活的话语回应 — 温柔地，始终把你带回到神的话语。",
-    "storyBody2": "如今它就在你的手机里。在火车上、在候诊室里，或在夜深难眠时打开它，你会发现一节经文、一段祷告，以及一场等待着你的对话。",
-    "ctaButton": "在 Google Play 下载",
-    "ctaSub": "Android 免费",
-    "iosCtaTitle": "将 Vox Quieta 添加到主屏幕",
+    "storyBody2ComingSoon": "如今它就在你的 Android 手机里，很快也会来到你的 iPhone 和 iPad 上。在火车上、在候诊室里，或在夜深难眠时打开它。",
+    "storyBody2Live": "如今它就在你的手机和平板里。在火车上、在候诊室里，或在夜深难眠时打开它。",
+    "appStoreBadgeAlt": "在 App Store 下载",
+    "playBadgeAlt": "去商店下载 Google Play",
+    "iosComingSoon": "即将登陆 iPhone 和 iPad",
+    "ctaSub": "免费 · 无需账户",
+    "iosCtaTitle": "今天就在 iPhone 上使用",
     "iosCtaBody": "点按“分享”按钮，然后选择“添加到主屏幕”。",
-    "iosCtaSub": "免费，无需账户",
     "featuresTitle": "你会爱上它的理由",
     "feature1Title": "每日灵感",
     "feature1Body": "每天一句植根于圣经的新鲜鼓励话语。",
