@@ -379,12 +379,29 @@ Once App Review has approved the app and it is downloadable:
    - `NEXT_PUBLIC_APP_STORE_URL` to the listing link
      (`https://apps.apple.com/app/vox-quieta/id<digits>`; any other form is ignored), and
    - `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` to the last day of the homepage banner (`YYYY-MM-DD`).
-2. Rebuild and deploy the site: push to `main`, or re-run `azure-deploy.yml`.
-   Changing a variable alone changes nothing, because both are baked into the build.
-3. Check `https://voxquieta.org/en/app`: the title names iPhone, iPad and Android, both
+2. Rebuild and deploy the frontend by hand. Changing a variable alone changes nothing (both are
+   baked into the build), and no commit changed, so an automatic deploy would not rebuild it:
+   **Actions > Build and Deploy to Azure > Run workflow** with
+   - **Use workflow from:** `main`
+   - **Action to perform** (`action`): `deploy`
+   - **Component to deploy** (`deploy_component`): `frontend`
+   - **Skip build and deploy existing images** (`skip_build`): unticked
+   - **Image tag to deploy** (`image_tag`): empty
+
+   Leave the seeding inputs at their defaults, and approve the `production` environment when asked.
+3. If the commit at the head of `main` was **already deployed**, the new image has the same tag
+   (the commit SHA), Terraform sees no change, and the old revision keeps running. Once the run has
+   finished, start a new revision so the new image is pulled (the suffix must be new each time):
+
+   ```bash
+   az containerapp update --name bible-app-frontend --resource-group bible-app-rg \
+     --revision-suffix ios-launch
+   ```
+
+4. Check `https://voxquieta.org/en/app`: the title names iPhone, iPad and Android, both
    store badges are links, and the page source has `apple-itunes-app`.
 
-To go back to "coming soon", delete the URL variable and redeploy.
+To go back to "coming soon", delete the URL variable and repeat steps 2 and 3.
 
 ---
 

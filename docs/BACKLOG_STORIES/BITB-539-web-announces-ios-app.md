@@ -51,6 +51,8 @@ Every app announcement on the web is Android-only today:
 | Web app "Add to Home Screen" path | Kept during coming soon. **Removed from `/app` when live**; people who saved it keep it. |
 | Mockups | Approved 2026-12-29 (canvas "Vox Quieta website — iOS app announcement mockups"): six screens, coming soon and live. |
 | Hero picture | Stays as it is in this story, although it says "web and Android"; replacing it is BITB-540. |
+| Badge order in coming soon (2026-12-29, after verification) | While the App Store badge is disabled, Google Play (the working link) comes first, on iPad too. iPhone shows no Play badge. Live order unchanged. |
+| Live banner button (2026-12-29, after verification) | Only iOS gets "Get it on the App Store" (App Store link). Android and desktop get "Learn more" linking to `/app`. |
 
 ## Functional Requirements
 
@@ -71,7 +73,8 @@ Every app announcement on the web is Android-only today:
   Screen" instructions as the way to use it now.
 - FR4. Live: title "Vox Quieta is now on iPhone, iPad and Android"; both badges are links. Order by
   platform: iPhone/iPad visitors see App Store first, Android and desktop see Google Play first
-  (desktop keeps today's layout). The "Add to Home Screen" instructions are removed.
+  (desktop keeps today's layout). The "Add to Home Screen" instructions are removed. While coming
+  soon, Google Play comes first everywhere it shows, because the App Store badge is disabled.
 - FR5. iPad detection: extend detection to iPadOS (`Macintosh` user agent **and**
   `navigator.maxTouchPoints > 1`) for the badge order only. The existing `isIOSUserAgent()` and its
   BITB-084 meaning stay unchanged.
@@ -87,7 +90,8 @@ Every app announcement on the web is Android-only today:
 
 - FR8. New `AppLaunchBanner` (styled like `ChurchFinderBanner`) above the chat welcome: coming soon
   "Coming soon to iPhone and iPad" with a "Learn more" link to `/app`; live "New: Vox Quieta for
-  iPhone and iPad" with an App Store link (and `/app` as the fallback on desktop).
+  iPhone and iPad" with an App Store link on iOS, and "Learn more" linking to `/app` on Android and
+  desktop.
 - FR9. Dismissible. The dismissal is stored in `localStorage` per phase (`appLaunchBanner:coming-soon`,
   `appLaunchBanner:live`), so a visitor who dismissed "coming soon" still sees the launch message once.
 - FR10. The live banner stops showing after `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` (ISO date). With
@@ -100,13 +104,15 @@ Every app announcement on the web is Android-only today:
 - FR12. Live: `<meta name="apple-itunes-app" content="app-id=<id>">` in the `[locale]` layout head,
   so Safari on iPhone/iPad shows its native Get/Open banner. Absent in coming soon.
 - FR13. JSON-LD: add a `MobileApplication` node for Android (now) and one for iOS (live only), with
-  `name`, `operatingSystem`, `applicationCategory: "LifestyleApplication"`, `offers` (price 0),
+  `name`, `operatingSystem`, `applicationCategory: "LifestyleApplication"`, `offers` (price 0, `priceCurrency: "USD"`),
   `installUrl`/`url`. No ratings (we have none to cite).
 
 ### Badges
 
 - FR14. Official badge artwork, localized for the 11 locales where Apple and Google publish one,
-  English fallback otherwise, in `frontend/public/badges/{app-store,google-play}/<locale>.svg`.
+  English fallback otherwise, in `frontend/public/badges/app-store/<locale>.svg` and
+  `frontend/public/badges/google-play/<locale>.png`. Apple publishes no Arabic or Hindi badge
+  (English fallback); the Portuguese Apple badge is European Portuguese (pt-PT).
   Sizes and clear space follow each store's guidelines (App Store badge minimum 40 px high on screen;
   both badges the same height). `alt` text is the badge's own words in the page language.
 - FR15. The badge artwork is used unmodified. A disabled App Store badge in coming soon is the
@@ -122,7 +128,7 @@ Every app announcement on the web is Android-only today:
   No hydration mismatch: first render = desktop order.
 - **Accessibility:** banner dismiss button has an accessible name; disabled badge is not focusable
   and its "coming soon" label is read by screen readers; colour contrast AA.
-- **Performance:** badges are SVG, sized with `width`/`height` to avoid layout shift; no new JS
+- **Performance:** App Store badges are SVG and Google Play badges PNG, sized with `width`/`height` to avoid layout shift; no new JS
   dependency.
 - **SEO:** no change to `/app` canonical or hreflang; JSON-LD validates in Google's Rich Results
   schema rules.
@@ -149,7 +155,10 @@ Every app announcement on the web is Android-only today:
       (`vars.*`), and documented in `docs/LOCAL_DEVELOPMENT.md` / `docs/RELEASE_PROCESS.md`.
 - [ ] Owner step: at iOS launch (after App Review approves BITB-088), set the GitHub variable
       `NEXT_PUBLIC_APP_STORE_URL` to the App Store link and `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` to
-      the banner end date, then run the Azure deploy (push to `main` or re-run `azure-deploy.yml`).
+      the banner end date, then run **Actions > Build and Deploy to Azure > Run workflow** on `main`
+      with `action: deploy`, `deploy_component: frontend`, `skip_build` unticked, and start a new
+      frontend revision if that commit was already deployed (`docs/RELEASE_PROCESS.md`, "iOS launch
+      day").
 - [ ] Owner step: confirm the localized badge files may be used as downloaded (Apple Marketing
       Resources and Google Play badge generator terms).
 
@@ -178,7 +187,7 @@ Every app announcement on the web is Android-only today:
 
 | File | Change |
 |------|--------|
-| `frontend/src/lib/appLinks.ts` (new) | `PLAY_STORE_URL`, `APP_STORE_URL`, `appStoreState()`, `appStoreId()`, `launchBannerUntil()` |
+| `frontend/src/lib/appLinks.ts` (new) | `PLAY_STORE_URL`, `appStoreUrl()`, `appStoreState()`, `appStoreId()`, `launchBannerUntil()` |
 | `frontend/src/lib/testerLinks.ts` | Keep tester links; re-export `PLAY_STORE_URL` from `appLinks` so existing imports keep working |
 | `frontend/src/lib/platformDetection.ts` | Add `detectMobilePlatform(ua, maxTouchPoints): "ios" \| "android" \| "desktop"`; leave `isIOSUserAgent` as is |
 | `frontend/src/components/StoreBadges.tsx` (new) | Renders the two badges for a locale, phase and platform order; disabled App Store badge in coming soon |
@@ -188,7 +197,7 @@ Every app announcement on the web is Android-only today:
 | `frontend/src/app/[locale]/ChatIsland.tsx` | Mount the banner above the welcome; phase-specific `Welcome.appBody` key |
 | `frontend/src/app/[locale]/layout.tsx` | `apple-itunes-app` meta and `MobileApplication` nodes in the existing JSON-LD |
 | `frontend/messages/*.json` (11) | New keys: `App.titleComingSoon/titleLive`, `metaDescription*`, `iosComingSoon`, `Welcome.appBodyComingSoon/appBodyLive`, `AppLaunchBanner.*`, badge alt texts |
-| `frontend/public/badges/**` | Official localized SVGs (22 files at most) |
+| `frontend/public/badges/**` | Official localized badges: App Store SVG, Google Play PNG (22 files at most) |
 | `frontend/Dockerfile`, `.github/workflows/azure-deploy.yml`, `scripts/env-manifest.yaml` | Two new `NEXT_PUBLIC_*` build args from `vars.*`, like `NEXT_PUBLIC_DONATE_URL` |
 | `docs/RELEASE_PROCESS.md` | "iOS launch day" step: set the variables, redeploy, check the page |
 | Tests | `appLinks.test.ts`, `platformDetection.test.ts`, `StoreBadges.test.tsx`, `AppLaunchBanner.test.tsx`, updated `AppInstallCta.test.tsx`, `app/page.test.tsx`, `page.test.tsx`, layout JSON-LD test |
