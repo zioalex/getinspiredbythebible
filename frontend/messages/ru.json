@@ -118,7 +118,8 @@
     "testerTitle": "Помогите развивать Vox Quieta",
     "testerBody": "Станьте бета-тестером Android — это займёт минуту.",
     "appTitle": "Установите Vox Quieta на телефон",
-    "appBody": "Уже в Google Play — ежедневное вдохновение и беседы на основе Писания, конфиденциально и специально для вас."
+    "appBodyComingSoon": "Уже в Google Play, скоро на iPhone и iPad — ежедневное вдохновение и беседы на основе Писания, конфиденциальность прежде всего.",
+    "appBodyLive": "Уже в App Store и Google Play — ежедневное вдохновение и беседы на основе Писания, конфиденциальность прежде всего."
   },
   "Chat": {
     "inputPlaceholder": "Поделитесь тем, что у вас на сердце...",
@@ -228,6 +229,13 @@
     "churchData": "Данные о церквях предоставлены",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>Скоро на iPhone и iPad.</b> Vox Quieta уже в Google Play.",
+    "learnMore": "Подробнее",
+    "live": "<b>Новинка: Vox Quieta для iPhone и iPad.</b> Бесплатно в App Store.",
+    "getOnAppStore": "Загрузить в App Store",
+    "dismiss": "Закрыть"
+  },
   "Share": {
     "share": "Поделиться",
     "copyToClipboard": "Копировать в буфер обмена",
@@ -304,19 +312,26 @@
     "topics": "Темы"
   },
   "App": {
-    "metaTitle": "Скачайте приложение Vox Quieta",
-    "metaDescription": "Vox Quieta теперь в Google Play. Носите с собой ежедневное библейское вдохновение, утешение в трудные минуты и беседы на основе Писания, куда бы вы ни шли — конфиденциально, персонально и без рекламы.",
+    "metaTitleComingSoon": "Скачайте приложение Vox Quieta — уже на Android, скоро на iPhone и iPad",
+    "metaTitleLive": "Скачайте приложение Vox Quieta для iPhone, iPad и Android",
+    "metaDescriptionComingSoon": "Vox Quieta уже в Google Play и скоро появится на iPhone и iPad. Ежедневное библейское вдохновение, утешение и беседы на основе Писания — конфиденциально, персонально и без рекламы.",
+    "metaDescriptionLive": "Vox Quieta теперь на iPhone, iPad и Android. Носите с собой ежедневное библейское вдохновение, утешение в трудные минуты и беседы на основе Писания, куда бы вы ни шли — конфиденциально, персонально и без рекламы.",
     "heroAlt": "Vox Quieta — Вдохновляйтесь Словом Божьим каждый день",
     "iconAlt": "Значок приложения Vox Quieta",
-    "title": "Vox Quieta теперь в Google Play",
+    "labelComingSoon": "Новинка · Скоро на iPhone и iPad",
+    "labelLive": "Новинка · Уже на iPhone и iPad",
+    "titleComingSoon": "Vox Quieta в Google Play — скоро на iPhone и iPad",
+    "titleLive": "Vox Quieta теперь на iPhone, iPad и Android",
     "storyLead": "То, что начиналось как тихая идея — спутник, который встречает вас в Писании, когда бы он ни понадобился, — теперь стало приложением, которое можно держать в руке.",
     "storyBody1": "В какие-то дни вам нужно ободрение. В другие вы несёте скорбь, вопрос, который не отпускает, или просто стремление приблизиться к Богу. Vox Quieta слушает и отвечает живыми словами Писания — бережно, всегда возвращая вас к Слову.",
-    "storyBody2": "Теперь оно живёт в вашем телефоне. Откройте его в поезде, в приёмной или поздней ночью, когда не идёт сон, и найдите стих, молитву и беседу, что ждут вас.",
-    "ctaButton": "Доступно в Google Play",
-    "ctaSub": "Бесплатно на Android",
-    "iosCtaTitle": "Добавьте Vox Quieta на главный экран",
+    "storyBody2ComingSoon": "Теперь оно живёт в вашем телефоне на Android, а скоро — и на iPhone и iPad. Откройте его в поезде, в приёмной или поздней ночью, когда не идёт сон.",
+    "storyBody2Live": "Теперь оно живёт в вашем телефоне и планшете. Откройте его в поезде, в приёмной или поздней ночью, когда не идёт сон.",
+    "appStoreBadgeAlt": "Загрузите в App Store",
+    "playBadgeAlt": "Доступно в Google Play",
+    "iosComingSoon": "Скоро на iPhone и iPad",
+    "ctaSub": "Бесплатно · без регистрации",
+    "iosCtaTitle": "Пользуйтесь на iPhone уже сегодня",
     "iosCtaBody": "Нажмите кнопку «Поделиться», затем выберите «На экран «Домой»».",
-    "iosCtaSub": "Бесплатно, без регистрации",
     "featuresTitle": "Почему вам понравится",
     "feature1Title": "Ежедневное вдохновение",
     "feature1Body": "Каждый день — новое слово ободрения, укоренённое в Библии.",

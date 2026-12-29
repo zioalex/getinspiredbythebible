@@ -118,7 +118,8 @@
     "testerTitle": "Help shape Vox Quieta",
     "testerBody": "Become an Android beta tester — join in a minute.",
     "appTitle": "Get Vox Quieta on your phone",
-    "appBody": "Now on Google Play — daily inspiration and Scripture-guided conversations, privacy-first and just for you."
+    "appBodyComingSoon": "On Google Play now, coming soon to iPhone and iPad — daily inspiration and Scripture-guided conversations, privacy-first.",
+    "appBodyLive": "Now on the App Store and Google Play — daily inspiration and Scripture-guided conversations, privacy-first."
   },
   "Chat": {
     "inputPlaceholder": "Share what's on your heart...",
@@ -228,6 +229,13 @@
     "churchData": "Church data provided by",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>Coming soon to iPhone and iPad.</b> Vox Quieta is already on Google Play.",
+    "learnMore": "Learn more",
+    "live": "<b>New: Vox Quieta for iPhone and iPad.</b> Free on the App Store.",
+    "getOnAppStore": "Get it on the App Store",
+    "dismiss": "Dismiss"
+  },
   "Share": {
     "share": "Share",
     "copyToClipboard": "Copy to clipboard",
@@ -304,19 +312,26 @@
     "topics": "Topics"
   },
   "App": {
-    "metaTitle": "Get the Vox Quieta App",
-    "metaDescription": "Vox Quieta is now on Google Play. Carry daily Bible inspiration, comfort in hard moments, and Scripture-guided conversations wherever you go — private, personal, and ad-free.",
+    "metaTitleComingSoon": "Get the Vox Quieta App — Android now, iPhone and iPad soon",
+    "metaTitleLive": "Get the Vox Quieta App for iPhone, iPad and Android",
+    "metaDescriptionComingSoon": "Vox Quieta is on Google Play and coming soon to iPhone and iPad. Daily Bible inspiration, comfort in hard moments, and Scripture-guided conversations — private, personal, and ad-free.",
+    "metaDescriptionLive": "Vox Quieta is now on iPhone, iPad and Android. Carry daily Bible inspiration, comfort in hard moments, and Scripture-guided conversations wherever you go — private, personal, and ad-free.",
     "heroAlt": "Vox Quieta — Get inspired daily by God's Word",
     "iconAlt": "Vox Quieta app icon",
-    "title": "Vox Quieta is now on Google Play",
+    "labelComingSoon": "New · Coming soon to iPhone and iPad",
+    "labelLive": "New · Now on iPhone and iPad",
+    "titleComingSoon": "Vox Quieta is on Google Play — iPhone and iPad coming soon",
+    "titleLive": "Vox Quieta is now on iPhone, iPad and Android",
     "storyLead": "What began as a quiet idea — a companion that meets you in Scripture whenever you need it — is now an app you can hold in your hand.",
     "storyBody1": "Some days you need encouragement. Some days you carry grief, a question that won't let go, or simply a longing to draw closer to God. Vox Quieta listens, and answers with the living words of Scripture — gently, always pointing you back to the Word.",
-    "storyBody2": "Now it lives on your phone. Open it on the train, in a waiting room, or late at night when sleep won't come, and find a verse, a prayer, and a conversation waiting for you.",
-    "ctaButton": "Get it on Google Play",
-    "ctaSub": "Free on Android",
-    "iosCtaTitle": "Add Vox Quieta to your Home Screen",
+    "storyBody2ComingSoon": "Now it lives on your Android phone, and soon on your iPhone and iPad. Open it on the train, in a waiting room, or late at night when sleep won't come.",
+    "storyBody2Live": "Now it lives on your phone and tablet. Open it on the train, in a waiting room, or late at night when sleep won't come.",
+    "appStoreBadgeAlt": "Download on the App Store",
+    "playBadgeAlt": "Get it on Google Play",
+    "iosComingSoon": "Coming soon to iPhone and iPad",
+    "ctaSub": "Free · no account needed",
+    "iosCtaTitle": "Use it on your iPhone today",
     "iosCtaBody": "Tap the Share button, then choose \"Add to Home Screen.\"",
-    "iosCtaSub": "Free, no account needed",
     "featuresTitle": "Why you'll love it",
     "feature1Title": "Daily inspiration",
     "feature1Body": "A fresh, Bible-rooted word of encouragement every day.",
