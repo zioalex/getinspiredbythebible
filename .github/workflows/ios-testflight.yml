@@ -11,7 +11,7 @@ name: iOS TestFlight
 # [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
 # pending wins); the build number is run number * 10 + attempt, so it only goes up.
 #
-# Repository SECRETS (Settings > Secrets and variables > Actions):
+# SECRETS of the `testflight` ENVIRONMENT (Settings > Environments > testflight):
 #   APPSTORE_ISSUER_ID  App Store Connect API issuer id (UUID)
 #   APPSTORE_KEY_ID     API key id (10 characters)
 #   APPSTORE_KEY_P8     base64 of the AuthKey .p8 file (the key role must allow cloud signing)
@@ -21,9 +21,8 @@ name: iOS TestFlight
 #     become ios/Config/Local.xcconfig (https only; the double-slash comment gotcha is handled).
 # The job fails closed, naming every missing or malformed one, and never prints a value.
 #
-# Anyone with write access to the repository can dispatch this workflow on any branch and so read
-# these secrets. Recommended hardening (ios/README.md): move them to a GitHub Environment limited to
-# main and add `environment:` to the job.
+# The environment allows the `main` branch only, so a run dispatched from another branch is refused
+# before it can read the secrets (ios/README.md, "Who can run it").
 #
 # Dry run (input dry_run=true): archive and export with signing but do NOT upload. Run this first
 # to prove signing before the first real upload. The first dispatch after merge is the real test:
@@ -75,6 +74,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip testflight]')
     runs-on: macos-15-intel
     timeout-minutes: 60
+    # The four signing secrets live in this environment, which GitHub releases to `main` only.
+    environment: testflight
     steps:
       # Paths only, no secret content. The runner context is not available in job-level env.
       - name: Set working paths
