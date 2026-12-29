@@ -9,7 +9,7 @@ milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
 prs: [1430, 1432, 1439, 1441, 1442, 1557]
-follow_ups: [BITB-422, BITB-425]
+follow_ups: [BITB-422, BITB-425, BITB-556]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -60,7 +60,7 @@ blocked until they are done.
       permissions message, recreate the key with **Admin** access and replace the key secrets. (TestFlight uploads from the workflow succeeded, so signing works)
 - [x] Owner step: if the archive step reports no registered devices (a development profile needs
       one), register your iPhone in the developer portal Devices list and dispatch a new run. (TestFlight uploads from the workflow succeeded; no action needed)
-- [ ] Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
+- [x] moved to BITB-556: Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
       add `environment:` to the job. Under the current repository-level secrets, anyone with write
       access can dispatch a branch and read them.
 - [x] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
