@@ -79,10 +79,11 @@ final class ChatViewModel {
 
     /// The follow-up chips for the latest turn (BITB-438): the follow-ups of the last message when
     /// it is a finished, normal assistant reply. They live on the message, so they are cleared by a
-    /// new send (the last message is then the user's), a new chat, and the session-limit notice,
-    /// and a loaded conversation shows the ones stored with its latest answer.
+    /// new send (the last message is then the user's) and a new chat, and a loaded conversation
+    /// shows the ones stored with its latest answer. There are none at the message limit.
     var followUps: [String] {
-        guard let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
+        guard !isSessionLimitReached,
+              let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
             return []
         }
         return last.followUps
@@ -672,16 +673,16 @@ final class ChatViewModel {
 
     // MARK: Internals
 
+    /// The "take a break" text shown with the two buttons at the limit.
+    var sessionLimitNotice: String {
+        return L10n.sessionLimit(preferences.sessionMaxRequests)
+    }
+
     private func reachSessionLimit() {
         guard !isSessionLimitReached else { return }
+        // No message is added to the thread: the notice is part of the banner that replaces the
+        // input bar, so the list does not have to move to show it (BITB-554).
         isSessionLimitReached = true
-        messages.append(ChatMessage(
-            id: makeID(),
-            role: .assistant,
-            content: L10n.sessionLimit(preferences.sessionMaxRequests),
-            kind: .notice,
-            createdAt: now()
-        ))
     }
 
     private func saveAbandoned(
