@@ -36,15 +36,18 @@ final class ChatListController {
 
     private var rows: [String: Row] = [:]
     private var observations: [NSKeyValueObservation] = []
-    /// Set while older messages are being added: the row at the top of the screen and where it
-    /// was in the content.
-    private var keep: (id: String, minY: CGFloat)?
+    /// Set while older messages are being added: the row at the top of the screen, how far below
+    /// the offset it was (`screen`), and where it and the content's end were.
+    private var keep: (id: String, screen: CGFloat, minY: CGFloat, height: CGFloat)?
+    private var isHolding = false
     /// Counts the pages added, so an old timeout cannot drop a newer anchor.
     private var loads = 0
     private var loadScheduled = false
     /// Where the reader is, noted while the width is unchanged.
     private var position: ReadingPosition?
     private var width: CGFloat = 0
+    /// The content size once the last change of it had been laid out.
+    private var size = CGSize.zero
     private var isRestoringWidth = false
 
     /// A send or another chat.
@@ -60,12 +63,16 @@ final class ChatListController {
 
     /// Finds the scroll view above `probe` and starts watching it.
     func attach(probe: UIView) {
-        guard probe.window != nil,
-              let list = ScrollTrace.scrollView(near: probe),
-              list !== scrollView else { return }
+        guard probe.window != nil, let list = ScrollTrace.scrollView(near: probe) else { return }
+        // The probe is laid out again when the content's width changes.
+        if list === scrollView {
+            checkWidth(list)
+            return
+        }
         scrollView = list
         keep = nil
         width = list.bounds.width
+        size = list.contentSize
         isRestoringWidth = false
         observations = [
             list.observe(\.contentOffset) { [weak self] list, _ in
@@ -73,6 +80,9 @@ final class ChatListController {
             },
             list.observe(\.contentSize) { [weak self] list, _ in
                 MainActor.assumeIsolated { self?.sizeChanged(list) }
+            },
+            list.observe(\.bounds) { [weak self] list, _ in
+                MainActor.assumeIsolated { self?.checkWidth(list) }
             },
         ]
     }
@@ -88,37 +98,42 @@ final class ChatListController {
         loadScheduled = false
         guard keep == nil, let list = scrollView, let id = topRowId(in: list),
               let anchor = frame(of: rows[id]?.view, in: list) else { return }
+        let screen = anchor.minY - list.contentOffset.y
+        let height = list.contentSize.height
         guard onLoadEarlier?() == true else { return }
-        keep = (id: id, minY: anchor.minY)
+        keep = (id: id, screen: screen, minY: anchor.minY, height: height)
         loads += 1
         let load = loads
-        // In case the rows are not placed yet when the content size changes.
+        // The new rows may be placed some passes after the content size changes.
         DispatchQueue.main.async { [weak self] in
-            DispatchQueue.main.async { self?.holdAnchor() }
+            DispatchQueue.main.async { self?.holdAnchor(layingOut: true) }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self = self, self.loads == load else { return }
-            self.holdAnchor()
-            self.keep = nil
+        for delay in [0.1, 0.25, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self = self, self.loads == load else { return }
+                self.holdAnchor(layingOut: true)
+                if delay == 0.5 { self.keep = nil }
+            }
         }
     }
 
-    /// Moves the offset by as far as the older messages pushed the anchor row down. A shift, not a
-    /// new position, so a finger still moving and a reply growing below are left alone.
-    private func holdAnchor() {
-        guard let kept = keep, let list = scrollView,
-              let anchor = frame(of: rows[kept.id]?.view, in: list) else { return }
-        let shift = anchor.minY - kept.minY
-        // Not placed yet.
-        guard shift > 0.5 else { return }
-        keep = nil
-        let target = list.contentOffset.y + shift
-        list.contentOffset.y = target
-        // SwiftUI may write its own offset afterwards; put the position back if it did.
-        DispatchQueue.main.async { [weak list] in
-            guard let list = list, abs(list.contentOffset.y - target) > shift / 2 else { return }
-            list.contentOffset.y += shift
+    /// Puts the anchor row back where it was on screen. The offset comes from the row's current
+    /// place, never from the current offset, so running this again changes nothing.
+    private func holdAnchor(layingOut: Bool) {
+        guard !isHolding, let kept = keep, let list = scrollView else { return }
+        isHolding = true
+        defer { isHolding = false }
+        if layingOut { list.layoutIfNeeded() }
+        // Until both the row and the content's end have moved, the new rows are not placed.
+        guard list.contentSize.height > kept.height + 0.5,
+              let anchor = frame(of: rows[kept.id]?.view, in: list),
+              anchor.minY > kept.minY + 0.5 else { return }
+        let target = anchor.minY - kept.screen
+        if abs(list.contentOffset.y - target) > 0.5 {
+            list.contentOffset.y = target
         }
+        // Never fight a finger or its momentum.
+        if list.isTracking || list.isDecelerating { keep = nil }
     }
 
     private func endOffset(of list: UIScrollView) -> CGFloat {
@@ -126,22 +141,11 @@ final class ChatListController {
         return max(-inset.top, list.contentSize.height + inset.bottom - list.bounds.height)
     }
 
-    /// Notes where the reader is. A new width (rotation, sidebar) rewraps every row, so the noted
-    /// position is restored instead.
-    private func track(_ list: UIScrollView) {
-        if list.bounds.width != width {
-            width = list.bounds.width
-            guard position != nil, !isRestoringWidth else { return }
-            isRestoringWidth = true
-            DispatchQueue.main.async { [weak self] in self?.restorePosition() }
-            // Once more when a rotation or sidebar animation is over.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                self?.restorePosition()
-                self?.isRestoringWidth = false
-            }
-            return
-        }
-        guard !isRestoringWidth, keep == nil, let id = topRowId(in: list),
+    /// Notes where the reader is, from a change of the offset only. A change that comes with a new
+    /// content size or width is a layout pass moving the rows, not the reader.
+    private func notePosition(_ list: UIScrollView) {
+        guard !isRestoringWidth, keep == nil, list.bounds.width == width, list.contentSize == size,
+              let id = topRowId(in: list),
               let row = frame(of: rows[id]?.view, in: list) else { return }
         let top = list.contentOffset.y + list.adjustedContentInset.top
         position = ReadingPosition(
@@ -152,15 +156,41 @@ final class ChatListController {
         )
     }
 
+    /// A new width (rotation, sidebar) rewraps every row: the noted position is restored.
+    private func checkWidth(_ list: UIScrollView) {
+        guard list.bounds.width != width else { return }
+        width = list.bounds.width
+        guard position != nil, !isRestoringWidth else { return }
+        isRestoringWidth = true
+        // Again later, for rows placed late and when a rotation or sidebar animation is over.
+        DispatchQueue.main.async { [weak self] in self?.restorePosition() }
+        for delay in [0.1, 0.35, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.restorePosition()
+                if delay == 0.5, let self = self {
+                    self.isRestoringWidth = false
+                    self.size = self.scrollView?.contentSize ?? .zero
+                }
+            }
+        }
+    }
+
+    /// Absolute, from the saved row's current place, so it is safe to run again.
     private func restorePosition() {
-        guard isRestoringWidth, let list = scrollView, let saved = position, !list.isDragging else { return }
+        guard isRestoringWidth, let list = scrollView, let saved = position else { return }
+        if list.isTracking || list.isDecelerating {
+            isRestoringWidth = false
+            return
+        }
         list.layoutIfNeeded()
         var target = endOffset(of: list)
         if !saved.atEnd {
             guard let row = frame(of: rows[saved.id]?.view, in: list) else { return }
             target = min(target, row.minY + saved.into(rowHeight: row.height) - list.adjustedContentInset.top)
         }
-        list.contentOffset.y = target
+        if abs(list.contentOffset.y - target) > 0.5 {
+            list.contentOffset.y = target
+        }
     }
 
     private func frame(of view: UIView?, in list: UIScrollView) -> CGRect? {
@@ -170,7 +200,8 @@ final class ChatListController {
     }
 
     private func offsetChanged(_ list: UIScrollView) {
-        track(list)
+        checkWidth(list)
+        notePosition(list)
         let dragging = list.isDragging
         // Only the user's own scrolling counts, never a layout pass or the app's `scrollTo`.
         guard dragging || list.isTracking || list.isDecelerating || UIAccessibility.isVoiceOverRunning else {
@@ -187,8 +218,14 @@ final class ChatListController {
     }
 
     private func sizeChanged(_ list: UIScrollView) {
-        holdAnchor()
-        track(list)
+        holdAnchor(layingOut: false)
+        checkWidth(list)
+        // After the pass, in which the width may still change.
+        DispatchQueue.main.async { [weak self, weak list] in
+            guard let self = self, let list = list else { return }
+            self.checkWidth(list)
+            self.size = list.contentSize
+        }
     }
 
     func topRowId(in list: UIScrollView) -> String? {

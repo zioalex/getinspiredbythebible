@@ -4,6 +4,52 @@ import XCTest
 import VoxQuietaCore
 @testable import VoxQuieta
 
+/// What the list did, for the message of a failing assertion: one entry per change of the offset
+/// (`o`) or content size (`s`) as `offset/height/width:anchorDistanceFromTop`.
+@MainActor
+private final class ScrollRecorder {
+    private let controller: ChatListController
+    private let anchor: String
+    private var entries: [String] = []
+    private var observations: [NSKeyValueObservation] = []
+
+    init(_ list: UIScrollView, controller: ChatListController, anchor: String) {
+        self.controller = controller
+        self.anchor = anchor
+        note("=", list)
+        observations = [
+            list.observe(\.contentOffset) { [weak self] list, _ in
+                MainActor.assumeIsolated { self?.note("o", list) }
+            },
+            list.observe(\.contentSize) { [weak self] list, _ in
+                MainActor.assumeIsolated { self?.note("s", list) }
+            },
+        ]
+    }
+
+    private func note(_ kind: String, _ list: UIScrollView) {
+        let distance = controller.distanceFromTop(of: anchor).map { String(Int($0)) } ?? "-"
+        let size = "\(Int(list.contentOffset.y))/\(Int(list.contentSize.height))/\(Int(list.bounds.width))"
+        entries.append(kind + size + ":" + distance)
+        if entries.count > 40 {
+            // The first entry is the state before the change under test.
+            entries.remove(at: 1)
+        }
+    }
+
+    /// The first entry and as many of the last as fit on one short line.
+    func summary() -> String {
+        var tail: [String] = []
+        var length = anchor.count + (entries.first?.count ?? 0)
+        for entry in entries.dropFirst().reversed() {
+            if length + entry.count > 170 { break }
+            length += entry.count + 1
+            tail.insert(entry, at: 0)
+        }
+        return anchor + " " + ([entries.first ?? ""] + tail).joined(separator: " ")
+    }
+}
+
 /// The chat list's window, follow rule, publish throttle and scroll position (BITB-558).
 @MainActor
 final class ChatScrollTests: XCTestCase {
@@ -273,12 +319,15 @@ final class ChatScrollTests: XCTestCase {
 
         let height = list.contentSize.height
         let distance = distanceFromEnd(list)
+        let anchor = try XCTUnwrap(shell.listController.topRowId(in: list))
+        let recorder = ScrollRecorder(list, controller: shell.listController, anchor: anchor)
         shell.listController.loadEarlier()
         try await settle()
 
-        XCTAssertEqual(shell.messageWindow.start(in: ids), 10)
-        XCTAssertGreaterThan(list.contentSize.height, height + 500)
-        XCTAssertEqual(distanceFromEnd(list), distance, accuracy: 2)
+        let trail = recorder.summary()
+        XCTAssertEqual(shell.messageWindow.start(in: ids), 10, trail)
+        XCTAssertGreaterThan(list.contentSize.height, height + 500, trail)
+        XCTAssertEqual(distanceFromEnd(list), distance, accuracy: 2, trail)
     }
 
     func testANewWidthKeepsTheReadingPosition() async throws {
@@ -295,14 +344,16 @@ final class ChatScrollTests: XCTestCase {
         list.contentOffset.y += before + 100
         try await settle()
         XCTAssertEqual(shell.listController.topRowId(in: list), "m25")
+        let recorder = ScrollRecorder(list, controller: shell.listController, anchor: "m25")
 
         window.frame = CGRect(x: 0, y: 0, width: 600, height: 667)
         try await settle()
 
-        XCTAssertEqual(shell.listController.topRowId(in: list), "m25")
-        let after = try XCTUnwrap(shell.listController.distanceFromTop(of: "m25"))
-        XCTAssertLessThan(after, 0)
-        XCTAssertGreaterThan(after, -102)
+        let trail = recorder.summary()
+        XCTAssertEqual(shell.listController.topRowId(in: list), "m25", trail)
+        let after = try XCTUnwrap(shell.listController.distanceFromTop(of: "m25"), trail)
+        XCTAssertLessThan(after, 0, trail)
+        XCTAssertGreaterThan(after, -102, trail)
     }
 
     func testTheSamePlaceInARowAfterItsHeightChanges() {
