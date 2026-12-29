@@ -24,7 +24,12 @@ from utils.content_safety import (
     ContentSafetyCheckResult,
     ContentSafetyService,
 )
-from utils.security import MultiLanguageContentFilter, _has_crisis_wording, normalize_text
+from utils.security import (
+    _SH_CORE_WORDS,
+    MultiLanguageContentFilter,
+    _has_crisis_wording,
+    normalize_text,
+)
 
 LANGUAGES = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
 HELP = "possible_help_seeking (fallback)"
@@ -973,6 +978,19 @@ def test_new_table_never_allows_a_block_nor_changes_an_earlier_answer(service, m
             assert new.reason == base.reason, text
         changed += new.reason != base.reason
     assert changed  # the baseline really is different
+
+
+def test_core_word_shortcut_never_hides_a_match(service):
+    """The substring shortcut in find_self_harm_inserted_words must not change any result."""
+    flt = service.keyword_filter
+    matched = set()
+    for _, text in ALL_PHRASES:
+        normalized = normalize_text(text)
+        for lang, regex in flt._inserted_word_regex.items():
+            for match in regex.finditer(normalized):
+                assert any(word in match.group(0) for word in _SH_CORE_WORDS[lang]), (lang, text)
+                matched.add(lang)
+    assert matched == set(LANGUAGES)
 
 
 def _backstop(service, text, language):

@@ -346,6 +346,23 @@ _SH_TIME = {
 }
 
 
+# Every SELF_HARM_INSERTED_WORD_PATTERNS match of a language contains one of these. A substring test
+# skips its regex on ordinary text (perf). A new pattern must keep this true.
+_SH_CORE_WORDS = {
+    "en": ("life", "all", "die", "dead"),
+    "it": ("ammazzarmi", "vita", "uccidere", "uccido", "finita", "morire"),
+    "de": ("umbringen", "töten", "leben", "sterben"),
+    "es": ("matar", "vida", "morir", "todo"),
+    "fr": ("jours", "vie", "mourir", "finir"),
+    "pt": ("vida", "morrer", "tudo"),
+    "ar": ("نفسي", "حياتي", "أموت", "نتحر"),
+    "ru": ("себя", "собой", "жизнь", "умереть", "сдохнуть", "жить"),
+    "zh": ("死", "自己", "跳"),
+    "hi": ("सान", "चोट", "मार", "जान", "त्म", "समाप्त", "मरना", "जीना"),
+    "ko": ("죽이고", "죽고", "목숨", "삶", "마감", "살기", "사라지고"),
+}
+
+
 def _sh_time(lang: str, lo: int = 0) -> str:
     """``lo`` to 2 time words of ``lang``, each followed by its separator (bounded: linear)."""
     sep = {"zh": "", "ko": r"\s{0,3}"}.get(lang, r"\s+")
@@ -2923,6 +2940,8 @@ class MultiLanguageContentFilter:
             langs.remove(preferred)
             langs.insert(0, preferred)
         for lang in langs:
+            if not any(word in normalized for word in _SH_CORE_WORDS[lang]):
+                continue
             match = self._inserted_word_regex[lang].search(normalized)
             if match:
                 return lang, match.group(0)
