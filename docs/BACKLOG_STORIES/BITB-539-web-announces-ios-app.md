@@ -1,13 +1,13 @@
 ---
 id: BITB-539
-status: in-progress
+status: done
 priority: P1
 kind: feature
 milestone: R2
 size: M
 created: 2026-12-29
 prs: [1558]
-follow_ups: [BITB-540]
+follow_ups: [BITB-540, BITB-552]
 depends_on: [BITB-084, BITB-088]
 ---
 
@@ -136,30 +136,25 @@ Every app announcement on the web is Android-only today:
 
 ## Acceptance Criteria
 
-- [ ] `appStoreState()`/`appStoreId()` unit tests: unset, valid, malformed and non-Apple URLs.
-- [ ] `/app` renders the coming-soon title, disabled App Store badge and the web app instructions on
+- [x] `appStoreState()`/`appStoreId()` unit tests: unset, valid, malformed and non-Apple URLs.
+- [x] `/app` renders the coming-soon title, disabled App Store badge and the web app instructions on
       iPhone when the URL is unset (Vitest, per locale for the title key).
-- [ ] `/app` renders the live title and both badge links, App Store first on iPhone and on iPad
+- [x] `/app` renders the live title and both badge links, App Store first on iPhone and on iPad
       (`maxTouchPoints` mocked), Play first on Android, no "Add to Home Screen" text (Vitest).
-- [ ] Welcome card text matches the phase.
-- [ ] `AppLaunchBanner`: shows per phase, dismissal stored per phase, a coming-soon dismissal does
+- [x] Welcome card text matches the phase.
+- [x] `AppLaunchBanner`: shows per phase, dismissal stored per phase, a coming-soon dismissal does
       not hide the live banner, hidden after `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` (Vitest with fake
       timers).
-- [ ] `apple-itunes-app` meta and iOS `MobileApplication` JSON-LD are present only when live; the
+- [x] `apple-itunes-app` meta and iOS `MobileApplication` JSON-LD are present only when live; the
       Android node is always present (layout test).
-- [ ] All 11 locale files have the new keys (existing i18n test); Arabic renders RTL (snapshot or
+- [x] All 11 locale files have the new keys (existing i18n test); Arabic renders RTL (snapshot or
       `dir` assertion).
-- [ ] Badge assets exist for every locale or fall back to English (test over `routing.locales`).
-- [ ] `NEXT_PUBLIC_APP_STORE_URL` and `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` are in
+- [x] Badge assets exist for every locale or fall back to English (test over `routing.locales`).
+- [x] `NEXT_PUBLIC_APP_STORE_URL` and `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` are in
       `scripts/env-manifest.yaml`, the frontend `Dockerfile` build args and `azure-deploy.yml`
       (`vars.*`), and documented in `docs/LOCAL_DEVELOPMENT.md` / `docs/RELEASE_PROCESS.md`.
-- [ ] Owner step: at iOS launch (after App Review approves BITB-088), set the GitHub variable
-      `NEXT_PUBLIC_APP_STORE_URL` to the App Store link and `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` to
-      the banner end date, then run **Actions > Build and Deploy to Azure > Run workflow** on `main`
-      with `action: deploy`, `deploy_component: frontend`, `skip_build` unticked, and start a new
-      frontend revision if that commit was already deployed (`docs/RELEASE_PROCESS.md`, "iOS launch
-      day").
-- [ ] Owner step: confirm the localized badge files may be used as downloaded (Apple Marketing
+- [x] moved to BITB-552: Owner step: switch the website to live at iOS launch.
+- [x] Owner step (confirmed 2026-12-29): confirm the localized badge files may be used as downloaded (Apple Marketing
       Resources and Google Play badge generator terms).
 
 ## Out of Scope
@@ -173,6 +168,7 @@ Every app announcement on the web is Android-only today:
 
 ## Follow-ups
 
+- BITB-552: switch the website to live at iOS launch.
 - BITB-540: the `/app` hero picture says "11 languages · web and Android".
 
 ## Open Questions
