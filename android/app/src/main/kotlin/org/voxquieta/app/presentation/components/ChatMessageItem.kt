@@ -201,16 +201,17 @@ private val CV_DIGIT = "[0-9$NON_ASCII_DIGIT_CLASS]"
 private val SPACED_END = "(?=$CV_DIGIT+[$VERSE_MARKER_CLASS])"
 private val RANGE_SEP =
     "(?:[$RANGE_SEPARATOR_CLASS]" +
-        "|\\s+[$RANGE_SEPARATOR_CLASS]\\s*$SPACED_END" +
-        "|[$RANGE_SEPARATOR_CLASS]\\s+$SPACED_END)"
+        "|\\h+[$RANGE_SEPARATOR_CLASS]\\h*$SPACED_END" +
+        "|[$RANGE_SEPARATOR_CLASS]\\h+$SPACED_END)"
 
 // Refuses a book name glued to a Hangul word it merely ends (아가 in 나아가).
 private val WORD_START_ONLY =
     "(?!(?<=\\p{IsHangul})(?:${VerseGrammar.HANGUL_WORD_START_ONLY_BOOKS.joinToString("|")}))"
 
 private val CV_SEP =
-    "(?:[$CV_SEPARATOR_CLASS]|\\s*[$CHAPTER_MARKER_CLASS]" +
-        "(?=\\s*$CV_DIGIT+(?:\\s*[$RANGE_SEPARATOR_CLASS]\\s*$CV_DIGIT+)?[$VERSE_MARKER_CLASS])\\s*)"
+    // \h, not \s: a citation never crosses a line.
+    "(?:[$CV_SEPARATOR_CLASS]|\\h*[$CHAPTER_MARKER_CLASS]" +
+        "(?=\\h*$CV_DIGIT+(?:\\h*[$RANGE_SEPARATOR_CLASS]\\h*$CV_DIGIT+)?[$VERSE_MARKER_CLASS])\\h*)"
 private val VERSE_MARKER_OPT = "[$VERSE_MARKER_CLASS]?"
 
 /** Fallback regex used before book-name data loads from the API. */

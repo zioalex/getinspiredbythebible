@@ -1108,6 +1108,120 @@
       "origin": "BITB-509 verification findings.",
       "skip": [],
       "skipReason": ""
+    },
+    {
+      "id": "bitb509_newline_heading_then_verse",
+      "input": "## 로마서 5장\n\n3절:",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [
+        "android"
+      ],
+      "skipReason": "Android links the chapter alone (로마서 5장), as before; VerseCitationStylesTest covers it."
+    },
+    {
+      "id": "bitb509_newline_marker_split",
+      "input": "로마서 5장\n3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [
+        "android"
+      ],
+      "skipReason": "Android links the chapter alone (로마서 5장), as before; VerseCitationStylesTest covers it."
+    },
+    {
+      "id": "bitb509_newline_bullet_not_range",
+      "input": "### 요한복음 3:16\n\n- 17절은",
+      "language": "ko",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_newline_dash_not_range",
+      "input": "John 3:16\n- 17 people",
+      "language": "en",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_spaced_tilde_not_range",
+      "input": "John 3:16 ~ 5 minutes",
+      "language": "en",
+      "expected": {
+        "book": "john",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_uimiga",
+      "input": "의미가 5장 3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_pilyona",
+      "input": "필요나 2장 3절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_micah_standalone",
+      "input": "선지자 미가 5장 2절",
+      "language": "ko",
+      "expected": {
+        "book": "micah",
+        "chapter": 5,
+        "verseStart": 2,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_jonah_standalone",
+      "input": "(요나 2:3)",
+      "language": "ko",
+      "expected": {
+        "book": "jonah",
+        "chapter": 2,
+        "verseStart": 3,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
     }
   ]
 }

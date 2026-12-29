@@ -174,7 +174,7 @@ def test_chapter_and_verse_markers_match_canonical_json():
     """BITB-509: the marker characters in CV_PATTERN are exactly the canonical ones."""
     classes = [set(c) for c in re.findall(r"\[([^\]]+)\]", _CV_PATTERN_SOURCE)]
     assert set(_GRAMMAR["chapter_markers"]) in classes
-    assert classes.count(set(_GRAMMAR["verse_markers"])) == 2  # lookahead and trailing
+    assert classes.count(set(_GRAMMAR["verse_markers"])) == 3  # two lookaheads and trailing
 
     compiled = re.compile(_build_verse_pattern(), re.IGNORECASE)
     for chapter_marker in _GRAMMAR["chapter_markers"]:

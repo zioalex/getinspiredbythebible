@@ -6,7 +6,7 @@
   "range_separators": ["-", "–", "～", "〜", "~"],
   "chapter_markers": ["장", "章"],
   "verse_markers": ["절", "节", "節"],
-  "hangul_word_start_only_books": ["아가", "애가"],
+  "hangul_word_start_only_books": ["아가", "애가", "미가", "요나"],
   "non_ascii_digit_ranges": [
     { "label": "Devanagari (Hindi)", "start": "०", "end": "९" },
     { "label": "Eastern Arabic-Indic", "start": "٠", "end": "٩" },

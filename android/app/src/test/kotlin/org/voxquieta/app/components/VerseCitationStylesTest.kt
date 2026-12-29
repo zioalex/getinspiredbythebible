@@ -44,4 +44,21 @@ class VerseCitationStylesTest {
             assertTrue("$text -> $result", !result.contains("/5/3"))
         }
     }
+
+    @Test
+    fun `a link never crosses a line`() {
+        for (text in listOf("## 로마서 5장\n\n3절:", "로마서 5장 3\n- 5절", "### 요한복음 3:16\n\n- 17절은")) {
+            val result = injectVerseLinks(text, regex)
+            val links = Regex("""\[[^\]]*]\(verse://[^)]*\)""").findAll(result).map { it.value }.toList()
+            assertTrue("$text -> $result", links.none { it.contains('\n') || it.contains("/16-17") })
+        }
+    }
+
+    @Test
+    fun `spaced tilde is not a range and word endings are not books`() {
+        assertTrue(injectVerseLinks("John 3:16 ~ 5 minutes", regex).contains("/3/16)"))
+        for (text in listOf("의미가 5장 3절", "필요나 2장 3절", "나아가 5장 3절")) {
+            assertEquals(text, injectVerseLinks(text, regex))
+        }
+    }
 }

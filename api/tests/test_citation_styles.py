@@ -86,9 +86,15 @@ def test_existing_style_still_parses(language, text, expected):
 
 
 @pytest.mark.parametrize(
-    "text", ["나아가 5장 3절을 보면", "더 나아가 12장 2절에서", "찾아가 3장 16절"]
+    "text",
+    [
+        "나아가 5장 3절을 보면",
+        "더 나아가 12장 2절에서",
+        "찾아가 3장 16절" "의미가 5장 3절",
+        "필요나 2장 3절",
+    ],
 )
-def test_song_of_songs_is_not_read_inside_a_word(text):
+def test_book_name_is_not_read_inside_a_word(text):
     assert extract_all_references(text) == []
     assert extract_citation_spans(text) == []
 
@@ -213,3 +219,32 @@ async def test_new_style_is_resolved_and_its_quote_grounded(
     assert CANONICAL in final
     assert WRONG not in final
     assert final == content.replace(WRONG, CANONICAL)
+
+
+@pytest.mark.parametrize(
+    "prose,book,chapter,verse",
+    [("의미가 5장 3절", "Micah", 5, 3), ("필요나 2장 3절", "Jonah", 2, 3)],
+)
+def test_grounding_does_not_insert_a_book_read_from_a_word_ending(prose, book, chapter, verse):
+    answer = f'{prose} "{WRONG}"'
+    grounded, corrections = ground_response(
+        answer, [FakeVerse(book, chapter, verse, CANONICAL)], set(), language="ko"
+    )
+    assert grounded == answer
+    assert corrections == []
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("## 로마서 5장\n\n3절:", []),
+        ("로마서 5장 3\n- 5절", []),
+        ("### 요한복음 3:16\n\n- 17절은", ["John 3:16"]),
+        ("John 3:16 ~ 5 minutes", ["John 3:16"]),
+        ("John 3:16~18", ["John 3:16-18"]),
+        ("로마서 5:3 ~ 5절", ["Romans 5:3-5"]),
+    ],
+)
+def test_citation_does_not_cross_lines_or_read_a_spaced_tilde(text, expected):
+    assert [str(r) for r in extract_all_references(text)] == expected
+    assert all("\n" not in span.text for span in extract_citation_spans(text))

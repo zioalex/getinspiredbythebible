@@ -53,7 +53,7 @@ export const CHAPTER_MARKERS: string[] = ["장", "章"];
 
 export const VERSE_MARKERS: string[] = ["절", "节", "節"];
 
-export const HANGUL_WORD_START_ONLY_BOOKS: string[] = ["아가", "애가"];
+export const HANGUL_WORD_START_ONLY_BOOKS: string[] = ["아가", "애가", "미가", "요나"];
 
 export interface NonAsciiDigitRange {
   label: string;

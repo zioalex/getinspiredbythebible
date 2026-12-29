@@ -321,9 +321,13 @@ FAMOUS_PRAYERS = {
 # BITB-509: `5장 3절` / `5章3节`. A chapter marker (장 章) separates only when a verse
 # marker (절 节 節) follows the verse number or range, so `5장 3가지` is not a citation.
 # A verse marker right after the numbers is part of the match.
+# Whitespace inside a citation never crosses a line: a heading and the next paragraph or
+# bullet are not one reference.
+_H = r"[^\S\n\r\v\f\x85\u2028\u2029]"
+# A spaced "~" is a range only when a verse marker closes it (`3:16 ~ 5 minutes` is not).
 CV_PATTERN = (
-    r"(\d+)(?:[:\,：]|\s*[장章](?=\s*\d+(?:\s*[-–～〜~]\s*\d+)?[절节節])\s*)"
-    r"(\d+)(?:\s*[-–～〜~]\s*(\d+))?[절节節]?"
+    rf"(\d+)(?:[:\,：]|{_H}*[장章](?={_H}*\d+(?:{_H}*[-–～〜~]{_H}*\d+)?[절节節]){_H}*)"
+    rf"(\d+)(?:(?:{_H}*[-–～〜]{_H}*|~|(?:{_H}+~{_H}*|~{_H}+)(?=\d+[절节節]))(\d+))?[절节節]?"
 )
 
 
@@ -342,9 +346,9 @@ _BOUNDARY_OPENERS = r"*\u2013\u2014\u00bf\u00a1"
 _HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
 
 
-# 아가 (Song of Solomon) and 애가 (Lamentations) are also word endings (나아가, 찾아가), so no
-# Hangul may precede them. Listed in verse_grammar.json for the web and Android parsers.
-_WORD_START_ONLY = r"(?!(?<=[\uac00-\ud7af])(?:아가|애가))"
+# 아가, 애가, 미가 and 요나 are also word endings (나아가, 의미가, 필요나), so no Hangul may
+# precede them. Listed in verse_grammar.json for the web and Android parsers.
+_WORD_START_ONLY = r"(?!(?<=[\uac00-\ud7af])(?:아가|애가|미가|요나))"
 
 
 def _build_verse_pattern() -> str:

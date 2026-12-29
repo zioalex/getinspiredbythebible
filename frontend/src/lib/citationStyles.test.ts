@@ -37,9 +37,26 @@ describe("chapter/verse marker citations (BITB-509)", () => {
     "나아가 5장 3절을 보면",
     "더 나아가 12장 2절에서",
     "찾아가 3장 16절",
+    "의미가 5장 3절",
+    "필요나 2장 3절",
   ])("does not link part of a word in %s", (text) => {
     expect(linkifyVerses(text)).toBe(text);
   });
+
+  it.each(["## 로마서 5장\n\n3절:", "로마서 5장 3\n- 5절"])(
+    "does not link across lines in %j",
+    (text) => {
+      expect(linkifyVerses(text)).toBe(text);
+    },
+  );
+
+  it.each(["### 요한복음 3:16\n\n- 17절은", "John 3:16 ~ 5 minutes"])(
+    "ends the link at the verse in %j",
+    (text) => {
+      expect(linkifyVerses(text)).toMatch(/3:16\]\(verse:\/\/[^)]+\/3\/16\)/);
+      expect([...extractVerseReferences(text)]).toEqual(["john 3:16"]);
+    },
+  );
 
   it("counts every verse of a marker range as referenced", () => {
     const refs = extractVerseReferences("로마서 5장 3-5절");

@@ -63,7 +63,7 @@ internal object VerseGrammar {
     val VERSE_MARKERS: List<Char> = listOf('절', '节', '節')
 
     /** Book names that are also word endings (나아가): no Hangul may precede them. */
-    val HANGUL_WORD_START_ONLY_BOOKS: List<String> = listOf("아가", "애가")
+    val HANGUL_WORD_START_ONLY_BOOKS: List<String> = listOf("아가", "애가", "미가", "요나")
 
     /** Non-ASCII digit range: [start, end] Unicode codepoints, with a language label. */
     data class DigitRange(val label: String, val start: Char, val end: Char)

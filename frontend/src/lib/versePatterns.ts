@@ -328,15 +328,17 @@ function buildPatternSource(): string {
   const digitClass = `[\\d${NON_ASCII_DIGIT_CLASS}]`;
   // BITB-509: a chapter marker separates only when a verse marker follows the verse
   // number or range ("5장 3절", "5章3节"), so "5장 3가지" is not a citation.
+  // Horizontal whitespace only: a citation never crosses a line.
+  const h = "[^\\S\\n\\r\\v\\f\\u0085\\u2028\\u2029]";
   const chapterVerseSeparator =
-    `(?:[${CV_SEPARATOR_CLASS}]|\\s*[${CHAPTER_MARKER_CLASS}]` +
-    `(?=\\s*${digitClass}+(?:\\s*[${RANGE_SEPARATOR_CLASS}]\\s*${digitClass}+)?[${VERSE_MARKER_CLASS}])\\s*)`;
+    `(?:[${CV_SEPARATOR_CLASS}]|${h}*[${CHAPTER_MARKER_CLASS}]` +
+    `(?=${h}*${digitClass}+(?:${h}*[${RANGE_SEPARATOR_CLASS}]${h}*${digitClass}+)?[${VERSE_MARKER_CLASS}])${h}*)`;
   // A range may be spaced ("3 - 5절") only when a verse marker closes it.
   const spacedEnd = `(?=${digitClass}+[${VERSE_MARKER_CLASS}])`;
   const rangeSeparator =
     `(?:[${RANGE_SEPARATOR_CLASS}]` +
-    `|\\s+[${RANGE_SEPARATOR_CLASS}]\\s*${spacedEnd}` +
-    `|[${RANGE_SEPARATOR_CLASS}]\\s+${spacedEnd})`;
+    `|${h}+[${RANGE_SEPARATOR_CLASS}]${h}*${spacedEnd}` +
+    `|[${RANGE_SEPARATOR_CLASS}]${h}+${spacedEnd})`;
 
   _cachedPatternSource =
     `(?:(?<!\\p{L})|(?<=\\p{Script=Han})|(?<=\\p{Script=Hangul})|(?<=\\p{Script=Devanagari})|(?<=[${OPEN_BRACKETS}]))${WORD_START_ONLY}(${multiWordPart}` +
