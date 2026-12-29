@@ -6,8 +6,8 @@ kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1443, 1461, 1462]
-follow_ups: [BITB-457]
+prs: [1443, 1461, 1462, 1557]
+follow_ups: [BITB-457, BITB-541]
 depends_on: [BITB-087]
 ---
 
@@ -68,10 +68,10 @@ iOS release (BITB-087) is iPhone only on purpose.
 
 ## Acceptance criteria
 
-- [ ] The app installs and runs on an iPad simulator in portrait and landscape; the three layouts
+- [ ] moved to BITB-541: The app installs and runs on an iPad simulator in portrait and landscape; the three layouts
       (wide, medium, compact) are chosen by a unit-tested layout rule.
 - [x] A verse link opens in the reader pane in wide mode and as a sheet in medium and compact mode.
-- [ ] Split View and Slide Over resize without losing the open chat, scroll position or typed text.
+- [ ] moved to BITB-541: Split View and Slide Over resize without losing the open chat, scroll position or typed text.
 - [x] `TARGETED_DEVICE_FAMILY` is `1,2`; the archive declares four orientations; the CI guard checks that
       iPad is declared. (`project.yml` and `check-device-family` are covered by `scripts/test_ios_testflight.py`;
       `InfoPlistTests` reads the built plist on the simulators.)
@@ -79,9 +79,9 @@ iOS release (BITB-087) is iPhone only on purpose.
       checks the job; one build, two test runs.)
 - [x] iPhone layout and behaviour are unchanged (existing tests pass).
 - [x] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
-- [ ] Owner step: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
+- [ ] Owner step: moved to BITB-541: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
 - [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
-- [ ] Owner step: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
+- [ ] Owner step: moved to BITB-541: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
 - [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
@@ -111,3 +111,7 @@ Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 
 - BITB-457: deleting the open conversation from the sidebar (and the iPhone history sheet) should start a new chat.
 - BITB-435 (existing): chapter counts and previous/next on the iPhone sheet and other clients.
 - BITB-430 (existing): native review of the machine-drafted iPad strings.
+
+## Deferred (owner, 2026-12-29)
+
+The iPad device checks moved to BITB-541.
