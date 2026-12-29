@@ -200,3 +200,21 @@ final class ChatScrollRuleTests: XCTestCase {
         XCTAssertEqual(ChatScrollRule.anchor(for: question), .bottom)
     }
 }
+
+/// BITB-550: the cited verses are shown with their text under a finished answer.
+final class VerseCardTests: XCTestCase {
+    func testAFinishedAnswerShowsEachCitedVerseOnce() {
+        let john = Verse(book: "John", chapter: 3, verse: 16, text: "For God so loved the world")
+        let blank = Verse(book: "John", chapter: 3, verse: 17, text: "///")
+        var message = ChatMessage(id: "a", role: .assistant, content: "See John 3:16.")
+        message.resolvedVerses = [john, john, blank]
+        XCTAssertEqual(message.verseCards, [john])
+
+        message.isStreaming = true
+        XCTAssertEqual(message.verseCards, [])
+
+        message.isStreaming = false
+        message.kind = .error
+        XCTAssertEqual(message.verseCards, [])
+    }
+}
