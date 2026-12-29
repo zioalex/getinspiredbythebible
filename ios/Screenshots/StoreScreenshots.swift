@@ -29,26 +29,23 @@ final class StoreScreenshots: XCTestCase {
         // The first launch records the What's New notes as seen, so no sheet covers later launches.
         launch(app, introSeen: false)
         let introButton = app.buttons["Continue"].firstMatch
-        XCTAssertTrue(introButton.waitForExistence(timeout: timeout), "intro sheet")
+        require(introButton, "intro sheet", in: app)
         introButton.tap()
 
         launch(app, introSeen: true)
         for (index, conversation) in conversations.enumerated() {
             if index > 0 { app.buttons["New chat"].firstMatch.tap() }
             ask(conversation.question, in: app)
-            XCTAssertTrue(
-                app.buttons[conversation.firstFollowUp].firstMatch.waitForExistence(timeout: timeout),
-                "reply to: \(conversation.question)"
-            )
+            require(app.buttons[conversation.firstFollowUp].firstMatch, "reply to: \(conversation.question)", in: app)
         }
 
         // A fresh launch shows the welcome screen, and later the chat, without the keyboard.
         launch(app, introSeen: true)
-        XCTAssertTrue(app.staticTexts["Get inspired daily by God's Word"].waitForExistence(timeout: timeout))
+        require(app.staticTexts["Get inspired daily by God's Word"].firstMatch, "welcome screen", in: app)
         try capture(isPad ? "02-welcome" : "03-welcome")
 
         app.buttons["Language"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Italiano"].firstMatch.waitForExistence(timeout: timeout))
+        require(app.buttons["Italiano"].firstMatch, "language list", in: app)
         if !isPad { app.swipeUp() }
         try capture(isPad ? "03-languages" : "04-languages")
         app.buttons["Done"].firstMatch.tap()
@@ -57,18 +54,18 @@ final class StoreScreenshots: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", String(shown.prefix(20)))).firstMatch
         if !isPad {
             app.buttons["Conversations"].firstMatch.tap()
-            XCTAssertTrue(row.waitForExistence(timeout: timeout), "history")
+            require(row, "history", in: app)
             try capture("05-history")
         }
-        XCTAssertTrue(row.waitForExistence(timeout: timeout), "conversation row")
+        require(row, "conversation row", in: app)
         row.tap()
 
         let link = app.links[citation].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: timeout), "verse link")
+        require(link, "verse link", in: app)
         if !isPad { try capture("01-chat") }
         link.tap()
         let chapter = app.staticTexts["Psalms 34"].firstMatch
-        XCTAssertTrue(chapter.waitForExistence(timeout: timeout), "chapter reader")
+        require(chapter, "chapter reader", in: app)
         try capture(isPad ? "01-chat-and-reader" : "02-verse")
     }
 
@@ -95,10 +92,23 @@ final class StoreScreenshots: XCTestCase {
                                   XCUIElement.ElementType.textField.rawValue,
                                   XCUIElement.ElementType.textView.rawValue)
         let input = app.descendants(matching: .any).matching(isInput).firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: timeout), "message field")
+        require(input, "message field", in: app)
         input.tap()
         input.typeText(question)
-        app.buttons["Send"].firstMatch.tap()
+        // By label: the keyboard's return key also has the identifier "Send" (its label is "send"),
+        // and tapping it only adds a line break here.
+        let send = app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch
+        require(send, "send button", in: app)
+        send.tap()
+    }
+
+    /// Waits for an element. When it never appears, the screen's elements go to the job log, so a
+    /// failure can be understood without opening the result bundle on a Mac.
+    @MainActor
+    private func require(_ element: XCUIElement, _ what: String, in app: XCUIApplication) {
+        if element.waitForExistence(timeout: timeout) { return }
+        print("SCREEN CONTENT, missing \(what):\n\(app.debugDescription)")
+        XCTFail("not on screen: \(what)")
     }
 
     @MainActor

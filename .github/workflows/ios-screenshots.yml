@@ -80,7 +80,7 @@ jobs:
           SERVER=$!
           trap 'kill "$SERVER"; cat "$RUNNER_TEMP/mock-server.log"' EXIT
           take() {
-            local family="$1" udid="$2"
+            local family="$1" udid="$2" result=0
             xcrun simctl boot "$udid" || true
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl status_bar "$udid" override --time 9:41 \
@@ -96,11 +96,15 @@ jobs:
                 -destination "platform=iOS Simulator,id=$udid" \
                 -derivedDataPath build/DerivedData \
                 -resultBundlePath "build/screenshots-$family.xcresult"
-            )
-            xcrun simctl shutdown "$udid"
+            ) || result=$?
+            xcrun simctl shutdown "$udid" || true
+            return "$result"
           }
-          take iphone "$IPHONE_UDID"
-          take ipad "$IPAD_UDID"
+          # Both run even when the first one fails, so one run shows every problem.
+          failed=0
+          take iphone "$IPHONE_UDID" || failed=1
+          take ipad "$IPAD_UDID" || failed=1
+          exit "$failed"
 
       - name: Check sizes
         run: python3 scripts/ios_screenshots.py check "$RUNNER_TEMP/screenshots"
