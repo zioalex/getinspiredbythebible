@@ -3,7 +3,7 @@ id: BITB-539
 status: in-progress
 priority: P1
 kind: feature
-milestone: R3
+milestone: R2
 size: M
 created: 2026-12-29
 prs: [1558]
@@ -179,7 +179,7 @@ Every app announcement on the web is Android-only today:
 
 1. Banner end: a fixed date variable (planned) or an automatic N days after launch? The plan uses the
    date variable; no date set = banner shows until the variable is set or the code is removed.
-2. Milestone: set to R3 with BITB-531 (the 1.0.0 submission). Move if the launch is in another train.
+2. Milestone: moved to R2 (owner, 2026-12-29).
 
 ## Plan
 
