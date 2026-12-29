@@ -27,6 +27,14 @@ Not known yet. From the code: the list is a `ScrollView` with a `LazyVStack`, mo
 binding and by `ScrollViewReader.scrollTo`; `scrollTo` runs on every change of the reply's text. Pressing **+** makes
 no `scrollTo` call, so those calls cannot be the only cause.
 
+## Reproduction attempts (2026-12-29)
+
+Not reproduced in the simulator, with 10, 100 and 374 synthetic messages, pressing **+** and receiving a reply, on
+iOS 18.5 and iOS 27.2 (the latter also with verse cards, follow-ups and the keyboard). Drawn share of the list area:
+0.33 or more in every sample, against 0.06 with the list pushed past its end on purpose (the control; the test's
+threshold of 0.005 is below that, so the control itself failed). Not covered: a real phone, a build made with the
+TestFlight Xcode, a drag before the reply, the owner's real content.
+
 ## Plan
 
 1. Reproduce both cases in iOS CI with 10, 100 and 374 messages and record the scroll position.
