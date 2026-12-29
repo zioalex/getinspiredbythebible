@@ -455,7 +455,7 @@ private struct SplitChatLayout: View {
 /// The chat itself: banners, message list and input bar, with the navigation title and the header
 /// buttons. Used by every layout; only the leading button and the width cap differ (BITB-428).
 @MainActor
-private struct ChatColumn: View {
+struct ChatColumn: View {
     let shell: ChatShellModel
     let environment: AppEnvironment
     /// Which button opens the conversations: the menu sheet (iPhone) or the sidebar toggle (iPad).
@@ -467,7 +467,7 @@ private struct ChatColumn: View {
     /// Caps the message column and the input bar at a readable width and centres them (wide windows).
     let capsReadableWidth: Bool
     let onCopied: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     private var model: ChatViewModel { shell.chat }
 

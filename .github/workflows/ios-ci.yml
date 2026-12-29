@@ -223,8 +223,25 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/VoxQuietaTests-iPhone.xcresult \
+            -only-testing:VoxQuietaTests/BlankChatReproTests \
             CODE_SIGNING_ALLOWED=NO \
-            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL= | tee build/repro.log
+
+      # BITB-558 reproduction only, not for merge: job logs are not readable from the session, so the
+      # measurements go into annotations.
+      - name: Publish the measurements
+        if: always()
+        working-directory: ios
+        run: |
+          OS="$(xcrun simctl list devices | grep -B40 "$SIM_UDID" | grep '^-- ' | tail -1)"
+          for flow in plus reply; do
+            for count in 10 100 374; do
+              BODY="$(grep -h "^BLANKREPRO $flow $count:" build/repro.log | sed 's/^BLANKREPRO //' | awk '{printf "%s%%0A", $0}')"
+              echo "$flow $count $OS: $BODY" >> build/notes.txt
+            done
+          done
+          sed -n '1,3p' build/notes.txt | while read -r line; do echo "::notice title=repro::$line"; done
+          sed -n '4,6p' build/notes.txt | while read -r line; do echo "::warning title=repro::$line"; done
 
       - name: Run unit tests (iPad)
         working-directory: ios
