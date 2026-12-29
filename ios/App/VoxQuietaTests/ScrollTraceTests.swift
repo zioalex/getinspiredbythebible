@@ -62,7 +62,10 @@ final class ScrollTraceTests: XCTestCase {
         let host = UIHostingController(rootView: ScrollView {
             LazyVStack { Text("row") }.background(ScrollViewProbe(trace: trace))
         })
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        // A window with no scene is never shown, so SwiftUI would not build the list.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }

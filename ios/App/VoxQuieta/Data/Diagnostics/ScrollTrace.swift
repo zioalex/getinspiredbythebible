@@ -64,12 +64,27 @@ final class ScrollTrace {
         lastDrag = time
     }
 
+    /// The scroll view above the probe; failing that, the tallest one nearest to it.
     private var scrollView: UIScrollView? {
         var view = probe?.superview
         while let current = view, !(current is UIScrollView) {
             view = current.superview
         }
-        return view as? UIScrollView
+        if let above = view as? UIScrollView { return above }
+        var near = probe?.superview
+        while let current = near {
+            let lists = ScrollTrace.scrollViews(in: current)
+            if let list = lists.max(by: { $0.bounds.height < $1.bounds.height }) { return list }
+            near = current.superview
+        }
+        return nil
+    }
+
+    /// Text views are scroll views too, and are not the list.
+    private static func scrollViews(in view: UIView) -> [UIScrollView] {
+        if view is UITextView { return [] }
+        if let list = view as? UIScrollView { return [list] }
+        return view.subviews.flatMap { scrollViews(in: $0) }
     }
 
     /// A broken layout can hold a value that is not a number, which `Int` would crash on.
@@ -88,7 +103,7 @@ final class ScrollTrace {
             line += " view \(whole(list.bounds.height)) top \(whole(inset.top))"
             line += " end \(whole(list.contentOffset.y - last))"
         } else {
-            line += " no list"
+            line += probe == nil ? " no probe" : " no list"
         }
         line += " rows \(rows.count) from \(rows.values.min() ?? -1) to \(rows.values.max() ?? -1) msgs \(messages)"
         log.record(.info, .chat, line)
