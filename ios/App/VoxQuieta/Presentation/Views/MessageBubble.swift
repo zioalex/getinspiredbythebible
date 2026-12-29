@@ -1,4 +1,5 @@
 import SwiftUI
+import VoxQuietaCore
 
 /// One chat message. Assistant replies render server citation spans as tappable verse links.
 @MainActor
@@ -45,6 +46,10 @@ struct MessageBubble: View {
                         }
                     }
                 }
+            }
+            // The text of each cited verse, under the answer, as on Android and web (BITB-550).
+            ForEach(message.verseCards, id: \.versePanelKey) { verse in
+                InlineVerseCard(verse: verse) { onCitationTap(VerseTarget(verse: verse)) }
             }
             if let feedback = feedback {
                 FeedbackControlsView(model: feedback)
@@ -153,5 +158,41 @@ struct MessageBubble: View {
     /// Assistant replies sit on a white surface with a thin outline; the other bubbles are tinted fills.
     private var showsOutline: Bool {
         return !isUser && message.kind == .normal
+    }
+}
+
+/// One cited verse with its text; tapping it opens the chapter at that verse.
+@MainActor
+private struct InlineVerseCard: View {
+    let verse: Verse
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verse.reference)
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 8)
+                    Text(verse.translation.uppercased())
+                        .font(.caption2)
+                }
+                .foregroundStyle(Theme.tertiary)
+                Text(verse.text)
+                    .font(.body.italic())
+                    .foregroundStyle(Theme.onSurface)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.tertiary.opacity(0.4), lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }

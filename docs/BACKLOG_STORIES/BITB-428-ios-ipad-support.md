@@ -80,7 +80,8 @@ iOS release (BITB-087) is iPhone only on purpose.
 - [x] iPhone layout and behaviour are unchanged (existing tests pass).
 - [x] Arabic right-to-left, largest Dynamic Type and VoiceOver order covered by tests where testable.
 - [ ] Owner step: moved to BITB-541: try the build on a real iPad in portrait, landscape, Split View and Slide Over.
-- [ ] Owner step: stream an answer on an iPhone and confirm the list still follows the end.
+- [x] Owner step: stream an answer on an iPhone and confirm the list still follows the end. (Confirmed 2026-12-29;
+      the owner then asked for the reply to stay at its top instead, BITB-547.)
 - [ ] Owner step: moved to BITB-541: try Return and Shift+Return with a hardware keyboard on iPhone and iPad.
 - [ ] Owner step (moved to BITB-088): iPad screenshots and listing text for all 11 languages.
 
