@@ -684,6 +684,8 @@ private struct MessageList: View {
         )
     }
 
+    @State private var userHasScrolled = false
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -721,6 +723,8 @@ private struct MessageList: View {
             }
             .scrollPosition(id: $shell.scrollAnchorId, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
+            // A drag means the reader has taken over: stop moving the list (BITB-547).
+            .simultaneousGesture(DragGesture().onChanged { _ in userHasScrolled = true })
             .onAppear {
                 // A layout change rebuilds this list: scroll back to where the reader was.
                 restoreScrollPosition(proxy)
@@ -728,7 +732,22 @@ private struct MessageList: View {
             .onChange(of: model.messages.last?.content) { _, _ in
                 scrollToEnd(proxy)
             }
+            // Another saved conversation can hold as many messages. The first save of a new one
+            // (nil to id) is the same conversation, so a drag is kept then.
+            .onChange(of: model.currentConversationId) { old, _ in
+                if old != nil {
+                    userHasScrolled = false
+                    scrollToEnd(proxy)
+                }
+            }
             .onChange(of: model.messages.count) { _, _ in
+                userHasScrolled = false
+                scrollToEnd(proxy)
+            }
+            .onChange(of: model.messages.last?.crisis) { old, new in
+                // A card that has just arrived is shown once even after a drag, as on web. A later
+                // change of its country does not move the list.
+                if old == nil && new != nil { userHasScrolled = false }
                 scrollToEnd(proxy)
             }
             .onChange(of: model.followUps) { _, _ in
@@ -750,9 +769,19 @@ private struct MessageList: View {
     }
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        if let last = model.messages.last {
-            proxy.scrollTo(last.id, anchor: .bottom)
+        if !userHasScrolled, let last = model.messages.last {
+            proxy.scrollTo(last.id, anchor: ChatScrollRule.anchor(for: last))
         }
+    }
+}
+
+/// Where the list rests on the newest message. A reply is shown from its top and stays there while it
+/// streams, as on Android, so it can be read from the start (BITB-547) and a crisis card stays on
+/// screen (BITB-542). While the reply is still short, the list cannot scroll that far and rests at
+/// the end.
+enum ChatScrollRule {
+    static func anchor(for message: ChatMessage) -> UnitPoint {
+        message.role == .assistant ? .top : .bottom
     }
 }
 
@@ -833,6 +862,7 @@ private struct PromptChip: View {
 private struct InputBar: View {
     @Bindable var model: ChatViewModel
     let capsReadableWidth: Bool
+    @FocusState private var isInputFocused: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
@@ -841,8 +871,9 @@ private struct InputBar: View {
                 .font(.body)
                 .padding(.leading, 16)
                 .padding(.vertical, 12)
+                .focused($isInputFocused)
                 .submitLabel(.send)
-                .onSubmit { sendIfPossible() }
+                .onSubmit { sendIfPossible(from: .submit) }
                 // Hardware keyboard: Return sends, Shift+Return inserts a line break (BITB-428).
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     switch KeyboardInput.returnAction(
@@ -851,7 +882,7 @@ private struct InputBar: View {
                         isStreaming: model.isStreaming
                     ) {
                     case .send:
-                        sendIfPossible()
+                        sendIfPossible(from: .hardwareReturn)
                         return .handled
                     case .newline:
                         return .ignored
@@ -868,7 +899,7 @@ private struct InputBar: View {
                 }
                 .accessibilityLabel(L10n.stop)
             } else {
-                Button { sendIfPossible() } label: {
+                Button { sendIfPossible(from: .button) } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
                         .foregroundStyle(model.canSend ? Theme.primary : Theme.outline)
@@ -894,9 +925,12 @@ private struct InputBar: View {
         }
     }
 
-    private func sendIfPossible() {
+    private func sendIfPossible(from source: SendSource) {
         if model.canSend {
             model.send()
+            if KeyboardInput.dismissesKeyboard(after: source) {
+                isInputFocused = false
+            }
         }
     }
 }
