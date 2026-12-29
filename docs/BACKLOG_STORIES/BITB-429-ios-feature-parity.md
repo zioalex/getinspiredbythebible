@@ -277,7 +277,7 @@ chapter loads automatically.
 Church finder, contact form, What's New, About intro, language-switch banner, follow-up chips,
 diagnostic report, splash. **Detailed spec and split into sub-slices are written at the start of
 this slice**, because their scope depends on what P1 to P3 teach; the owner picks the order then.
-- [ ] Each sub-feature has an Android reference, acceptance criteria and tests before its build.
+- [x] Each sub-feature has an Android reference, acceptance criteria and tests before its build. (BITB-437, 438, 439, 444)
 
 ## Follow-ups
 
@@ -296,7 +296,7 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
 
 - [ ] Owner step: after each slice's PR merges, dispatch **iOS TestFlight upload** and try the
   slice on the phone; report problems before the next slice starts.
-- [ ] Owner step (P1): check one RTL language on the phone.
+- [x] Owner step (P1): check one RTL language on the phone. (owner checked Arabic in the chip and church finder checks, 2026-12-29)
 
 ## Open questions
 

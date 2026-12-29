@@ -56,20 +56,20 @@ blocked until they are done.
 - [x] Owner step: create the App Store Connect API key and add the four secrets and three variables
       for slice 4 (done by the owner 2026-12-17, names in `ios/README.md`; never commit the `.p8`
       file, key id or issuer id).
-- [ ] Owner step: confirm the key role is enough for cloud signing: if signing fails with a
-      permissions message, recreate the key with **Admin** access and replace the key secrets.
-- [ ] Owner step: if the archive step reports no registered devices (a development profile needs
-      one), register your iPhone in the developer portal Devices list and dispatch a new run.
+- [x] Owner step: confirm the key role is enough for cloud signing: if signing fails with a
+      permissions message, recreate the key with **Admin** access and replace the key secrets. (TestFlight uploads from the workflow succeeded, so signing works)
+- [x] Owner step: if the archive step reports no registered devices (a development profile needs
+      one), register your iPhone in the developer portal Devices list and dispatch a new run. (TestFlight uploads from the workflow succeeded; no action needed)
 - [ ] Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
       add `environment:` to the job. Under the current repository-level secrets, anyone with write
       access can dispatch a branch and read them.
-- [ ] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
+- [x] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
       the Vox Quieta server. The privacy manifest (no tracking, no collected data types) does not
-      replace the questionnaire.
-- [ ] Owner step: dispatch `iOS TestFlight` once with `dry_run` ticked and confirm archive and
-      export succeed (the workflow appears in the Actions tab only after it is merged).
-- [ ] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight.
-- [ ] Owner step: add yourself as an internal tester and install the build.
+      replace the questionnaire. (owner confirmed 2026-12-29, see BITB-439)
+- [x] Owner step: dispatch `iOS TestFlight` once with `dry_run` ticked and confirm archive and
+      export succeed (the workflow appears in the Actions tab only after it is merged). (TestFlight uploads from the workflow succeeded)
+- [x] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight. (TestFlight uploads from the workflow succeeded)
+- [x] Owner step: add yourself as an internal tester and install the build. (owner has been testing TestFlight builds on the phone)
 - [x] Owner step: decide the build machine: GitHub-hosted macOS runner (decided with slice 4).
 - [ ] Owner step: record the macOS runner cost after the first runs (billed at a multiplier).
 - [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
@@ -380,13 +380,13 @@ non-obvious cost in the story and the most likely place to create permanent drif
 
 ## Acceptance Criteria
 
-- [ ] A user can ask a question and watch a streamed answer render, against **production**, on a
-      physical iPhone.
+- [x] A user can ask a question and watch a streamed answer render, against **production**, on a
+      physical iPhone. (owner device checks, 2026-12-28)
 - [x] Turnstile: POSTs carry `X-Turnstile-Token`; a token is never reused; a 403 triggers one reset
       + retry; a token timeout fails open rather than hanging the UI. Covered by unit tests over the
       coordinator, mirroring the Android interceptor's tests.
-- [ ] Every citation in `citations` is tappable and opens the verse; a message whose `citations` is
-      absent or malformed renders as readable plain text.
+- [x] Every citation in `citations` is tappable and opens the verse; a message whose `citations` is
+      absent or malformed renders as readable plain text. (taps: owner device check 2026-12-28; malformed or absent: unit tests)
 - [x] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
       by reviewer diligence.
 - [ ] Conversations persist across cold launch and are readable with the network off.
@@ -399,10 +399,10 @@ non-obvious cost in the story and the most likely place to create permanent drif
 - [ ] Safe areas correct on a notched device, including with the keyboard raised.
 - [ ] A TestFlight build is installed and used by at least one real device for a week without a
       blocking defect.
-- [ ] No donate/Ko-fi entry point ships (BITB-085's recorded decision; BITB-074 must not add one).
-- [ ] No new permission prompts.
-- [ ] Backend and other clients are untouched — the diff outside the iOS directory (plus the
-      localization script and CI) is empty.
+- [x] No donate/Ko-fi entry point ships (BITB-085's recorded decision; BITB-074 must not add one). (checked in `ios/` 2026-12-29)
+- [x] No new permission prompts. (no `UsageDescription` key in `ios/`, checked 2026-12-29)
+- [x] Backend and other clients are untouched — the diff outside the iOS directory (plus the
+      localization script and CI) is empty. (PRs 1430 to 1442 touch only iOS, docs, scripts, CI, `AGENTS.md` and `Makefile`)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 

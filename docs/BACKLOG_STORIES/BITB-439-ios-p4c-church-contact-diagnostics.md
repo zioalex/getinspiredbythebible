@@ -1,6 +1,6 @@
 ---
 id: BITB-439
-status: in-progress
+status: done
 priority: P2
 kind: feature
 milestone: R2
@@ -72,9 +72,9 @@ Settings, and look at and share a diagnostic report when something goes wrong, i
 - [x] `PrivacyInfo.xcprivacy` declares, conservatively, Email Address, Customer Support and Other
   Diagnostic Data (the bug report uploads device model, iOS version and the app log) as collected and
   linked, no tracking, purpose App Functionality (pinned by `scripts/test_ios_privacy_manifest.py`).
-- [ ] Owner step: enter these categories in the App Store Connect App Privacy answers (BITB-088). A typed
+- [x] Owner step: enter these categories in the App Store Connect App Privacy answers (BITB-088). A typed
   church place counts as Coarse Location (decided in BITB-532, which lists all answers). The contact form and the bug report
-  send an email address and free text kept for 90 days; a church search sends a typed place.
+  send an email address and free text kept for 90 days; a church search sends a typed place. (owner confirmed 2026-12-29)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
