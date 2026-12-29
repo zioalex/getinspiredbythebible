@@ -434,10 +434,10 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 
 | Kind | Name | Content |
 | ---- | ---- | ------- |
-| Secret | `APPSTORE_ISSUER_ID` | App Store Connect API issuer id (UUID) |
-| Secret | `APPSTORE_KEY_ID` | API key id (10 characters) |
-| Secret | `APPSTORE_KEY_P8` | base64 of the downloaded `AuthKey_<id>.p8` file |
-| Secret | `APPLE_TEAM_ID` | Apple Developer team id (10 characters) |
+| Environment secret | `APPSTORE_ISSUER_ID` | App Store Connect API issuer id (UUID) |
+| Environment secret | `APPSTORE_KEY_ID` | API key id (10 characters) |
+| Environment secret | `APPSTORE_KEY_P8` | base64 of the downloaded `AuthKey_<id>.p8` file |
+| Environment secret | `APPLE_TEAM_ID` | Apple Developer team id (10 characters) |
 | Variable | `IOS_API_BASE_URL` | API base address (https only) |
 | Variable | `IOS_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key |
 | Variable | `IOS_FRONTEND_URL` | public web app address (https only) |
@@ -455,7 +455,12 @@ marketing version is `1.0.0` (`MARKETING_VERSION` in `project.yml`, BITB-531).
 
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
 
-**Who can run it.** Under the current repository-level secrets, anyone with write access to the repository can dispatch this workflow on any branch and read the secrets. Recommended: move the secrets to a GitHub Environment limited to the `main` branch and add `environment: <name>` to the job. This is deliberately not forced by the workflow.
+**Who can run it.** The four secrets belong to the GitHub Environment `testflight` (*Settings > Environments*), and
+the job names it (`environment: testflight`). Set the environment up with *Deployment branches and tags* = *Selected
+branches and tags* with the single branch rule `main`, and no required reviewers (they would hold up the automatic
+uploads). A run dispatched from any other branch is then refused before it starts, so a dry run also has to run from
+`main`. The three variables stay at repository level. Do not keep repository-level copies of the four secrets: any
+branch could read those.
 
 **Workflow lint.** `scripts-tests.yml` has an `actionlint` job (`actionlint-py==1.7.12.25`) that lints only `.github/workflows/ios-testflight.yml`. Locally: `pip install actionlint-py==1.7.12.25 && actionlint .github/workflows/ios-testflight.yml`.
 
