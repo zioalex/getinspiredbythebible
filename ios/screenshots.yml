@@ -1,0 +1,36 @@
+# BITB-536: XcodeGen spec for the App Store screenshot run only
+# (`xcodegen generate --spec screenshots.yml`). It adds a UI test target to project.yml. Kept in its
+# own file so the normal build, its tests and the TestFlight upload never see any of this.
+include:
+  - project.yml
+targets:
+  VoxQuieta:
+    info:
+      properties:
+        # The app talks to the mock server on this machine over plain http.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  VoxQuietaScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Screenshots
+    dependencies:
+      - target: VoxQuieta
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.voxquieta.app.screenshots
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: VoxQuieta
+schemes:
+  VoxQuietaScreenshots:
+    build:
+      targets:
+        VoxQuieta: all
+        VoxQuietaScreenshots: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - VoxQuietaScreenshots
