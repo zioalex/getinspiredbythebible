@@ -188,6 +188,13 @@ GERMAN_ALIASES: dict[str, str] = {
     "Ester": "Esther",  # alternate for "Esther"
     "Hohes Lied": "Song of Solomon",  # alternate for "Hohelied"
     "Zefanja": "Zephaniah",  # alternate for "Zephanja" (Luther vs Schlachter orthography)
+    # BITB-509: numbered books written without the ordinal dot ("2 Korinther", "1 Mose").
+    # "1 Samuel" is skipped: without the dot it is already the English name.
+    **{
+        name.replace(".", "", 1): english
+        for english, name in ENGLISH_TO_GERMAN.items()
+        if name[0].isdigit() and name.replace(".", "", 1) != english
+    },
 }
 
 # Spanish (Reina Valera 1909 / valera)
@@ -494,6 +501,8 @@ ARABIC_CITATION_FORMS: dict[str, str] = {
     "نشيد الأناشيد": "Song of Solomon",
     # Acts — shortened form without "الرسل"
     "أعمال": "Acts",
+    # Philippians — without the first ya (BITB-509)
+    "فيلبي": "Philippians",
 }
 
 # Russian (Synodal Translation 1876 / synodal)
@@ -593,6 +602,7 @@ RUSSIAN_CITATION_FORMS: dict[str, str] = {
     "Второзакония": "Deuteronomy",
     "Руфи": "Ruth",
     "Иакова": "James",
+    "Галатях": "Galatians",  # prepositional, "в Галатях" (BITB-509)
 }
 
 # Russian alternate names / aliases (book names that differ from the canonical
@@ -849,12 +859,15 @@ KOREAN_ALIASES: dict[str, str] = {
     "계시록": "Revelation",  # Short form of 요한계시록 (without 요한)
     "애가": "Lamentations",  # Short form of 예레미야 애가 (without 예레미야)
     "행전": "Acts",  # Short form of 사도행전 (without 사도)
+    "1코린토서": "1 Corinthians",  # Catholic / ecumenical naming (BITB-509)
+    "2코린토서": "2 Corinthians",
 }
 
 # Alternate Hindi spellings/transliterations that LLMs commonly produce but are
 # not the canonical IRV Bible keys in ENGLISH_TO_HINDI.
 HINDI_ALIASES: dict[str, str] = {
     "लेवियतियुस": "Leviticus",  # Transliterated form; IRV uses लैव्यव्यवस्था
+    "प्सल्म": "Psalms",  # English "Psalm" written in Devanagari (BITB-509)
     # Oblique-case ों (anusvara) ending dropped — a common casual/LLM spelling
     # variant of several canonical IRV book names ending in ों.
     "न्यायियो": "Judges",  # IRV: न्यायियों

@@ -318,7 +318,17 @@ FAMOUS_PRAYERS = {
 # module level (rather than as a local inside _build_verse_pattern()) so that contract
 # test can import and inspect the exact string the parser is built from, instead of
 # holding its own hand-copied duplicate that could silently drift from the real pattern.
-CV_PATTERN = r"(\d+)[:\,：](\d+)(?:\s*[-–～〜]\s*(\d+))?"
+# BITB-509: `5장 3절` / `5章3节`. A chapter marker (장 章) separates only when a verse
+# marker (절 节 節) follows the verse number or range, so `5장 3가지` is not a citation.
+# A verse marker right after the numbers is part of the match.
+# Whitespace inside a citation never crosses a line: a heading and the next paragraph or
+# bullet are not one reference.
+_H = r"[^\S\n\r\v\f\x85\u2028\u2029]"
+# A spaced "~" is a range only when a verse marker closes it (`3:16 ~ 5 minutes` is not).
+CV_PATTERN = (
+    rf"(\d+)(?:[:\,：]|{_H}*[장章](?={_H}*\d+(?:{_H}*[-–～〜~]{_H}*\d+)?[절节節]){_H}*)"
+    rf"(\d+)(?:(?:{_H}*[-–～〜]{_H}*|~|(?:{_H}+~{_H}*|~{_H}+)(?=\d+[절节節]))(\d+))?[절节節]?"
+)
 
 
 # BITB-189: closing brackets/quotes after which a book name may start immediately.
@@ -334,6 +344,11 @@ _BOUNDARY_OPENERS = r"*\u2013\u2014\u00bf\u00a1"
 # A hyphen opens a reference too, but not straight after a digit 1-3: `1-John 1:9` is a
 # numbered-book prefix glued to the name, not "John" after a dash (`5-1 John` still works).
 _HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
+
+
+# 아가, 애가, 미가 and 요나 are also word endings (나아가, 의미가, 필요나), so no Hangul may
+# precede them. Listed in verse_grammar.json for the web and Android parsers.
+_WORD_START_ONLY = r"(?!(?<=[\uac00-\ud7af])(?:아가|애가|미가|요나))"
 
 
 def _build_verse_pattern() -> str:
@@ -366,7 +381,7 @@ def _build_verse_pattern() -> str:
     # BITB-267: also _BOUNDARY_OPENERS (`*`, dashes, `¿` `¡`).
     # The optional closing bracket class [\u300b\u300d\u300f] after the book name
     # handles 《约翰福音》3:16 and 「요한복음」3:16 / 『시편』23:1.
-    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
+    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}])){_WORD_START_ONLY}({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
 
 
 # Compiled regex cached at module load time — avoids rebuilding the ~710-term
@@ -393,6 +408,9 @@ def _match_to_verse_reference(match: re.Match) -> VerseReference | None:
     )
 
 
+_ARABIC_MARKS = re.compile(r"[\u064b-\u065f\u0670\u0640]")
+
+
 def _normalize_arabic_text(text: str) -> str:
     """Strip Arabic tashkeel (diacritics) and tatweel (kashida) from text.
 
@@ -409,10 +427,20 @@ def _normalize_arabic_text(text: str) -> str:
     handling in the regex covers both Arabic «…» and Chinese 《…》.
     """
     # Strip tashkeel marks and tatweel
-    text = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", text)
+    text = _ARABIC_MARKS.sub("", text)
     # Normalize guillemets
     text = text.replace("\u00ab", "\u300a").replace("\u00bb", "\u300b")
     return text
+
+
+def _strip_arabic_with_offsets(text: str) -> tuple[str, list[int]]:
+    """Drop tashkeel/tatweel, keeping each remaining character's offset in ``text``.
+
+    ``offsets`` has one extra entry, ``len(text)``, so an end offset can be mapped too.
+    """
+    offsets = [i for i, ch in enumerate(text) if not _ARABIC_MARKS.match(ch)]
+    offsets.append(len(text))
+    return "".join(text[i] for i in offsets[:-1]), offsets
 
 
 def parse_verse_reference(text: str) -> VerseReference | None:
@@ -626,9 +654,13 @@ def _find_adjacent_reference(
     dash or bracket, or the earlier one's start is in ``claimed``: it then
     already belongs to the quote above it (`"…"\\n— John 3:16\\n"…"\\n— Romans 8:28`).
     """
+    # Both sides are matched without Arabic diacritics, so a vocalised reference pairs
+    # with its quote; offsets are mapped back to ``text``.
     # Before the quote: `John 3:16: "…"` — take the reference closest to the quote.
-    start = max(0, open_pos - _ADJACENCY_WINDOW)
-    before = text[start:open_pos]
+    start = max(0, open_pos - 2 * _ADJACENCY_WINDOW)
+    before, before_at = _strip_arabic_with_offsets(text[start:open_pos])
+    skip = max(0, len(before) - _ADJACENCY_WINDOW)
+    before, before_at = before[skip:], before_at[skip:]
     last = None
     for mm in _VERSE_PATTERN.finditer(
         normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
@@ -636,14 +668,20 @@ def _find_adjacent_reference(
         last = mm
     preceding = None
     breaks_before = 0
+    text_before_preceding = ""
     if last and _gap_is_adjacent(before[last.end() :]):
         ref = _match_to_verse_reference(last)
         if ref:
-            preceding = ref, (start + last.start(), start + last.end())
+            ref_start = start + before_at[last.start()]
+            preceding = ref, (ref_start, start + before_at[last.end() - 1] + 1)
             breaks_before = before[last.end() :].count("\n")
+            text_before_preceding = text[:ref_start]
 
     # After the quote: `"…" (John 3:16)` or quote-first `"…", come dice John 3:16`
-    after = text[close_end : close_end + _ADJACENCY_WINDOW]
+    after, after_at = _strip_arabic_with_offsets(
+        text[close_end : close_end + 2 * _ADJACENCY_WINDOW]
+    )
+    after = after[:_ADJACENCY_WINDOW]
     m = _VERSE_PATTERN.search(
         normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
     )
@@ -658,14 +696,15 @@ def _find_adjacent_reference(
                 breaks_after == breaks_before
                 and (
                     preceding[1][0] in claimed
-                    or (_is_attribution(gap) and not _is_attribution(text[: preceding[1][0]]))
+                    or (_is_attribution(gap) and not _is_attribution(text_before_preceding))
                 )
             )
         )
         if belongs and (_separators_only(gap) or bool(_QUOTE_TRAIL_GAP.match(gap))):
             ref = _match_to_verse_reference(m)
             if ref:
-                return ref, (close_end + m.start(), close_end + m.end())
+                end = close_end + after_at[m.end() - 1] + 1
+                return ref, (close_end + after_at[m.start()], end)
     return preceding
 
 
@@ -682,8 +721,10 @@ def _find_loose_reference(
     min_len = _LOOSE_MIN_QUOTE_LEN_HAN if _HAN_CHAR.search(quoted_text) else _LOOSE_MIN_QUOTE_LEN
     if len(quoted_text.strip()) < min_len:
         return None
-    start = max(0, open_pos - _LOOSE_WINDOW)
-    before = text[start:open_pos]
+    start = max(0, open_pos - 2 * _LOOSE_WINDOW)
+    before, before_at = _strip_arabic_with_offsets(text[start:open_pos])
+    skip = max(0, len(before) - _LOOSE_WINDOW)
+    before, before_at = before[skip:], before_at[skip:]
     matches = list(
         _VERSE_PATTERN.finditer(
             normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
@@ -701,14 +742,17 @@ def _find_loose_reference(
     if not ref or _names_another_book(gap, ref.book):
         return None
     # `"…" as Paul writes in Romans 8:28` — the quote may belong to the later reference.
-    following = normalize_traditional_to_simplified(sentence_after(text, close_end))
+    following = normalize_traditional_to_simplified(
+        _ARABIC_MARKS.sub("", sentence_after(text, close_end))
+    )
     if _VERSE_PATTERN.search(following.translate(_BRACKET_TO_SPACE)):
         return None
     # From the start of the sentence up to the quote, without the reference itself.
-    lead = sentence_before(text, start + last.start()) + " " + gap
+    ref_start = start + before_at[last.start()]
+    lead = sentence_before(text, ref_start) + " " + gap
     if has_guard_word(lead, language):
         return None
-    return ref, (start + last.start(), start + last.end())
+    return ref, (ref_start, start + before_at[last.end() - 1] + 1)
 
 
 def extract_inline_quotes(text: str, language: str | None = None) -> list[InlineQuote]:
