@@ -389,13 +389,14 @@ Once App Review has approved the app and it is downloadable:
    - **Image tag to deploy** (`image_tag`): empty
 
    Leave the seeding inputs at their defaults, and approve the `production` environment when asked.
+   If Terraform finds no change, the deploy job is skipped and nothing asks for approval: go to step 3.
 3. If the commit at the head of `main` was **already deployed**, the new image has the same tag
    (the commit SHA), Terraform sees no change, and the old revision keeps running. Once the run has
    finished, start a new revision so the new image is pulled (the suffix must be new each time):
 
    ```bash
    az containerapp update --name bible-app-frontend --resource-group bible-app-rg \
-     --revision-suffix ios-launch
+     --revision-suffix "ios-launch-$(date +%Y%m%d%H%M)"
    ```
 
 4. Check `https://voxquieta.org/en/app`: the title names iPhone, iPad and Android, both
