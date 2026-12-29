@@ -359,7 +359,19 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
 The log also holds the chat list's scroll position (BITB-558): when a reply starts, shows text (then every 2 seconds)
-and ends, on a new chat and at the start of a drag. Numbers only.
+and ends, on a new chat and at the start of a drag. Numbers only; "rows" are the messages the list holds.
+
+## Chat list scrolling (BITB-558)
+
+- The list is a plain `VStack` over the newest messages only (`MessageWindow`, 10 of them), so no row height is
+  estimated. Scrolling near the top adds 10 older ones with no button and keeps the screen still
+  (`ChatListController`, which watches the `UIScrollView`). Messages appended later do not push older ones out;
+  a new chat or another conversation resets the window.
+- The app moves the list only after a send or when a chat is opened, and while a reply arrives only until the
+  reply's top reaches the top of the screen (`ReplyFollowRule`). A drag stops it until the next send or chat
+  switch. A crisis card that arrives is still shown once; nothing moves at the message limit.
+- A streaming reply's text is shown at most every 0.1 s (`StreamPublisher`), with a trailing update; the first
+  and the final text are never held back.
 
 ## Build and test
 

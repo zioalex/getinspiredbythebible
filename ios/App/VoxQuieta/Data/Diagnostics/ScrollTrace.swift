@@ -11,8 +11,8 @@ final class ScrollTrace {
     private let log: DiagnosticLog
     private let now: () -> Date
     private let settleSeconds: Double
-    /// The built rows by message id: indices alone would mix up two conversations.
-    private var rows: [String: Int] = [:]
+    /// The index of the oldest message in the list (`MessageWindow`).
+    var firstRow: () -> Int = { 0 }
     private var lastDrag = Date.distantPast
     private var lastStreaming = Date.distantPast
     private var sawText = false
@@ -22,9 +22,6 @@ final class ScrollTrace {
         self.now = now
         self.settleSeconds = settleSeconds
     }
-
-    func rowAppeared(_ id: String, index: Int) { rows[id] = index }
-    func rowDisappeared(_ id: String) { rows[id] = nil }
 
     /// Logs the position now and again once the layout has settled.
     func note(_ event: String, messages: Int) {
@@ -64,14 +61,18 @@ final class ScrollTrace {
         lastDrag = time
     }
 
-    /// The scroll view above the probe; failing that, the tallest one nearest to it.
     private var scrollView: UIScrollView? {
-        var view = probe?.superview
+        return probe.flatMap { ScrollTrace.scrollView(near: $0) }
+    }
+
+    /// The scroll view above the probe; failing that, the tallest one nearest to it.
+    static func scrollView(near probe: UIView) -> UIScrollView? {
+        var view = probe.superview
         while let current = view, !(current is UIScrollView) {
             view = current.superview
         }
         if let above = view as? UIScrollView { return above }
-        var near = probe?.superview
+        var near = probe.superview
         while let current = near {
             let lists = ScrollTrace.scrollViews(in: current)
             if let list = lists.max(by: { $0.bounds.height < $1.bounds.height }) { return list }
@@ -105,7 +106,10 @@ final class ScrollTrace {
         } else {
             line += probe == nil ? " no probe" : " no list"
         }
-        line += " rows \(rows.count) from \(rows.values.min() ?? -1) to \(rows.values.max() ?? -1) msgs \(messages)"
+        // "rows" are the messages the list holds: the newest ones, from `firstRow` on.
+        let first = min(max(0, firstRow()), messages)
+        let count = messages - first
+        line += " rows \(count) from \(count > 0 ? first : -1) to \(count > 0 ? messages - 1 : -1) msgs \(messages)"
         log.record(.info, .chat, line)
     }
 }
@@ -113,16 +117,53 @@ final class ScrollTrace {
 /// An invisible view in the list's content that lets `ScrollTrace` find the scroll view.
 struct ScrollViewProbe: UIViewRepresentable {
     let trace: ScrollTrace
+    /// Called once the view is in a window, and after its size changes.
+    var onAttach: (@MainActor (UIView) -> Void)?
+
+    final class ProbeView: UIView {
+        var onAttach: (@MainActor (UIView) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onAttach?(self)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            onAttach?(self)
+        }
+    }
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.onAttach = onAttach
+        trace.probe = view
+        return view
+    }
+
+    func updateUIView(_ uiView: ProbeView, context: Context) {
+        uiView.onAttach = onAttach
+        trace.probe = uiView
+        onAttach?(uiView)
+    }
+}
+
+/// An invisible view behind a message row, so `ChatListController` knows where the message is.
+struct RowProbe: UIViewRepresentable {
+    let controller: ChatListController
+    let id: String
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
-        trace.probe = view
+        controller.register(row: view, id: id)
         return view
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        trace.probe = uiView
+        controller.register(row: uiView, id: id)
     }
 }

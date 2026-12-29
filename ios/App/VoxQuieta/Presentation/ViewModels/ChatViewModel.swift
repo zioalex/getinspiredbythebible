@@ -13,6 +13,8 @@ final class ChatViewModel {
     static let maxFinalizeAssistantChars = 8_000
     /// BITB-320: one attempt plus one silent retry.
     static let finalizeAttempts = 2
+    /// How often at most a streaming reply's text is shown (BITB-558).
+    nonisolated static let publishInterval: TimeInterval = 0.1
 
     var inputText = ""
     private(set) var messages: [ChatMessage] = []
@@ -35,6 +37,7 @@ final class ChatViewModel {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let makeID: () -> String
     @ObservationIgnored private let finalizeRetryDelay: TimeInterval
+    @ObservationIgnored private let publishInterval: TimeInterval
     @ObservationIgnored private let deviceRegion: () -> String?
     /// Replaces the real 10 s wait of the rating controls; tests only (nil keeps the real wait).
     @ObservationIgnored private let feedbackSleeper: ((TimeInterval) async throws -> Void)?
@@ -58,8 +61,10 @@ final class ChatViewModel {
         makeID: @escaping () -> String = { UUID().uuidString },
         finalizeRetryDelay: TimeInterval = 1.5,
         deviceRegion: @escaping () -> String? = { Locale.current.region?.identifier },
-        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil
+        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil,
+        publishInterval: TimeInterval = ChatViewModel.publishInterval
     ) {
+        self.publishInterval = publishInterval
         self.feedbackSleeper = feedbackSleeper
         self.finalizeRetryDelay = finalizeRetryDelay
         self.deviceRegion = deviceRegion
@@ -323,6 +328,7 @@ final class ChatViewModel {
         var failure: Error?
         var errorEvent: StreamError?
         var stoppedByUser = false
+        let publisher = StreamPublisher(interval: publishInterval, now: now)
 
         do {
             let stream = try await api.streamChat(request)
@@ -348,11 +354,19 @@ final class ChatViewModel {
                     if !chunk.verses.isEmpty {
                         contextVerses = VerseList.unique(contextVerses + chunk.verses)
                     }
-                    updateMessage(assistantId) {
-                        $0.content = accumulated
-                        $0.contextVerses = contextVerses
+                    let text = accumulated
+                    let verses = contextVerses
+                    publisher.offer(hasText: !text.isEmpty) { [weak self] in
+                        // Never into another thread or a newer send.
+                        guard let self = self, myGeneration == self.generation else { return }
+                        self.updateMessage(assistantId) {
+                            $0.content = text
+                            $0.contextVerses = verses
+                        }
                     }
                 case .completion(let completion):
+                    // Nothing older may land on top of a corrected message.
+                    publisher.flush()
                     if let corrected = completion.correctedMessage, !corrected.isEmpty {
                         accumulated = corrected
                     }
@@ -389,6 +403,10 @@ final class ChatViewModel {
                 failure = error
             }
         }
+
+        // Everything received is shown before anything else happens (finalize can take a while). A
+        // stale task's waiting publish does nothing.
+        publisher.flush()
 
         // A stale task (the thread was switched or a newer send began) only saves its partial
         // text to its own conversation; it never touches the visible state or the counters.
