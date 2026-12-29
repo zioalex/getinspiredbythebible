@@ -1,12 +1,12 @@
 ---
 id: BITB-437
-status: in-progress
+status: done
 priority: P1
 kind: feature
 milestone: R2
 size: L
 created: 2026-12-18
-prs: [1450]
+prs: [1450, 1553]
 follow_ups: [BITB-440, BITB-441]
 depends_on: [BITB-429]
 ---
@@ -32,7 +32,7 @@ Slice P4a of BITB-429. The iPhone app should look like the Android app: same pal
 - [x] Quote scanner tested across the 11 languages' quote styles; no regex (guard green).
 - [x] Header matches Android (history, related verses with count badge shown only when there are related verses, Bible version, language, new chat); badge shows the related-verses count. Android's book icon is the Bible-version picker, which the iPhone header has too (it opens a sheet with the same choices as Settings).
 - [x] Splash configured; macOS CI green. (Splash done: launch colour and logo in Android's splash colours.)
-- [ ] Owner step: install the build and compare side by side with Android (light and dark).
+- [x] Owner step: install the build and compare side by side with Android (light and dark). (owner confirmed 2026-12-29)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
