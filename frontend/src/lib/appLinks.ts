@@ -12,16 +12,25 @@ export const PLAY_STORE_URL =
 
 export type AppStoreState = "coming-soon" | "live";
 
-/** Numeric App Store id from an `https://apps.apple.com/.../id<digits>` URL. */
-function parseAppStoreId(url: string): string | null {
+/**
+ * Normalized link and numeric id of a plain
+ * `https://apps.apple.com/.../id<digits>` URL (no credentials, no custom port).
+ */
+function parseAppStoreLink(url: string): { href: string; id: string } | null {
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || parsed.hostname !== "apps.apple.com") {
+    const parsed = new URL(url.trim());
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname !== "apps.apple.com" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port
+    ) {
       return null;
     }
     for (const segment of parsed.pathname.split("/")) {
       const match = /^id(\d+)$/.exec(segment);
-      if (match) return match[1];
+      if (match) return { href: parsed.href, id: match[1] };
     }
     return null;
   } catch {
@@ -29,20 +38,24 @@ function parseAppStoreId(url: string): string | null {
   }
 }
 
+let warnedInvalidUrl = false;
+
 /** The validated App Store link, or null (unset or not an App Store link). */
 export function appStoreUrl(
   url: string | undefined = process.env.NEXT_PUBLIC_APP_STORE_URL,
 ): string | null {
   if (!url) return null;
-  if (parseAppStoreId(url)) return url;
+  const link = parseAppStoreLink(url);
+  if (link) return link.href;
   // Fail closed: a typo must not publish a broken "live" announcement.
-  console.warn(
-    `NEXT_PUBLIC_APP_STORE_URL is not an https://apps.apple.com/.../id<digits> link, treating it as unset: ${url}`,
-  );
+  if (!warnedInvalidUrl) {
+    warnedInvalidUrl = true;
+    console.warn(
+      "NEXT_PUBLIC_APP_STORE_URL is not an https://apps.apple.com/.../id<digits> link, treating it as unset.",
+    );
+  }
   return null;
 }
-
-export const APP_STORE_URL = appStoreUrl();
 
 export function appStoreState(
   url: string | undefined = process.env.NEXT_PUBLIC_APP_STORE_URL,
@@ -54,7 +67,7 @@ export function appStoreId(
   url: string | undefined = process.env.NEXT_PUBLIC_APP_STORE_URL,
 ): string | null {
   const valid = appStoreUrl(url);
-  return valid ? parseAppStoreId(valid) : null;
+  return valid ? (parseAppStoreLink(valid)?.id ?? null) : null;
 }
 
 /**

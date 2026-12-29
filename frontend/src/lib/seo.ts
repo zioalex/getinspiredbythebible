@@ -137,8 +137,9 @@ export function buildJsonLd({
     url: SITE_URL,
     logo: `${SITE_URL}/icons/icon-512.png`,
   };
+  // Escape "<" so no value can close the surrounding <script> tag.
   return JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [website, organization, ...extraNodes],
-  });
+  }).replace(/</g, "\\u003c");
 }

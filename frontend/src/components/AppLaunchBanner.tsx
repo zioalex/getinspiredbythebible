@@ -71,11 +71,7 @@ export default function AppLaunchBanner() {
         </p>
       </div>
       <div className="flex items-center gap-2 self-end sm:self-auto">
-        {!storeUrl ? (
-          <Link href="/app" className={actionClass}>
-            {t("learnMore")}
-          </Link>
-        ) : isIOS ? (
+        {storeUrl && isIOS ? (
           <a
             href={storeUrl}
             target="_blank"
@@ -86,7 +82,7 @@ export default function AppLaunchBanner() {
           </a>
         ) : (
           <Link href="/app" className={actionClass}>
-            {t("getOnAppStore")}
+            {t("learnMore")}
           </Link>
         )}
         <button

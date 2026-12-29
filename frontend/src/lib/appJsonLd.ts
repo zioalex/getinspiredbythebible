@@ -17,7 +17,7 @@ export function buildMobileAppNodes({
     name,
     operatingSystem,
     applicationCategory: "LifestyleApplication",
-    offers: { "@type": "Offer", price: "0" },
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     installUrl,
   });
 

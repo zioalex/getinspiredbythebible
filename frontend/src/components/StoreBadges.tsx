@@ -1,4 +1,4 @@
-import { BADGE_HEIGHT, GOOGLE_PLAY_PNG, badgeSrc } from "@/lib/storeBadges";
+import { BADGE_HEIGHT, badgeSrc, googlePlayLayout } from "@/lib/storeBadges";
 import type { MobilePlatform } from "@/lib/platformDetection";
 
 export interface StoreBadgesProps {
@@ -14,15 +14,6 @@ export interface StoreBadgesProps {
   hidePlay?: boolean;
 }
 
-// The Google Play file is scaled so its artwork, not the file, is BADGE_HEIGHT.
-const playHeight = Math.round(
-  (BADGE_HEIGHT * GOOGLE_PLAY_PNG.height) / GOOGLE_PLAY_PNG.artworkHeight,
-);
-const playWidth = Math.round(
-  (playHeight * GOOGLE_PLAY_PNG.width) / GOOGLE_PLAY_PNG.height,
-);
-const playInset = -(playHeight - BADGE_HEIGHT) / 2;
-
 const linkClass =
   "inline-flex rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
 
@@ -36,8 +27,9 @@ export default function StoreBadges({
   comingSoonCaption,
   hidePlay = false,
 }: StoreBadgesProps) {
-  // Plain <img>: the official artwork is served exactly as downloaded.
+  const play = googlePlayLayout(locale);
   const appStoreImage = (
+    // eslint-disable-next-line @next/next/no-img-element -- official artwork, served unmodified
     <img
       src={badgeSrc("app-store", locale)}
       alt={appStoreAlt}
@@ -75,25 +67,26 @@ export default function StoreBadges({
       rel="noopener noreferrer"
       className={linkClass}
     >
-      <img
-        src={badgeSrc("google-play", locale)}
-        alt={playAlt}
-        width={playWidth}
-        height={playHeight}
-        style={{
-          height: playHeight,
-          width: "auto",
-          maxWidth: "none",
-          margin: playInset,
-          objectFit: "contain",
-        }}
-      />
+      <span className="block overflow-hidden" style={play.frame}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- official artwork, served unmodified */}
+        <img
+          src={badgeSrc("google-play", locale)}
+          alt={playAlt}
+          width={Math.round(play.image.width)}
+          height={Math.round(play.image.height)}
+          style={{ ...play.image, display: "block", maxWidth: "none" }}
+        />
+      </span>
     </a>
   );
 
   return (
-    <div className="flex flex-wrap items-start gap-3">
-      {platform === "ios" ? [appStore, googlePlay] : [googlePlay, appStore]}
+    // The gap also gives each badge its clear space (a quarter of its height).
+    <div className="flex flex-wrap items-start gap-4">
+      {/* The working link comes first: Apple leads only once it is live. */}
+      {platform === "ios" && appStoreUrl
+        ? [appStore, googlePlay]
+        : [googlePlay, appStore]}
     </div>
   );
 }
