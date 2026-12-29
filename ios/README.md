@@ -337,7 +337,10 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   wrapper) and **Copy**; nothing is sent until Send is pressed.
   `DiagnosticLog` is a 200-line in-memory ring buffer (gone when the app quits, like Android's
   `LogCollector`). `APIClient` appends one line per failed request (`church.search http 500`,
-  `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Callers
+  `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Each chat
+  reply also leaves its sizes and times (`stream ended: 812 chars, 5300 ms, completion yes, followups 3`,
+  `ChatStreamTrace`), and `DiagnosticAppEvents` logs background/foreground, memory warnings and the
+  keyboard (BITB-557). Scroll positions are not logged. Callers
   pass fixed event names and error codes, never message text, tokens, addresses or anything typed;
   `DiagnosticRedactor` is a best-effort safety net, not a guarantee (control characters flattened,
   emails, URLs, bare hostnames with or without a port, dotted-quad addresses and anything with a slash
