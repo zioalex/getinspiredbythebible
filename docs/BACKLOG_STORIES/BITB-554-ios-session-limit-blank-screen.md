@@ -1,6 +1,6 @@
 ---
 id: BITB-554
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R2
@@ -48,6 +48,6 @@ with the two buttons, and the list is not scrolled when the limit is reached. Th
       `.bottom` (unit tests).
 - [x] No notice is added to the thread and the list is not scrolled at the limit; the banner shows the notice (the notice
       has unit tests; the scrolling has none and is for the owner step; replaces the earlier extra scroll).
-- [ ] `make ios-test` and iOS CI `app-tests` pass.
-- [ ] Owner step: on the next TestFlight build, reach the limit. The chat and the notice show above the two buttons
+- [x] `make ios-test` and iOS CI `app-tests` pass (green on the merge of #1570).
+- [x] Owner step (confirmed working 2026-12-29): on the next TestFlight build, reach the limit. The chat and the notice show above the two buttons
       with no touch.
