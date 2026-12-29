@@ -6,7 +6,7 @@ kind: fix
 milestone: R2
 size: S
 created: 2026-12-29
-prs: [1565]
+prs: [1565, 1569]
 follow_ups: [BITB-555]
 depends_on: []
 ---
