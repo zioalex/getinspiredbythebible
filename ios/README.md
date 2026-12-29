@@ -358,6 +358,9 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   this file**; they are listed in `docs/ios/app-store-compliance.md`.
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
 
+The log also holds the chat list's scroll position (BITB-558): when a reply starts, shows text (then every 2 seconds)
+and ends, on a new chat and at the start of a drag. Numbers only.
+
 ## Build and test
 
 ```bash
