@@ -5,6 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2026-12-28
+prs: [1562]
 ---
 
 # BITB-522: The API 24 and API 25 Jobs Fail When the Emulator Hangs While Installing the App
