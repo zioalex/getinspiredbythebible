@@ -228,7 +228,7 @@ The iPhone app follows the Android app visually; Android is the reference.
 - **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
   under the latest finished answer, never while streaming, at the session limit, or when empty
   (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
-  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  from the last message, so a new send or a new chat clears them (the limit hides them), and a loaded conversation shows
   the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
   as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
   `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
@@ -424,6 +424,21 @@ The sidebar can be hidden with the toggle in the chat header.
 Owner steps on a real iPad (not provable in CI): portrait, landscape, Split View and Slide Over
 resizing with a chat open; a hardware keyboard (Return, Shift+Return, Cmd+N); Arabic; the largest
 Dynamic Type size; VoiceOver pane order.
+
+## App Store screenshots (BITB-536)
+
+No Mac needed: on GitHub open Actions, "iOS Store Screenshots", Run workflow, then download the
+`app-store-screenshots` artifact (kept 30 days). It holds `iphone/` (portrait) and `ipad/` (landscape, 13")
+PNGs in sizes App Store Connect accepts.
+
+- `Screenshots/StoreScreenshots.swift` walks the real app on both simulators and takes the pictures.
+- `scripts/ios_screenshots.py` is the mock server with the sample conversations (`CONVERSATIONS`; the verse
+  text comes from `data/bible/kjv.json`), picks the simulators and checks the sizes. Its tests:
+  `python -m pytest scripts/test_ios_screenshots.py`.
+- `screenshots.yml` is a separate XcodeGen spec on top of `project.yml`, so nothing of this is in the app.
+
+To change a question, edit it in both the script and the Swift file; a test compares them. The workflow also
+runs on pull requests that change these files.
 
 ## TestFlight upload (slice 4)
 

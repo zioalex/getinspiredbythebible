@@ -161,8 +161,9 @@ final class ChatViewModelTests: XCTestCase {
 
         XCTAssertTrue(harness.model.isSessionLimitReached)
         let last = try XCTUnwrap(harness.model.messages.last)
-        XCTAssertEqual(last.kind, .notice)
-        XCTAssertEqual(last.content, L10n.sessionLimit(2))
+        XCTAssertEqual(last.kind, .normal, "the notice is in the banner, not in the thread")
+        XCTAssertEqual(last.role, .assistant)
+        XCTAssertEqual(harness.model.sessionLimitNotice, L10n.sessionLimit(2))
 
         harness.model.inputText = "Three"
         XCTAssertFalse(harness.model.canSend)
@@ -192,8 +193,8 @@ final class ChatViewModelTests: XCTestCase {
         let harness = try makeHarness(scripts: [.failure(APIError.http(status: 429, body: body))], max: 5)
         await harness.model.perform("Hello")
         XCTAssertTrue(harness.model.isSessionLimitReached)
-        XCTAssertEqual(harness.model.messages.last?.kind, .notice)
-        XCTAssertEqual(harness.model.messages.last?.content, L10n.sessionLimit(5))
+        XCTAssertEqual(harness.model.messages.last?.role, .user)
+        XCTAssertEqual(harness.model.sessionLimitNotice, L10n.sessionLimit(5))
     }
 
     func testNewChatResetsTheSessionAndClearsTheThread() async throws {
