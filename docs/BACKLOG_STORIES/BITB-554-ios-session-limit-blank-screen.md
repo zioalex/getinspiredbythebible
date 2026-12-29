@@ -6,7 +6,7 @@ kind: fix
 milestone: R2
 size: S
 created: 2026-12-29
-prs: [1565]
+prs: [1565, 1570]
 depends_on: [BITB-547]
 ---
 
@@ -35,11 +35,19 @@ list changes height. A touch makes the scroll view snap back inside its content,
 3. iPhone and iPad, portrait and landscape; all 11 languages (no new strings). VoiceOver reads the notice and the two
    buttons.
 
+## Second report (owner, 2026-12-29)
+
+The screen still went blank as the 10th answer finished, and only a scroll brought the text back. The keyboard was
+not involved. Second fix: no notice bubble is added to the thread; the "take a break" text is shown in the banner
+with the two buttons, and the list is not scrolled when the limit is reached. The cause has not been reproduced
+(no simulator here), so the owner step below decides.
+
 ## Acceptance criteria
 
 - [x] `ChatScrollRule`: a notice message is anchored at `.bottom`; a normal reply stays `.top`; a question stays
       `.bottom` (unit tests).
-- [x] The list scrolls to the end again after the limit banner replaces the input bar.
+- [x] No notice is added to the thread and the list is not scrolled at the limit; the banner shows the notice (the notice
+      has unit tests; the scrolling has none and is for the owner step; replaces the earlier extra scroll).
 - [ ] `make ios-test` and iOS CI `app-tests` pass.
 - [ ] Owner step: on the next TestFlight build, reach the limit. The chat and the notice show above the two buttons
       with no touch.
