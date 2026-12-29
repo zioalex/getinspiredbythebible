@@ -166,6 +166,14 @@ export default function ChatIsland({
   // chips from a past session would be wrong.
   const [followUps, setFollowUps] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // BITB-547: the view follows a new reply only until its top is reached.
+  const replyRef = useRef<HTMLDivElement>(null);
+  const pinRef = useRef({
+    count: 0,
+    scrolled: false,
+    done: false,
+    card: false,
+  });
   const versesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   // BITB-340: false once the island unmounts, so an in-flight submitMessage
@@ -465,6 +473,7 @@ export default function ChatIsland({
   };
 
   const handleScrollToBottomClick = () => {
+    pinRef.current.done = true;
     setIsUserNearBottom(true);
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -484,14 +493,66 @@ export default function ChatIsland({
       setIsUserNearBottom(distanceFromBottom < SCROLL_THRESHOLD);
     };
 
+    // BITB-547: any scroll by the user ends the follow of the current reply.
+    const release = () => {
+      pinRef.current.done = true;
+    };
+    const gestures = ["wheel", "touchstart", "pointerdown", "keydown"];
+
     container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
+    gestures.forEach((g) =>
+      container.addEventListener(g, release, { passive: true }),
+    );
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+      gestures.forEach((g) => container.removeEventListener(g, release));
+    };
   }, []);
 
   useEffect(() => {
-    if (isUserNearBottom) {
-      scrollToBottom();
+    // BITB-547 / BITB-542: a reply is brought to the top of the view once, so
+    // it can be read from the start. After that, or as soon as the user
+    // scrolls (also while waiting for it), the view is left alone. A crisis
+    // card is still brought into view once when it arrives. None of this
+    // depends on isUserNearBottom: the scroll started by sending clears it.
+    const newTurn = pinRef.current.count !== messages.length;
+    if (newTurn) {
+      pinRef.current = {
+        count: messages.length,
+        scrolled: false,
+        done: false,
+        card: false,
+      };
     }
+    const pin = pinRef.current;
+    const last = messages[messages.length - 1];
+    const hasReply =
+      last?.role === "assistant" &&
+      (last.content !== "" || !!last.crisisResources);
+    if (!hasReply) {
+      if (!pin.done && (newTurn || isUserNearBottom)) scrollToBottom();
+      return;
+    }
+    if (last.crisisResources && !pin.card) {
+      pin.card = true;
+      pin.scrolled = false;
+      pin.done = false;
+    }
+    const reply = replyRef.current;
+    const box = messagesContainerRef.current;
+    if (!reply || !box) return;
+    const atTop =
+      reply.getBoundingClientRect().top <= box.getBoundingClientRect().top + 4;
+    if (pin.scrolled && atTop) pin.done = true;
+    if (pin.done) {
+      // The reply grows under a resting view without any scroll event.
+      setIsUserNearBottom(
+        box.scrollHeight - box.scrollTop - box.clientHeight < SCROLL_THRESHOLD,
+      );
+      return;
+    }
+    pin.scrolled = true;
+    reply.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, isUserNearBottom]);
 
   useEffect(() => {
@@ -1109,6 +1170,8 @@ export default function ChatIsland({
   const handleSelectConversation = async (id: string) => {
     if (id === conversationId) return;
     const stored = await getMessages(id);
+    // Another conversation may hold as many messages: follow it afresh.
+    pinRef.current.count = -1;
     setRelevantVerses([]);
     setFollowUps([]); // BITB-080: no stale chips across a chat/session switch
     setDetectedTranslation(null);
@@ -1418,7 +1481,15 @@ export default function ChatIsland({
           ) : (
             <div className="space-y-6">
               {messages.map((message, index) => (
-                <div key={index}>
+                <div
+                  key={index}
+                  ref={
+                    index === messages.length - 1 &&
+                    message.role === "assistant"
+                      ? replyRef
+                      : undefined
+                  }
+                >
                   {/* BITB-255: crisis contacts pinned ABOVE the reply. */}
                   {message.role === "assistant" && message.crisisResources && (
                     <CrisisResourcesCard

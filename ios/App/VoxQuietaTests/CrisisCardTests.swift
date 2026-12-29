@@ -186,3 +186,35 @@ final class CrisisCardTests: XCTestCase {
         XCTAssertNil(CrisisCardModel.requestRegion(override: nil, deviceRegion: "USA").region, "only two-letter codes")
     }
 }
+
+/// BITB-547 / BITB-542: the list rests on the top of a reply, with or without a crisis card.
+final class ChatScrollRuleTests: XCTestCase {
+    func testAReplyIsShownFromItsTop() {
+        var reply = ChatMessage(id: "a", role: .assistant, content: "I am here with you.")
+        XCTAssertEqual(ChatScrollRule.anchor(for: reply), .top)
+
+        reply.crisis = CrisisResources()
+        XCTAssertEqual(ChatScrollRule.anchor(for: reply), .top)
+
+        let question = ChatMessage(id: "q", role: .user, content: "Hello")
+        XCTAssertEqual(ChatScrollRule.anchor(for: question), .bottom)
+    }
+}
+
+/// BITB-550: the cited verses are shown with their text under a finished answer.
+final class VerseCardTests: XCTestCase {
+    func testAFinishedAnswerShowsEachCitedVerseOnce() {
+        let john = Verse(book: "John", chapter: 3, verse: 16, text: "For God so loved the world")
+        let blank = Verse(book: "John", chapter: 3, verse: 17, text: "///")
+        var message = ChatMessage(id: "a", role: .assistant, content: "See John 3:16.")
+        message.resolvedVerses = [john, john, blank]
+        XCTAssertEqual(message.verseCards, [john])
+
+        message.isStreaming = true
+        XCTAssertEqual(message.verseCards, [])
+
+        message.isStreaming = false
+        message.kind = .error
+        XCTAssertEqual(message.verseCards, [])
+    }
+}

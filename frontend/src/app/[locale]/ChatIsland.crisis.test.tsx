@@ -277,3 +277,143 @@ describe("ChatIsland crisis card (BITB-255)", () => {
     expect(getCrisisRegionOverride()).toBe("US");
   });
 });
+
+describe("ChatIsland crisis card stays in view (BITB-542)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("rests on the top of the reply that carries the card, not on the end", async () => {
+    const calls: { el: Element; arg: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      arg?: unknown,
+    ) {
+      calls.push({ el: this, arg });
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield CRISIS_CHUNK as never;
+      yield { type: "content", content: "I am here with you." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I want to end it all");
+
+    const card = await screen.findByTestId("crisis-resources-card");
+    await screen.findByText("I am here with you.");
+    await waitFor(() => {
+      const messageScrolls = calls.filter((c) => c.el.contains(card));
+      expect(messageScrolls.length).toBeGreaterThan(0);
+      expect(messageScrolls.at(-1)!.arg).toEqual({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    // After the card arrived, nothing scrolls to the end of the thread.
+    const first = calls.findIndex((c) => c.el.contains(card));
+    expect(
+      calls.slice(first).filter((c) => c.el.childElementCount === 0),
+    ).toEqual([]);
+  });
+});
+
+describe("ChatIsland keeps the reply's top in view (BITB-547)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("rests on the top of a normal reply, not on the end", async () => {
+    const calls: { el: Element; arg: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      arg?: unknown,
+    ) {
+      calls.push({ el: this, arg });
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield { type: "content", content: "Take heart. " };
+      yield { type: "content", content: "You are not alone." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    const reply = await screen.findByText("Take heart. You are not alone.");
+    await waitFor(() => {
+      const onReply = calls.filter((c) => c.el.contains(reply));
+      expect(onReply.at(-1)?.arg).toEqual({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    const first = calls.findIndex((c) => c.el.contains(reply));
+    expect(
+      calls.slice(first).filter((c) => c.el.childElementCount === 0),
+    ).toEqual([]);
+  });
+});
+
+describe("ChatIsland stops following once the user scrolls (BITB-547)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("does not move the view again after a wheel gesture", async () => {
+    const calls: unknown[] = [];
+    Element.prototype.scrollIntoView = vi.fn((arg?: unknown) => {
+      calls.push(arg);
+    });
+    let resume = () => {};
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield { type: "content", content: "Take heart. " };
+      await gate;
+      yield { type: "content", content: "You are not alone." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    const first = await screen.findByText("Take heart.");
+    fireEvent.wheel(first);
+    const before = calls.length;
+    resume();
+    await screen.findByText("Take heart. You are not alone.");
+    expect(calls.length).toBe(before);
+  });
+
+  it("keeps a wheel gesture made while waiting for the reply", async () => {
+    const calls: unknown[] = [];
+    Element.prototype.scrollIntoView = vi.fn((arg?: unknown) => {
+      calls.push(arg);
+    });
+    let resume = () => {};
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      await gate;
+      yield { type: "content", content: "Take heart." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    fireEvent.wheel(await screen.findByText("I feel anxious"));
+    const before = calls.length;
+    resume();
+    await screen.findByText("Take heart.");
+    expect(calls.length).toBe(before);
+  });
+});

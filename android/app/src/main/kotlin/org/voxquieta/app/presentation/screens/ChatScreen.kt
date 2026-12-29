@@ -260,7 +260,9 @@ fun ChatScreen(
     // Auto-scroll to bottom when messages change, or when the follow-up chips
     // appear under the last message (BITB-149) — they push new content into
     // view below the last message item, so re-fire the scroll to reveal them.
-    LaunchedEffect(uiState.messages.size, uiState.followUps) {
+    // The crisis card arrives after the reply row is added, so it re-fires the scroll too (BITB-542).
+    val lastCrisisCard = uiState.messages.lastOrNull()?.crisisResources
+    LaunchedEffect(uiState.messages.size, uiState.followUps, lastCrisisCard) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.size - 1)
         }
