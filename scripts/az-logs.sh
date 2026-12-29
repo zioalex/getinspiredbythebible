@@ -138,7 +138,7 @@ cmd_chat_stream_errors() {
     Log_s has 'all LLM models exhausted', 'llm_all_models_exhausted',
     Log_s has 'Client-side fallback to', 'llm_client_fallback',
     Log_s has 'Content safety violation in chat stream', 'content_safety_block',
-    Log_s has 'Llama Guard API returned malformed response shape', 'llama_guard_malformed',
+    Log_s has 'Llama Guard API returned malformed response shape' or Log_s has 'Llama Guard API returned a non-JSON body', 'llama_guard_malformed',
     Log_s has 'Primary Llama Guard model failed', 'llama_guard_primary_failed',
     Log_s has 'Chat stream client disconnected', 'client_disconnected',
     Log_s has 'Chat finalize requested', 'client_finalize',
