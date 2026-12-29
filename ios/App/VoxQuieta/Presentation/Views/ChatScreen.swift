@@ -744,7 +744,10 @@ private struct MessageList: View {
                 userHasScrolled = false
                 scrollToEnd(proxy)
             }
-            .onChange(of: model.messages.last?.crisis) { _, _ in
+            .onChange(of: model.messages.last?.crisis) { old, new in
+                // A card that has just arrived is shown once even after a drag, as on web. A later
+                // change of its country does not move the list.
+                if old == nil && new != nil { userHasScrolled = false }
                 scrollToEnd(proxy)
             }
             .onChange(of: model.followUps) { _, _ in
