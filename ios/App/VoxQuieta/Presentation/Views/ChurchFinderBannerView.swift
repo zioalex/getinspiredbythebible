@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Looking for a faith community?" with Find a Church and a close button. The banner above the
-/// input (after the third exchange) and the inline card in the message list (from the fifth) are
+/// input (after the third exchange) and the inline card in the message list (after Find a Church) are
 /// the same view, like Android `ChurchFinderBanner`. Layout uses leading/trailing, so it mirrors
 /// in Arabic; the close button is 44 pt and the text wraps at the largest Dynamic Type size.
 @MainActor

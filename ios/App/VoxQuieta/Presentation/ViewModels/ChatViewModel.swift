@@ -24,7 +24,7 @@ final class ChatViewModel {
     /// (supported code, BITB-438). Cleared by a new chat, a new send, a loaded conversation, Switch
     /// and Dismiss.
     private(set) var languageSuggestion: String?
-    /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
+    /// The church-finder banner and inline card (BITB-439); offered once per chat, in memory (BITB-553).
     private(set) var churchPrompt = ChurchPrompt()
     /// BITB-531: the AI permission sheet is up because a send is waiting for it.
     private(set) var showsAIConsent = false
