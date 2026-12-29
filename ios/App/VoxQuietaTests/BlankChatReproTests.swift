@@ -30,6 +30,36 @@ final class BlankChatReproTests: XCTestCase {
     func testPlusWithKeyboardOn374Messages() async throws { try await newChat(374, keyboard: true) }
     func testReplyWithKeyboardOn374Messages() async throws { try await reply(374, keyboard: true) }
 
+    /// The second report: a new chat, grown only by tapping suggestion chips.
+    func testChipsInANewChat() async throws {
+        let (shell, root) = try await open(0)
+        XCTAssertTrue(shell.chat.messages.isEmpty)
+        for turn in 1...6 {
+            let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
+            api.scripts = [.stream(stream)]
+            shell.chat.sendFollowUp("What about hope, part \(turn)?")
+            try await settle(1)
+            try sample("chips \(turn): sent", shell, root)
+            for index in 1...36 {
+                let line = TestSupport.contentLine("Hope is patient and does not put us to shame. \\n\\n")
+                continuation.yield(SSEParser.parse(lines: [line])[0])
+                try await settle(0.1)
+                if index % 12 == 0 {
+                    try sample("chips \(turn): chunk \(index)", shell, root)
+                }
+            }
+            let done = #"data: {"type":"completion","verses_cited":[],"follow_ups":["What is love?","How can I pray?","Where is peace?"]}"#
+            continuation.yield(SSEParser.parse(lines: [done])[0])
+            continuation.finish()
+            await shell.chat.currentTask?.value
+            try await settle(2)
+            try sample("chips \(turn): finished", shell, root)
+        }
+        for line in DiagnosticLog.shared.lines.suffix(6) {
+            print("BLANKREPRO log: \(line)")
+        }
+    }
+
     /// Proves the measurement can see a blank list: the list is pushed far past its end.
     func testControlPastTheEndIsSeenAsBlank() async throws {
         let (shell, root) = try await open(10)
@@ -37,7 +67,7 @@ final class BlankChatReproTests: XCTestCase {
         list.contentOffset.y = list.contentSize.height + 3000
         try await settle(0.3)
         print("BLANKREPRO control 10: pushed past the end | ink \(inkShare(of: list, in: root))")
-        XCTAssertLessThan(inkShare(of: list, in: root), 0.005, "the measurement cannot see a blank list")
+        XCTAssertLessThan(inkShare(of: list, in: root), 0.1, "the measurement cannot see a blank list")
         _ = shell
     }
 
@@ -127,7 +157,8 @@ final class BlankChatReproTests: XCTestCase {
         window.makeKeyAndVisible()
         self.window = window
         try await settle(1)
-        shell.openConversation(id: "long")
+        // The app starts with an empty chat; a saved one is opened from history.
+        if count > 0 { shell.openConversation(id: "long") }
         try await settle(3)
         return (shell, host.view)
     }
@@ -171,7 +202,7 @@ final class BlankChatReproTests: XCTestCase {
             + " | view \(Int(list.bounds.height)) | pastEnd \(Int(list.contentOffset.y - bottom))"
             + " | anchor \(shell.scrollAnchorId ?? "nil") | messages \(shell.chat.messages.count)"
         print(line)
-        XCTAssertGreaterThan(ink, 0.005, "blank list: \(line)")
+        XCTAssertGreaterThan(ink, 0.1, "blank list: \(line)")
     }
 
     /// Share of pixels in the list's area that differ from its most common colour, from what is on
