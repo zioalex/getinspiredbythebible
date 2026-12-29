@@ -844,6 +844,7 @@ private struct PromptChip: View {
 private struct InputBar: View {
     @Bindable var model: ChatViewModel
     let capsReadableWidth: Bool
+    @FocusState private var isInputFocused: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
@@ -852,8 +853,9 @@ private struct InputBar: View {
                 .font(.body)
                 .padding(.leading, 16)
                 .padding(.vertical, 12)
+                .focused($isInputFocused)
                 .submitLabel(.send)
-                .onSubmit { sendIfPossible() }
+                .onSubmit { sendIfPossible(from: .submit) }
                 // Hardware keyboard: Return sends, Shift+Return inserts a line break (BITB-428).
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     switch KeyboardInput.returnAction(
@@ -862,7 +864,7 @@ private struct InputBar: View {
                         isStreaming: model.isStreaming
                     ) {
                     case .send:
-                        sendIfPossible()
+                        sendIfPossible(from: .hardwareReturn)
                         return .handled
                     case .newline:
                         return .ignored
@@ -879,7 +881,7 @@ private struct InputBar: View {
                 }
                 .accessibilityLabel(L10n.stop)
             } else {
-                Button { sendIfPossible() } label: {
+                Button { sendIfPossible(from: .button) } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
                         .foregroundStyle(model.canSend ? Theme.primary : Theme.outline)
@@ -905,9 +907,12 @@ private struct InputBar: View {
         }
     }
 
-    private func sendIfPossible() {
+    private func sendIfPossible(from source: SendSource) {
         if model.canSend {
             model.send()
+            if KeyboardInput.dismissesKeyboard(after: source) {
+                isInputFocused = false
+            }
         }
     }
 }
