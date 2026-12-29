@@ -1,13 +1,13 @@
 ---
 id: BITB-513
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: M
 prs: [1522, 1532]
 created: 2026-12-27
-follow_ups: [BITB-523, BITB-524]
+follow_ups: [BITB-523, BITB-524, BITB-549]
 depends_on: [BITB-502]
 ---
 
@@ -46,7 +46,7 @@ The thresholds need tests against more than the one-topic sample before they are
 - [x] A quote that is an altered version of the cited verse is still replaced.
 - [x] A quote that does not match and is not replaced is shown with the real verse beside it.
 - [x] Integration tests through `chat()` and `chat_stream()`.
-- [ ] Owner step: decide whether to run the marker trial (needs an OpenRouter key, about 300 calls).
+- [x] moved to BITB-549: Owner step: decide whether to run the marker trial (needs an OpenRouter key, about 300 calls).
 
 ## Plan (2026-12-28)
 
