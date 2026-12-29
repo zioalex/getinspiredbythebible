@@ -162,4 +162,18 @@ enum KeyboardInput {
         if canSend && !isStreaming { return .send }
         return .swallow
     }
+
+    /// Sending closes the on-screen keyboard so the reply is readable, as Android does (BITB-546).
+    /// A hardware Return keeps the focus: no keyboard covers the screen and the next question
+    /// can be typed straight away.
+    static func dismissesKeyboard(after source: SendSource) -> Bool {
+        return source != .hardwareReturn
+    }
+}
+
+/// How a message was sent.
+enum SendSource {
+    case button
+    case submit
+    case hardwareReturn
 }
