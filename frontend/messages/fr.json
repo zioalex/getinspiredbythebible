@@ -118,7 +118,8 @@
     "testerTitle": "Aidez-nous à améliorer Vox Quieta",
     "testerBody": "Devenez bêta-testeur Android — en une minute.",
     "appTitle": "Emportez Vox Quieta sur votre téléphone",
-    "appBody": "Désormais sur Google Play — inspiration quotidienne et conversations guidées par les Écritures, privées et pensées pour vous."
+    "appBodyComingSoon": "Sur Google Play, bientôt sur iPhone et iPad — inspiration quotidienne et conversations guidées par les Écritures, dans le respect de votre vie privée.",
+    "appBodyLive": "Désormais sur l'App Store et Google Play — inspiration quotidienne et conversations guidées par les Écritures, dans le respect de votre vie privée."
   },
   "Chat": {
     "inputPlaceholder": "Partagez ce qui est sur votre cœur...",
@@ -228,6 +229,13 @@
     "churchData": "Données des églises fournies par",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>Bientôt sur iPhone et iPad.</b> Vox Quieta est déjà sur Google Play.",
+    "learnMore": "En savoir plus",
+    "live": "<b>Nouveau : Vox Quieta pour iPhone et iPad.</b> Gratuit dans l'App Store.",
+    "getOnAppStore": "Télécharger dans l'App Store",
+    "dismiss": "Fermer"
+  },
   "Share": {
     "share": "Partager",
     "copyToClipboard": "Copier dans le presse-papiers",
@@ -304,19 +312,26 @@
     "topics": "Thèmes"
   },
   "App": {
-    "metaTitle": "Obtenez l'application Vox Quieta",
-    "metaDescription": "Vox Quieta est désormais sur Google Play. Emportez partout l'inspiration biblique quotidienne, le réconfort dans les moments difficiles et des conversations guidées par les Écritures — privé, personnel et sans publicité.",
+    "metaTitleComingSoon": "Obtenez l'application Vox Quieta — sur Android, bientôt sur iPhone et iPad",
+    "metaTitleLive": "Obtenez l'application Vox Quieta pour iPhone, iPad et Android",
+    "metaDescriptionComingSoon": "Vox Quieta est sur Google Play et arrive bientôt sur iPhone et iPad. Inspiration biblique quotidienne, réconfort et conversations guidées par les Écritures — privé, personnel et sans publicité.",
+    "metaDescriptionLive": "Vox Quieta est désormais sur iPhone, iPad et Android. Emportez partout l'inspiration biblique quotidienne, le réconfort dans les moments difficiles et des conversations guidées par les Écritures — privé, personnel et sans publicité.",
     "heroAlt": "Vox Quieta — Inspirez-vous chaque jour de la Parole de Dieu",
     "iconAlt": "Icône de l'application Vox Quieta",
-    "title": "Vox Quieta est désormais sur Google Play",
+    "labelComingSoon": "Nouveau · Bientôt sur iPhone et iPad",
+    "labelLive": "Nouveau · Désormais sur iPhone et iPad",
+    "titleComingSoon": "Vox Quieta est sur Google Play — bientôt sur iPhone et iPad",
+    "titleLive": "Vox Quieta est désormais sur iPhone, iPad et Android",
     "storyLead": "Ce qui a commencé comme une idée discrète — un compagnon qui vient à vous dans les Écritures chaque fois que vous en avez besoin — est désormais une application que vous pouvez tenir dans la main.",
     "storyBody1": "Certains jours, vous avez besoin d'encouragement. D'autres, vous portez un chagrin, une question qui ne vous lâche pas, ou simplement le désir de vous rapprocher de Dieu. Vox Quieta écoute et répond par les paroles vivantes des Écritures — avec douceur, vous ramenant toujours à la Parole.",
-    "storyBody2": "Maintenant, elle vit dans votre téléphone. Ouvrez-la dans le train, dans une salle d'attente ou tard le soir quand le sommeil ne vient pas, et trouvez un verset, une prière et une conversation qui vous attendent.",
-    "ctaButton": "Disponible sur Google Play",
-    "ctaSub": "Gratuit sur Android",
-    "iosCtaTitle": "Ajoutez Vox Quieta à votre écran d'accueil",
+    "storyBody2ComingSoon": "Maintenant, elle vit dans votre téléphone Android, et bientôt dans votre iPhone et votre iPad. Ouvrez-la dans le train, dans une salle d'attente ou tard le soir quand le sommeil ne vient pas.",
+    "storyBody2Live": "Maintenant, elle vit dans votre téléphone et votre tablette. Ouvrez-la dans le train, dans une salle d'attente ou tard le soir quand le sommeil ne vient pas.",
+    "appStoreBadgeAlt": "Télécharger dans l'App Store",
+    "playBadgeAlt": "Disponible sur Google Play",
+    "iosComingSoon": "Bientôt sur iPhone et iPad",
+    "ctaSub": "Gratuit · sans compte nécessaire",
+    "iosCtaTitle": "Utilisez-la dès aujourd'hui sur votre iPhone",
     "iosCtaBody": "Appuyez sur le bouton Partager, puis choisissez « Sur l'écran d'accueil ».",
-    "iosCtaSub": "Gratuit, sans compte nécessaire",
     "featuresTitle": "Pourquoi vous l'aimerez",
     "feature1Title": "Inspiration quotidienne",
     "feature1Body": "Chaque jour, une nouvelle parole d'encouragement enracinée dans la Bible.",

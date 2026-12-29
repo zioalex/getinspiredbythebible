@@ -169,6 +169,17 @@ cd api && uvicorn main:app --reload
 cd frontend && npm run dev
 ```
 
+## Frontend build variables
+
+`NEXT_PUBLIC_*` values are inlined at build time: restart `npm run dev`, or
+rebuild the image, after changing one. The full list is
+`scripts/env-manifest.yaml`.
+
+| Variable | Effect |
+|----------|--------|
+| `NEXT_PUBLIC_APP_STORE_URL` | Unset: the website says the iPhone/iPad app is "coming soon". An `https://apps.apple.com/.../id<digits>` link: it says the app is live. Anything else counts as unset. |
+| `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` | Last day (`YYYY-MM-DD`) of the homepage launch banner in the live state. Unset: no end. |
+
 ## Troubleshooting
 
 - **`env file .env.local not found`** — run `make docker-up` (it creates the

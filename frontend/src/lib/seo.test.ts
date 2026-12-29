@@ -158,3 +158,16 @@ describe("pageMetadata Open Graph locale", () => {
     },
   );
 });
+
+describe("buildJsonLd escaping", () => {
+  it("cannot close the surrounding script tag, and keeps values intact", () => {
+    const url = "https://example.org/?q=</script><script>alert(1)</script>";
+    const json = buildJsonLd({
+      locale: "en",
+      description: "d",
+      extraNodes: [{ installUrl: url }],
+    });
+    expect(json).not.toContain("<");
+    expect(JSON.parse(json)["@graph"][2].installUrl).toBe(url);
+  });
+});
