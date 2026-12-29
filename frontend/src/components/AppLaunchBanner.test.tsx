@@ -68,14 +68,20 @@ describe("AppLaunchBanner", () => {
     );
   });
 
-  it("links desktop visitors to /app when live", () => {
+  it.each([
+    ["desktop", "Mozilla/5.0 (Windows NT 10.0)"],
+    ["Android", "Mozilla/5.0 (Linux; Android 14; Pixel 8)"],
+  ])("sends %s visitors to /app with Learn more when live", (_label, ua) => {
     vi.stubEnv("NEXT_PUBLIC_APP_STORE_URL", LIVE);
-    setUserAgent("Mozilla/5.0 (Windows NT 10.0)");
+    setUserAgent(ua);
     render(banner());
-    expect(screen.getByRole("link", { name: t.getOnAppStore })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: t.learnMore })).toHaveAttribute(
       "href",
       "/app",
     );
+    expect(
+      screen.queryByRole("link", { name: t.getOnAppStore }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([

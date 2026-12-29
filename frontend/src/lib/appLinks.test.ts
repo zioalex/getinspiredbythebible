@@ -53,11 +53,33 @@ describe("appLinks", () => {
     "https://play.google.com/store/apps/id123",
     "https://apps.apple.com.evil.example/app/id123",
     "http://apps.apple.com/app/vox-quieta/id1234567890",
-  ])("fails closed with a warning for %s", (url) => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    "https://user@apps.apple.com/app/id1234567890",
+    "https://user:secret@apps.apple.com/app/id1234567890", // pragma: allowlist secret
+    "https://apps.apple.com:8443/app/id1234567890",
+  ])("fails closed for %s", (url) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(appStoreState(url)).toBe("coming-soon");
     expect(appStoreId(url)).toBeNull();
-    expect(warn).toHaveBeenCalled();
+    expect(appStoreUrl(url)).toBeNull();
+  });
+
+  it.each([
+    [`  ${LIVE}\n`, LIVE],
+    ["https://APPS.apple.com:443/app/vox-quieta/id1234567890", LIVE],
+    [`${LIVE}?x=</script><b>`, `${LIVE}?x=%3C/script%3E%3Cb%3E`],
+  ])("normalizes %j", (input, expected) => {
+    expect(appStoreUrl(input)).toBe(expected);
+    expect(appStoreId(input)).toBe("1234567890");
+  });
+
+  it("warns about an invalid link only once", async () => {
+    vi.resetModules();
+    const fresh = await import("./appLinks");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fresh.appStoreUrl("nope");
+    fresh.appStoreState("nope");
+    fresh.appStoreId("also nope");
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("ends the banner at the end of the ISO day, inclusive", () => {

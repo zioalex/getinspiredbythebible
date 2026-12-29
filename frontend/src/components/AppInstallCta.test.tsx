@@ -61,7 +61,7 @@ describe("AppInstallCta", () => {
     it.each([
       ["Android", ANDROID_UA, 5, BOTH_PLAY_FIRST],
       ["desktop", DESKTOP_UA, 0, BOTH_PLAY_FIRST],
-      ["iPad", IPAD_UA, 5, BOTH_APPLE_FIRST],
+      ["iPad", IPAD_UA, 5, BOTH_PLAY_FIRST],
     ] as const)(
       "%s: Play link and disabled App Store badge, no web app text",
       async (_label, ua, touch, order) => {

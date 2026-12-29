@@ -121,7 +121,7 @@ describe("store app announcements in <head>", () => {
         name: "Vox Quieta",
         operatingSystem: "Android",
         applicationCategory: "LifestyleApplication",
-        offers: { "@type": "Offer", price: "0" },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         installUrl:
           "https://play.google.com/store/apps/details?id=org.voxquieta",
       },

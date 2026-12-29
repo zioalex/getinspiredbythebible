@@ -19,7 +19,7 @@ describe("buildMobileAppNodes", () => {
       name: "Vox Quieta",
       operatingSystem: "iOS, iPadOS",
       applicationCategory: "LifestyleApplication",
-      offers: { "@type": "Offer", price: "0" },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       installUrl: "https://apps.apple.com/app/id1",
     });
     expect(JSON.stringify(nodes)).not.toMatch(/aggregateRating|"review"/);

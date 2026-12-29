@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import StoreBadges, { type StoreBadgesProps } from "./StoreBadges";
+import { GOOGLE_PLAY_ARTWORK, GOOGLE_PLAY_PNG } from "@/lib/storeBadges";
 
 const LIVE = "https://apps.apple.com/app/vox-quieta/id1234567890";
 
@@ -25,6 +26,28 @@ describe("StoreBadges", () => {
     render(<StoreBadges {...props} platform={platform} />);
     expect(alts()).toEqual(expected);
   });
+
+  it("puts Google Play first on iPad while the App Store badge is disabled", () => {
+    render(<StoreBadges {...props} platform="ios" appStoreUrl={null} />);
+    expect(alts()).toEqual([props.playAlt, props.appStoreAlt]);
+  });
+
+  it.each(["en", "ar", "de", "es", "fr", "pt", "ru", "zh", "hi", "it", "ko"])(
+    "shows %s Google Play artwork 48px tall, padding clipped",
+    (locale) => {
+      render(<StoreBadges {...props} locale={locale} />);
+      const img = screen.getByRole("img", { name: props.playAlt });
+      const frame = img.parentElement!;
+      const box = GOOGLE_PLAY_ARTWORK[locale];
+      const scale = parseFloat(img.style.height) / GOOGLE_PLAY_PNG.height;
+      expect(frame).toHaveClass("overflow-hidden");
+      expect(frame.style.height).toBe("48px");
+      expect(box.height * scale).toBeCloseTo(48, 1);
+      expect(parseFloat(frame.style.width)).toBeCloseTo(box.width * scale, 1);
+      expect(parseFloat(img.style.marginTop)).toBeCloseTo(-box.y * scale, 1);
+      expect(parseFloat(img.style.marginLeft)).toBeCloseTo(-box.x * scale, 1);
+    },
+  );
 
   it("links both badges when live, without a coming soon caption", () => {
     render(<StoreBadges {...props} />);
