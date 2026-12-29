@@ -1,12 +1,12 @@
 ---
 id: BITB-557
-status: in-progress
+status: done
 priority: P2
 kind: fix
 milestone: R2
 size: XS
 created: 2026-12-29
-prs: [1571]
+prs: [1571, 1576]
 depends_on: [BITB-439]
 ---
 
@@ -35,5 +35,5 @@ Out of scope: the blank screen and the scrolling (BITB-554 work), and logging sc
 
 - [x] A normal and an empty reply are logged with their sizes and without their text (unit tests).
 - [x] Keyboard and memory warning events are logged (unit test).
-- [ ] iOS CI `app-tests` pass.
-- [ ] Owner step: on the next TestFlight build, send a message, then check that the diagnostic report lists the reply.
+- [x] iOS CI `app-tests` pass (green on the merge of #1571).
+- [x] Owner step (confirmed 2026-12-29, report correct and the scrolling evidence is logged too): on the next TestFlight build, send a message, then check that the diagnostic report lists the reply.
