@@ -6,7 +6,7 @@ kind: feature
 milestone: R2
 size: XL
 created: 2026-12-18
-prs: [1444, 1445, 1446, 1447]
+prs: [1444, 1445, 1446, 1447, 1557]
 follow_ups: [BITB-430, BITB-431, BITB-432, BITB-433, BITB-435]
 depends_on: [BITB-087]
 ---
@@ -68,9 +68,9 @@ Generate `Localizable.xcstrings` with all 11 languages from the existing Android
 - [x] Parametrized test over the 11 languages loads the catalog and asserts the six core strings
   (chat placeholder, send, stop, new chat, settings, session limit with its number) are non-empty
   and, for the 10 non-English languages, differ from the English text.
-- [ ] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
-  left (checked on a TestFlight build).
-- [ ] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped.
+- [x] A language picked in Settings changes the whole UI after relaunch; Arabic renders right to
+  left (checked on a TestFlight build). (owner confirmed 2026-12-29)
+- [x] Owner step: switch the phone to two languages (one RTL) and confirm nothing is clipped. (owner confirmed 2026-12-29)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
 
@@ -277,7 +277,7 @@ chapter loads automatically.
 Church finder, contact form, What's New, About intro, language-switch banner, follow-up chips,
 diagnostic report, splash. **Detailed spec and split into sub-slices are written at the start of
 this slice**, because their scope depends on what P1 to P3 teach; the owner picks the order then.
-- [ ] Each sub-feature has an Android reference, acceptance criteria and tests before its build.
+- [x] Each sub-feature has an Android reference, acceptance criteria and tests before its build. (BITB-437, 438, 439, 444)
 
 ## Follow-ups
 
@@ -296,7 +296,7 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
 
 - [ ] Owner step: after each slice's PR merges, dispatch **iOS TestFlight upload** and try the
   slice on the phone; report problems before the next slice starts.
-- [ ] Owner step (P1): check one RTL language on the phone.
+- [x] Owner step (P1): check one RTL language on the phone. (owner checked Arabic in the chip and church finder checks, 2026-12-29)
 
 ## Open questions
 
