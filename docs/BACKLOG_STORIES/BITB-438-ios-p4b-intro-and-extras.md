@@ -1,12 +1,12 @@
 ---
 id: BITB-438
-status: in-progress
+status: done
 priority: P2
 kind: feature
 milestone: R2
 size: M
 created: 2026-12-18
-prs: [1452]
+prs: [1452, 1553]
 follow_ups: [BITB-444, BITB-445]
 depends_on: [BITB-437]
 ---
@@ -27,7 +27,7 @@ Slice P4b-1 of BITB-429 (P4b was split in two; the first-launch overlays are BIT
 - [x] Visibility rule and banner rule are pure functions with tests (all 11 languages for the banner text).
 - [x] Chip tap sends; Switch changes language and starts a new chat; Dismiss hides the banner.
 - [x] No regex; macOS CI green.
-- [ ] Owner step: try both on the phone (a reply with chips; typing in another language than the app's).
-- [ ] Owner step: check chip order in Arabic on the phone (RTL placement of the follow-up chips).
+- [x] Owner step: try both on the phone (a reply with chips; typing in another language than the app's). (owner confirmed 2026-12-29)
+- [x] Owner step: check chip order in Arabic on the phone (RTL placement of the follow-up chips). (owner confirmed 2026-12-29)
 
 Checked 2026-12-23: iOS CI and these tests are green on `main` at 5b4d696 ([run 51134235778](https://github.com/zioalex/getinspiredbythebible/actions/runs/51134235778)).
