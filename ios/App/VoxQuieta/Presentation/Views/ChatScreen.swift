@@ -734,9 +734,10 @@ private struct MessageList: View {
                 scrollToEnd(proxy)
             }
             // Another saved conversation can hold as many messages. The first save of a new one
-            // (nil to id) is the same conversation, so a drag is kept then.
+            // (nil to id) is the same conversation, so a drag is kept then. At the limit nothing can be
+            // saved, so nil to id is a chat opened from history.
             .onChange(of: model.currentConversationId) { old, _ in
-                if old != nil {
+                if old != nil || model.isSessionLimitReached {
                     userHasScrolled = false
                     scrollToEnd(proxy, evenAtLimit: true)
                 }
@@ -977,15 +978,25 @@ private struct BreakBanner: View {
     let message: String
     let onContinue: () -> Void
     let onNewSession: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var notice: some View {
+        Text(message)
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.onBackground)
+            .frame(maxWidth: .infinity)
+    }
 
     var body: some View {
         // Like Android `SessionLimitActions`: continue keeps the thread, new session clears it.
         VStack(spacing: 8) {
-            Text(message)
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Theme.onBackground)
-                .fixedSize(horizontal: false, vertical: true)
+            // At accessibility text sizes the notice scrolls, so it cannot push the chat off screen.
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView { notice }.frame(maxHeight: 120)
+            } else {
+                notice.fixedSize(horizontal: false, vertical: true)
+            }
             Button(action: onContinue) {
                 Text(L10n.continueConversation).frame(maxWidth: .infinity)
             }

@@ -228,7 +228,7 @@ The iPhone app follows the Android app visually; Android is the reference.
 - **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
   under the latest finished answer, never while streaming, at the session limit, or when empty
   (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
-  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  from the last message, so a new send or a new chat clears them (the limit hides them), and a loaded conversation shows
   the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
   as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
   `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.

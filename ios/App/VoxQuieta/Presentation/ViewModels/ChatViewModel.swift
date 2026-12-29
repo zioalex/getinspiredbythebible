@@ -79,10 +79,11 @@ final class ChatViewModel {
 
     /// The follow-up chips for the latest turn (BITB-438): the follow-ups of the last message when
     /// it is a finished, normal assistant reply. They live on the message, so they are cleared by a
-    /// new send (the last message is then the user's), a new chat, and the session-limit notice,
-    /// and a loaded conversation shows the ones stored with its latest answer.
+    /// new send (the last message is then the user's) and a new chat, and a loaded conversation
+    /// shows the ones stored with its latest answer. There are none at the message limit.
     var followUps: [String] {
-        guard let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
+        guard !isSessionLimitReached,
+              let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
             return []
         }
         return last.followUps
