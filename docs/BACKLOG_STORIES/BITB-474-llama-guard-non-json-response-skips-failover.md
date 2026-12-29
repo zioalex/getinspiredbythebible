@@ -6,6 +6,7 @@ kind: fix
 milestone: R3
 size: XS
 created: 2026-12-24
+prs: [1556]
 depends_on: []
 ---
 

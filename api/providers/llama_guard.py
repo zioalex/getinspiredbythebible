@@ -424,10 +424,8 @@ class LlamaGuardProvider:
                 response.raise_for_status()
                 try:
                     data = response.json()
-                except (
-                    ValueError,
-                    RecursionError,
-                ) as e:  # not JSON, or nested too deeply (BITB-474)
+                except (ValueError, RecursionError) as e:
+                    # Not JSON, or nested too deeply (BITB-474).
                     # Never log the body or str(e): it could echo the user's message.
                     logger.warning(
                         "Llama Guard API returned a non-JSON body",
