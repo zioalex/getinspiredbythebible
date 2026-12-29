@@ -370,6 +370,24 @@ tag + Play upload (unchanged) ──► product-notes job: notes appended to the
 
 ---
 
+## iOS launch day: switch the website to live
+
+Until then voxquieta.org says the iPhone and iPad app is "coming soon" (BITB-539).
+Once App Review has approved the app and it is downloadable:
+
+1. In GitHub, **Settings > Secrets and variables > Actions > Variables**, set
+   - `NEXT_PUBLIC_APP_STORE_URL` to the listing link
+     (`https://apps.apple.com/app/vox-quieta/id<digits>`; any other form is ignored), and
+   - `NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL` to the last day of the homepage banner (`YYYY-MM-DD`).
+2. Rebuild and deploy the site: push to `main`, or re-run `azure-deploy.yml`.
+   Changing a variable alone changes nothing, because both are baked into the build.
+3. Check `https://voxquieta.org/en/app`: the title names iPhone, iPad and Android, both
+   store badges are links, and the page source has `apple-itunes-app`.
+
+To go back to "coming soon", delete the URL variable and redeploy.
+
+---
+
 ## Writing the user What's New
 
 Users never see the developer `CHANGELOG.md`. After an update they see the curated notes in
