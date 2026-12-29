@@ -390,8 +390,8 @@ non-obvious cost in the story and the most likely place to create permanent drif
 - [x] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
       by reviewer diligence.
 - [x] Conversations persist across cold launch and are readable with the network off. (owner confirmed 2026-12-29)
-- [ ] The session message limit shows the same friendly "take a break" message as the other clients
-      (BITB-023) and offers a new session.
+- [x] The session message limit shows the same friendly "take a break" message as the other clients
+      (BITB-023) and offers a new session. (owner confirmed on TestFlight 2026-12-29, BITB-471, BITB-554)
 - [x] All 11 locales render, including `ar` in RTL, with no missing-key fallbacks. CI fails on a
       missing key. (owner confirmed 2026-12-29: language switch and Arabic; missing keys fail the `string-catalog` CI job)
 - [ ] Light and dark mode both correct; Dynamic Type at the largest accessibility size does not clip
