@@ -111,16 +111,18 @@ export function pageMetadata({
 }
 
 /**
- * Build the WebSite + Organization JSON-LD graph for a locale page, as a
- * JSON string ready for `dangerouslySetInnerHTML`. No SearchAction is
+ * Build the WebSite + Organization JSON-LD graph (plus any `extraNodes`, such
+ * as the store apps) for a locale page, as a JSON string ready for `dangerouslySetInnerHTML`. No SearchAction is
  * included — this site has no query-string search endpoint to point one at.
  */
 export function buildJsonLd({
   locale,
   description,
+  extraNodes = [],
 }: {
   locale: string;
   description: string;
+  extraNodes?: Record<string, unknown>[];
 }): string {
   const website = {
     "@type": "WebSite",
@@ -135,8 +137,9 @@ export function buildJsonLd({
     url: SITE_URL,
     logo: `${SITE_URL}/icons/icon-512.png`,
   };
+  // Escape "<" so no value can close the surrounding <script> tag.
   return JSON.stringify({
     "@context": "https://schema.org",
-    "@graph": [website, organization],
-  });
+    "@graph": [website, organization, ...extraNodes],
+  }).replace(/</g, "\\u003c");
 }

@@ -12,7 +12,7 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getOgImageAlt } from "@/lib/ogImage";
 import { pageMetadata } from "@/lib/seo";
-import { PLAY_STORE_URL } from "@/lib/testerLinks";
+import { PLAY_STORE_URL, appStoreUrl } from "@/lib/appLinks";
 import AppInstallCta from "@/components/AppInstallCta";
 
 export function generateStaticParams() {
@@ -27,11 +27,13 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "App" });
 
+  const live = appStoreUrl() !== null;
+
   return pageMetadata({
     locale,
     path: "/app",
-    title: t("metaTitle"),
-    description: t("metaDescription"),
+    title: t(live ? "metaTitleLive" : "metaTitleComingSoon"),
+    description: t(live ? "metaDescriptionLive" : "metaDescriptionComingSoon"),
     ogImageAlt: await getOgImageAlt(locale),
   });
 }
@@ -45,6 +47,7 @@ export default async function AppStoryPage({
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: "App" });
+  const storeUrl = appStoreUrl();
 
   const features = [
     { icon: Smartphone, title: t("feature1Title"), body: t("feature1Body") },
@@ -72,27 +75,37 @@ export default async function AppStoryPage({
         className="w-full h-auto rounded-2xl shadow-xs mb-8"
       />
 
-      <h1 className="text-3xl font-bold text-primary-900 mb-4">{t("title")}</h1>
+      <p className="text-sm font-semibold text-teal-700 mb-2">
+        {t(storeUrl ? "labelLive" : "labelComingSoon")}
+      </p>
+      <h1 className="text-3xl font-bold text-primary-900 mb-4">
+        {t(storeUrl ? "titleLive" : "titleComingSoon")}
+      </h1>
 
       <p className="text-lg text-gray-700 mb-4 leading-relaxed">
         {t("storyLead")}
       </p>
       <p className="text-gray-600 mb-4 leading-relaxed">{t("storyBody1")}</p>
-      <p className="text-gray-600 mb-8 leading-relaxed">{t("storyBody2")}</p>
+      <p className="text-gray-600 mb-8 leading-relaxed">
+        {t(storeUrl ? "storyBody2Live" : "storyBody2ComingSoon")}
+      </p>
 
-      {/* Primary call to action — Google Play on Android/desktop, iOS
-          "Add to Home Screen" instructions on iPhone. No App Store badge
-          here: there is no listing yet (BITB-088 adds one). The iOS/non-iOS
-          branch is detected client-side in AppInstallCta so this page stays
-          statically generated. */}
+      {/* Primary call to action: the store badges. The App Store badge stays
+          disabled ("coming soon") until NEXT_PUBLIC_APP_STORE_URL holds the
+          listing link (BITB-539). The phase is fixed at build time and the
+          badge order is detected client-side in AppInstallCta, so this page
+          stays statically generated. */}
       <AppInstallCta
+        locale={locale}
         iconAlt={t("iconAlt")}
         ctaSub={t("ctaSub")}
-        ctaButton={t("ctaButton")}
         iosCtaTitle={t("iosCtaTitle")}
         iosCtaBody={t("iosCtaBody")}
-        iosCtaSub={t("iosCtaSub")}
+        comingSoonCaption={t("iosComingSoon")}
+        appStoreAlt={t("appStoreBadgeAlt")}
+        playAlt={t("playBadgeAlt")}
         playStoreUrl={PLAY_STORE_URL}
+        appStoreUrl={storeUrl}
       />
 
       <h2 className="text-lg font-semibold text-gray-800 mb-4">

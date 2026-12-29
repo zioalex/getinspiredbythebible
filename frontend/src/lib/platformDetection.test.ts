@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isIOSUserAgent } from "./platformDetection";
+import { detectMobilePlatform, isIOSUserAgent } from "./platformDetection";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
@@ -36,5 +36,22 @@ describe("isIOSUserAgent", () => {
 
   it("returns false for an empty string", () => {
     expect(isIOSUserAgent("")).toBe(false);
+  });
+});
+
+describe("detectMobilePlatform", () => {
+  const MAC =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+
+  it.each([
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5)", 5, "ios"],
+    ["classic iPad", "Mozilla/5.0 (iPad; CPU OS 12_0)", 5, "ios"],
+    ["iPadOS desktop UA with touch", MAC, 5, "ios"],
+    ["Mac without touch", MAC, 0, "desktop"],
+    ["Android", "Mozilla/5.0 (Linux; Android 14; Pixel 8)", 5, "android"],
+    ["Windows touch laptop", "Mozilla/5.0 (Windows NT 10.0)", 10, "desktop"],
+    ["empty", "", 0, "desktop"],
+  ] as const)("%s", (_label, ua, touch, expected) => {
+    expect(detectMobilePlatform(ua, touch)).toBe(expected);
   });
 });
