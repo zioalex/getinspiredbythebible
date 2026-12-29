@@ -309,8 +309,9 @@ def test_chinese_api_book_names():
 def test_korean_book_names_complete():
     """Test that all 66 Bible books have Korean mappings (plus aliases)"""
     # 66 canonical books + 1 alternate Lamentations (no space) + 3 short-form aliases
-    # (계시록=Revelation, 애가=Lamentations, 행전=Acts) = 70
-    assert len(KOREAN_BOOK_NAMES) == 70
+    # (계시록=Revelation, 애가=Lamentations, 행전=Acts) + 2 Catholic/ecumenical forms
+    # (1코린토서, 2코린토서, BITB-509) = 72
+    assert len(KOREAN_BOOK_NAMES) == 72
     unique_english_names = set(KOREAN_BOOK_NAMES.values())
     assert len(unique_english_names) == 66
     # Check key books
