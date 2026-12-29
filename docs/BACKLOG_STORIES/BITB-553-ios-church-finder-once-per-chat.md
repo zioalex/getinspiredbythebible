@@ -1,12 +1,12 @@
 ---
 id: BITB-553
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R2
 size: S
 created: 2026-12-29
-prs: [1565]
+prs: [1565, 1569]
 follow_ups: [BITB-555]
 depends_on: []
 ---
@@ -56,8 +56,8 @@ Non-functional:
       after "Find a Church" the card stays until closed, then nothing comes back.
 - [x] Unit test: after "Continue" at the limit (count back to 0), the prompt is not offered again in the same chat.
 - [x] Unit test: a new chat offers it again at its 3rd answer.
-- [ ] `make ios-test` and iOS CI `app-tests` pass.
-- [ ] Owner step: on the next TestFlight build, close the prompt and keep chatting past "Continue". It does not come
+- [x] `make ios-test` and iOS CI `app-tests` pass.
+- [x] Owner step: on the next TestFlight build, close the prompt and keep chatting past "Continue". It does not come
       back.
 
 ## Out of scope
@@ -67,3 +67,5 @@ Non-functional:
 ## Follow-ups
 
 - BITB-555: the same rule on Android.
+
+Owner confirmed 2026-12-29 on the TestFlight build.
