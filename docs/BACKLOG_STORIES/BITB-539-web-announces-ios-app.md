@@ -6,7 +6,7 @@ kind: feature
 milestone: R3
 size: M
 created: 2026-12-29
-prs: []
+prs: [1558]
 follow_ups: [BITB-540]
 depends_on: [BITB-084, BITB-088]
 ---
