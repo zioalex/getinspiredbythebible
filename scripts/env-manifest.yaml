@@ -402,6 +402,19 @@ variables:
     description: Support-Us donate URL base (all surfaces, donateUrl.ts)
     default: https://ko-fi.com/voxquieta
 
+  # iPhone/iPad launch switch (BITB-539), wired like NEXT_PUBLIC_DONATE_URL:
+  # compose, frontend/Dockerfile and azure-deploy.yml build-args (GitHub
+  # variables). `local` only for the same reason as above.
+  NEXT_PUBLIC_APP_STORE_URL:
+    required_in: local
+    description: App Store link (https://apps.apple.com/.../id<digits>); unset shows "coming soon"
+    default: ""
+
+  NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL:
+    required_in: local
+    description: Last day (YYYY-MM-DD) of the homepage iOS launch banner; unset means no end
+    default: ""
+
   NODE_ENV:
     required_in: remote
     description: Node environment
