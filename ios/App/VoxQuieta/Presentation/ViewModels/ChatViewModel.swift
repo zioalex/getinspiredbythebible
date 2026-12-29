@@ -254,6 +254,8 @@ final class ChatViewModel {
         errorMessage = nil
         languageSuggestion = nil
         showsAIConsent = false
+        // BITB-553: a saved chat is not offered the church finder.
+        churchPrompt.endOffer()
         currentConversationId = id
         messages = (try? store.messages(conversationId: id)) ?? []
     }

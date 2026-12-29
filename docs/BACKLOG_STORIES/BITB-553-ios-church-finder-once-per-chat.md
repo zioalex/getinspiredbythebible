@@ -1,12 +1,12 @@
 ---
 id: BITB-553
-status: todo
+status: in-review
 priority: P2
 kind: fix
 milestone: R2
 size: S
 created: 2026-12-29
-prs: []
+prs: [1565]
 follow_ups: [BITB-555]
 depends_on: []
 ---
@@ -52,10 +52,10 @@ Non-functional:
 
 ## Acceptance criteria
 
-- [ ] Unit tests on `ChurchPrompt`: banner at the 3rd answer; after closing it nothing comes back at answers 4 to 10;
+- [x] Unit tests on `ChurchPrompt`: banner at the 3rd answer; after closing it nothing comes back at answers 4 to 10;
       after "Find a Church" the card stays until closed, then nothing comes back.
-- [ ] Unit test: after "Continue" at the limit (count back to 0), the prompt is not offered again in the same chat.
-- [ ] Unit test: a new chat offers it again at its 3rd answer.
+- [x] Unit test: after "Continue" at the limit (count back to 0), the prompt is not offered again in the same chat.
+- [x] Unit test: a new chat offers it again at its 3rd answer.
 - [ ] `make ios-test` and iOS CI `app-tests` pass.
 - [ ] Owner step: on the next TestFlight build, close the prompt and keep chatting past "Continue". It does not come
       back.

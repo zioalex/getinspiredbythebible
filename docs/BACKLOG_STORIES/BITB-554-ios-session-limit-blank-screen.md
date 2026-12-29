@@ -1,12 +1,12 @@
 ---
 id: BITB-554
-status: todo
+status: in-review
 priority: P2
 kind: fix
 milestone: R2
 size: S
 created: 2026-12-29
-prs: []
+prs: [1565]
 depends_on: [BITB-547]
 ---
 
@@ -37,9 +37,9 @@ list changes height. A touch makes the scroll view snap back inside its content,
 
 ## Acceptance criteria
 
-- [ ] `ChatScrollRule`: a notice message is anchored at `.bottom`; a normal reply stays `.top`; a question stays
+- [x] `ChatScrollRule`: a notice message is anchored at `.bottom`; a normal reply stays `.top`; a question stays
       `.bottom` (unit tests).
-- [ ] The list scrolls to the end again after the limit banner replaces the input bar.
+- [x] The list scrolls to the end again after the limit banner replaces the input bar.
 - [ ] `make ios-test` and iOS CI `app-tests` pass.
 - [ ] Owner step: on the next TestFlight build, reach the limit. The chat and the notice show above the two buttons
       with no touch.
