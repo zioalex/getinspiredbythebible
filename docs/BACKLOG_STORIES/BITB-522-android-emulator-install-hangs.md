@@ -42,6 +42,9 @@ passing runs that step takes 13 to 20 seconds. Why the emulator hangs is not kno
 - An install that reaches 120 seconds is tried once more and leaves a warning. A refused install, a failed start and a
   failed test are never repeated (`scripts/test_android_api_compat.py`).
 - The device log is uploaded on every run (`device-log-api-24`, `device-log-api-25`), with the device state at a hang.
+  The job log shows native crashes, and the end of the device log when an install hung or the check failed.
+- First run on API 24 (job 162366884421): the test APK installed (`Success`), then `Segmentation fault` was printed and
+  the job passed. Which process crashed, and whether that is what hung before, is not known.
 
 `Instrumented UI Tests` (API 29) still uses `connectedDebugAndroidTest`: it installs the app once and has not shown this
 failure.

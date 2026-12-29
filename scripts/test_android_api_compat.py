@@ -19,7 +19,7 @@ JOB = yaml.safe_load((ROOT / ".github/workflows/android-ci.yml").read_text())["j
 FAKE_ADB = r"""#!/usr/bin/env bash
 echo "$*" >> "$CALLS"
 case "$*" in
-  logcat*) echo "device log line"; exec sleep 30 ;;
+  logcat*) echo "device log line"; echo "F libc : Fatal signal 11"; exec sleep 30 ;;
   install*)
     n=$(grep -c '^install' "$CALLS")
     read -ra plan <<< "$INSTALLS"
@@ -69,6 +69,9 @@ def test_installs_each_apk_once_and_runs_the_test_once(tmp_path: Path) -> None:
     runner = "org.voxquieta.debug.test/org.voxquieta.app.HiltTestRunner"
     assert tests == [f"shell am instrument -w -e class org.example.Test {runner}"]
     assert "device log line" in (tmp_path / "log" / "logcat.txt").read_text()
+    # A crash is always shown; the rest of the device log only when something went wrong.
+    assert "Fatal signal 11" in proc.stdout
+    assert "device log line" not in proc.stdout
 
 
 @pytest.mark.parametrize(
@@ -84,6 +87,7 @@ def test_a_hung_install_is_tried_once_more(tmp_path: Path, plan: str, expected: 
     assert installs == expected
     assert len(tests) == 1
     assert "::warning::" in proc.stdout
+    assert "device log line" in proc.stdout
     assert "dumpsys package" in (tmp_path / "log" / "install-hang-1.txt").read_text()
 
 
@@ -123,6 +127,7 @@ def test_a_failed_test_fails_the_job_and_is_never_repeated(
     proc, _, tests = run(tmp_path, INSTALLS="ok hang ok", **env)
     assert proc.returncode == 1, proc.stdout
     assert len(tests) == 1
+    assert "device log line" in proc.stdout
 
 
 def test_ci_uses_the_script_and_keeps_the_device_log() -> None:

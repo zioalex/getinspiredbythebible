@@ -24,7 +24,22 @@ hangs=0
 mkdir -p "$log_dir"
 adb logcat -v threadtime >"$log_dir/logcat.txt" 2>&1 &
 logcat_pid=$!
-trap 'kill "$logcat_pid" 2>/dev/null || true' EXIT
+
+# The artifact needs a download, so the job log gets the part that explains a failure.
+finish() {
+  local rc=$?
+  kill "$logcat_pid" 2>/dev/null || true
+  echo "::group::Native crashes in the device log"
+  grep -aE 'Fatal signal|F DEBUG +:' "$log_dir/logcat.txt" | head -n 60 || echo "none"
+  echo "::endgroup::"
+  if [ "$rc" -ne 0 ] || [ "$hangs" -gt 0 ]; then
+    echo "::group::End of the device log"
+    tail -n 200 "$log_dir/logcat.txt"
+    echo "::endgroup::"
+  fi
+  exit "$rc"
+}
+trap finish EXIT
 
 record_hang() {
   hangs=$((hangs + 1))
