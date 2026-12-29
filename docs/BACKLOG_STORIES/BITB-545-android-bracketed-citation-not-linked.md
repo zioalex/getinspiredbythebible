@@ -1,5 +1,5 @@
 ---
-id: BITB-543
+id: BITB-545
 status: todo
 priority: P3
 kind: fix
@@ -9,7 +9,7 @@ created: 2026-12-29
 depends_on: []
 ---
 
-# BITB-543: Android Does Not Link a Citation in Square Brackets
+# BITB-545: Android Does Not Link a Citation in Square Brackets
 
 ## Problem
 

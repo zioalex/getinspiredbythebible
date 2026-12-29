@@ -7,7 +7,7 @@ milestone: R2
 size: M
 prs: [1522]
 created: 2026-12-26
-follow_ups: [BITB-541, BITB-542, BITB-543]
+follow_ups: [BITB-543, BITB-544, BITB-545]
 depends_on: []
 ---
 
@@ -49,6 +49,6 @@ checked for these styles.
 
 ## Follow-ups
 
-- BITB-541: more Korean and Chinese forms (편/篇, 第…章第…节, ranges with repeated markers).
-- BITB-542: web loses Hindi numbered books once the server book names load.
-- BITB-543: Android does not link a citation in square brackets.
+- BITB-543: more Korean and Chinese forms (편/篇, 第…章第…节, ranges with repeated markers).
+- BITB-544: web loses Hindi numbered books once the server book names load.
+- BITB-545: Android does not link a citation in square brackets.

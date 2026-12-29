@@ -1,5 +1,5 @@
 ---
-id: BITB-541
+id: BITB-543
 status: todo
 priority: P3
 kind: fix
@@ -9,7 +9,7 @@ created: 2026-12-29
 depends_on: []
 ---
 
-# BITB-541: Recognise More Korean and Chinese Citation Forms
+# BITB-543: Recognise More Korean and Chinese Citation Forms
 
 ## Problem
 

@@ -1,5 +1,5 @@
 ---
-id: BITB-542
+id: BITB-544
 status: todo
 priority: P2
 kind: fix
@@ -9,7 +9,7 @@ created: 2026-12-29
 depends_on: []
 ---
 
-# BITB-542: Web Stops Linking Hindi Numbered Books After Book Names Load
+# BITB-544: Web Stops Linking Hindi Numbered Books After Book Names Load
 
 ## Problem
 
