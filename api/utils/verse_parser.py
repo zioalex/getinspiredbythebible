@@ -322,8 +322,8 @@ FAMOUS_PRAYERS = {
 # marker (절 节 節) follows the verse number or range, so `5장 3가지` is not a citation.
 # A verse marker right after the numbers is part of the match.
 CV_PATTERN = (
-    r"(\d+)(?:[:\,：]|\s*[장章](?=\s*\d+(?:\s*[-–～〜]\s*\d+)?[절节節])\s*)"
-    r"(\d+)(?:\s*[-–～〜]\s*(\d+))?[절节節]?"
+    r"(\d+)(?:[:\,：]|\s*[장章](?=\s*\d+(?:\s*[-–～〜~]\s*\d+)?[절节節])\s*)"
+    r"(\d+)(?:\s*[-–～〜~]\s*(\d+))?[절节節]?"
 )
 
 
@@ -340,6 +340,11 @@ _BOUNDARY_OPENERS = r"*\u2013\u2014\u00bf\u00a1"
 # A hyphen opens a reference too, but not straight after a digit 1-3: `1-John 1:9` is a
 # numbered-book prefix glued to the name, not "John" after a dash (`5-1 John` still works).
 _HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
+
+
+# 아가 (Song of Solomon) and 애가 (Lamentations) are also word endings (나아가, 찾아가), so no
+# Hangul may precede them. Listed in verse_grammar.json for the web and Android parsers.
+_WORD_START_ONLY = r"(?!(?<=[\uac00-\ud7af])(?:아가|애가))"
 
 
 def _build_verse_pattern() -> str:
@@ -372,7 +377,7 @@ def _build_verse_pattern() -> str:
     # BITB-267: also _BOUNDARY_OPENERS (`*`, dashes, `¿` `¡`).
     # The optional closing bracket class [\u300b\u300d\u300f] after the book name
     # handles 《约翰福音》3:16 and 「요한복음」3:16 / 『시편』23:1.
-    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}]))({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
+    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}])){_WORD_START_ONLY}({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
 
 
 # Compiled regex cached at module load time — avoids rebuilding the ~710-term

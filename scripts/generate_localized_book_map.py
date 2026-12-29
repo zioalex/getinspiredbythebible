@@ -289,7 +289,14 @@ def render_grammar_typescript(grammar: dict) -> str:
         + "];\n\n"
     )
 
-    for name, key in (("CHAPTER_MARKERS", "chapter_markers"), ("VERSE_MARKERS", "verse_markers")):
+    for name, key in (
+        ("CHAPTER_MARKERS", "chapter_markers"),
+        (
+            "VERSE_MARKERS",
+            "verse_markers",
+        ),
+        ("HANGUL_WORD_START_ONLY_BOOKS", "hangul_word_start_only_books"),
+    ):
         lines.append(
             f"export const {name}: string[] = ["
             + ", ".join(_ts_string_literal(s) for s in grammar[key])
@@ -374,6 +381,15 @@ def render_grammar_kotlin(grammar: dict) -> str:
     lines.append(
         "    val VERSE_MARKERS: List<Char> = listOf("
         + ", ".join(_kt_char_literal(s) for s in grammar["verse_markers"])
+        + ")\n\n"
+    )
+
+    lines.append(
+        "    /** Book names that are also word endings (나아가): no Hangul may precede them. */\n"
+    )
+    lines.append(
+        "    val HANGUL_WORD_START_ONLY_BOOKS: List<String> = listOf("
+        + ", ".join(_kt_string_literal(s) for s in grammar["hangul_word_start_only_books"])
         + ")\n\n"
     )
 

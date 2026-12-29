@@ -970,6 +970,144 @@
       "origin": "BITB-509 — existing citation style, must keep parsing.",
       "skip": [],
       "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_naaga_marker",
+      "input": "나아가 5장 3절을 보면",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_deo_naaga",
+      "input": "더 나아가 12장 2절에서",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_chajaga",
+      "input": "찾아가 3장 16절",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_word_ending_colon",
+      "input": "나아가 5:3",
+      "language": "ko",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_song_of_songs_standalone",
+      "input": "아가 2장 4절",
+      "language": "ko",
+      "expected": {
+        "book": "song of solomon",
+        "chapter": 2,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_spaced_range",
+      "input": "로마서 5장 3 - 5절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_ko_tilde_range",
+      "input": "로마서 5장 3~5절",
+      "language": "ko",
+      "expected": {
+        "book": "romans",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 5
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_4_mose",
+      "input": "4 Mose 6,24",
+      "language": "de",
+      "expected": {
+        "book": "numbers",
+        "chapter": 6,
+        "verseStart": 24,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_5_mose",
+      "input": "5 Mose 6,4",
+      "language": "de",
+      "expected": {
+        "book": "deuteronomy",
+        "chapter": 6,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_4_mose_dotted",
+      "input": "4. Mose 6,24",
+      "language": "de",
+      "expected": {
+        "book": "numbers",
+        "chapter": 6,
+        "verseStart": 24,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb509_de_5_mose_dotted",
+      "input": "5. Mose 6,4",
+      "language": "de",
+      "expected": {
+        "book": "deuteronomy",
+        "chapter": 6,
+        "verseStart": 4,
+        "verseEnd": null
+      },
+      "origin": "BITB-509 verification findings.",
+      "skip": [],
+      "skipReason": ""
     }
   ]
 }

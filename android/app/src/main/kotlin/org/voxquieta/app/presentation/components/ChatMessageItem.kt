@@ -197,9 +197,20 @@ private val COND_WS = "(?:(?<=[\\p{IsHan}\\p{IsHangul}$CLOSE_BRACKETS])\\s*|\\s+
 // BITB-113) for the same reason. Not `const val` for the same reason as COND_WS above.
 private val CV_DIGIT = "[0-9$NON_ASCII_DIGIT_CLASS]"
 
+// A range may be spaced ("3 - 5절") only when a verse marker closes it.
+private val SPACED_END = "(?=$CV_DIGIT+[$VERSE_MARKER_CLASS])"
+private val RANGE_SEP =
+    "(?:[$RANGE_SEPARATOR_CLASS]" +
+        "|\\s+[$RANGE_SEPARATOR_CLASS]\\s*$SPACED_END" +
+        "|[$RANGE_SEPARATOR_CLASS]\\s+$SPACED_END)"
+
+// Refuses a book name glued to a Hangul word it merely ends (아가 in 나아가).
+private val WORD_START_ONLY =
+    "(?!(?<=\\p{IsHangul})(?:${VerseGrammar.HANGUL_WORD_START_ONLY_BOOKS.joinToString("|")}))"
+
 private val CV_SEP =
     "(?:[$CV_SEPARATOR_CLASS]|\\s*[$CHAPTER_MARKER_CLASS]" +
-        "(?=\\s*$CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?[$VERSE_MARKER_CLASS])\\s*)"
+        "(?=\\s*$CV_DIGIT+(?:\\s*[$RANGE_SEPARATOR_CLASS]\\s*$CV_DIGIT+)?[$VERSE_MARKER_CLASS])\\s*)"
 private val VERSE_MARKER_OPT = "[$VERSE_MARKER_CLASS]?"
 
 /** Fallback regex used before book-name data loads from the API. */
@@ -216,7 +227,7 @@ internal val DEFAULT_VERSE_REF_REGEX = Regex(
     // (e.g. Arabic "1 أخبار الأيام" = "1 Chronicles" — "أخبار" is matched by $BOOK_NAME,
     // "الأيام" is the one trailing word). {0,3} keeps 3x headroom, matching BITB-114's own bound.
     // See docs/DONE/BITB-117-android-verse-parser-alt1-redos-residual.md.
-    "([1-3](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$BOOK_NAME(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
+    "([1-5](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$BOOK_NAME(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
         "|" +
         // Alt 2 — no prefix. Colon branch or chapter-only branch (with guard).
         // Chapter-only uses (?!\s+[\p{Lu}\p{Lo}]) so that "See 1 Corinthians..." does NOT
@@ -231,7 +242,7 @@ internal val DEFAULT_VERSE_REF_REGEX = Regex(
         // [$CLOSE_BRACKETS] (from VerseGrammar.kt) optionally consumes a closing bracket
         // after the book name (e.g. 《约翰福音》3:16 or 「요한복음」3:16) so it does not
         // block the match.
-        "($BOOK_NAME)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
+        "$WORD_START_ONLY($BOOK_NAME)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
 )
 
 /**
@@ -303,11 +314,11 @@ internal fun buildVerseRefRegex(
         // across LocalizedBookToEnglish.kt is 1 (e.g. Arabic "1 أخبار الأيام" = "1 Chronicles").
         // {0,3} keeps 3x headroom, matching BITB-114's bound. See
         // docs/DONE/BITB-117-android-verse-parser-alt1-redos-residual.md.
-        "([1-3](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$dynamicBookName(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
+        "([1-5](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$dynamicBookName(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
             "|" +
             // Alt 2 — no prefix. Uses COND_WS for CJK/Hangul no-space support.
             // [$CLOSE_BRACKETS] (from VerseGrammar.kt) optionally consumes closing bracket after book name.
-            "($dynamicBookName)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
+            "$WORD_START_ONLY($dynamicBookName)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
     )
 }
 
@@ -485,7 +496,7 @@ internal fun injectVerseLinks(
             // source used (Devanagari / fullwidth digits, "～" / "〜" ranges).
             val urlChapter = normalizeVerseDigits(chapter)
             val urlVerse = if (verse.isNotEmpty()) {
-                "/" + normalizeRangeSeparators(normalizeVerseDigits(verse))
+                "/" + normalizeRangeSeparators(normalizeVerseDigits(verse)).filterNot { it.isWhitespace() }
             } else {
                 ""
             }

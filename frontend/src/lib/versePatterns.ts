@@ -23,6 +23,7 @@ import {
   CJK_BRACKET_PAIRS,
   CHAPTER_MARKERS,
   VERSE_MARKERS,
+  HANGUL_WORD_START_ONLY_BOOKS,
 } from "./verseGrammar.generated";
 
 // ---------------------------------------------------------------------------
@@ -50,6 +51,9 @@ const CHAPTER_MARKER_CLASS = CHAPTER_MARKERS.join("");
 
 /** Verse markers that follow a verse number or range, e.g. 절, 节. */
 const VERSE_MARKER_CLASS = VERSE_MARKERS.join("");
+
+/** Refuses a book name glued to a Hangul word it merely ends (아가 in 나아가). */
+const WORD_START_ONLY = `(?!(?<=\\p{Script=Hangul})(?:${HANGUL_WORD_START_ONLY_BOOKS.join("|")}))`;
 
 /** Non-ASCII digit codepoint ranges joined for embedding after `\d` in a character class. */
 const NON_ASCII_DIGIT_CLASS = NON_ASCII_DIGIT_RANGES.map(
@@ -327,15 +331,21 @@ function buildPatternSource(): string {
   const chapterVerseSeparator =
     `(?:[${CV_SEPARATOR_CLASS}]|\\s*[${CHAPTER_MARKER_CLASS}]` +
     `(?=\\s*${digitClass}+(?:\\s*[${RANGE_SEPARATOR_CLASS}]\\s*${digitClass}+)?[${VERSE_MARKER_CLASS}])\\s*)`;
+  // A range may be spaced ("3 - 5절") only when a verse marker closes it.
+  const spacedEnd = `(?=${digitClass}+[${VERSE_MARKER_CLASS}])`;
+  const rangeSeparator =
+    `(?:[${RANGE_SEPARATOR_CLASS}]` +
+    `|\\s+[${RANGE_SEPARATOR_CLASS}]\\s*${spacedEnd}` +
+    `|[${RANGE_SEPARATOR_CLASS}]\\s+${spacedEnd})`;
 
   _cachedPatternSource =
-    `(?:(?<!\\p{L})|(?<=\\p{Script=Han})|(?<=\\p{Script=Hangul})|(?<=\\p{Script=Devanagari})|(?<=[${OPEN_BRACKETS}]))(${multiWordPart}` +
+    `(?:(?<!\\p{L})|(?<=\\p{Script=Han})|(?<=\\p{Script=Hangul})|(?<=\\p{Script=Devanagari})|(?<=[${OPEN_BRACKETS}]))${WORD_START_ONLY}(${multiWordPart}` +
     `[\\p{L}\\p{M}]{2,}(?:\\s+(?:${CONNECTOR_ALTERNATION})\\s+[\\p{L}\\p{M}]+){1,${CONNECTOR_REPEAT_MAX}}` +
     `|\\d+(?:\\.|-(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]{1,2})?\\s*(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]){2,}(?:\\s+(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}])+)*` +
     `|${cjkPart}` +
     `${hangulPart}` +
     `${devanagariPart}` +
-    `(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]){2,})[${CLOSE_BRACKETS}]?(?:(?<=[\\p{Script=Han}])\\s*|(?<=[\\p{Script=Hangul}])\\s*|(?<=[\\p{Script=Devanagari}])\\s*|(?<=[${CLOSE_BRACKETS}])\\s*|\\s+)(${digitClass}+)${chapterVerseSeparator}(${digitClass}+)(?:[${RANGE_SEPARATOR_CLASS}](${digitClass}+))?[${VERSE_MARKER_CLASS}]?`;
+    `(?:(?![\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Devanagari}])[\\p{L}\\p{M}]){2,})[${CLOSE_BRACKETS}]?(?:(?<=[\\p{Script=Han}])\\s*|(?<=[\\p{Script=Hangul}])\\s*|(?<=[\\p{Script=Devanagari}])\\s*|(?<=[${CLOSE_BRACKETS}])\\s*|\\s+)(${digitClass}+)${chapterVerseSeparator}(${digitClass}+)(?:${rangeSeparator}(${digitClass}+))?[${VERSE_MARKER_CLASS}]?`;
 
   return _cachedPatternSource;
 }

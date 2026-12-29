@@ -44,7 +44,7 @@ checked for these styles.
 - Book-name variants are in `api/utils/translation_registry.py` and
   `tests/fixtures/localized_book_map.json`: `प्सल्म`, `1코린토서`, `2코린토서`, German numbered books
   without the dot, `فيلبي`, `Галатях`.
-- Quote pairing ignores Arabic diacritics and keeps offsets into the original text.
+- `아가` and `애가` are read only at the start of a Hangul word, so `나아가 5장 3절` is not Song of\n  Solomon.\n- A spaced or `~` range (`3 - 5절`, `3~5절`) keeps its end verse.\n- Android also reads `4 Mose` and `5 Mose`.\n- Quote pairing ignores Arabic diacritics and keeps offsets into the original text.
 - Parity is held by `tests/fixtures/verse_reference_corpus.json` (all three parsers).
 
 ## Follow-ups

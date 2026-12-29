@@ -10,9 +10,11 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from chat.service import ChatRequest
+from chat.verse_grounding import ground_response
 from providers import LLMResponse
 from scripture.search import SearchResults, VerseResult
 from tests.test_chat_coverage import _make_chat_service
+from tests.test_verse_grounding import FakeVerse
 from utils.verse_parser import (
     extract_all_references,
     extract_citation_spans,
@@ -81,6 +83,26 @@ def test_chapter_marker_without_verse_marker_is_not_a_citation(text):
 )
 def test_existing_style_still_parses(language, text, expected):
     assert [str(r) for r in extract_all_references(text)] == [expected]
+
+
+@pytest.mark.parametrize(
+    "text", ["나아가 5장 3절을 보면", "더 나아가 12장 2절에서", "찾아가 3장 16절"]
+)
+def test_song_of_songs_is_not_read_inside_a_word(text):
+    assert extract_all_references(text) == []
+    assert extract_citation_spans(text) == []
+
+
+@pytest.mark.parametrize("prose", ["나아가 5장 3절을 보면", "더 나아가 5:3 말씀은"])
+def test_grounding_does_not_insert_song_of_songs_into_a_romans_answer(prose):
+    answer = f'로마서 8:28: "{CANONICAL}" {prose} "{WRONG}"'
+    verses = [
+        FakeVerse("Romans", 8, 28, CANONICAL),
+        FakeVerse("Song of Solomon", 5, 3, "내가 옷을 벗었으니 어찌 다시 입겠으며 발을 씻었으니"),
+    ]
+    grounded, corrections = ground_response(answer, verses, set(), language="ko")
+    assert grounded == answer
+    assert all(not c.reference.startswith("Song") for c in corrections)
 
 
 @pytest.mark.parametrize("text", ["로마서 5장 3-5절", "罗马书 5章3节", "로마서 8:28절"])

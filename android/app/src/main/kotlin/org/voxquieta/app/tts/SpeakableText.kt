@@ -136,8 +136,8 @@ private fun speakVerseReferences(
 
         val book = text.substring(bookRange.first, bookRange.last + 1).trim()
         val rangeAt = verseAndRange.indexOfFirst { it in RANGE_SEPARATORS }
-        val verse = normalizeVerseDigits(if (rangeAt >= 0) verseAndRange.substring(0, rangeAt) else verseAndRange)
-        val end = if (rangeAt >= 0) normalizeVerseDigits(verseAndRange.substring(rangeAt + 1)) else ""
+        val verse = normalizeVerseDigits(if (rangeAt >= 0) verseAndRange.substring(0, rangeAt).trim() else verseAndRange)
+        val end = if (rangeAt >= 0) normalizeVerseDigits(verseAndRange.substring(rangeAt + 1).trim()) else ""
 
         out.append(text, copiedUpTo, result.range.first)
         out.append(

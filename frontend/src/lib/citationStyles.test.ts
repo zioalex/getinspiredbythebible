@@ -33,6 +33,14 @@ describe("chapter/verse marker citations (BITB-509)", () => {
     expect(parseVerseHref(link?.[2])).toEqual({ book, chapter, verse });
   });
 
+  it.each([
+    "나아가 5장 3절을 보면",
+    "더 나아가 12장 2절에서",
+    "찾아가 3장 16절",
+  ])("does not link part of a word in %s", (text) => {
+    expect(linkifyVerses(text)).toBe(text);
+  });
+
   it("counts every verse of a marker range as referenced", () => {
     const refs = extractVerseReferences("로마서 5장 3-5절");
     expect(

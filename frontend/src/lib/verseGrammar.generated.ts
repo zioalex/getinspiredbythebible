@@ -47,11 +47,13 @@ export const CONNECTOR_REPEAT_MAX = 3;
 
 export const CHAPTER_VERSE_SEPARATORS: string[] = [":", ",", "："];
 
-export const RANGE_SEPARATORS: string[] = ["-", "–", "～", "〜"];
+export const RANGE_SEPARATORS: string[] = ["-", "–", "～", "〜", "~"];
 
 export const CHAPTER_MARKERS: string[] = ["장", "章"];
 
 export const VERSE_MARKERS: string[] = ["절", "节", "節"];
+
+export const HANGUL_WORD_START_ONLY_BOOKS: string[] = ["아가", "애가"];
 
 export interface NonAsciiDigitRange {
   label: string;
