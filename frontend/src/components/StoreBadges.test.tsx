@@ -55,13 +55,25 @@ describe("StoreBadges", () => {
   });
 
   it("falls back to the English artwork for a locale without its own", () => {
+    // Apple publishes no Hindi badge; Google does.
     render(<StoreBadges {...props} locale="hi" />);
     expect(
       screen.getByRole("img", { name: props.appStoreAlt }),
     ).toHaveAttribute("src", "/badges/app-store/en.svg");
     expect(screen.getByRole("img", { name: props.playAlt })).toHaveAttribute(
       "src",
-      "/badges/google-play/en.png",
+      "/badges/google-play/hi.png",
+    );
+  });
+
+  it("uses the localized artwork where the store publishes one", () => {
+    render(<StoreBadges {...props} locale="ko" />);
+    expect(
+      screen.getByRole("img", { name: props.appStoreAlt }),
+    ).toHaveAttribute("src", "/badges/app-store/ko.svg");
+    expect(screen.getByRole("img", { name: props.playAlt })).toHaveAttribute(
+      "src",
+      "/badges/google-play/ko.png",
     );
   });
 });

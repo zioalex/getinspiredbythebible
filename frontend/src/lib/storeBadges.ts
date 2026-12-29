@@ -9,8 +9,21 @@
 export type Store = "app-store" | "google-play";
 
 export const BADGE_LOCALES: Record<Store, readonly string[]> = {
-  "app-store": ["en"],
-  "google-play": ["en"],
+  // Apple publishes no Arabic or Hindi badge (its download serves English).
+  "app-store": ["en", "it", "de", "es", "fr", "pt", "ru", "zh", "ko"],
+  "google-play": [
+    "en",
+    "it",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "ar",
+    "ru",
+    "zh",
+    "hi",
+    "ko",
+  ],
 };
 
 const EXTENSION: Record<Store, string> = {
