@@ -396,7 +396,7 @@ non-obvious cost in the story and the most likely place to create permanent drif
       missing key. (owner confirmed 2026-12-29: language switch and Arabic; missing keys fail the `string-catalog` CI job)
 - [ ] Light and dark mode both correct; Dynamic Type at the largest accessibility size does not clip
       or truncate the chat input or verse cards; VoiceOver reads messages and verse links.
-- [ ] Safe areas correct on a notched device, including with the keyboard raised.
+- [x] Safe areas correct on a notched device, including with the keyboard raised. (owner checked with large text and the keyboard raised, 2026-12-29)
 - [x] A TestFlight build is installed and used by at least one real device for a week without a
       blocking defect. (owner confirmed 2026-12-29)
 - [x] No donate/Ko-fi entry point ships (BITB-085's recorded decision; BITB-074 must not add one). (checked in `ios/` 2026-12-29)
