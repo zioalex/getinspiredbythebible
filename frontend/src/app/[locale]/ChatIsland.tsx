@@ -166,9 +166,9 @@ export default function ChatIsland({
   // chips from a past session would be wrong.
   const [followUps, setFollowUps] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  // BITB-542: where to rest the view on a reply that carries a crisis card.
-  const crisisMessageRef = useRef<HTMLDivElement>(null);
-  const scrolledMessagesRef = useRef<Message[] | null>(null);
+  // BITB-547: the view rests on the top of the newest reply.
+  const replyRef = useRef<HTMLDivElement>(null);
+  const scrolledToRef = useRef("");
   const versesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   // BITB-340: false once the island unmounts, so an in-flight submitMessage
@@ -492,15 +492,20 @@ export default function ChatIsland({
   }, []);
 
   useEffect(() => {
-    const messagesChanged = scrolledMessagesRef.current !== messages;
-    scrolledMessagesRef.current = messages;
+    // BITB-547 / BITB-542: a reply stays at its top while it streams, so it can
+    // be read from the start and a crisis card stays on screen. Only new text
+    // moves the view: later updates (verses, feedback) and scrolling down to
+    // read the reply must not be undone.
+    const last = messages[messages.length - 1];
+    const shown = last
+      ? `${messages.length}|${last.content.length}|${!!last.crisisResources}`
+      : "";
+    const hasNewText = scrolledToRef.current !== shown;
+    scrolledToRef.current = shown;
     if (!isUserNearBottom) return;
-    // BITB-542: a reply with a crisis card rests at its top, so the card stays
-    // on screen while the answer arrives below it. Only new content moves the
-    // view: scrolling down to read the reply must not be undone.
-    if (messages[messages.length - 1]?.crisisResources) {
-      if (messagesChanged) {
-        crisisMessageRef.current?.scrollIntoView({
+    if (last?.role === "assistant") {
+      if (hasNewText) {
+        replyRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "start",
         });
@@ -1437,8 +1442,9 @@ export default function ChatIsland({
                 <div
                   key={index}
                   ref={
-                    index === messages.length - 1 && message.crisisResources
-                      ? crisisMessageRef
+                    index === messages.length - 1 &&
+                    message.role === "assistant"
+                      ? replyRef
                       : undefined
                   }
                 >

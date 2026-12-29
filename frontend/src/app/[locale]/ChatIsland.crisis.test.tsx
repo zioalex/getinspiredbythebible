@@ -319,3 +319,42 @@ describe("ChatIsland crisis card stays in view (BITB-542)", () => {
     ).toEqual([]);
   });
 });
+
+describe("ChatIsland keeps the reply's top in view (BITB-547)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("rests on the top of a normal reply, not on the end", async () => {
+    const calls: { el: Element; arg: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      arg?: unknown,
+    ) {
+      calls.push({ el: this, arg });
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield { type: "content", content: "Take heart. " };
+      yield { type: "content", content: "You are not alone." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    const reply = await screen.findByText("Take heart. You are not alone.");
+    await waitFor(() => {
+      const onReply = calls.filter((c) => c.el.contains(reply));
+      expect(onReply.at(-1)?.arg).toEqual({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    const first = calls.findIndex((c) => c.el.contains(reply));
+    expect(
+      calls.slice(first).filter((c) => c.el.childElementCount === 0),
+    ).toEqual([]);
+  });
+});

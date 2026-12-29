@@ -10,7 +10,7 @@ prs: []
 depends_on: []
 ---
 
-# BITB-547: The iPhone Chat Follows The End Of A Streaming Reply
+# BITB-547: The iPhone And Web Chats Follow The End Of A Streaming Reply
 
 ## Problem
 
@@ -20,8 +20,9 @@ changes, to the top of the newest message).
 
 ## Fix
 
-The list anchors the newest reply at its top.
+iOS and web rest the view on the top of the newest reply (owner, 2026-12-29: web should behave the same).
 
 ## Acceptance criteria
 
-- [x] A reply is anchored at its top, a question at its end (unit test of the rule).
+- [x] iOS: a reply is anchored at its top, a question at its end (unit test of the rule).
+- [x] Web: the view rests on the top of a streaming reply and does not scroll to its end (test).
