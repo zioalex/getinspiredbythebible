@@ -14,7 +14,7 @@ final class ChurchFinderTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: Banner and inline card rule (Android ChatViewModel)
+    // MARK: Banner and inline card rule (once per chat, BITB-553)
 
     func testTheBannerShowsAtExactlyTheThirdExchange() {
         var prompt = ChurchPrompt()
@@ -37,29 +37,69 @@ final class ChurchFinderTests: XCTestCase {
         XCTAssertFalse(prompt.showsInlineCard)
     }
 
-    func testAnUntouchedBannerGoesAwayAtTheNextExchangeAndTheCardAppearsAtTheFifth() {
+    func testAnUntouchedBannerGoesAwayAtTheNextExchangeAndNothingComesBack() {
         var prompt = ChurchPrompt()
         prompt.recordInteraction(count: 3)
         XCTAssertTrue(prompt.showsBanner)
-        prompt.recordInteraction(count: 4)
-        XCTAssertFalse(prompt.showsBanner)
-        XCTAssertFalse(prompt.showsInlineCard)
-        prompt.recordInteraction(count: 5)
-        XCTAssertTrue(prompt.showsInlineCard)
-        XCTAssertFalse(prompt.showsBanner)
+        for count in 4...10 {
+            prompt.recordInteraction(count: count)
+            XCTAssertFalse(prompt.showsBanner, "answer \(count)")
+            XCTAssertFalse(prompt.showsInlineCard, "answer \(count)")
+        }
     }
 
-    func testTheInlineCardStaysUntilDismissed() {
+    func testAClosedBannerStaysClosedForTheRestOfTheChat() {
         var prompt = ChurchPrompt()
-        prompt.recordInteraction(count: 5)
-        XCTAssertTrue(prompt.showsInlineCard)
-        prompt.recordInteraction(count: 6)
-        prompt.recordInteraction(count: 7)
-        XCTAssertTrue(prompt.showsInlineCard)
+        prompt.recordInteraction(count: 3)
         prompt.dismiss()
-        XCTAssertFalse(prompt.showsInlineCard)
-        // Dismissed for the session: later exchanges bring it back only through the >= 5 rule.
+        for count in 4...10 {
+            prompt.recordInteraction(count: count)
+            XCTAssertFalse(prompt.showsBanner, "answer \(count)")
+            XCTAssertFalse(prompt.showsInlineCard, "answer \(count)")
+        }
+    }
+
+    func testTheInlineCardStaysUntilDismissedAndThenNothingComesBack() {
+        var prompt = ChurchPrompt()
+        prompt.recordInteraction(count: 3)
+        prompt.open()
+        for count in 4...10 {
+            prompt.recordInteraction(count: count)
+            XCTAssertTrue(prompt.showsInlineCard, "answer \(count)")
+            XCTAssertFalse(prompt.showsBanner, "answer \(count)")
+        }
+        prompt.dismiss()
+        prompt.recordInteraction(count: 10)
         XCTAssertFalse(prompt.showsBanner)
+        XCTAssertFalse(prompt.showsInlineCard)
+    }
+
+    func testARestartedCountDoesNotOfferItAgain() {
+        var prompt = ChurchPrompt()
+        prompt.recordInteraction(count: 3)
+        // "Continue" or an expired session: the count starts at 1 again.
+        for count in 1...10 {
+            prompt.recordInteraction(count: count)
+            XCTAssertFalse(prompt.showsBanner, "answer \(count)")
+            XCTAssertFalse(prompt.showsInlineCard, "answer \(count)")
+        }
+    }
+
+    func testANewChatOffersItAgain() {
+        var prompt = ChurchPrompt()
+        prompt.recordInteraction(count: 3)
+        prompt.dismiss()
+        prompt.reset()
+        prompt.recordInteraction(count: 3)
+        XCTAssertTrue(prompt.showsBanner)
+    }
+
+    func testAnEndedOfferShowsNothing() {
+        var prompt = ChurchPrompt()
+        prompt.endOffer()
+        prompt.recordInteraction(count: 3)
+        XCTAssertFalse(prompt.showsBanner)
+        XCTAssertFalse(prompt.showsInlineCard)
     }
 
     func testFindAChurchHidesTheBannerAndShowsTheInlineCard() {
@@ -82,12 +122,14 @@ final class ChurchFinderTests: XCTestCase {
         XCTAssertTrue(model.churchPrompt.showsInlineCard)
         XCTAssertFalse(model.churchPrompt.showsBanner)
         model.dismissChurchFinder()
-        XCTAssertEqual(model.churchPrompt, ChurchPrompt())
+        XCTAssertFalse(model.churchPrompt.showsInlineCard)
+        XCTAssertTrue(model.churchPrompt.hasOffered)
     }
 
     func testANewChatClearsThePrompt() {
         var prompt = ChurchPrompt()
-        prompt.recordInteraction(count: 5)
+        prompt.recordInteraction(count: 3)
+        prompt.open()
         prompt.reset()
         XCTAssertEqual(prompt, ChurchPrompt())
     }
@@ -110,6 +152,49 @@ final class ChurchFinderTests: XCTestCase {
         XCTAssertFalse(model.churchPrompt.showsBanner)
         model.startNewChat()
         XCTAssertEqual(model.churchPrompt, ChurchPrompt())
+    }
+
+    func testContinueAtTheLimitDoesNotOfferItAgain() async throws {
+        let api = FakeChatAPI(scripts: Array(repeating: .lines(TestSupport.johnLines), count: 6))
+        let model = ChatViewModel(
+            api: api,
+            store: try TestSupport.makeStore(),
+            preferences: TestSupport.makePreferences(max: 3),
+            finalizeRetryDelay: 0
+        )
+        for _ in 1...3 {
+            await model.perform("Hello")
+        }
+        XCTAssertTrue(model.churchPrompt.showsBanner)
+        XCTAssertTrue(model.isSessionLimitReached)
+
+        model.continueSession()
+        for _ in 1...3 {
+            await model.perform("Hello")
+            XCTAssertFalse(model.churchPrompt.showsBanner)
+            XCTAssertFalse(model.churchPrompt.showsInlineCard)
+        }
+        XCTAssertEqual(api.requests.count, 6)
+    }
+
+    func testASavedChatOpenedFromHistoryIsNotOfferedTheFinder() async throws {
+        let api = FakeChatAPI(scripts: Array(repeating: .lines(TestSupport.johnLines), count: 4))
+        let model = ChatViewModel(
+            api: api,
+            store: try TestSupport.makeStore(),
+            preferences: TestSupport.makePreferences(max: 10),
+            finalizeRetryDelay: 0
+        )
+        await model.perform("Hello")
+        let saved = try XCTUnwrap(model.currentConversationId)
+        model.startNewChat()
+        model.loadConversation(id: saved)
+        for _ in 1...3 {
+            await model.perform("Hello")
+        }
+        XCTAssertEqual(api.requests.count, 4)
+        XCTAssertFalse(model.churchPrompt.showsBanner)
+        XCTAssertFalse(model.churchPrompt.showsInlineCard)
     }
 
     // MARK: Request and response

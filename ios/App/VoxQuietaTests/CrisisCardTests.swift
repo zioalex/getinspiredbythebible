@@ -199,6 +199,15 @@ final class ChatScrollRuleTests: XCTestCase {
         let question = ChatMessage(id: "q", role: .user, content: "Hello")
         XCTAssertEqual(ChatScrollRule.anchor(for: question), .bottom)
     }
+
+    /// BITB-554: a short local message rests at the end, so the list is never left blank.
+    func testANoticeOrAnErrorIsShownAtTheEnd() {
+        let notice = ChatMessage(id: "n", role: .assistant, content: "Time for a break.", kind: .notice)
+        XCTAssertEqual(ChatScrollRule.anchor(for: notice), .bottom)
+
+        let error = ChatMessage(id: "e", role: .assistant, content: "Something went wrong.", kind: .error)
+        XCTAssertEqual(ChatScrollRule.anchor(for: error), .bottom)
+    }
 }
 
 /// BITB-550: the cited verses are shown with their text under a finished answer.
