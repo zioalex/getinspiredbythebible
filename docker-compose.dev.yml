@@ -129,6 +129,8 @@ services:
       # time, so a runtime env var would do nothing (BITB-157).
       args:
         NEXT_PUBLIC_DONATE_URL: ${NEXT_PUBLIC_DONATE_URL:-}
+        NEXT_PUBLIC_APP_STORE_URL: ${NEXT_PUBLIC_APP_STORE_URL:-}
+        NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL: ${NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL:-}
     ports:
       - "127.0.0.1:3001:3000"
     environment:

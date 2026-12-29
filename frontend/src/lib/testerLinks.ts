@@ -15,6 +15,4 @@ export const TESTER_OPTIN_URL =
   process.env.NEXT_PUBLIC_TESTER_OPTIN_URL ??
   "https://play.google.com/apps/testing/org.voxquieta";
 
-export const PLAY_STORE_URL =
-  process.env.NEXT_PUBLIC_PLAY_STORE_URL ??
-  "https://play.google.com/store/apps/details?id=org.voxquieta";
+export { PLAY_STORE_URL } from "@/lib/appLinks";

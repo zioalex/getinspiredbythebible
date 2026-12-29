@@ -38,6 +38,10 @@
 # Optional repository variables (Settings > Secrets and variables > Actions):
 #   NEXT_PUBLIC_DONATE_URL   - Support-Us donate URL base baked into the
 #                              frontend build (BITB-157); unset => Ko-fi fallback
+#   NEXT_PUBLIC_APP_STORE_URL - App Store listing link; unset => the website says
+#                              "coming soon" for iPhone/iPad (BITB-539)
+#   NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL - Last day (YYYY-MM-DD) of the homepage
+#                              iOS launch banner (BITB-539)
 # =============================================================================
 
 name: Build and Deploy to Azure
@@ -538,6 +542,8 @@ jobs:
             NEXT_PUBLIC_API_URL=${{ steps.backend-url.outputs.url }}
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.TF_VAR_TURNSTILE_SITE_KEY }}
             NEXT_PUBLIC_DONATE_URL=${{ vars.NEXT_PUBLIC_DONATE_URL }}
+            NEXT_PUBLIC_APP_STORE_URL=${{ vars.NEXT_PUBLIC_APP_STORE_URL }}
+            NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL=${{ vars.NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL }}
             NEXT_PUBLIC_BUILD_ID=${{ env.DEPLOY_SHA }}
             NEXT_PUBLIC_FOLLOW_UPS_ENABLED=${{ steps.follow-ups-flag.outputs.web_enabled }}
 

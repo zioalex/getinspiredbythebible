@@ -983,16 +983,30 @@ describe("Home page responsive layout", () => {
       expect(headerLink!.className).toContain("bg-teal-600");
     });
 
-    it("renders the welcome-screen invitation card in the empty-chat state", () => {
-      renderWithIntl(<Home />);
+    it.each([
+      ["coming soon", "", enMessages.Welcome.appBodyComingSoon],
+      [
+        "live",
+        "https://apps.apple.com/app/vox-quieta/id1234567890",
+        enMessages.Welcome.appBodyLive,
+      ],
+    ])(
+      "renders the welcome-screen invitation card when %s",
+      (_phase, url, body) => {
+        vi.stubEnv("NEXT_PUBLIC_APP_STORE_URL", url);
+        renderWithIntl(<Home />);
 
-      const cardTitle = screen.getByText(enMessages.Welcome.appTitle);
-      expect(cardTitle).toBeInTheDocument();
-      expect(screen.getByText(enMessages.Welcome.appBody)).toBeInTheDocument();
+        const cardTitle = screen.getByText(enMessages.Welcome.appTitle);
+        expect(cardTitle).toBeInTheDocument();
+        expect(screen.getByText(body)).toBeInTheDocument();
+        // The launch banner sits above the welcome in the same empty state.
+        expect(screen.getByTestId("app-launch-banner")).toBeInTheDocument();
 
-      // The card itself links to /app.
-      expect(cardTitle.closest('a[href="/app"]')).not.toBeNull();
-    });
+        // The card itself links to /app.
+        expect(cardTitle.closest('a[href="/app"]')).not.toBeNull();
+        vi.unstubAllEnvs();
+      },
+    );
   });
 
   describe("mobile slide-over panel", () => {
