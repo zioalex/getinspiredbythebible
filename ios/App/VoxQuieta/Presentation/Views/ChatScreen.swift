@@ -711,7 +711,7 @@ private struct MessageList: View {
                         }
                         .id(message.id)
                     }
-                    // The inline church-finder card (from the fifth exchange), after the thread.
+                    // The inline church-finder card (after "Find a Church"), after the thread.
                     if model.churchPrompt.showsInlineCard {
                         ChurchFinderBannerView(onFind: onFindChurch, onDismiss: { model.dismissChurchFinder() })
                     }
@@ -756,6 +756,16 @@ private struct MessageList: View {
             .onChange(of: model.isStreaming) { _, streaming in
                 if !streaming { scrollToEnd(proxy) }
             }
+            // BITB-554: at the limit the two buttons replace the input bar and the list changes
+            // height, so scroll to the end again once that layout is in place.
+            .onChange(of: model.isSessionLimitReached) { _, reached in
+                if reached {
+                    userHasScrolled = false
+                    DispatchQueue.main.async {
+                        scrollToEnd(proxy)
+                    }
+                }
+            }
         }
     }
 
@@ -778,10 +788,11 @@ private struct MessageList: View {
 /// Where the list rests on the newest message. A reply is shown from its top and stays there while it
 /// streams, as on Android, so it can be read from the start (BITB-547) and a crisis card stays on
 /// screen (BITB-542). While the reply is still short, the list cannot scroll that far and rests at
-/// the end.
+/// the end. A local notice or error is shown at the end instead: anchoring a short notice at the
+/// top left the list past the end of its content, blank (BITB-554).
 enum ChatScrollRule {
     static func anchor(for message: ChatMessage) -> UnitPoint {
-        message.role == .assistant ? .top : .bottom
+        message.role == .assistant && message.kind == .normal ? .top : .bottom
     }
 }
 
