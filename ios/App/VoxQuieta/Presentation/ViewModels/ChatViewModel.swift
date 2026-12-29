@@ -328,7 +328,7 @@ final class ChatViewModel {
         var failure: Error?
         var errorEvent: StreamError?
         var stoppedByUser = false
-        let publisher = StreamPublisher(interval: publishInterval, now: now)
+        let publisher = StreamPublisher(interval: publishInterval)
 
         do {
             let stream = try await api.streamChat(request)

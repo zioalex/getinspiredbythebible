@@ -1,6 +1,9 @@
 import Foundation
 
-/// When streamed text may be shown again (BITB-558): at most once per `interval`.
+/// When streamed text may be shown (BITB-558). The first text is shown at once; after that every
+/// publish waits a full interval, so events that queued up behind a slow render are shown together.
+/// Time since the last publish does not matter: a render longer than the interval would otherwise
+/// let each queued event through on its own.
 struct PublishThrottle: Equatable {
     enum Decision: Equatable {
         case publishNow
@@ -11,27 +14,24 @@ struct PublishThrottle: Equatable {
     }
 
     let interval: TimeInterval
-    private var lastPublished: Date?
+    private var hasShownText = false
     private var isScheduled = false
 
     init(interval: TimeInterval) {
         self.interval = interval
     }
 
-    mutating func offer(at time: Date) -> Decision {
-        guard let last = lastPublished else { return .publishNow }
-        // A clock set back must not hold the text for longer than one interval.
-        let elapsed = max(0, time.timeIntervalSince(last))
-        if elapsed >= interval { return .publishNow }
+    mutating func offer() -> Decision {
         if isScheduled { return .wait }
+        guard hasShownText else { return .publishNow }
         isScheduled = true
-        return .schedule(interval - elapsed)
+        return .schedule(interval)
     }
 
-    /// `time` is nil when nothing visible was shown, so the first text is still shown at once.
-    mutating func published(at time: Date?) {
+    /// `text` is false when nothing visible was shown, so the first text is still shown at once.
+    mutating func published(text: Bool) {
         isScheduled = false
-        if let time = time { lastPublished = time }
+        if text { hasShownText = true }
     }
 }
 
@@ -40,19 +40,17 @@ struct PublishThrottle: Equatable {
 @MainActor
 final class StreamPublisher {
     private var throttle: PublishThrottle
-    private let now: () -> Date
     private var pending: (hasText: Bool, publish: @MainActor () -> Void)?
     private var timer: Task<Void, Never>?
 
-    init(interval: TimeInterval, now: @escaping () -> Date) {
+    init(interval: TimeInterval) {
         self.throttle = PublishThrottle(interval: interval)
-        self.now = now
     }
 
     /// `publish` replaces any publish that has not run yet.
     func offer(hasText: Bool, publish: @escaping @MainActor () -> Void) {
         pending = (hasText: hasText, publish: publish)
-        switch throttle.offer(at: now()) {
+        switch throttle.offer() {
         case .publishNow:
             flush()
         case .schedule(let delay):
@@ -73,7 +71,7 @@ final class StreamPublisher {
         let waiting = pending
         pending = nil
         waiting?.publish()
-        throttle.published(at: waiting?.hasText == true ? now() : nil)
+        throttle.published(text: waiting?.hasText == true)
     }
 
     /// Drops the waiting publish.

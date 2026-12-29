@@ -71,25 +71,44 @@ final class ChatScrollTests: XCTestCase {
 
     // MARK: Throttle
 
-    func testTheThrottleAllowsOnePublishPerInterval() {
-        let start = Date(timeIntervalSince1970: 1_000)
+    func testOnlyTheFirstTextIsPublishedAtOnce() {
         var throttle = PublishThrottle(interval: 0.1)
-        XCTAssertEqual(throttle.offer(at: start), .publishNow)
-        throttle.published(at: start)
-        guard case .schedule(let delay) = throttle.offer(at: start.addingTimeInterval(0.04)) else {
-            return XCTFail("expected a trailing publish")
-        }
-        XCTAssertEqual(delay, 0.06, accuracy: 0.001)
-        XCTAssertEqual(throttle.offer(at: start.addingTimeInterval(0.08)), .wait)
-        XCTAssertEqual(throttle.offer(at: start.addingTimeInterval(0.2)), .publishNow)
+        XCTAssertEqual(throttle.offer(), .publishNow)
+        throttle.published(text: true)
+        XCTAssertEqual(throttle.offer(), .schedule(0.1))
+        XCTAssertEqual(throttle.offer(), .wait)
+        throttle.published(text: true)
+        XCTAssertEqual(throttle.offer(), .schedule(0.1))
     }
 
     func testAPublishWithoutTextDoesNotDelayTheFirstText() {
-        let start = Date(timeIntervalSince1970: 1_000)
         var throttle = PublishThrottle(interval: 0.1)
-        XCTAssertEqual(throttle.offer(at: start), .publishNow)
-        throttle.published(at: nil)
-        XCTAssertEqual(throttle.offer(at: start), .publishNow)
+        XCTAssertEqual(throttle.offer(), .publishNow)
+        throttle.published(text: false)
+        XCTAssertEqual(throttle.offer(), .publishNow)
+    }
+
+    /// A render slower than the interval leaves events queued; they must still be shown together.
+    func testOffersLongAfterTheLastPublishAreStillCoalesced() async throws {
+        let publisher = StreamPublisher(interval: 0.05)
+        var shown: [String] = []
+        publisher.offer(hasText: true) { shown.append("first") }
+        try await Task.sleep(nanoseconds: 150_000_000)
+        publisher.offer(hasText: true) { shown.append("second") }
+        publisher.offer(hasText: true) { shown.append("third") }
+        XCTAssertEqual(shown, ["first"])
+        await waitUntil { shown.count == 2 }
+        XCTAssertEqual(shown, ["first", "third"])
+    }
+
+    func testACancelledPublishNeverRuns() async throws {
+        let publisher = StreamPublisher(interval: 0.05)
+        var shown: [String] = []
+        publisher.offer(hasText: true) { shown.append("first") }
+        publisher.offer(hasText: true) { shown.append("waiting") }
+        publisher.cancel()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(shown, ["first"])
     }
 
     // MARK: Throttled reply text
@@ -160,19 +179,22 @@ final class ChatScrollTests: XCTestCase {
     }
 
     func testAWaitingPublishDoesNotWriteIntoANewChat() async throws {
-        let reply = try await startReply(publishInterval: 0.05)
+        let reply = try await startReply(publishInterval: 0.3)
         feed(TestSupport.contentLine("One "), to: reply)
         await waitUntil { reply.model.messages.last?.content == "One " }
         let conversation = try XCTUnwrap(reply.model.currentConversationId)
         feed(TestSupport.contentLine("two"), to: reply)
+        // Metadata is applied at once, so once it shows, "two" has been read and is waiting.
+        feed(TestSupport.metadataLine, to: reply)
+        await waitUntil { reply.model.messages.last?.modelUsed == "test-model" }
+        XCTAssertEqual(reply.model.messages.last?.content, "One ")
+
         reply.model.startNewChat()
-        try await Task.sleep(nanoseconds: 200_000_000)
+        try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertTrue(reply.model.messages.isEmpty)
         reply.continuation.finish()
         await reply.model.currentTask?.value
-        // What had arrived is saved with its own conversation; "two" may not have been read yet.
-        let saved = try reply.store.messages(conversationId: conversation).last?.content
-        XCTAssertTrue(saved?.hasPrefix("One") == true)
+        XCTAssertEqual(try reply.store.messages(conversationId: conversation).last?.content, "One two")
     }
 
     // MARK: The hosted list
@@ -181,7 +203,8 @@ final class ChatScrollTests: XCTestCase {
     private func makeLongChat(api: FakeChatAPI) throws -> ChatShellModel {
         let store = try TestSupport.makeStore()
         try store.createConversation(id: "long", title: "Long", at: Date(timeIntervalSince1970: 0))
-        let tall = String(repeating: "A line of an earlier reply.\n\n", count: 30)
+        // One long paragraph, so its height depends on the width.
+        let tall = String(repeating: "A sentence of an earlier reply. ", count: 120)
         for index in 0..<30 {
             let isUser = index % 2 == 0
             let text = isUser ? "Question \(index)" : (index == 29 ? "Amen." : tall)
@@ -258,6 +281,37 @@ final class ChatScrollTests: XCTestCase {
         XCTAssertEqual(distanceFromEnd(list), distance, accuracy: 2)
     }
 
+    func testANewWidthKeepsTheReadingPosition() async throws {
+        let shell = try makeLongChat(api: FakeChatAPI())
+        let window = try show(shell)
+        defer { window.isHidden = true }
+        try await settle()
+        shell.openConversation(id: "long")
+        try await settle()
+
+        let list = try XCTUnwrap(shell.listController.scrollView)
+        let before = try XCTUnwrap(shell.listController.distanceFromTop(of: "m25"))
+        // 100 points into the reply "m25".
+        list.contentOffset.y += before + 100
+        try await settle()
+        XCTAssertEqual(shell.listController.topRowId(in: list), "m25")
+
+        window.frame = CGRect(x: 0, y: 0, width: 600, height: 667)
+        try await settle()
+
+        XCTAssertEqual(shell.listController.topRowId(in: list), "m25")
+        let after = try XCTUnwrap(shell.listController.distanceFromTop(of: "m25"))
+        XCTAssertLessThan(after, 0)
+        XCTAssertGreaterThan(after, -102)
+    }
+
+    func testTheSamePlaceInARowAfterItsHeightChanges() {
+        let position = ReadingPosition(id: "m", into: 100, rowHeight: 400, atEnd: false)
+        XCTAssertEqual(position.into(rowHeight: 200), 50)
+        let below = ReadingPosition(id: "m", into: -8, rowHeight: 400, atEnd: false)
+        XCTAssertEqual(below.into(rowHeight: 200), -8)
+    }
+
     func testAReplyIsFollowedToItsTopAndNotMovedAgain() async throws {
         let (stream, continuation) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
         let shell = try makeLongChat(api: FakeChatAPI(scripts: [.stream(stream)]))
@@ -286,6 +340,9 @@ final class ChatScrollTests: XCTestCase {
         let replyId = try XCTUnwrap(shell.chat.messages.last?.id)
         let top = try XCTUnwrap(shell.listController.distanceFromTop(of: replyId))
         XCTAssertEqual(top, 0, accuracy: 2)
+        // Away from the top by hand, without a drag: following the reply again would move it back.
+        list.contentOffset.y -= 150
+        try await settle()
         let offset = list.contentOffset.y
 
         try await push(TestSupport.contentLine(tall))

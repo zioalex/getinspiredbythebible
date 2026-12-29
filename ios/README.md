@@ -371,7 +371,10 @@ and ends, on a new chat and at the start of a drag. Numbers only; "rows" are the
   reply's top reaches the top of the screen (`ReplyFollowRule`). A drag stops it until the next send or chat
   switch. A crisis card that arrives is still shown once; nothing moves at the message limit.
 - A streaming reply's text is shown at most every 0.1 s (`StreamPublisher`), with a trailing update; the first
-  and the final text are never held back.
+  and the final text are never held back. A publish renders only the streaming row: finished rows are
+  compared by what they show (`MessageRow`).
+- A new list width (rotation, sidebar toggle) keeps the row at the top of the screen and the place in it,
+  unless the list was at the end.
 
 ## Build and test
 

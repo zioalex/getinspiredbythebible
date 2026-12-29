@@ -668,24 +668,6 @@ struct MessageList: View {
     let onCopied: () -> Void
     let onFindChurch: () -> Void
 
-    private func railActions(for message: ChatMessage, at index: Int) -> MessageRailActions? {
-        guard MessageActions.showsRail(for: message) else { return nil }
-        let answer = MessageActions.plainText(of: message)
-        let question = MessageActions.question(before: index, in: model.messages)
-        return MessageRailActions(
-            speechState: speech.state(for: message.id),
-            shareText: MessageActions.shareText(prefix: L10n.messageSharePrefix, question: question, answer: answer),
-            copyText: answer,
-            onToggleListen: {
-                speech.toggle(messageId: message.id, text: answer, languageCode: languageCode)
-            },
-            onCopy: {
-                UIPasteboard.general.string = answer
-                onCopied()
-            }
-        )
-    }
-
     /// Records where the list is, for the diagnostic report (BITB-558). Not private, which would
     /// make the memberwise initializer private too.
     @State var trace = ScrollTrace()
@@ -698,9 +680,9 @@ struct MessageList: View {
     private var lastSentId: String? { model.messages.last(where: { $0.role == .user })?.id }
 
     /// The messages in the list, each with its index in `model.messages`.
-    private var shownMessages: [(offset: Int, element: ChatMessage)] {
+    private var shownMessages: [(Int, ChatMessage)] {
         let start = shell.messageWindow.start(in: messageIds)
-        return Array(model.messages.enumerated().dropFirst(start))
+        return Array(zip(start..<model.messages.count, model.messages[start...]))
     }
 
     /// Split into parts so the compiler can type-check each.
@@ -708,6 +690,32 @@ struct MessageList: View {
         ScrollViewReader { proxy in
             followingReply(observedList(proxy), proxy: proxy)
         }
+    }
+
+    private func row(_ message: ChatMessage, at index: Int) -> MessageRow {
+        let feedback = model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil
+        let showsRail = MessageActions.showsRail(for: message)
+        return MessageRow(
+            key: MessageRow.Key(
+                message: message,
+                speechState: speech.state(for: message.id),
+                question: showsRail ? MessageActions.question(before: index, in: model.messages) : nil,
+                languageCode: languageCode,
+                followUps: model.showsFollowUps(at: index) ? model.followUps : [],
+                feedbackId: feedback.map { ObjectIdentifier($0) }
+            ),
+            feedback: feedback,
+            onCitationTap: onCitationTap,
+            onCrisisCountry: { code in model.chooseCrisisCountry(messageId: message.id, code: code) },
+            onToggleListen: { answer in
+                speech.toggle(messageId: message.id, text: answer, languageCode: languageCode)
+            },
+            onCopy: { answer in
+                UIPasteboard.general.string = answer
+                onCopied()
+            },
+            onFollowUp: onFollowUp
+        )
     }
 
     private var list: some View {
@@ -718,24 +726,11 @@ struct MessageList: View {
                 if model.messages.isEmpty {
                     WelcomeView(onPrompt: onPrompt)
                 }
-                ForEach(shownMessages, id: \.element.id) { index, message in
-                    VStack(alignment: .leading, spacing: 8) {
-                        MessageBubble(
-                            message: message,
-                            onCitationTap: onCitationTap,
-                            feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
-                            languageCode: languageCode,
-                            onCrisisCountry: { code in
-                                model.chooseCrisisCountry(messageId: message.id, code: code)
-                            },
-                            rail: railActions(for: message, at: index)
-                        )
-                        if model.showsFollowUps(at: index) {
-                            FollowUpChipsView(suggestions: model.followUps, onSelect: onFollowUp)
-                        }
-                    }
-                    .background(RowProbe(controller: controller, id: message.id))
-                    .id(message.id)
+                ForEach(shownMessages, id: \.1.id) { index, message in
+                    row(message, at: index)
+                        .equatable()
+                        .background(RowProbe(controller: controller, id: message.id))
+                        .id(message.id)
                 }
                 // The inline church-finder card (after "Find a Church"), after the thread.
                 if model.churchPrompt.showsInlineCard {
@@ -855,6 +850,63 @@ struct MessageList: View {
         guard force || controller.follow.shouldMove(replyTop: replyTop) else { return }
         shell.scrollAnchorId = last.id
         proxy.scrollTo(last.id, anchor: anchor)
+    }
+}
+
+/// One message in the list. Equatable on everything it shows, so a publish of the streaming reply
+/// does not render the finished rows again (BITB-558). The closures are not compared: what they
+/// use is the message and the language, which are.
+@MainActor
+private struct MessageRow: View, Equatable {
+    struct Key: Equatable, Sendable {
+        let message: ChatMessage
+        let speechState: SpeechState
+        /// The question the rail shares with the answer; nil on a message with no rail.
+        let question: String?
+        let languageCode: String
+        let followUps: [String]
+        let feedbackId: ObjectIdentifier?
+    }
+
+    nonisolated let key: Key
+    let feedback: FeedbackViewModel?
+    let onCitationTap: (VerseTarget) -> Void
+    let onCrisisCountry: (String) -> Void
+    let onToggleListen: (String) -> Void
+    let onCopy: (String) -> Void
+    let onFollowUp: (String) -> Void
+
+    nonisolated static func == (lhs: MessageRow, rhs: MessageRow) -> Bool {
+        return lhs.key == rhs.key
+    }
+
+    private var rail: MessageRailActions? {
+        guard MessageActions.showsRail(for: key.message) else { return nil }
+        let answer = MessageActions.plainText(of: key.message)
+        let question = key.question ?? ""
+        return MessageRailActions(
+            speechState: key.speechState,
+            shareText: MessageActions.shareText(prefix: L10n.messageSharePrefix, question: question, answer: answer),
+            copyText: answer,
+            onToggleListen: { onToggleListen(answer) },
+            onCopy: { onCopy(answer) }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            MessageBubble(
+                message: key.message,
+                onCitationTap: onCitationTap,
+                feedback: feedback,
+                languageCode: key.languageCode,
+                onCrisisCountry: onCrisisCountry,
+                rail: rail
+            )
+            if !key.followUps.isEmpty {
+                FollowUpChipsView(suggestions: key.followUps, onSelect: onFollowUp)
+            }
+        }
     }
 }
 
