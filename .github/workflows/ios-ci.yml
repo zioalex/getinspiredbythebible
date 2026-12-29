@@ -211,7 +211,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$IPAD_SIM_UDID" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL= 2>&1 | tee -a ci.log
 
       - name: Run unit tests (iPhone)
         working-directory: ios
@@ -224,7 +224,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/VoxQuietaTests-iPhone.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL= 2>&1 | tee -a ci.log
 
       - name: Run unit tests (iPad)
         working-directory: ios
@@ -237,7 +237,14 @@ jobs:
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/VoxQuietaTests-iPad.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL=
+            API_BASE_URL= TURNSTILE_SITE_KEY= FRONTEND_URL= 2>&1 | tee -a ci.log
+
+      - name: Publish the failures (temporary)
+        if: failure()
+        working-directory: ios
+        run: |
+          BODY="$(grep -E "error:|error -|: failed|Test Case .* failed|\*\* " ci.log | sed 's#.*/ios/##' | sort -u | head -40 | awk '{printf "%s%%0A", $0}')"
+          echo "::error title=failures::$BODY"
 
       - name: Upload test results
         if: always()
