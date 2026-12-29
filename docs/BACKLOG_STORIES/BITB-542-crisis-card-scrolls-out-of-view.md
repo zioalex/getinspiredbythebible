@@ -20,12 +20,13 @@ generated reply and the card leaves the screen. The view should stay on the card
 ## Root cause
 
 The card sits above the answer, inside the same list row. iOS (`ChatScreen.scrollToEnd`) anchored the last row's
-bottom on every content change, and the web (`ChatIsland.tsx`) scrolled to the end of the thread. Android scrolls
-only when the message count changes, to the top of the row, so it was not changed.
+bottom on every content change, and the web (`ChatIsland.tsx`) scrolled to the end of the thread. Android scrolled
+only when the message count or follow-ups changed, before the card had arrived.
 
 ## Fix
 
-A reply with a crisis card rests at its top on iOS and web.
+A reply with a crisis card is brought to its top on iOS and web; Android scrolls again when the card arrives. Once
+the user scrolls, the view is left alone.
 
 ## Acceptance criteria
 

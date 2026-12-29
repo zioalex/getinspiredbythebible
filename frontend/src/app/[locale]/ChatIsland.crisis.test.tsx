@@ -358,3 +358,38 @@ describe("ChatIsland keeps the reply's top in view (BITB-547)", () => {
     ).toEqual([]);
   });
 });
+
+describe("ChatIsland stops following once the user scrolls (BITB-547)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("does not move the view again after a wheel gesture", async () => {
+    const calls: unknown[] = [];
+    Element.prototype.scrollIntoView = vi.fn((arg?: unknown) => {
+      calls.push(arg);
+    });
+    let resume = () => {};
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield { type: "content", content: "Take heart. " };
+      await gate;
+      yield { type: "content", content: "You are not alone." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    const first = await screen.findByText("Take heart.");
+    fireEvent.wheel(first);
+    const before = calls.length;
+    resume();
+    await screen.findByText("Take heart. You are not alone.");
+    expect(calls.length).toBe(before);
+  });
+});

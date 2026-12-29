@@ -684,6 +684,8 @@ private struct MessageList: View {
         )
     }
 
+    @State private var userHasScrolled = false
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -721,6 +723,8 @@ private struct MessageList: View {
             }
             .scrollPosition(id: $shell.scrollAnchorId, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
+            // A drag means the reader has taken over: stop moving the list (BITB-547).
+            .simultaneousGesture(DragGesture().onChanged { _ in userHasScrolled = true })
             .onAppear {
                 // A layout change rebuilds this list: scroll back to where the reader was.
                 restoreScrollPosition(proxy)
@@ -729,6 +733,7 @@ private struct MessageList: View {
                 scrollToEnd(proxy)
             }
             .onChange(of: model.messages.count) { _, _ in
+                userHasScrolled = false
                 scrollToEnd(proxy)
             }
             .onChange(of: model.messages.last?.crisis) { _, _ in
@@ -753,7 +758,7 @@ private struct MessageList: View {
     }
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        if let last = model.messages.last {
+        if !userHasScrolled, let last = model.messages.last {
             proxy.scrollTo(last.id, anchor: ChatScrollRule.anchor(for: last))
         }
     }

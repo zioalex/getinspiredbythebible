@@ -166,9 +166,9 @@ export default function ChatIsland({
   // chips from a past session would be wrong.
   const [followUps, setFollowUps] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  // BITB-547: the view rests on the top of the newest reply.
+  // BITB-547: the view follows a new reply only until its top is reached.
   const replyRef = useRef<HTMLDivElement>(null);
-  const scrolledToRef = useRef("");
+  const pinRef = useRef({ count: 0, scrolled: false, done: false });
   const versesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   // BITB-340: false once the island unmounts, so an in-flight submitMessage
@@ -468,6 +468,7 @@ export default function ChatIsland({
   };
 
   const handleScrollToBottomClick = () => {
+    pinRef.current.done = true;
     setIsUserNearBottom(true);
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -487,32 +488,54 @@ export default function ChatIsland({
       setIsUserNearBottom(distanceFromBottom < SCROLL_THRESHOLD);
     };
 
+    // BITB-547: any scroll by the user ends the follow of the current reply.
+    const release = () => {
+      pinRef.current.done = true;
+    };
+    const gestures = ["wheel", "touchstart", "pointerdown", "keydown"];
+
     container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
+    gestures.forEach((g) =>
+      container.addEventListener(g, release, { passive: true }),
+    );
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+      gestures.forEach((g) => container.removeEventListener(g, release));
+    };
   }, []);
 
   useEffect(() => {
-    // BITB-547 / BITB-542: a reply stays at its top while it streams, so it can
-    // be read from the start and a crisis card stays on screen. Only new text
-    // moves the view: later updates (verses, feedback) and scrolling down to
-    // read the reply must not be undone.
+    // BITB-547 / BITB-542: a reply is brought to the top of the view once, so
+    // it can be read from the start and a crisis card stays on screen. After
+    // that, or as soon as the user scrolls, the view is left alone. This does
+    // not depend on isUserNearBottom: the scroll started by sending clears it.
     const last = messages[messages.length - 1];
-    const shown = last
-      ? `${messages.length}|${last.content.length}|${!!last.crisisResources}`
-      : "";
-    const hasNewText = scrolledToRef.current !== shown;
-    scrolledToRef.current = shown;
-    if (!isUserNearBottom) return;
-    if (last?.role === "assistant") {
-      if (hasNewText) {
-        replyRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }
+    const hasReply =
+      last?.role === "assistant" &&
+      (last.content !== "" || !!last.crisisResources);
+    if (!hasReply) {
+      if (isUserNearBottom) scrollToBottom();
       return;
     }
-    scrollToBottom();
+    if (pinRef.current.count !== messages.length) {
+      pinRef.current = {
+        count: messages.length,
+        scrolled: false,
+        done: false,
+      };
+    }
+    const pin = pinRef.current;
+    const reply = replyRef.current;
+    const box = messagesContainerRef.current;
+    if (pin.done || !reply || !box) return;
+    const atTop =
+      reply.getBoundingClientRect().top <= box.getBoundingClientRect().top + 4;
+    if (pin.scrolled && atTop) {
+      pin.done = true;
+      return;
+    }
+    pin.scrolled = true;
+    reply.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, isUserNearBottom]);
 
   useEffect(() => {
