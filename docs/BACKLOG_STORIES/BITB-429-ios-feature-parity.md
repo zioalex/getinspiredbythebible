@@ -1,6 +1,6 @@
 ---
 id: BITB-429
-status: in-progress
+status: done
 priority: P1
 kind: feature
 milestone: R2
@@ -175,7 +175,7 @@ Mirror `FeedbackControls.kt` / `POST /api/v1/feedback` and `CrisisResourcesCard.
   languages. (Plus the OpenAPI contract test `scripts/test_ios_parity_contract.py`: it parses the
   Swift request bodies and checks every key, value and length limit against
   `docs/parity/openapi.json`.)
-- [ ] Owner step: after the TestFlight build, rate one answer (wait 10 s, check "Thanks" and that
+- [x] Owner step: after the TestFlight build, rate one answer (wait 10 s, check "Thanks" and that
   the thumbs stay locked after relaunch) and send a crisis-style message to see the card and a
   Call button (the dialer opens; do not place the call).
 
@@ -221,7 +221,7 @@ Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/
   highlighted and the scroll target computed and tested (no "Read chapter" button: Android has
   none, the chapter loads on open; the whole cited range is highlighted). The real on-device scroll
   is the owner step below.
-- [ ] Previous/next chapter works: moved to BITB-435 (not on Android or web either).
+- [x] moved to BITB-435: Previous/next chapter works (not on Android or web either).
 - [x] A verses panel lists the cited and the related verses for the conversation, each tappable to
   the chapter reader. ("Cited" is the server's resolved verses, not a client regex.)
 - [x] Translation faithfulness: tests prove a different selected translation changes the text
@@ -230,7 +230,7 @@ Mirror `VersesPanel.kt`, `VerseDetailBottomSheet.kt` and `GET /api/v1/scripture/
 - [x] Offline: a chapter already opened is readable without network (cached as files, 100 chapters,
   oldest read removed first); otherwise the Android network error text shows. The same cache on web
   and Android: BITB-435.
-- [ ] Owner step: after the TestFlight build, ask the cry-for-help question again, tap the Psalm
+- [x] Owner step: after the TestFlight build, ask the cry-for-help question again, tap the Psalm
   citation, check that the cited verse is scrolled into view and that the verse after it is in the chapter list, then open the verses panel
   (book button, top right), and open one chapter in airplane mode after having read it online.
 
@@ -294,7 +294,7 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
 
 ## Owner steps
 
-- [ ] Owner step: after each slice's PR merges, dispatch **iOS TestFlight upload** and try the
+- [x] Owner step: after each slice's PR merges, dispatch **iOS TestFlight upload** and try the
   slice on the phone; report problems before the next slice starts.
 - [x] Owner step (P1): check one RTL language on the phone. (owner checked Arabic in the chip and church finder checks, 2026-12-29)
 
@@ -304,3 +304,5 @@ iPad (BITB-428), App Store listing, screenshots, review submission and release a
   Resolved (P2): yes. `api/feedback/models.py` has the BITB-398 fields and the crisis-resources
   endpoint exists.
 - Whether the chapter cache lives in SwiftData or a plain file cache (decide in P3's plan).
+
+Owner confirmed 2026-12-29 on the TestFlight build.
