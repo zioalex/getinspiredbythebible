@@ -759,11 +759,13 @@ private struct MessageList: View {
     }
 }
 
-/// Where the list rests on the newest message. A reply with a crisis card is shown from its top, so
-/// the card stays on screen while the answer streams below it (BITB-542).
+/// Where the list rests on the newest message. A reply is shown from its top and stays there while it
+/// streams, as on Android, so it can be read from the start (BITB-547) and a crisis card stays on
+/// screen (BITB-542). While the reply is still short, the list cannot scroll that far and rests at
+/// the end.
 enum ChatScrollRule {
     static func anchor(for message: ChatMessage) -> UnitPoint {
-        message.crisis == nil ? .bottom : .top
+        message.role == .assistant ? .top : .bottom
     }
 }
 

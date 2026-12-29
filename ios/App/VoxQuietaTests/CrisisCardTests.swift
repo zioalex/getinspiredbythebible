@@ -187,13 +187,16 @@ final class CrisisCardTests: XCTestCase {
     }
 }
 
-/// BITB-542: the list rests on the top of a reply that carries a crisis card.
+/// BITB-547 / BITB-542: the list rests on the top of a reply, with or without a crisis card.
 final class ChatScrollRuleTests: XCTestCase {
-    func testAReplyWithACrisisCardIsShownFromItsTop() {
-        var message = ChatMessage(id: "a", role: .assistant, content: "I am here with you.")
-        XCTAssertEqual(ChatScrollRule.anchor(for: message), .bottom)
+    func testAReplyIsShownFromItsTop() {
+        var reply = ChatMessage(id: "a", role: .assistant, content: "I am here with you.")
+        XCTAssertEqual(ChatScrollRule.anchor(for: reply), .top)
 
-        message.crisis = CrisisResources()
-        XCTAssertEqual(ChatScrollRule.anchor(for: message), .top)
+        reply.crisis = CrisisResources()
+        XCTAssertEqual(ChatScrollRule.anchor(for: reply), .top)
+
+        let question = ChatMessage(id: "q", role: .user, content: "Hello")
+        XCTAssertEqual(ChatScrollRule.anchor(for: question), .bottom)
     }
 }
