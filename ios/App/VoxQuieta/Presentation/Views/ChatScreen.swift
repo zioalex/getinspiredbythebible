@@ -731,6 +731,9 @@ private struct MessageList: View {
             .onChange(of: model.messages.count) { _, _ in
                 scrollToEnd(proxy)
             }
+            .onChange(of: model.messages.last?.crisis) { _, _ in
+                scrollToEnd(proxy)
+            }
             .onChange(of: model.followUps) { _, _ in
                 scrollToEnd(proxy)
             }
@@ -751,8 +754,16 @@ private struct MessageList: View {
 
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
         if let last = model.messages.last {
-            proxy.scrollTo(last.id, anchor: .bottom)
+            proxy.scrollTo(last.id, anchor: ChatScrollRule.anchor(for: last))
         }
+    }
+}
+
+/// Where the list rests on the newest message. A reply with a crisis card is shown from its top, so
+/// the card stays on screen while the answer streams below it (BITB-542).
+enum ChatScrollRule {
+    static func anchor(for message: ChatMessage) -> UnitPoint {
+        message.crisis == nil ? .bottom : .top
     }
 }
 

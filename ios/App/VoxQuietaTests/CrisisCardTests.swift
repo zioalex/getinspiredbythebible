@@ -186,3 +186,14 @@ final class CrisisCardTests: XCTestCase {
         XCTAssertNil(CrisisCardModel.requestRegion(override: nil, deviceRegion: "USA").region, "only two-letter codes")
     }
 }
+
+/// BITB-542: the list rests on the top of a reply that carries a crisis card.
+final class ChatScrollRuleTests: XCTestCase {
+    func testAReplyWithACrisisCardIsShownFromItsTop() {
+        var message = ChatMessage(id: "a", role: .assistant, content: "I am here with you.")
+        XCTAssertEqual(ChatScrollRule.anchor(for: message), .bottom)
+
+        message.crisis = CrisisResources()
+        XCTAssertEqual(ChatScrollRule.anchor(for: message), .top)
+    }
+}

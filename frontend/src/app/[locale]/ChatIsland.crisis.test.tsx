@@ -277,3 +277,45 @@ describe("ChatIsland crisis card (BITB-255)", () => {
     expect(getCrisisRegionOverride()).toBe("US");
   });
 });
+
+describe("ChatIsland crisis card stays in view (BITB-542)", () => {
+  beforeEach(async () => {
+    vi.mocked(streamMessage).mockReset();
+    window.localStorage.clear();
+    __resetDbCache();
+    await clearAll();
+  });
+
+  it("rests on the top of the reply that carries the card, not on the end", async () => {
+    const calls: { el: Element; arg: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (
+      this: Element,
+      arg?: unknown,
+    ) {
+      calls.push({ el: this, arg });
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      yield CRISIS_CHUNK as never;
+      yield { type: "content", content: "I am here with you." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I want to end it all");
+
+    const card = await screen.findByTestId("crisis-resources-card");
+    await screen.findByText("I am here with you.");
+    await waitFor(() => {
+      const messageScrolls = calls.filter((c) => c.el.contains(card));
+      expect(messageScrolls.length).toBeGreaterThan(0);
+      expect(messageScrolls.at(-1)!.arg).toEqual({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    // After the card arrived, nothing scrolls to the end of the thread.
+    const first = calls.findIndex((c) => c.el.contains(card));
+    expect(
+      calls.slice(first).filter((c) => c.el.childElementCount === 0),
+    ).toEqual([]);
+  });
+});

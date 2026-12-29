@@ -166,6 +166,9 @@ export default function ChatIsland({
   // chips from a past session would be wrong.
   const [followUps, setFollowUps] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // BITB-542: where to rest the view on a reply that carries a crisis card.
+  const crisisMessageRef = useRef<HTMLDivElement>(null);
+  const scrolledMessagesRef = useRef<Message[] | null>(null);
   const versesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   // BITB-340: false once the island unmounts, so an in-flight submitMessage
@@ -489,9 +492,22 @@ export default function ChatIsland({
   }, []);
 
   useEffect(() => {
-    if (isUserNearBottom) {
-      scrollToBottom();
+    const messagesChanged = scrolledMessagesRef.current !== messages;
+    scrolledMessagesRef.current = messages;
+    if (!isUserNearBottom) return;
+    // BITB-542: a reply with a crisis card rests at its top, so the card stays
+    // on screen while the answer arrives below it. Only new content moves the
+    // view: scrolling down to read the reply must not be undone.
+    if (messages[messages.length - 1]?.crisisResources) {
+      if (messagesChanged) {
+        crisisMessageRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
+      return;
     }
+    scrollToBottom();
   }, [messages, isUserNearBottom]);
 
   useEffect(() => {
@@ -1418,7 +1434,14 @@ export default function ChatIsland({
           ) : (
             <div className="space-y-6">
               {messages.map((message, index) => (
-                <div key={index}>
+                <div
+                  key={index}
+                  ref={
+                    index === messages.length - 1 && message.crisisResources
+                      ? crisisMessageRef
+                      : undefined
+                  }
+                >
                   {/* BITB-255: crisis contacts pinned ABOVE the reply. */}
                   {message.role === "assistant" && message.crisisResources && (
                     <CrisisResourcesCard
