@@ -168,7 +168,12 @@ export default function ChatIsland({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // BITB-547: the view follows a new reply only until its top is reached.
   const replyRef = useRef<HTMLDivElement>(null);
-  const pinRef = useRef({ count: 0, scrolled: false, done: false });
+  const pinRef = useRef({
+    count: 0,
+    scrolled: false,
+    done: false,
+    card: false,
+  });
   const versesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   // BITB-340: false once the island unmounts, so an in-flight submitMessage
@@ -506,32 +511,44 @@ export default function ChatIsland({
 
   useEffect(() => {
     // BITB-547 / BITB-542: a reply is brought to the top of the view once, so
-    // it can be read from the start and a crisis card stays on screen. After
-    // that, or as soon as the user scrolls, the view is left alone. This does
-    // not depend on isUserNearBottom: the scroll started by sending clears it.
+    // it can be read from the start. After that, or as soon as the user
+    // scrolls (also while waiting for it), the view is left alone. A crisis
+    // card is still brought into view once when it arrives. None of this
+    // depends on isUserNearBottom: the scroll started by sending clears it.
+    const newTurn = pinRef.current.count !== messages.length;
+    if (newTurn) {
+      pinRef.current = {
+        count: messages.length,
+        scrolled: false,
+        done: false,
+        card: false,
+      };
+    }
+    const pin = pinRef.current;
     const last = messages[messages.length - 1];
     const hasReply =
       last?.role === "assistant" &&
       (last.content !== "" || !!last.crisisResources);
     if (!hasReply) {
-      if (isUserNearBottom) scrollToBottom();
+      if (!pin.done && (newTurn || isUserNearBottom)) scrollToBottom();
       return;
     }
-    if (pinRef.current.count !== messages.length) {
-      pinRef.current = {
-        count: messages.length,
-        scrolled: false,
-        done: false,
-      };
+    if (last.crisisResources && !pin.card) {
+      pin.card = true;
+      pin.scrolled = false;
+      pin.done = false;
     }
-    const pin = pinRef.current;
     const reply = replyRef.current;
     const box = messagesContainerRef.current;
-    if (pin.done || !reply || !box) return;
+    if (!reply || !box) return;
     const atTop =
       reply.getBoundingClientRect().top <= box.getBoundingClientRect().top + 4;
-    if (pin.scrolled && atTop) {
-      pin.done = true;
+    if (pin.scrolled && atTop) pin.done = true;
+    if (pin.done) {
+      // The reply grows under a resting view without any scroll event.
+      setIsUserNearBottom(
+        box.scrollHeight - box.scrollTop - box.clientHeight < SCROLL_THRESHOLD,
+      );
       return;
     }
     pin.scrolled = true;
@@ -1153,6 +1170,8 @@ export default function ChatIsland({
   const handleSelectConversation = async (id: string) => {
     if (id === conversationId) return;
     const stored = await getMessages(id);
+    // Another conversation may hold as many messages: follow it afresh.
+    pinRef.current.count = -1;
     setRelevantVerses([]);
     setFollowUps([]); // BITB-080: no stale chips across a chat/session switch
     setDetectedTranslation(null);

@@ -732,6 +732,14 @@ private struct MessageList: View {
             .onChange(of: model.messages.last?.content) { _, _ in
                 scrollToEnd(proxy)
             }
+            // Another saved conversation can hold as many messages. The first save of a new one
+            // (nil to id) is the same conversation, so a drag is kept then.
+            .onChange(of: model.currentConversationId) { old, _ in
+                if old != nil {
+                    userHasScrolled = false
+                    scrollToEnd(proxy)
+                }
+            }
             .onChange(of: model.messages.count) { _, _ in
                 userHasScrolled = false
                 scrollToEnd(proxy)

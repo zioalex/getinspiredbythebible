@@ -392,4 +392,28 @@ describe("ChatIsland stops following once the user scrolls (BITB-547)", () => {
     await screen.findByText("Take heart. You are not alone.");
     expect(calls.length).toBe(before);
   });
+
+  it("keeps a wheel gesture made while waiting for the reply", async () => {
+    const calls: unknown[] = [];
+    Element.prototype.scrollIntoView = vi.fn((arg?: unknown) => {
+      calls.push(arg);
+    });
+    let resume = () => {};
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    vi.mocked(streamMessage).mockImplementation(async function* () {
+      await gate;
+      yield { type: "content", content: "Take heart." };
+      yield { type: "completion", verses_cited: [] };
+    });
+    renderChat();
+    await send("I feel anxious");
+
+    fireEvent.wheel(await screen.findByText("I feel anxious"));
+    const before = calls.length;
+    resume();
+    await screen.findByText("Take heart.");
+    expect(calls.length).toBe(before);
+  });
 });
