@@ -9,7 +9,7 @@ milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
 prs: [1430, 1432, 1439, 1441, 1442, 1557]
-follow_ups: [BITB-422, BITB-425]
+follow_ups: [BITB-422, BITB-425, BITB-556]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
