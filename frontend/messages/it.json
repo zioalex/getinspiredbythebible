@@ -118,7 +118,8 @@
     "testerTitle": "Aiutaci a migliorare Vox Quieta",
     "testerBody": "Diventa beta tester Android — bastano pochi istanti.",
     "appTitle": "Porta Vox Quieta sul tuo telefono",
-    "appBody": "Ora su Google Play — ispirazione quotidiana e conversazioni guidate dalle Scritture, riservate e pensate solo per te."
+    "appBodyComingSoon": "Ora su Google Play, presto su iPhone e iPad — ispirazione quotidiana e conversazioni guidate dalle Scritture, con la privacy al primo posto.",
+    "appBodyLive": "Ora su App Store e Google Play — ispirazione quotidiana e conversazioni guidate dalle Scritture, con la privacy al primo posto."
   },
   "Chat": {
     "inputPlaceholder": "Condividi ciò che hai nel cuore...",
@@ -228,6 +229,13 @@
     "churchData": "Dati delle chiese forniti da",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>Presto su iPhone e iPad.</b> Vox Quieta è già su Google Play.",
+    "learnMore": "Scopri di più",
+    "live": "<b>Novità: Vox Quieta per iPhone e iPad.</b> Gratis su App Store.",
+    "getOnAppStore": "Scarica su App Store",
+    "dismiss": "Chiudi"
+  },
   "Share": {
     "share": "Condividi",
     "copyToClipboard": "Copia negli appunti",
@@ -304,19 +312,26 @@
     "topics": "Temi"
   },
   "App": {
-    "metaTitle": "Scarica l'app Vox Quieta",
-    "metaDescription": "Vox Quieta è ora su Google Play. Porta con te ispirazione biblica quotidiana, conforto nei momenti difficili e conversazioni guidate dalle Scritture ovunque tu vada — privata, personale e senza pubblicità.",
+    "metaTitleComingSoon": "Scarica l'app Vox Quieta — ora su Android, presto su iPhone e iPad",
+    "metaTitleLive": "Scarica l'app Vox Quieta per iPhone, iPad e Android",
+    "metaDescriptionComingSoon": "Vox Quieta è su Google Play e arriverà presto su iPhone e iPad. Ispirazione biblica quotidiana, conforto e conversazioni guidate dalle Scritture — privata, personale e senza pubblicità.",
+    "metaDescriptionLive": "Vox Quieta è ora su iPhone, iPad e Android. Porta con te ispirazione biblica quotidiana, conforto nei momenti difficili e conversazioni guidate dalle Scritture ovunque tu vada — privata, personale e senza pubblicità.",
     "heroAlt": "Vox Quieta — Lasciati ispirare ogni giorno dalla Parola di Dio",
     "iconAlt": "Icona dell'app Vox Quieta",
-    "title": "Vox Quieta è ora su Google Play",
+    "labelComingSoon": "Novità · Presto su iPhone e iPad",
+    "labelLive": "Novità · Ora su iPhone e iPad",
+    "titleComingSoon": "Vox Quieta è su Google Play — presto su iPhone e iPad",
+    "titleLive": "Vox Quieta è ora su iPhone, iPad e Android",
     "storyLead": "Quella che era nata come un'idea silenziosa — un compagno che ti viene incontro nelle Scritture ogni volta che ne hai bisogno — è ora un'app che puoi tenere in mano.",
     "storyBody1": "Certi giorni hai bisogno di incoraggiamento. Altri porti dolore, una domanda che non ti lascia in pace o semplicemente il desiderio di avvicinarti a Dio. Vox Quieta ascolta e risponde con le parole vive delle Scritture — con dolcezza, riportandoti sempre alla Parola.",
-    "storyBody2": "Ora vive sul tuo telefono. Aprilo in treno, in sala d'attesa o a tarda notte quando il sonno non arriva, e troverai un versetto, una preghiera e una conversazione ad aspettarti.",
-    "ctaButton": "Scarica su Google Play",
-    "ctaSub": "Gratis su Android",
-    "iosCtaTitle": "Aggiungi Vox Quieta alla schermata Home",
+    "storyBody2ComingSoon": "Ora vive sul tuo telefono Android, e presto sul tuo iPhone e iPad. Aprilo in treno, in sala d'attesa o a tarda notte quando il sonno non arriva.",
+    "storyBody2Live": "Ora vive sul tuo telefono e sul tuo tablet. Aprilo in treno, in sala d'attesa o a tarda notte quando il sonno non arriva.",
+    "appStoreBadgeAlt": "Scarica su App Store",
+    "playBadgeAlt": "Disponibile su Google Play",
+    "iosComingSoon": "Presto su iPhone e iPad",
+    "ctaSub": "Gratis · nessun account richiesto",
+    "iosCtaTitle": "Usala oggi sul tuo iPhone",
     "iosCtaBody": "Tocca il pulsante Condividi, poi scegli \"Aggiungi alla schermata Home\".",
-    "iosCtaSub": "Gratis, nessun account richiesto",
     "featuresTitle": "Perché ti piacerà",
     "feature1Title": "Ispirazione quotidiana",
     "feature1Body": "Ogni giorno una nuova parola di incoraggiamento radicata nella Bibbia.",

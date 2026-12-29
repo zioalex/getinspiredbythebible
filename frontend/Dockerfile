@@ -44,6 +44,14 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 ARG NEXT_PUBLIC_DONATE_URL=
 ENV NEXT_PUBLIC_DONATE_URL=${NEXT_PUBLIC_DONATE_URL}
 
+# iPhone/iPad launch switch (BITB-539), baked in at build time. Empty => the site
+# says "coming soon"; an https://apps.apple.com/.../id<digits> link => "live".
+# The second is the last day (YYYY-MM-DD) of the homepage launch banner.
+ARG NEXT_PUBLIC_APP_STORE_URL=
+ENV NEXT_PUBLIC_APP_STORE_URL=${NEXT_PUBLIC_APP_STORE_URL}
+ARG NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL=
+ENV NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL=${NEXT_PUBLIC_APP_LAUNCH_BANNER_UNTIL}
+
 # BITB-080 follow-up chips, web-only rollout. Next.js inlines NEXT_PUBLIC_* at
 # build time, so the flag must arrive as a build arg: azure-deploy.yml reads
 # web_follow_ups_enabled from deployment/terraform.tfvars and passes it here.

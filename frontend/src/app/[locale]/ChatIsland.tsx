@@ -22,6 +22,8 @@ import ChatMessage from "@/components/ChatMessage";
 import VerseCard from "@/components/VerseCard";
 import ChapterModal from "@/components/ChapterModal";
 import ChurchFinderBanner from "@/components/ChurchFinderBanner";
+import AppLaunchBanner from "@/components/AppLaunchBanner";
+import { appStoreState } from "@/lib/appLinks";
 import ChurchFinderInlinePrompt from "@/components/ChurchFinderInlinePrompt";
 import FollowUpSuggestions from "@/components/FollowUpSuggestions";
 import CrisisResourcesCard from "@/components/CrisisResourcesCard";
@@ -1420,7 +1422,10 @@ export default function ChatIsland({
           className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6"
         >
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center">
+            // min-h-full, not h-full: with the launch banner a short screen
+            // overflows, and a fixed height would clip the top of the column.
+            <div className="flex flex-col items-center justify-center min-h-full text-center">
+              <AppLaunchBanner />
               <Book className="w-16 h-16 text-primary-300 mb-4" />
               {heroContent ?? (
                 <>
@@ -1455,7 +1460,7 @@ export default function ChatIsland({
                 ))}
               </div>
 
-              {/* Official app invitation — get Vox Quieta on Google Play */}
+              {/* Official app invitation, linking to the store badges on /app */}
               <Link
                 href="/app"
                 className="group mt-8 flex items-center gap-3 sm:gap-4 max-w-lg mx-auto px-4 py-3 sm:px-5 sm:py-4 bg-teal-50 border border-teal-200 rounded-xl hover:border-teal-400 hover:bg-teal-100/70 transition-colors text-start"
@@ -1472,7 +1477,11 @@ export default function ChatIsland({
                     {tWelcome("appTitle")}
                   </span>
                   <span className="block text-sm text-teal-700">
-                    {tWelcome("appBody")}
+                    {tWelcome(
+                      appStoreState() === "live"
+                        ? "appBodyLive"
+                        : "appBodyComingSoon",
+                    )}
                   </span>
                 </span>
                 <ArrowRight className="w-5 h-5 text-teal-600 shrink-0 group-hover:translate-x-0.5 transition-transform" />
