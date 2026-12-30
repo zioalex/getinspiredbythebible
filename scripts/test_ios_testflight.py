@@ -299,13 +299,14 @@ def _steps(workflow):
     return workflow["jobs"]["testflight"]["steps"]
 
 
-def test_triggers_are_manual_dispatch_and_push_to_main_only(workflow):
+def test_triggers_are_manual_dispatch_push_to_main_and_release_tags_only(workflow):
     triggers = _on(workflow)
     assert set(triggers) == {"workflow_dispatch", "push"}
     dry = triggers["workflow_dispatch"]["inputs"]["dry_run"]
     assert dry["type"] == "boolean" and dry["default"] is False
     assert triggers["push"]["branches"] == ["main"]
-    assert "tags" not in triggers["push"]
+    # BITB-088: release-please's vX.Y.Z tag uploads too; nothing else (no branch glob, no pull_request).
+    assert triggers["push"]["tags"] == ["v[0-9]+.[0-9]+.[0-9]+"]
     text = WORKFLOW.read_text()
     assert "pull_request" not in text  # also rules out pull_request_target
 
@@ -344,7 +345,10 @@ def test_an_automatic_run_never_is_a_dry_run_and_can_be_skipped(workflow):
 
 def test_workflow_permissions_concurrency_runner(workflow):
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["concurrency"]["group"] == "ios-testflight"
+    # A tag gets its own group so a later push to main cannot replace a queued release upload.
+    assert workflow["concurrency"]["group"] == (
+        "ios-testflight${{ github.ref_type == 'tag' && format('-{0}', github.ref_name) || '' }}"
+    )
     assert workflow["concurrency"]["cancel-in-progress"] is False
     job = workflow["jobs"]["testflight"]
     assert job["runs-on"] == "macos-15-intel"
@@ -876,7 +880,10 @@ def _with(**changes):
     [
         (_with(UIDeviceFamily=[1]), "does not contain 2"),
         (_with(UIDeviceFamily=[2]), "does not contain 1"),
-        (_without("UISupportedInterfaceOrientations~ipad"), "UISupportedInterfaceOrientations~ipad"),
+        (
+            _without("UISupportedInterfaceOrientations~ipad"),
+            "UISupportedInterfaceOrientations~ipad",
+        ),
         (
             _with(**{"UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS[:3])}),
             "UIInterfaceOrientationLandscapeRight",
@@ -941,8 +948,238 @@ def test_ios_ci_and_makefile_generate_whats_new_before_xcodegen():
     assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
     for trigger in ("pull_request", "push"):
         paths = ci.get("on", ci.get(True))[trigger]["paths"]  # PyYAML reads the key `on` as True
-        for needed in ("scripts/generate_ios_whats_new.py", "release-notes/**", ".release-please-manifest.json"):
+        for needed in (
+            "scripts/generate_ios_whats_new.py",
+            "release-notes/**",
+            ".release-please-manifest.json",
+        ):
             assert needed in paths
     make = (ROOT / "Makefile").read_text()
     target = make[make.index("ios-app-test:") :]
     assert target.index("generate_ios_whats_new.py") < target.index("xcodegen generate")
+
+
+# ------------------------------------------------ release tags and app version (BITB-088)
+
+MANIFEST = ROOT / ".release-please-manifest.json"
+
+
+def write_manifest(tmp_path, version="1.64.0"):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({".": version}))
+    return path
+
+
+@pytest.mark.parametrize("version", ["1.64.0", "2.0.10", "10.20.30"])
+def test_check_tag_accepts_a_matching_tag(version, tmp_path, capsys):
+    path = write_manifest(tmp_path, version)
+    code, out, _ = run(
+        ["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": f"v{version}"}, capsys
+    )
+    assert code == 0 and f"v{version}" in out
+
+
+@pytest.mark.parametrize(
+    "tag", ["v1.64.1", "v1.65.0", "v2.64.0", "1.64.0", "v1.64", "v1.64.0-rc1", "vx", ""]
+)
+def test_check_tag_refuses_a_tag_that_differs_or_is_malformed(tag, tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, err = run(["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": tag}, capsys)
+    assert code == 1 and out == "" and "error" in err
+
+
+@pytest.mark.parametrize(
+    "content", ["", "not json", "[]", '{"x": "1.0.0"}', '{".": 1}', '{".": "1.64"}']
+)
+def test_check_tag_refuses_an_unusable_manifest(content, tmp_path, capsys):
+    path = tmp_path / "manifest.json"
+    path.write_text(content)
+    assert (
+        run(["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": "v1.64.0"}, capsys)[0] == 1
+    )
+
+
+def test_check_tag_refuses_a_missing_manifest(tmp_path, capsys):
+    code, _, err = run(
+        ["check-tag", "--manifest", str(tmp_path / "none.json")],
+        {"GITHUB_REF_NAME": "v1.0.0"},
+        capsys,
+    )
+    assert code == 1 and "manifest" in err
+
+
+def test_the_real_manifest_is_usable_for_the_app_version():
+    assert mod.manifest_version(MANIFEST) == json.loads(MANIFEST.read_text())["."]
+
+
+@pytest.mark.parametrize("raw", ["", "false"])
+def test_marketing_version_is_off_unless_switched_on(raw, tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, _ = run(
+        ["marketing-version", "--manifest", str(path)], {"IOS_VERSION_FROM_MANIFEST": raw}, capsys
+    )
+    assert code == 0 and out == ""
+
+
+def test_marketing_version_is_off_when_the_variable_is_unset(tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
+    assert code == 0 and out == ""
+
+
+def test_marketing_version_comes_from_the_manifest_when_on(tmp_path, capsys):
+    path = write_manifest(tmp_path, "1.65.2")
+    code, out, _ = run(
+        ["marketing-version", "--manifest", str(path)],
+        {"IOS_VERSION_FROM_MANIFEST": "true"},
+        capsys,
+    )
+    assert code == 0 and out.strip() == "1.65.2"
+
+
+@pytest.mark.parametrize("raw", ["True", "TRUE", "1", "yes", " true", "on"])
+def test_marketing_version_fails_closed_on_a_loose_switch(raw, tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, err = run(
+        ["marketing-version", "--manifest", str(path)], {"IOS_VERSION_FROM_MANIFEST": raw}, capsys
+    )
+    assert code == 1 and out == "" and "IOS_VERSION_FROM_MANIFEST" in err
+
+
+def test_marketing_version_on_with_a_bad_manifest_fails(tmp_path, capsys):
+    path = write_manifest(tmp_path, "1.64")
+    assert (
+        run(
+            ["marketing-version", "--manifest", str(path)],
+            {"IOS_VERSION_FROM_MANIFEST": "true"},
+            capsys,
+        )[0]
+        == 1
+    )
+
+
+def _run(path, status, conclusion=None, started="2026-12-30T10:00:00Z"):
+    return {"path": path, "status": status, "conclusion": conclusion, "run_started_at": started}
+
+
+IOS_CI = ".github/workflows/ios-ci.yml"
+
+
+@pytest.mark.parametrize(
+    "runs,expected",
+    [
+        ([], "missing"),
+        ([_run(".github/workflows/android-ci.yml", "completed", "success")], "missing"),
+        ([_run(IOS_CI, "completed", "success")], "success"),
+        ([_run(IOS_CI, "completed", "failure")], "failed"),
+        ([_run(IOS_CI, "completed", "cancelled")], "failed"),
+        ([_run(IOS_CI, "completed", "skipped")], "failed"),
+        ([_run(IOS_CI, "in_progress")], "pending"),
+        ([_run(IOS_CI, "queued")], "pending"),
+        # The newest run wins, so a re-run after a failure counts, and a later failure counts too.
+        (
+            [
+                _run(IOS_CI, "completed", "failure", "2026-12-30T10:00:00Z"),
+                _run(IOS_CI, "completed", "success", "2026-12-30T10:30:00Z"),
+            ],
+            "success",
+        ),
+        (
+            [
+                _run(IOS_CI, "completed", "success", "2026-12-30T10:00:00Z"),
+                _run(IOS_CI, "completed", "failure", "2026-12-30T10:30:00Z"),
+            ],
+            "failed",
+        ),
+        # Other workflows' failures do not matter.
+        (
+            [
+                _run(IOS_CI, "completed", "success"),
+                _run(".github/workflows/test_update.yml", "completed", "failure"),
+            ],
+            "success",
+        ),
+    ],
+)
+def test_ci_verdict(runs, expected):
+    assert mod.ci_verdict({"workflow_runs": runs}) == expected
+    assert mod.ci_verdict(runs) == expected
+
+
+def test_ci_verdict_command_reads_stdin(monkeypatch, capsys):
+    import io
+
+    payload = json.dumps({"workflow_runs": [_run(IOS_CI, "completed", "success")]})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
+    code, out, _ = run(["ci-verdict"], {}, capsys)
+    assert code == 0 and out.strip() == "success"
+
+
+@pytest.mark.parametrize("stdin", ["", "nope", '{"workflow_runs": 3}', "3"])
+def test_ci_verdict_command_fails_closed_on_bad_input(stdin, monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
+    code, out, _ = run(["ci-verdict"], {}, capsys)
+    assert code == 1 and out == ""
+
+
+def test_gate_job_runs_only_for_tags_and_has_read_only_permissions(workflow):
+    gate = workflow["jobs"]["gate"]
+    assert gate["if"] == "github.ref_type == 'tag'"
+    assert gate["runs-on"] == "ubuntu-latest"
+    assert gate["permissions"] == {"contents": "read", "actions": "read"}
+    # The gate never sees the signing secrets or the environment.
+    assert "environment" not in gate
+    assert "APPSTORE" not in yaml.safe_dump(gate)
+    names = [s["name"] for s in gate["steps"]]
+    assert names.index("Tag matches the release manifest") < names.index(
+        "Wait for iOS CI on the tagged commit"
+    )
+
+
+def test_upload_waits_for_the_gate_but_is_not_skipped_when_the_gate_is_skipped(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert job["needs"] == ["gate"]
+    condition = " ".join(job["if"].split())
+    assert condition.startswith("always() &&")
+    assert (
+        "needs.gate.result == 'success'" in condition
+        and "needs.gate.result == 'skipped'" in condition
+    )
+    # A failed or cancelled gate matches neither, so the upload does not run.
+    assert "needs.gate.result != " not in condition
+    # A release tag is never skipped by [skip testflight].
+    assert "github.ref_type == 'tag'" in condition
+
+
+def test_gate_polls_with_a_deadline_and_fails_closed(workflow):
+    text = next(
+        s for s in workflow["jobs"]["gate"]["steps"] if s["name"].startswith("Wait for iOS CI")
+    )["run"]
+    assert "ci-verdict" in text and "exit 1" in text and "DEADLINE" in text and "GRACE" in text
+    assert "${{" not in text
+
+
+def test_app_version_step_feeds_archive_through_an_env_var(workflow):
+    steps = _steps(workflow)
+    names = [s["name"] for s in steps]
+    assert names.index("Choose the app version") < names.index("Archive")
+    choose = steps[names.index("Choose the app version")]
+    assert choose["env"] == {"IOS_VERSION_FROM_MANIFEST": "${{ vars.IOS_VERSION_FROM_MANIFEST }}"}
+    archive = steps[names.index("Archive")]
+    assert archive["env"]["MARKETING_VERSION"] == "${{ steps.version.outputs.value }}"
+    assert 'VERSION_ARGS=("MARKETING_VERSION=$MARKETING_VERSION")' in archive["run"]
+    assert '"${VERSION_ARGS[@]}"' in archive["run"]
+    # With the switch off nothing overrides project.yml.
+    assert "VERSION_ARGS=()" in archive["run"]
+
+
+def test_the_tag_filter_only_matches_release_tags():
+    pattern = _on(yaml.safe_load(WORKFLOW.read_text()))["push"]["tags"][0]
+    # GitHub's filter is a glob, where + repeats the previous character class: mirror it as a regex.
+    regex = re.compile(pattern)
+    for tag in ("v1.64.0", "v10.2.33"):
+        assert regex.fullmatch(tag)
+    for tag in ("1.64.0", "v1.64", "v1.64.0-rc1", "release-1", "vx.y.z"):
+        assert not regex.fullmatch(tag)

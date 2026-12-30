@@ -480,7 +480,7 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
-**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. Release tags run in this same workflow (BITB-088), so there is one sequence and a release build is always above every earlier upload.
 
 **Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
@@ -489,11 +489,15 @@ branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_ver
 (archive and export with signing, no upload), then again with it cleared to upload. The
 marketing version is `1.0.0` (`MARKETING_VERSION` in `project.yml`, BITB-531).
 
+**Release tags (BITB-088).** A `vX.Y.Z` tag from release-please also runs this workflow. A `gate` job (Ubuntu) goes first: the tag must equal the version in `.release-please-manifest.json` (`ios_testflight.py check-tag`), and iOS CI must be green on the tagged commit (`ci-verdict`, polled for up to 45 minutes; no iOS CI run after 10 minutes fails). The macOS job runs only when the gate passed or was skipped (a push to `main` or a dispatch). It uploads to TestFlight and never submits for App Review. `docs/RELEASE_PROCESS.md`, "iOS publish chain", has the whole flow and what to do when one store fails.
+
+**App version (BITB-088).** `ios/project.yml` says `1.0.0`. With the repository variable `IOS_VERSION_FROM_MANIFEST` set to `true`, the Archive step passes `MARKETING_VERSION=<manifest version>` and every upload (tag, push to `main` or dispatch) carries it. Unset or `false` keeps `1.0.0`; any other value fails the run. Turn it on once Apple has approved `1.0.0`.
+
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
 
 **Who can run it.** The four secrets belong to the GitHub Environment `testflight` (*Settings > Environments*), and
 the job names it (`environment: testflight`). Set the environment up with *Deployment branches and tags* = *Selected
-branches and tags* with the single branch rule `main`, and no required reviewers (they would hold up the automatic
+branches and tags* with the branch rule `main` and, for release tags (BITB-088), the tag rule `v*`, and no required reviewers (they would hold up the automatic
 uploads). A run dispatched from any other branch is then refused before it starts, so a dry run also has to run from
 `main`. The three variables stay at repository level. Do not keep repository-level copies of the four secrets: any
 branch could read those.

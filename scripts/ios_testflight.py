@@ -17,6 +17,14 @@ Subcommands:
   check-device-family PLIST      verify the archived Info.plist declares iPhone and iPad with the four
                                  iPad orientations, portrait-only iPhone and no full-screen requirement
   write-key DIR                  decode APPSTORE_KEY_P8 into DIR/AuthKey_<KEYID>.p8 (mode 0600)
+  marketing-version [--manifest PATH]
+                                 print the app version from the release manifest when
+                                 IOS_VERSION_FROM_MANIFEST is "true"; print nothing when it is
+                                 "false" or empty (BITB-088)
+  check-tag [--manifest PATH]    verify GITHUB_REF_NAME is vX.Y.Z and equals the release manifest
+                                 version (BITB-088)
+  ci-verdict                     read the GitHub workflow-runs JSON for one commit on stdin and print
+                                 success, pending, failed or missing for the iOS CI workflow (BITB-088)
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
+import json
 import os
 import plistlib
 import re
@@ -205,6 +214,68 @@ def scrub_logs(directory: Path, env: Mapping[str, str]) -> int:
     return failures
 
 
+# BITB-088: the release manifest drives the app version of release builds.
+MANIFEST_PATH = Path(".release-please-manifest.json")
+IOS_CI_WORKFLOW_PATH = ".github/workflows/ios-ci.yml"
+_SEMVER = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+", re.ASCII)
+_TAG = re.compile(r"v([0-9]+\.[0-9]+\.[0-9]+)", re.ASCII)
+
+
+def manifest_version(path: Path) -> str:
+    """The `.` entry of the release-please manifest, which must be X.Y.Z (what Apple accepts)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"cannot read the release manifest {path}") from exc
+    version = data.get(".") if isinstance(data, dict) else None
+    if not isinstance(version, str) or not _SEMVER.fullmatch(version):
+        raise ConfigError(f'the release manifest {path} has no X.Y.Z version under "."')
+    return version
+
+
+def marketing_version(manifest: Path, env: Mapping[str, str]) -> str:
+    """The version to build with, or "" to keep the one in project.yml.
+
+    Off by default: the first App Store version was submitted as 1.0.0, so a rejection fix must
+    still be buildable as 1.0.0. The owner sets IOS_VERSION_FROM_MANIFEST=true once it is approved.
+    """
+    raw = env.get("IOS_VERSION_FROM_MANIFEST", "")
+    if raw in ("", "false"):
+        return ""
+    if raw == "true":
+        return manifest_version(manifest)
+    raise ConfigError('IOS_VERSION_FROM_MANIFEST must be "true", "false" or empty')
+
+
+def check_tag(manifest: Path, env: Mapping[str, str]) -> str:
+    """A release tag must be vX.Y.Z and equal the manifest version (like android-publish.yml)."""
+    ref = env.get("GITHUB_REF_NAME", "")
+    match = _TAG.fullmatch(ref)
+    if not match:
+        raise ConfigError(f"the tag {ref!r} is not of the form vX.Y.Z")
+    version = manifest_version(manifest)
+    if version != match.group(1):
+        raise ConfigError(
+            f"the tag says {match.group(1)} but the release manifest says {version}: "
+            "release-please's tag and manifest are out of sync, so nothing is uploaded"
+        )
+    return version
+
+
+def ci_verdict(payload: object) -> str:
+    """success | pending | failed | missing for the newest iOS CI run in a workflow-runs response."""
+    runs = payload.get("workflow_runs") if isinstance(payload, dict) else payload
+    if not isinstance(runs, list):
+        raise ConfigError("the workflow runs response is not a list")
+    ours = [r for r in runs if isinstance(r, dict) and r.get("path") == IOS_CI_WORKFLOW_PATH]
+    if not ours:
+        return "missing"
+    latest = max(ours, key=lambda r: str(r.get("run_started_at") or r.get("created_at") or ""))
+    if latest.get("status") != "completed":
+        return "pending"
+    return "success" if latest.get("conclusion") == "success" else "failed"
+
+
 _XCODE_APP = re.compile(r"Xcode_([0-9]+(?:\.[0-9]+)*)\.app", re.ASCII)
 _XCODE_VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)*", re.ASCII)
 
@@ -280,9 +351,7 @@ def check_device_family(info: Mapping[str, object]) -> list[str]:
     ipad_values = list(ipad) if isinstance(ipad, list) else []
     missing = [o for o in IPAD_ORIENTATIONS if o not in ipad_values]
     if missing:
-        problems.append(
-            "UISupportedInterfaceOrientations~ipad is missing: " + ", ".join(missing)
-        )
+        problems.append("UISupportedInterfaceOrientations~ipad is missing: " + ", ".join(missing))
     if info.get("UIRequiresFullScreen") is True:
         problems.append("UIRequiresFullScreen is true (no Split View or Slide Over)")
     iphone = info.get("UISupportedInterfaceOrientations")
@@ -361,7 +430,31 @@ def _cmd_write_key(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     return 0
 
 
+def _cmd_marketing_version(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    version = marketing_version(args.manifest, env)
+    if version:
+        print(version)
+    return 0
+
+
+def _cmd_check_tag(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    print(f"ok: tag v{check_tag(args.manifest, env)} matches the release manifest")
+    return 0
+
+
+def _cmd_ci_verdict(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError as exc:
+        raise ConfigError("the workflow runs response is not JSON") from exc
+    print(ci_verdict(payload))
+    return 0
+
+
 _COMMANDS = {
+    "marketing-version": _cmd_marketing_version,
+    "check-tag": _cmd_check_tag,
+    "ci-verdict": _cmd_ci_verdict,
     "check-env": _cmd_check_env,
     "check-device-family": _cmd_check_device_family,
     "write-xcconfig": _cmd_write_xcconfig,
@@ -397,6 +490,11 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     p.add_argument("directory", type=Path)
     p = sub.add_parser("write-key")
     p.add_argument("directory", type=Path)
+    p = sub.add_parser("marketing-version")
+    p.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
+    p = sub.add_parser("check-tag")
+    p.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
+    sub.add_parser("ci-verdict")
     args = parser.parse_args(argv)
 
     try:
