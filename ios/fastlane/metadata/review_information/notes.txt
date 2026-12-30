@@ -1,0 +1,17 @@
+Vox Quieta is a Bible study app. The user writes to an AI assistant and receives answers that cite Bible verses, which open as full chapters.
+
+SIGN-IN: none. There is no account, so there are no demo credentials. Open the app and type a message.
+
+WHAT THE APP DOES NOT HAVE: no account or login, no in-app purchases, no subscriptions, no ads, no tracking (NSPrivacyTracking is false and no tracking domains are declared), no user-to-user content and no user-generated content that other users can see. The only permission used is network access. There is no donation or payment link in this app.
+
+AI AND CONSENT (Guideline 5.1.2(i)): before the first message is sent, the app names the AI services that receive the text (OpenRouter, Microsoft Azure and OpenAI) and why, and asks the user to tap "Allow and send" or "Not now". Nothing is sent until the user allows, and Settings > AI processing withdraws the permission.
+
+CONTENT SAFETY (Guideline 1.2 and AI-generated content): every message is screened before an answer is generated, with Llama Guard 3 through OpenRouter and the OpenAI Moderation API as fallback. Crisis messages (for example self-harm) get a crisis-resources card with local helplines instead of an ordinary answer. The Bible's own accounts of grief, war and death are not treated as violent content.
+
+MESSAGE LIMIT: a conversation allows 10 messages, then shows a "take a break" notice and a button to start a new chat.
+
+MINIMUM FUNCTIONALITY (Guideline 4.2): this is a native SwiftUI app, not a website wrapper. It has streaming chat, tappable verse citations that open a native chapter reader, conversation history stored on the device and readable offline, text-to-speech for answers, light and dark mode, Dynamic Type, VoiceOver, and 11 languages with right-to-left layout for Arabic.
+
+TO TEST: install, tap "Allow and send" on the AI disclosure, and send "I feel anxious about tomorrow". The answer cites verses; tap one to open the chapter. Change the language in Settings to see the interface change.
+
+CONTACT: contact@voxquieta.org
