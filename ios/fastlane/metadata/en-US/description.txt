@@ -21,7 +21,7 @@ FREE AND PRIVATE
 • Free to use, with no ads and no subscriptions
 • No account needed
 • Your conversation history is saved on your device, not in an online account
-• In normal use we do not store your conversations or any personal data on our servers. Only if you contact support or send a bug report do we keep what you send, for 90 days, to answer you. Answers you choose to rate, and messages our safety check blocks, are kept for 30 days.
+• In normal use we do not keep your conversations on our servers, and we never ask for your name. Only if you contact support or send a bug report do we keep what you send, for 90 days, to answer you. Answers you choose to rate are kept for up to 90 days, and messages our safety check blocks for up to 30 days.
 
 To write an answer, the app sends your message to our server and to the AI services that generate the answer and check it for safety. Those services may keep what they receive for a limited time. Our privacy policy explains what is processed and for how long: https://voxquieta.org/en/privacy
 

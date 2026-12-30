@@ -63,8 +63,8 @@ rejection.
 Other *App Information* values seen the same day: primary category Health & Fitness, no secondary category;
 subtitle "Get inspired by the Bible". The repo listing text under `ios/fastlane/metadata/en-US/` was aligned with
 the App Store Connect text on 2026-12-30 (keywords include the owner's choice of `depression`, `anxiety` and
-`burnout`; the description carries the storage claim, 90 days for support and bug reports, 30 days for rated
-answers and messages the safety check blocks).
+`burnout`; the description carries the storage claim, 90 days for support and bug reports and rated answers,
+up to 30 days for messages the safety check blocks).
 
 ## Review notes
 
