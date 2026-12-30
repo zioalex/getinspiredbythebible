@@ -56,9 +56,10 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 - **fastlane** at `ios/fastlane/`, mirroring `android/fastlane/`, for build + upload. Signing per
   BITB-085's recorded strategy; if `match` is chosen, the certificate repo and its access are part of
   this story, not an afterthought.
-- **Build number continuity:** BITB-087 slice 4 uploads builds numbered run number * 10 + run
-  attempt from `ios-testflight.yml`. This pipeline must keep numbering above the last uploaded build
-  (App Store Connect rejects a number that is not higher).
+- **Build number continuity:** BITB-087 slice 4 uploaded builds numbered run number * 10 + run
+  attempt (about 350). A release tag waits in a gate for iOS CI, so a run-number would be fixed
+  before a later push to `main` could upload above it. Since BITB-088 the number is the Unix time
+  when the macOS job starts, which is above every earlier upload and rises with every re-run.
 - **Fail closed on missing secrets**, the way the Android release signing config does: non-signing
   tasks (build, test, lint) must keep working locally without any Apple credentials, and only an
   actual publish attempt may fail for missing secrets.
@@ -169,6 +170,14 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
       `docs/RELEASE_PROCESS.md` documents the two-store tag fan-out.
 - [ ] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
       trail matters more than the pass.
+- [ ] Owner step: before the first release tag, restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*`
+      tags (*Settings > Rules > Rulesets*, target tags, restrict creations, updates and deletions; bypass for
+      the admin role of release-please's token) and check that `RELEASE_PLEASE_TOKEN` still creates the tag.
+      A tag run uses the workflow file of the tagged commit, so this protects the signing secrets.
+- [ ] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
+      Environments > testflight > Deployment branches and tags*, or the tag run is refused.
+- [ ] Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
+      *Submit for Review* in App Store Connect. That is the only manual step per release.
 
 ## Tests to Add
 

@@ -1196,6 +1196,8 @@ import json, sys
 n = int(open("{state}/polls").read()) + 1
 open("{state}/polls", "w").write(str(n))
 if n in json.load(open("{state}/fails")):
+    # Real gh prints the error body on stdout and exits 1.
+    print(json.dumps({{"message": "Server Error", "status": "502"}}))
     sys.exit(1)
 responses = json.load(open("{state}/responses.json"))
 print(json.dumps({{"workflow_runs": responses[min(n, len(responses)) - 1]}}))
@@ -1266,3 +1268,28 @@ def test_gate_accepts_a_run_that_appears_during_the_grace(tmp_path):
 def test_gate_survives_a_transient_api_error(tmp_path):
     proc, elapsed, polls = _run_gate(tmp_path, [OK], api_fails={1, 2})
     assert proc.returncode == 0 and polls == 3 and elapsed == 60
+
+
+def test_gate_survives_an_api_error_after_the_grace_while_ci_is_still_running(tmp_path):
+    # Poll 25 is at 720 s, past the 10 minute grace. An error there must not read as "no CI run".
+    proc, _, _ = _run_gate(tmp_path, [RUNNING] * 30 + [OK], api_fails={25})
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_a_persistently_failing_api_never_passes_the_gate(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [OK], api_fails=set(range(1, 200)))
+    assert proc.returncode == 1 and 2700 <= elapsed < 2800 and "45 minutes" in proc.stderr
+
+
+def test_gate_and_build_number_wiring(workflow):
+    gate = workflow["jobs"]["gate"]
+    assert all("continue-on-error" not in step for step in gate["steps"])
+    assert "continue-on-error" not in gate
+    wait = next(s for s in gate["steps"] if s["name"].startswith("Wait for iOS CI"))["run"]
+    assert "head_sha=${GITHUB_SHA}" in wait
+    number = next(s for s in _steps(workflow) if s["name"] == "Compute build number")
+    assert 'NUMBER="$(python3 scripts/ios_testflight.py build-number)"' in number["run"]
+    assert "GITHUB_RUN" not in number["run"]
+    project = yaml.safe_load((ROOT / "ios/project.yml").read_text())
+    plist = project["targets"]["VoxQuieta"]["info"]["properties"]
+    assert plist["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"

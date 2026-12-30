@@ -31,7 +31,7 @@ name: iOS TestFlight
 # up to 45 minutes). It never submits for App Review: that stays a manual step in App Store Connect.
 # A TAG RUN USES THE WORKFLOW FILE OF THE TAGGED COMMIT, so anyone who can push a tag can run a
 # modified copy of it with the signing secrets. Before the first tag, restrict who can create v* tags
-# (a tag ruleset) AND allow the tag pattern in the `testflight` environment; without the environment
+# (a tag ruleset: create, move and delete) AND allow the tag pattern in the `testflight` environment; without the environment
 # rule GitHub refuses the job before it can read a secret (ios/README.md, "Release tags").
 #
 # APP VERSION: every upload (tag, push to main or dispatch) takes its version from
@@ -115,9 +115,13 @@ jobs:
           GRACE=$((START + 600))
           DEADLINE=$((START + 2700))
           while :; do
-            # A failed API call counts as "no answer yet": the grace and the deadline still end the wait.
-            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" || echo '[]')"
-            VERDICT="$(printf '%s' "$RUNS" | python3 scripts/ios_testflight.py ci-verdict)"
+            # An API error (gh prints the error body and exits 1) is "no answer yet": only the 45 minute
+            # deadline ends the wait, so a blip late in the wait cannot be mistaken for a missing run.
+            if RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100")"; then
+              VERDICT="$(printf '%s' "$RUNS" | python3 scripts/ios_testflight.py ci-verdict)"
+            else
+              VERDICT="api-error"
+            fi
             echo "iOS CI on ${GITHUB_SHA}: ${VERDICT}"
             NOW="$(date +%s)"
             case "$VERDICT" in

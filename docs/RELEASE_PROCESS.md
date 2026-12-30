@@ -333,7 +333,7 @@ One release tag now fans out to two stores. The Android half is above. The iOS h
 `vX.Y.Z` tag starting `ios-testflight.yml` (the workflow that also uploads on a push to `main`), so
 there is one build-number rule: the Unix time when the macOS job starts. It rises with every upload and
 every re-run, and is far above the old run-number builds (about 350). Two runs whose macOS jobs start
-within the same few minutes could still upload out of order; a rare failed upload is retried by re-running it.
+within about 10 to 20 minutes of each other (a macOS run takes that long) could still upload out of order; a rare failed upload is retried by re-running it.
 
 ```
 release-please pushes vX.Y.Z
@@ -354,13 +354,15 @@ re-running a workflow.
 
 **Owner setup, once, before the first tag.** Do both, in this order:
 
-1. **Restrict who can create `v*` tags** (*Settings > Rules > Rulesets*, target *tags*, pattern
-   `v[0-9]*`, rule *Restrict creations*, bypass for the repository admin role that release-please's
-   token belongs to; check that `RELEASE_PLEASE_TOKEN` still creates the tag afterwards). This is not
-   optional hardening: **a tag run executes the workflow file of the tagged commit**, so anyone who can
-   push a tag can run a modified copy of it with the four signing secrets.
+1. **Restrict who can create, move or delete `v*` tags** (*Settings > Rules > Rulesets*, target *tags*,
+   pattern `v[0-9]*.[0-9]*.[0-9]*`, rules *Restrict creations*, *Restrict updates* and *Restrict
+   deletions*). Moving an existing tag with a force push is an update, and it starts a run too. The bypass
+   list is the repository admin role that release-please's token belongs to; that lets every admin
+   bypass, not only release-please, so check afterwards that `RELEASE_PLEASE_TOKEN` still creates the
+   tag. This is not optional hardening: **a tag run executes the workflow file of the tagged commit**, so
+   anyone who can push a tag can run a modified copy of it with the four signing secrets.
 2. **Allow the tags in the environment** (*Settings > Environments > testflight > Deployment branches
-   and tags*): add the tag rule `v[0-9]*` next to the branch rule `main`. Without it GitHub refuses the
+   and tags*): add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main`. Without it GitHub refuses the
    tag run before it can read a secret, which is the safe failure.
 
 **Each release uploads twice.** The Release PR changes `.release-please-manifest.json`, which also starts
