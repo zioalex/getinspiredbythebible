@@ -107,8 +107,8 @@ let _cachedHangulAlternation: string | null = null;
 let _cachedDevanagariAlternation: string | null = null;
 let _cachedPatternSource: string | null = null;
 
-// When non-null, server-provided multi-word names take precedence over
-// the locally-derived list.  Set via updateMultiWordNames().
+// Server-provided multi-word names, added to the locally-derived list (never
+// replacing it, BITB-544).  Set via updateMultiWordNames().
 let _serverMultiWordNames: string[] | null = null;
 
 /**
@@ -117,38 +117,37 @@ let _serverMultiWordNames: string[] | null = null;
  *
  * On first call, reads LOCALIZED_BOOK_TO_ENGLISH (which is always fully
  * initialised by then, as modules are loaded before any test code runs),
- * filters out number-prefixed keys, sorts longest-first, and joins with "|".
+ * filters out number-prefixed keys (except Han/Hangul/Devanagari ones), adds
+ * any server-provided names, sorts longest-first, and joins with "|".
  */
 export function getMultiWordAlternation(): string {
   if (_cachedMultiWordAlternation !== null) {
     return _cachedMultiWordAlternation;
   }
 
-  let multiWordNames: string[];
+  // Collect all multi-word localized book names.
+  // A "multi-word" key is one that contains a space AND is NOT number-prefixed.
+  // Number-prefixed Latin/Cyrillic/Arabic books (e.g. "1 samuel", "1 царств",
+  // "1 أخبار الأيام") are handled by the numbered-prefix \d+ branch in the regex.
+  // BUT number-prefixed Han/Hangul/Devanagari books (e.g. "1 शमूएल", "1 요한") must
+  // be listed explicitly here, because the numbered-prefix branch excludes those
+  // scripts to prevent greedy over-matching of surrounding non-Latin context text.
+  const NON_LATIN_SCRIPT_RE =
+    /[\p{Script=Han}\p{Script=Hangul}\p{Script=Devanagari}]/u;
+  const localNames = Object.keys(LOCALIZED_BOOK_TO_ENGLISH).filter((key) => {
+    if (!key.includes(" ")) return false;
+    if (isNumberPrefixed(key)) return NON_LATIN_SCRIPT_RE.test(key);
+    return true;
+  });
 
-  if (_serverMultiWordNames !== null) {
-    // Server-provided names are already sorted longest-first.
-    multiWordNames = _serverMultiWordNames;
-  } else {
-    // Collect all multi-word localized book names.
-    // A "multi-word" key is one that contains a space AND is NOT number-prefixed.
-    // Number-prefixed Latin/Cyrillic/Arabic books (e.g. "1 samuel", "1 царств",
-    // "1 أخبار الأيام") are handled by the numbered-prefix \d+ branch in the regex.
-    // BUT number-prefixed Han/Hangul/Devanagari books (e.g. "1 शमूएल", "1 요한") must
-    // be listed explicitly here, because the numbered-prefix branch excludes those
-    // scripts to prevent greedy over-matching of surrounding non-Latin context text.
-    const NON_LATIN_SCRIPT_RE =
-      /[\p{Script=Han}\p{Script=Hangul}\p{Script=Devanagari}]/u;
-    multiWordNames = Object.keys(LOCALIZED_BOOK_TO_ENGLISH).filter((key) => {
-      if (!key.includes(" ")) return false;
-      if (isNumberPrefixed(key)) return NON_LATIN_SCRIPT_RE.test(key);
-      return true;
-    });
+  // The server list omits digit-leading names, so it can only add to ours.
+  const multiWordNames = [
+    ...new Set([...localNames, ...(_serverMultiWordNames ?? [])]),
+  ];
 
-    // Sort longest-first so that longer alternates (e.g. "деяния апостолов")
-    // are tried before shorter ones (e.g. "деяния") — prevents partial matches.
-    multiWordNames.sort((a, b) => b.length - a.length);
-  }
+  // Sort longest-first so that longer alternates (e.g. "деяния апостолов")
+  // are tried before shorter ones (e.g. "деяния") — prevents partial matches.
+  multiWordNames.sort((a, b) => b.length - a.length);
 
   _cachedMultiWordAlternation = multiWordNames.map(escapeForRegex).join("|");
   return _cachedMultiWordAlternation;
@@ -382,7 +381,7 @@ export function createVersePatternGlobal(): RegExp {
  * rebuild the regex using the updated data.
  */
 export function updateMultiWordNames(names: string[]): void {
-  // Store the server-provided names (they're already sorted longest-first)
+  // Order does not matter: getMultiWordAlternation() re-sorts the union.
   _serverMultiWordNames = names.map((n) => n.toLowerCase());
   // Invalidate cached regex source so it rebuilds on next use
   _cachedMultiWordAlternation = null;
