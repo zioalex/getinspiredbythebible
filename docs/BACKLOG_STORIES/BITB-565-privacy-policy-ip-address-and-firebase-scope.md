@@ -1,6 +1,6 @@
 ---
 id: BITB-565
-status: in-review
+status: done
 priority: P2
 kind: fix
 milestone: R3
@@ -39,5 +39,6 @@ Found while checking the App Store listing text against `https://voxquieta.org/e
 
 - [x] `npx vitest run src/test/legal-pages.test.tsx` passes (320 tests).
 - [x] Prettier is clean for the changed policy files and the test.
-- [ ] Owner step: the other-language texts are machine translations; have a native reader skim the new bullet and
-      paragraph if any language matters for your audience (the files already carry the AI-translation notice).
+
+Note (not a blocker): the ten non-English texts are machine translations and already carry the AI-translation
+notice; a native reader can skim the new bullet and paragraph if a language matters to the audience.
