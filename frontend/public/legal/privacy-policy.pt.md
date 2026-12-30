@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # Política de Privacidade
 
 > _Esta tradução foi gerada por inteligência artificial e é fornecida apenas como conveniência. Em caso de omissão, ambiguidade ou contradição com o original em inglês, prevalece a versão em inglês, que é a canônica._
 
-Última atualização: 28 de dezembro de 2026
+Última atualização: 30 de dezembro de 2026
 
 ## Quem somos
 
@@ -40,6 +40,8 @@ O texto da sua mensagem é usado por esses provedores **exclusivamente** para ge
 - **Relatórios de falhas**: se o aplicativo travar, o Firebase Crashlytics coleta informações de diagnóstico anonimizadas (modelo do dispositivo, versão do sistema operacional, versão do aplicativo, rastreamento de pilha). Nenhum identificador pessoal é incluído.
 - **Análises de uso**: o Firebase Analytics coleta eventos de uso anonimizados (visualizações de tela, interações com recursos) para nos ajudar a melhorar o aplicativo. Nenhum identificador pessoal é incluído.
 
+O Firebase é usado apenas no aplicativo Android. O aplicativo para iPhone e iPad e o site não usam o Firebase, portanto os dois itens acima não se aplicam a eles.
+
 ### Dados que NÃO coletamos
 
 - Não exigimos cadastro de conta.
@@ -61,8 +63,8 @@ Você pode visualizar, renomear, excluir ou limpar esse histórico a qualquer mo
 
 | Serviço                             | Finalidade                                                                                                      | Política de Privacidade                                                         |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Relatórios de falhas                                                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics (Google)         | Análises de uso anonimizadas                                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics (Google)       | Relatórios de falhas (somente no aplicativo Android)                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Análises de uso anonimizadas (somente no aplicativo Android)                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                          | Geração de respostas de IA e verificação de segurança de conteúdo                                               | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI (Microsoft)            | Embeddings de texto para busca de passagens bíblicas                                                            | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                              | Verificação de segurança de conteúdo de reserva (somente quando a verificação principal está indisponível)      | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -102,7 +104,8 @@ Contamos o uso da leitura em voz alta de forma anônima, por idioma, família de
   melhorar a qualidade da busca.
 - **Feedback**: sua mensagem, a resposta da IA e seu comentário são mantidos por 30 dias e depois excluídos. O restante do registro de feedback (avaliação, motivo, identificador da mensagem, modelo, tempo de resposta, referências de versículos e um hash unidirecional do identificador de sessão) é mantido por 90 dias e depois excluído. Os e-mails de notificação que recebemos não contêm o texto das mensagens.
 - **Mensagens do formulário de contato**: o assunto, a mensagem, o endereço de e-mail informado e um hash unidirecional do identificador de sessão são mantidos por 90 dias e depois excluídos. São usados apenas para responder a você. Os relatórios de erro do aplicativo móvel são mantidos pelo mesmo período.
-- **Relatórios de falhas e análises**: retidos pelo Google por até 14 meses conforme sua política padrão.
+- **Endereços IP**: não armazenamos o seu endereço IP junto com avaliações, mensagens do formulário de contato ou relatórios de erro.
+- **Relatórios de falhas e análises**: retidos pelo Google por até 14 meses conforme sua política padrão. Somente no aplicativo Android.
 - **Histórico local de conversas**: armazenado em seu dispositivo até que você o exclua pelo aplicativo ou desinstale o aplicativo.
 
 ## Seus direitos (LGPD / RGPD)
