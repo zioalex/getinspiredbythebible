@@ -1,10 +1,10 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # Privacy Policy
 
-Last updated: December 28, 2026
+Last updated: December 30, 2026
 
 ## Who We Are
 
@@ -58,6 +58,8 @@ provider's own data-handling practices.
 - **Usage analytics**: Firebase Analytics collects anonymised usage events (screen views,
   feature interactions) to help us improve the app. No personal identifiers are included.
 
+Firebase is used in the Android app only. The iPhone and iPad app and the website do not use Firebase, so the two items above do not apply to them.
+
 ### Data We Do NOT Collect
 
 - We do not require account registration.
@@ -82,8 +84,8 @@ with a passphrase only you know, so it stays in your hands even in transit.
 
 | Service                             | Purpose                                                                                                  | Privacy Policy                                                                  |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Crash reporting                                                                                          | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics (Google)         | Anonymised usage analytics                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics (Google)       | Crash reporting (Android app only)                                                                       | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Anonymised usage analytics (Android app only)                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                          | AI response generation and content-safety screening                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI (Microsoft)            | Text embeddings for Scripture search                                                                     | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                              | Backup content-safety screening (only when the primary check is unavailable)                             | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -119,7 +121,8 @@ We count read-aloud use anonymously, by language, browser family and operating s
   with it. These records are used only to improve search quality.
 - **Feedback**: Your message, the AI's reply and your comment are kept for 30 days and then deleted. The rest of the feedback record (rating, reason, message identifier, model, response time, verse references and a one-way hash of the session identifier) is kept for 90 days and then deleted. The notification emails we receive contain no message text.
 - **Contact form messages**: The subject, message, email address you gave and a one-way hash of the session identifier are kept for 90 days and then deleted. They are used only to answer you. Bug reports from the mobile app are kept for the same time.
-- **Crash reports & analytics**: Retained by Google for up to 14 months per their standard policy.
+- **IP addresses**: We do not store your IP address with feedback, contact form messages or bug reports.
+- **Crash reports & analytics**: Retained by Google for up to 14 months per their standard policy. Android app only.
 - **Local conversation history**: Stored on your device until you delete it via the app or uninstall the app.
 
 ## Your Rights (GDPR)
