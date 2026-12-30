@@ -23,6 +23,10 @@ HOW IT WORKS
 
 Your messages are sent to AI services that write the answer and check it for safety. Vox Quieta tells you which services receive it and asks your permission before the first message is sent. No account is needed, and nothing is tracked.
 
+PRIVACY
+
+In normal use we do not store your conversations or any personal data on our servers: your history stays on your device. Only if you contact support or send a bug report do we keep what you send, for 90 days, to answer you. Answers you choose to rate are kept for 30 days.
+
 Vox Quieta is free to use. No ads. No subscriptions. No in-app purchases.
 
 "Be still, and know that I am God." — Psalm 46:10

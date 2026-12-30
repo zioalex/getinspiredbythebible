@@ -7,15 +7,22 @@ Pre-recorded BITB-085 decisions: **no Ko-fi/donate entry point on iOS v1** (Guid
 ## Open items
 
 - [x] Guideline 5.1.2(i): the app discloses which AI services receive chat text and asks permission before sending it (BITB-531). Cite this in the review notes.
-- [ ] App Store Connect record + bundle `org.voxquieta.app` (BITB-085).
-- [ ] `PrivacyInfo.xcprivacy` + App Privacy label answers (BITB-088). The file is complete (BITB-532); enter the answers below in App Store Connect.
-- [ ] Age rating: answer the questionnaire in App Store Connect using the reasoning in *Age rating* below, then tick this and record the rating you got (BITB-088).
-- [ ] Review notes: paste `ios/fastlane/metadata/review_information/notes.txt` into App Store Connect > App Review Information > Notes (covers Guideline 4.2, 5.1.2(i), the safety pipeline, no account/IAP/ads/tracking). Pinned by `scripts/test_ios_store_metadata.py`.
+- [x] App Store Connect record + bundle `org.voxquieta.app` (BITB-085). (owner, 2026-12-30)
+- [x] `PrivacyInfo.xcprivacy` + App Privacy label answers (BITB-088). The file is complete (BITB-532); enter the answers below in App Store Connect. (owner, 2026-12-30)
+- [x] Age rating: answer the questionnaire in App Store Connect using the reasoning in *Age rating* below, then tick this and record the rating you got (BITB-088). (owner, 2026-12-30)
+- [x] Review notes: paste `ios/fastlane/metadata/review_information/notes.txt` into App Store Connect > App Review Information > Notes (covers Guideline 4.2, 5.1.2(i), the safety pipeline, no account/IAP/ads/tracking). Pinned by `scripts/test_ios_store_metadata.py`. (owner, 2026-12-30)
 - [x] Metadata under `ios/fastlane/metadata/en-US/` (English-only v1, limits pinned by `scripts/test_ios_store_metadata.py`). Enter each file's text in App Store Connect (no upload step exists until the publish workflow ships).
-- [ ] Screenshots: run the *iOS Store Screenshots* workflow (BITB-536) and upload its `app-store-screenshots` artifact for the required iPhone and iPad sizes.
-- [ ] Support and privacy URLs entered: `https://voxquieta.org/en/about` and `https://voxquieta.org/en/privacy` (see the `*_url.txt` files).
-- [ ] Owner step: China mainland deselected under Pricing and Availability (owner decision 2026-12-28, BITB-088 Part B).
-- [ ] Owner step: pick a price (Free) and the availability list; no in-app purchases, no donation link (Guideline 3.2.1(vi)).
+- [x] Screenshots: run the *iOS Store Screenshots* workflow (BITB-536) and upload its `app-store-screenshots` artifact for the required iPhone and iPad sizes. (owner, 2026-12-30)
+- [x] Support and privacy URLs entered: `https://voxquieta.org/en/about` and `https://voxquieta.org/en/privacy` (see the `*_url.txt` files). (owner, 2026-12-30)
+- [x] Owner step: China mainland deselected under Pricing and Availability (owner decision 2026-12-28, BITB-088 Part B). (owner, 2026-12-30)
+- [x] Owner step: pick a price (Free) and the availability list; no in-app purchases, no donation link (Guideline 3.2.1(vi)). (owner, 2026-12-30)
+
+- [x] First submission for App Review sent by hand in App Store Connect (owner, 2026-12-30). Record the age rating Apple assigned and the review outcome under *Age rating* and *Review history* below.
+- [ ] Review outcome: approved, or rejected with the guideline cited (BITB-088).
+
+## Review history
+
+Nothing recorded yet. Add one dated line per review: the outcome, the guideline cited if rejected, and what changed.
 
 ## App Privacy answers (BITB-532)
 
@@ -48,7 +55,7 @@ Answer honestly, not optimistically. The reasoning, so the answers can be re-che
   no medical advice. If the form asks, answer for *infrequent* wellness/mental-health themes, never for advice.
 - **Web access and purchases.** No in-app purchases. Links open verses, the privacy policy and church websites.
 
-Record here the rating Apple assigned and any change you made after a rejection.
+Rating Apple assigned: not recorded yet (add it here, with the date). Also record any change you made after a rejection.
 
 ## Review notes
 

@@ -57,8 +57,10 @@ def test_listing_does_not_mention_other_platforms_or_overclaim_privacy():
     text = " ".join(read(f) for f in ("description", "promotional_text", "release_notes")).lower()
     for banned in ("android", "google play", "play store"):
         assert banned not in text
-    # Bug reports and contact messages are kept for 90 days (BITB-532): do not say nothing is stored.
-    assert "no personal data" not in text
+    # The privacy policy says normal use stores nothing, but contact messages and bug reports are
+    # kept 90 days and rated answers 30 days (BITB-532): a privacy claim must carry that exception.
+    assert "no personal data stored" not in text
+    assert "90 days" in text and "30 days" in text
 
 
 def test_review_notes_cover_what_review_checks():
