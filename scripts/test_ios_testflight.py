@@ -204,51 +204,27 @@ def test_export_options_rejects_bad_team(tmp_path, capsys):
 # -------------------------------------------------------------- build-number
 
 
-@pytest.mark.parametrize(
-    "run_no,attempt,expected",
-    [
-        ("1", "1", 11),
-        ("41", "1", 411),
-        ("41", "2", 412),
-        ("42", "1", 421),
-        ("100", "9", 1009),
-    ],
-)
-def test_build_number(run_no, attempt, expected, capsys):
-    env = {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}
-    code, out, _ = run(["build-number"], env, capsys)
-    assert code == 0 and out.strip() == str(expected)
+def test_build_number_is_the_current_unix_time(capsys):
+    import time
+
+    before = int(time.time())
+    code, out, _ = run(["build-number"], {}, capsys)
+    after = int(time.time())
+    assert code == 0 and before <= int(out.strip()) <= after
 
 
-def test_build_number_monotonic_across_attempts_and_runs():
-    seq = [
-        mod.build_number({"GITHUB_RUN_NUMBER": str(r), "GITHUB_RUN_ATTEMPT": str(a)})
-        for r in range(1, 30)
-        for a in range(1, 10)
-    ]
+def test_build_number_rises_with_time_and_beats_every_run_number_build():
+    # The old scheme was run number * 10 + attempt (about 350 in December 2026).
+    old_max = 1_000 * 10 + 9
+    seq = [mod.build_number(t) for t in range(1_767_000_000, 1_767_000_100, 7)]
     assert seq == sorted(seq) and len(set(seq)) == len(seq)
+    assert min(seq) > old_max
 
 
-@pytest.mark.parametrize(
-    "run_no,attempt",
-    [
-        ("5", "10"),
-        ("5", "0"),
-        ("0", "1"),
-        ("x", "1"),
-        ("5", ""),
-        ("", "1"),
-        ("-3", "1"),
-        ("1.5", "1"),
-    ],
-)
-def test_build_number_rejects_bad_input(run_no, attempt, capsys):
-    code, _, err = run(
-        ["build-number"],
-        {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt},
-        capsys,
-    )
-    assert code == 1 and "GITHUB_RUN" in err
+@pytest.mark.parametrize("now", [0, 1, 351, 999_999_999, -5])
+def test_build_number_refuses_a_wrong_clock(now):
+    with pytest.raises(mod.ConfigError):
+        mod.build_number(now)
 
 
 # ----------------------------------------------------------------- write-key
@@ -1053,8 +1029,10 @@ IOS_CI = ".github/workflows/ios-ci.yml"
         ([_run(".github/workflows/android-ci.yml", "completed", "success")], "missing"),
         ([_run(IOS_CI, "completed", "success")], "success"),
         ([_run(IOS_CI, "completed", "failure")], "failed"),
-        ([_run(IOS_CI, "completed", "cancelled")], "failed"),
+        ([_run(IOS_CI, "completed", "cancelled")], "cancelled"),
         ([_run(IOS_CI, "completed", "skipped")], "failed"),
+        ([_run(IOS_CI, "completed", "timed_out")], "failed"),
+        ([_run(IOS_CI, "completed", None)], "failed"),
         ([_run(IOS_CI, "in_progress")], "pending"),
         ([_run(IOS_CI, "queued")], "pending"),
         # The newest run wins, so a re-run after a failure counts, and a later failure counts too.
@@ -1123,7 +1101,10 @@ def test_upload_waits_for_the_gate_but_is_not_skipped_when_the_gate_is_skipped(w
     job = workflow["jobs"]["testflight"]
     assert job["needs"] == ["gate"]
     condition = " ".join(job["if"].split())
-    assert condition.startswith("always() &&")
+    # !cancelled(), not always(): a job whose `if` is true under always() cannot be cancelled while it
+    # runs, and this job publishes.
+    assert condition.startswith("!cancelled() &&")
+    assert "always()" not in condition
     assert (
         "needs.gate.result == 'success'" in condition
         and "needs.gate.result == 'skipped'" in condition
@@ -1165,3 +1146,123 @@ def test_the_tag_filter_only_matches_release_tags():
         assert regex.fullmatch(tag)
     for tag in ("1.64.0", "v1.64", "v1.64.0-rc1", "release-1", "vx.y.z"):
         assert not regex.fullmatch(tag)
+
+
+def test_exact_conditions_and_commands(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert " ".join(job["if"].split()) == (
+        "!cancelled() && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && "
+        "(github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || "
+        "!contains(github.event.head_commit.message, '[skip testflight]'))"
+    )
+    check = next(
+        s
+        for s in workflow["jobs"]["gate"]["steps"]
+        if s["name"] == "Tag matches the release manifest"
+    )
+    assert check["run"].strip() == "python3 scripts/ios_testflight.py check-tag"
+
+
+def test_project_yml_takes_the_app_version_from_marketing_version():
+    # The Archive step overrides MARKETING_VERSION; it only reaches the app through this setting.
+    project = yaml.safe_load((ROOT / "ios/project.yml").read_text())
+    plist = project["targets"]["VoxQuieta"]["info"]["properties"]
+    assert plist["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
+
+
+# ------------------------------------------------ the gate's shell, run with stubs
+
+
+def _run_gate(tmp_path, responses, *, api_fails=(), env_extra=None):
+    """Run the gate's wait step under bash -eo pipefail with fake gh, date and sleep.
+
+    `responses` is a list of workflow-run lists, one per poll (the last repeats). `api_fails` is a set
+    of poll numbers (1-based) on which `gh api` exits 1. Fake time starts at 1000 and `sleep 30` adds 30.
+    """
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "now").write_text("1000")
+    (state / "polls").write_text("0")
+    (state / "responses.json").write_text(json.dumps(responses))
+    (state / "fails").write_text(json.dumps(sorted(api_fails)))
+    (bindir / "date").write_text(f"#!/bin/bash\ncat {state}/now\n")
+    (bindir / "sleep").write_text(
+        f"#!/bin/bash\necho $(( $(cat {state}/now) + $1 )) > {state}/now\n"
+    )
+    (bindir / "gh").write_text(f"""#!/usr/bin/env python3
+import json, sys
+n = int(open("{state}/polls").read()) + 1
+open("{state}/polls", "w").write(str(n))
+if n in json.load(open("{state}/fails")):
+    sys.exit(1)
+responses = json.load(open("{state}/responses.json"))
+print(json.dumps({{"workflow_runs": responses[min(n, len(responses)) - 1]}}))
+""")
+    for f in bindir.iterdir():
+        f.chmod(0o755)
+    wf = yaml.safe_load(WORKFLOW.read_text())
+    script = next(
+        s for s in wf["jobs"]["gate"]["steps"] if s["name"].startswith("Wait for iOS CI")
+    )["run"]
+    env = {
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "GITHUB_REPOSITORY": "owner/repo",
+        "GITHUB_SHA": "abc123",
+        "HOME": str(tmp_path),
+        **(env_extra or {}),
+    }
+    import subprocess
+
+    proc = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", script],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return proc, int((state / "now").read_text()) - 1000, int((state / "polls").read_text())
+
+
+OK = [_run(IOS_CI, "completed", "success")]
+RUNNING = [_run(IOS_CI, "in_progress")]
+
+
+def test_gate_passes_on_a_green_run(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [OK])
+    assert proc.returncode == 0 and elapsed == 0 and polls == 1
+
+
+@pytest.mark.parametrize(
+    "conclusion,word", [("failure", "did not succeed"), ("cancelled", "cancelled")]
+)
+def test_gate_refuses_a_red_or_cancelled_run_at_once(tmp_path, conclusion, word):
+    proc, elapsed, _ = _run_gate(tmp_path, [[_run(IOS_CI, "completed", conclusion)]])
+    assert proc.returncode == 1 and elapsed == 0 and word in proc.stderr
+
+
+def test_gate_waits_while_pending_then_passes(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [RUNNING, RUNNING, OK])
+    assert proc.returncode == 0 and elapsed == 60 and polls == 3
+
+
+def test_gate_gives_up_after_the_deadline_while_pending(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [RUNNING])
+    assert proc.returncode == 1 and 2700 <= elapsed < 2800 and "45 minutes" in proc.stderr
+
+
+def test_gate_waits_ten_minutes_for_a_missing_run_then_fails(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [[]])
+    assert proc.returncode == 1 and 600 <= elapsed < 700 and "no iOS CI run" in proc.stderr
+
+
+def test_gate_accepts_a_run_that_appears_during_the_grace(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [[], [], RUNNING, OK])
+    assert proc.returncode == 0 and elapsed == 90
+
+
+def test_gate_survives_a_transient_api_error(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [OK], api_fails={1, 2})
+    assert proc.returncode == 0 and polls == 3 and elapsed == 60

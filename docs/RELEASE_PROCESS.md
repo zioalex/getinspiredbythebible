@@ -331,8 +331,9 @@ builds. To publish a fresh build to a specific track:
 
 One release tag now fans out to two stores. The Android half is above. The iOS half is the same
 `vX.Y.Z` tag starting `ios-testflight.yml` (the workflow that also uploads on a push to `main`), so
-there is one build-number sequence (`run number * 10 + attempt`) and a release build is always above
-every earlier upload.
+there is one build-number rule: the Unix time when the macOS job starts. It rises with every upload and
+every re-run, and is far above the old run-number builds (about 350). Two runs whose macOS jobs start
+within the same few minutes could still upload out of order; a rare failed upload is retried by re-running it.
 
 ```
 release-please pushes vX.Y.Z
@@ -351,20 +352,34 @@ Connect (5 to 30 minutes), pick it for the version and press *Submit for Review*
 deliberate for now: Apple review is slow, can reject, and is the one step that cannot be un-done by
 re-running a workflow.
 
-**Owner setup, once.** In *Settings > Environments > testflight > Deployment branches and tags*, add
-the tag rule `v*` next to the branch rule `main`. Without it GitHub refuses the tag run before it can
-read a signing secret, which is the safe failure. Also protect `v*` tags (*Settings > Rules > Rulesets*)
-so only release-please's token can create them: a tag is now enough to start a signed upload.
+**Owner setup, once, before the first tag.** Do both, in this order:
 
-**The app version.** Every upload (tag, push to `main` or dispatch) takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. Apple needs each new version above the last approved one, which release-please's increasing versions satisfy.
+1. **Restrict who can create `v*` tags** (*Settings > Rules > Rulesets*, target *tags*, pattern
+   `v[0-9]*`, rule *Restrict creations*, bypass for the repository admin role that release-please's
+   token belongs to; check that `RELEASE_PLEASE_TOKEN` still creates the tag afterwards). This is not
+   optional hardening: **a tag run executes the workflow file of the tagged commit**, so anyone who can
+   push a tag can run a modified copy of it with the four signing secrets.
+2. **Allow the tags in the environment** (*Settings > Environments > testflight > Deployment branches
+   and tags*): add the tag rule `v[0-9]*` next to the branch rule `main`. Without it GitHub refuses the
+   tag run before it can read a secret, which is the safe failure.
+
+**Each release uploads twice.** The Release PR changes `.release-please-manifest.json`, which also starts
+the push-to-`main` upload; the tag then uploads the same commit and version again with a higher build
+number. Both are fine, testers may be notified twice, and the tag build is the one to submit.
+
+**The app version.** Every upload (tag, push to `main` or dispatch) takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. **Limit (BITB-564):** once Apple approves a version, its pre-release train is closed, so a later push-to-`main` upload with the same version is rejected until the next release changes the manifest. Release tags are not affected.
 
 **When one store succeeds and the other fails.** The two workflows are independent, so a red run on one
 side never stops the other, and the stores can end up on different versions. Fix the failing side and
-re-run only its job (*Actions > the run > Re-run failed jobs*). A re-run attempt gets a higher build
-number (`run number * 10 + attempt`), so a failed *upload* can be retried. Do not delete or move the
-tag. If iOS CI was red on the tagged commit, fix it on `main`, then use *Run workflow* on
-`iOS TestFlight` from `main`; that builds `main`, which is not the tag, so only do it when `main` still
-has the release's code.
+re-run only its job (*Actions > the run > Re-run failed jobs*). The build number is taken when the macOS
+job starts, so a re-run gets a higher one and a failed *upload* can be retried. Do not delete or move
+the tag.
+
+If the gate says iOS CI was **cancelled** on the tagged commit (a newer push to `main` within the CI
+run's 25 minutes replaces it), re-run iOS CI on that commit (*Actions > iOS CI > Run workflow* with the
+tag as the ref, or re-run its cancelled run), then re-run the failed gate. If iOS CI **failed**, fix it on
+`main` and cut a new release; do not upload a tag whose CI is red. Running *iOS TestFlight* from `main`
+builds `main`, which is not the tag, so only do that when `main` still has the release's code.
 
 **Tags not created by release-please.** The gate expects an iOS CI run on the tagged commit. If the tag
 points at a commit that changed no iOS path, run *iOS CI* on it first (*Actions > iOS CI > Run

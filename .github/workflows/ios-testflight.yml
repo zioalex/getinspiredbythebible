@@ -9,7 +9,7 @@ name: iOS TestFlight
 # ends up in the app binary (including the What's New notes a release PR bumps): tests, the
 # README and this workflow do not start an upload. Put
 # [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
-# pending wins); the build number is run number * 10 + attempt, so it only goes up.
+# pending wins); the build number is the Unix time when the macOS job starts, so it only goes up.
 #
 # SECRETS of the `testflight` ENVIRONMENT (Settings > Environments > testflight):
 #   APPSTORE_ISSUER_ID  App Store Connect API issuer id (UUID)
@@ -21,16 +21,18 @@ name: iOS TestFlight
 #     become ios/Config/Local.xcconfig (https only; the double-slash comment gotcha is handled).
 # The job fails closed, naming every missing or malformed one, and never prints a value.
 #
-# The environment allows the `main` branch only, so a run dispatched from another branch is refused
-# before it can read the secrets (ios/README.md, "Who can run it").
+# The environment allows the `main` branch (and the release tags) only, so a run dispatched from
+# another branch is refused before it can read the secrets (ios/README.md, "Who can run it").
 #
 # RELEASE TAGS (BITB-088): release-please's vX.Y.Z tag also uploads a TestFlight build, in this same
-# workflow so the build number (run number * 10 + attempt) stays one sequence, above every earlier
-# upload. The `gate` job runs first and refuses the upload when the tag and
+# workflow so there is one build-number rule: the Unix time when the macOS job starts, which rises
+# with every upload and every re-run. The `gate` job runs first and refuses the upload when the tag and
 # .release-please-manifest.json disagree, or when iOS CI on the tagged commit is not green (it waits
 # up to 45 minutes). It never submits for App Review: that stays a manual step in App Store Connect.
-# The `testflight` environment must also allow the tag pattern v*, or GitHub refuses the job before
-# it can read a secret (ios/README.md, "Release tags").
+# A TAG RUN USES THE WORKFLOW FILE OF THE TAGGED COMMIT, so anyone who can push a tag can run a
+# modified copy of it with the signing secrets. Before the first tag, restrict who can create v* tags
+# (a tag ruleset) AND allow the tag pattern in the `testflight` environment; without the environment
+# rule GitHub refuses the job before it can read a secret (ios/README.md, "Release tags").
 #
 # APP VERSION: every upload (tag, push to main or dispatch) takes its version from
 # .release-please-manifest.json, the same version as the tag and as Android's versionName. The
@@ -113,7 +115,8 @@ jobs:
           GRACE=$((START + 600))
           DEADLINE=$((START + 2700))
           while :; do
-            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100")"
+            # A failed API call counts as "no answer yet": the grace and the deadline still end the wait.
+            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100" || echo '[]')"
             VERDICT="$(printf '%s' "$RUNS" | python3 scripts/ios_testflight.py ci-verdict)"
             echo "iOS CI on ${GITHUB_SHA}: ${VERDICT}"
             NOW="$(date +%s)"
@@ -121,6 +124,10 @@ jobs:
               success)
                 echo "ok: iOS CI is green on the tagged commit"
                 exit 0
+                ;;
+              cancelled)
+                echo "error: iOS CI on ${GITHUB_SHA} was cancelled (a newer push replaced it?); re-run it on that commit, then re-run this job" >&2
+                exit 1
                 ;;
               failed)
                 echo "error: iOS CI did not succeed on ${GITHUB_SHA}; nothing is uploaded" >&2
@@ -147,12 +154,12 @@ jobs:
     # gate must. An automatic run can be skipped with [skip testflight] in the squash-merge message,
     # but a release tag is never skipped.
     if: >-
-      always() &&
+      !cancelled() &&
       (needs.gate.result == 'success' || needs.gate.result == 'skipped') &&
       (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip testflight]'))
     runs-on: macos-15-intel
     timeout-minutes: 60
-    # The four signing secrets live in this environment, which GitHub releases to `main` only.
+    # The four signing secrets live in this environment, which GitHub releases to `main` and to release tags only.
     environment: testflight
     steps:
       # Paths only, no secret content. The runner context is not available in job-level env.

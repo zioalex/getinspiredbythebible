@@ -10,7 +10,7 @@ Subcommands:
   write-xcconfig PATH            write ios/Config/Local.xcconfig from the IOS_* variables
   export-options PATH --destination upload|export
                                  write the ExportOptions plist for ``xcodebuild -exportArchive``
-  build-number                   print run_number * 10 + run_attempt
+  build-number                   print the current Unix time as the build number (BITB-088)
   destination                    map DRY_RUN (exactly "true"/"false") to export/upload
   scrub-logs DIR                 blank the key id, issuer id and team id in every file under DIR
   pick-xcode [--requested V]     print the Xcode.app to select (highest installed, or exactly V)
@@ -22,7 +22,7 @@ Subcommands:
   check-tag [--manifest PATH]    verify GITHUB_REF_NAME is vX.Y.Z and equals the release manifest
                                  version (BITB-088)
   ci-verdict                     read the GitHub workflow-runs JSON for one commit on stdin and print
-                                 success, pending, failed or missing for the iOS CI workflow (BITB-088)
+                                 success, pending, cancelled, failed or missing for the iOS CI workflow (BITB-088)
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ import os
 import plistlib
 import re
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -256,7 +257,7 @@ def check_tag(manifest: Path, env: Mapping[str, str]) -> str:
 
 
 def ci_verdict(payload: object) -> str:
-    """success | pending | failed | missing for the newest iOS CI run in a workflow-runs response."""
+    """success | pending | cancelled | failed | missing for the newest iOS CI run in a workflow-runs response."""
     runs = payload.get("workflow_runs") if isinstance(payload, dict) else payload
     if not isinstance(runs, list):
         raise ConfigError("the workflow runs response is not a list")
@@ -266,7 +267,11 @@ def ci_verdict(payload: object) -> str:
     latest = max(ours, key=lambda r: str(r.get("run_started_at") or r.get("created_at") or ""))
     if latest.get("status") != "completed":
         return "pending"
-    return "success" if latest.get("conclusion") == "success" else "failed"
+    conclusion = latest.get("conclusion")
+    if conclusion == "success":
+        return "success"
+    # A run superseded by a newer push to the same branch is cancelled, not broken: say so.
+    return "cancelled" if conclusion == "cancelled" else "failed"
 
 
 _XCODE_APP = re.compile(r"Xcode_([0-9]+(?:\.[0-9]+)*)\.app", re.ASCII)
@@ -296,17 +301,17 @@ def pick_xcode(root: Path, requested: str = "") -> Path:
     return installed[max(installed)]
 
 
-def build_number(env: Mapping[str, str]) -> int:
-    raw_run = env.get("GITHUB_RUN_NUMBER", "")
-    raw_attempt = env.get("GITHUB_RUN_ATTEMPT", "")
-    if not (
-        raw_run.isascii() and raw_run.isdigit() and raw_attempt.isascii() and raw_attempt.isdigit()
-    ):
-        raise ConfigError("GITHUB_RUN_NUMBER and GITHUB_RUN_ATTEMPT must be integers")
-    run, attempt = int(raw_run), int(raw_attempt)
-    if run < 1 or not 1 <= attempt <= 9:
-        raise ConfigError("GITHUB_RUN_NUMBER must be >= 1 and GITHUB_RUN_ATTEMPT 1..9")
-    return run * 10 + attempt
+def build_number(now: int) -> int:
+    """The build number of an upload: Unix seconds when the number is taken (BITB-088).
+
+    App Store Connect wants every upload above the last one. run_number * 10 + attempt was fixed when
+    a run started, so a release tag waiting in the gate could upload after a later push to main and
+    land below it. The time is taken at upload time, rises with every upload and every re-run, and
+    stays far above the old run-number builds (about 350).
+    """
+    if now < 1_000_000_000:
+        raise ConfigError("the clock is wrong: the build number must be the current Unix time")
+    return now
 
 
 def write_key(directory: Path, env: Mapping[str, str]) -> Path:
@@ -395,7 +400,7 @@ def _cmd_export_options(args: argparse.Namespace, env: Mapping[str, str]) -> int
 
 
 def _cmd_build_number(args: argparse.Namespace, env: Mapping[str, str]) -> int:
-    print(build_number(env))
+    print(build_number(int(time.time())))
     return 0
 
 
