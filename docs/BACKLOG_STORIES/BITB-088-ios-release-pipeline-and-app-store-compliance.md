@@ -1,13 +1,13 @@
 ---
 id: BITB-088
-status: todo
+status: in-progress
 priority: P3
 kind: feature
 milestone: R2
 size: L
 rank: 260
 created: 2026-07-29
-prs: [1545]
+prs: [1545, 1581]
 depends_on: [BITB-087]
 ---
 
@@ -145,22 +145,30 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
   historical — leave the story's text intact (it is a `Done`-adjacent record) but ensure the iOS
   stories are the live pointer.
 
-## Acceptance Criteria
+## Progress (2026-12-30)
 
+Slice 1 (listing and compliance text): English metadata in `ios/fastlane/metadata/en-US/`, the review notes in
+`ios/fastlane/metadata/review_information/notes.txt`, the age-rating reasoning and the owner checklist in
+`docs/ios/app-store-compliance.md`, and `scripts/test_ios_store_metadata.py` pinning Apple's field limits. Already
+shipped earlier: `PrivacyInfo.xcprivacy` and the encryption flag (BITB-532), screenshots workflow (BITB-536), the
+website badge phase (BITB-539), TestFlight upload on every push to `main` (BITB-087). Slice 2 (to do):
+`ios-publish.yml`, the version from the release manifest, and the two-store section in `docs/RELEASE_PROCESS.md`.
+
+## Acceptance Criteria
 - [ ] Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
 - [ ] The publish workflow refuses to upload when the tag and `.release-please-manifest.json`
       disagree, and when iOS CI on that commit is not green.
 - [ ] A local `xcodebuild` test/build run succeeds with **no** Apple credentials present.
-- [ ] `PrivacyInfo.xcprivacy` present and consistent with the App Privacy answers in App Store
-      Connect, which are in turn consistent with the Play Data safety answers.
-- [ ] `ITSAppUsesNonExemptEncryption` set; uploads stop prompting for export compliance.
-- [ ] Review notes cover: no account, no IAP/ads/tracking, no permissions, LLM content-safety
-      pipeline, and the Guideline 4.2 native-capability list.
-- [ ] Age rating questionnaire completed, with the reasoning recorded in
-      `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten).
+- [x] `PrivacyInfo.xcprivacy` present and consistent with the App Privacy answers in App Store
+      Connect, which are in turn consistent with the Play Data safety answers. (entered in App Store Connect by the owner, 2026-12-30; manifest pinned by `scripts/test_ios_privacy_manifest.py`)
+- [x] `ITSAppUsesNonExemptEncryption` set; uploads stop prompting for export compliance. (set in `ios/project.yml`; BITB-087 slice 4)
+- [x] Review notes cover: no account, no IAP/ads/tracking, no permissions, LLM content-safety
+      pipeline, and the Guideline 4.2 native-capability list. (`ios/fastlane/metadata/review_information/notes.txt`, pasted into App Store Connect by the owner, 2026-12-30)
+- [x] Age rating questionnaire completed, with the reasoning recorded in
+      `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten). (answered by the owner, 2026-12-30; the rating itself is still to be recorded in the doc)
 - [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
       policy URLs pointing at `voxquieta.org`.
-- [ ] Owner step: China mainland deselected in App Store Connect → Pricing and Availability.
+- [x] Owner step: China mainland deselected in App Store Connect → Pricing and Availability. (owner, 2026-12-30)
 - [ ] **App approved and downloadable from the App Store.**
 - [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
