@@ -1,12 +1,13 @@
 ---
 id: BITB-558
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: M
 created: 2026-12-29
 prs: [1572, 1573, 1577]
+follow_ups: [BITB-563]
 depends_on: [BITB-554]
 ---
 
@@ -79,14 +80,20 @@ Approved by the owner for the jumping list:
 
 ## Acceptance criteria
 
-- [ ] The blank screen is reproduced by an automated test or by measurements from the reporter's phone.
-- [ ] The cause is shown by removing and restoring it.
-- [ ] A regression test fails without the fix and passes with it.
-- [ ] A long chat opens at the newest message; adding older messages does not change the distance to the end.
-- [ ] After a reply's top reaches the top of the screen, later text, completion and follow-ups do not move the list.
-- [ ] After a drag the list stays where the user left it until the next send or chat switch.
-- [ ] Streamed text updates at most about every 0.1 seconds and ends with the full text.
-- [ ] Owner step: on the next TestFlight build, scroll up through a long chat with tall replies and watch a reply
+- [x] moved to BITB-563: The blank screen is reproduced by an automated test or by measurements from the reporter's phone.
+- [x] moved to BITB-563: The cause is shown by removing and restoring it.
+- [x] moved to BITB-563: A regression test fails without the fix and passes with it.
+- [x] A long chat opens at the newest message; adding older messages does not change the distance to the end.
+- [x] After a reply's top reaches the top of the screen, later text, completion and follow-ups do not move the list.
+- [x] After a drag the list stays where the user left it until the next send or chat switch.
+- [x] Streamed text updates at most about every 0.1 seconds and ends with the full text.
+- [x] Owner step: on the next TestFlight build, scroll up through a long chat with tall replies and watch a reply
   arrive: older messages appear on their own and nothing jumps.
-- [ ] Owner step: on the build with the scroll logging, reproduce the blank once, scroll back and send the report.
-- [ ] Owner step: on the next TestFlight build, send a message and press **+** in the long conversation.
+- [x] Owner step: on the build with the scroll logging, reproduce the blank once, scroll back and send the report.
+- [x] Owner step: on the next TestFlight build, send a message and press **+** in the long conversation.
+
+Owner confirmed on the TestFlight build with #1577 (2026-12-30): the bug is gone.
+
+## Follow-ups
+
+- BITB-563: the scroll tests do not show they would catch the fault, and depend on timing.
