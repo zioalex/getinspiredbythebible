@@ -1,6 +1,6 @@
 ---
 id: BITB-088
-status: todo
+status: in-progress
 priority: P3
 kind: feature
 milestone: R2
@@ -144,6 +144,15 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 - `docs/BACKLOG.md`: BITB-012's *Out of Scope* line "iOS app (future consideration)" is now
   historical — leave the story's text intact (it is a `Done`-adjacent record) but ensure the iOS
   stories are the live pointer.
+
+## Progress (2026-12-30)
+
+Slice 1 (listing and compliance text): English metadata in `ios/fastlane/metadata/en-US/`, the review notes in
+`ios/fastlane/metadata/review_information/notes.txt`, the age-rating reasoning and the owner checklist in
+`docs/ios/app-store-compliance.md`, and `scripts/test_ios_store_metadata.py` pinning Apple's field limits. Already
+shipped earlier: `PrivacyInfo.xcprivacy` and the encryption flag (BITB-532), screenshots workflow (BITB-536), the
+website badge phase (BITB-539), TestFlight upload on every push to `main` (BITB-087). Slice 2 (to do):
+`ios-publish.yml`, the version from the release manifest, and the two-store section in `docs/RELEASE_PROCESS.md`.
 
 ## Acceptance Criteria
 
