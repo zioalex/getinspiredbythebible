@@ -42,7 +42,7 @@ private final class ScrollRecorder {
         var tail: [String] = []
         var length = anchor.count + (entries.first?.count ?? 0)
         for entry in entries.dropFirst().reversed() {
-            if length + entry.count > 170 { break }
+            if length + entry.count > 700 { break }
             length += entry.count + 1
             tail.insert(entry, at: 0)
         }
@@ -340,11 +340,12 @@ final class ChatScrollTests: XCTestCase {
 
         let list = try XCTUnwrap(shell.listController.scrollView)
         let before = try XCTUnwrap(shell.listController.distanceFromTop(of: "m25"))
+        // Recorded from before the move, to see what else moves the list.
+        let recorder = ScrollRecorder(list, controller: shell.listController, anchor: "m25")
         // 100 points into the reply "m25".
         list.contentOffset.y += before + 100
         try await settle()
-        XCTAssertEqual(shell.listController.topRowId(in: list), "m25")
-        let recorder = ScrollRecorder(list, controller: shell.listController, anchor: "m25")
+        XCTAssertEqual(shell.listController.topRowId(in: list), "m25", "before \(Int(before)) " + recorder.summary())
 
         window.frame = CGRect(x: 0, y: 0, width: 600, height: 667)
         try await settle()
