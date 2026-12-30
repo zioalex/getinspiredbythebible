@@ -6,7 +6,7 @@ kind: fix
 milestone: R3
 size: S
 created: 2026-12-30
-prs: []
+prs: [1584]
 ---
 
 # BITB-565: Privacy Policy States the IP Address Rule and That Firebase Is Android Only
