@@ -55,7 +55,14 @@ Answer honestly, not optimistically. The reasoning, so the answers can be re-che
   no medical advice. If the form asks, answer for *infrequent* wellness/mental-health themes, never for advice.
 - **Web access and purchases.** No in-app purchases. Links open verses, the privacy policy and church websites.
 
-Rating Apple assigned: not recorded yet (add it here, with the date). Also record any change you made after a rejection.
+Rating Apple assigned (owner screenshot of *App Information > Age Ratings*, 2026-12-30): **13+** in 172 countries or
+regions, **16+** in Vietnam, **A12** in Brazil, **12+** in the Republic of Korea; operating systems earlier than
+version 26 show a global 12+ with regional exceptions. Age Suitability URL: empty. Record any change you made after a
+rejection.
+
+Other *App Information* values seen the same day: primary category Health & Fitness, no secondary category;
+subtitle in App Store Connect "Get inspired by the Bible", while `ios/fastlane/metadata/en-US/subtitle.txt` says
+"Daily Bible comfort and study" (the repo text is not yet applied there).
 
 ## Review notes
 
