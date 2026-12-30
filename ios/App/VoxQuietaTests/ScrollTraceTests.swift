@@ -28,10 +28,7 @@ final class ScrollTraceTests: XCTestCase {
     func testALineHoldsThePositionAndTheRows() {
         let list = makeList()
         let trace = makeTrace(list)
-        trace.rowAppeared("g", index: 7)
-        trace.rowAppeared("i", index: 9)
-        trace.rowAppeared("h", index: 8)
-        trace.rowDisappeared("g")
+        trace.firstRow = { 8 }
 
         trace.note("new chat", messages: 10)
 
