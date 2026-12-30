@@ -292,11 +292,36 @@ final class ChatScrollTests: XCTestCase {
         window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
         window.rootViewController = UIHostingController(rootView: list)
         window.makeKeyAndVisible()
+        shownWindow = window
         return window
     }
 
+    /// The window of the hosted test, for `settle`.
+    private weak var shownWindow: UIWindow?
+
+    /// Waits until the list has not changed for a second. A fixed wait is not enough: the
+    /// simulators in CI can stall for tens of seconds.
     private func settle() async throws {
-        try await Task.sleep(nanoseconds: 700_000_000)
+        var last = ""
+        var unchanged = 0
+        for _ in 0..<600 {
+            try await Task.sleep(nanoseconds: 100_000_000)
+            let now = shownWindow.map { layoutState(of: $0) } ?? ""
+            unchanged = now == last ? unchanged + 1 : 0
+            last = now
+            if unchanged >= 10 { return }
+        }
+    }
+
+    private func layoutState(of view: UIView) -> String {
+        var state = ""
+        if let list = view as? UIScrollView {
+            state = "\(Int(list.contentOffset.y))/\(Int(list.contentSize.height))/\(Int(list.bounds.width));"
+        }
+        for child in view.subviews {
+            state += layoutState(of: child)
+        }
+        return state
     }
 
     private func distanceFromEnd(_ list: UIScrollView) -> CGFloat {
@@ -322,6 +347,10 @@ final class ChatScrollTests: XCTestCase {
         let anchor = try XCTUnwrap(shell.listController.topRowId(in: list))
         let recorder = ScrollRecorder(list, controller: shell.listController, anchor: anchor)
         shell.listController.loadEarlier()
+        // The new rows can take a while to be laid out; `settle` alone could return before.
+        for _ in 0..<600 where list.contentSize.height <= height + 500 {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
         try await settle()
 
         let trail = recorder.summary()
