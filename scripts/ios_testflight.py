@@ -18,9 +18,7 @@ Subcommands:
                                  iPad orientations, portrait-only iPhone and no full-screen requirement
   write-key DIR                  decode APPSTORE_KEY_P8 into DIR/AuthKey_<KEYID>.p8 (mode 0600)
   marketing-version [--manifest PATH]
-                                 print the app version from the release manifest when
-                                 IOS_VERSION_FROM_MANIFEST is "true"; print nothing when it is
-                                 "false" or empty (BITB-088)
+                                 print the app version, the release manifest's X.Y.Z (BITB-088)
   check-tag [--manifest PATH]    verify GITHUB_REF_NAME is vX.Y.Z and equals the release manifest
                                  version (BITB-088)
   ci-verdict                     read the GitHub workflow-runs JSON for one commit on stdin and print
@@ -233,18 +231,13 @@ def manifest_version(path: Path) -> str:
     return version
 
 
-def marketing_version(manifest: Path, env: Mapping[str, str]) -> str:
-    """The version to build with, or "" to keep the one in project.yml.
+def marketing_version(manifest: Path) -> str:
+    """The app version of every upload: the release manifest's version, like Android's versionName.
 
-    Off by default: the first App Store version was submitted as 1.0.0, so a rejection fix must
-    still be buildable as 1.0.0. The owner sets IOS_VERSION_FROM_MANIFEST=true once it is approved.
+    Always on. A rejected 1.0.0 does not need a 1.0.0 build: rename the unreleased version in App
+    Store Connect to the new number and attach the newer build.
     """
-    raw = env.get("IOS_VERSION_FROM_MANIFEST", "")
-    if raw in ("", "false"):
-        return ""
-    if raw == "true":
-        return manifest_version(manifest)
-    raise ConfigError('IOS_VERSION_FROM_MANIFEST must be "true", "false" or empty')
+    return manifest_version(manifest)
 
 
 def check_tag(manifest: Path, env: Mapping[str, str]) -> str:
@@ -431,9 +424,7 @@ def _cmd_write_key(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
 
 def _cmd_marketing_version(args: argparse.Namespace, env: Mapping[str, str]) -> int:
-    version = marketing_version(args.manifest, env)
-    if version:
-        print(version)
+    print(marketing_version(args.manifest))
     return 0
 
 

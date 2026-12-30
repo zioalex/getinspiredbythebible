@@ -356,10 +356,7 @@ the tag rule `v*` next to the branch rule `main`. Without it GitHub refuses the 
 read a signing secret, which is the safe failure. Also protect `v*` tags (*Settings > Rules > Rulesets*)
 so only release-please's token can create them: a tag is now enough to start a signed upload.
 
-**The app version.** `ios/project.yml` says `1.0.0`. Set the repository variable
-`IOS_VERSION_FROM_MANIFEST` to `true` and every upload (tag or push to `main`) takes its version from
-the manifest instead. Leave it unset until Apple has approved `1.0.0`: a rejection fix must still be
-buildable as `1.0.0`, and Apple's version has to be higher than the last approved one afterwards.
+**The app version.** Every upload (tag, push to `main` or dispatch) takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. Apple needs each new version above the last approved one, which release-please's increasing versions satisfy.
 
 **When one store succeeds and the other fails.** The two workflows are independent, so a red run on one
 side never stops the other, and the stores can end up on different versions. Fix the failing side and

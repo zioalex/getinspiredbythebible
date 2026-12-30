@@ -1012,50 +1012,31 @@ def test_the_real_manifest_is_usable_for_the_app_version():
     assert mod.manifest_version(MANIFEST) == json.loads(MANIFEST.read_text())["."]
 
 
-@pytest.mark.parametrize("raw", ["", "false"])
-def test_marketing_version_is_off_unless_switched_on(raw, tmp_path, capsys):
-    path = write_manifest(tmp_path)
-    code, out, _ = run(
-        ["marketing-version", "--manifest", str(path)], {"IOS_VERSION_FROM_MANIFEST": raw}, capsys
-    )
-    assert code == 0 and out == ""
-
-
-def test_marketing_version_is_off_when_the_variable_is_unset(tmp_path, capsys):
-    path = write_manifest(tmp_path)
-    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
-    assert code == 0 and out == ""
-
-
-def test_marketing_version_comes_from_the_manifest_when_on(tmp_path, capsys):
+def test_marketing_version_is_the_manifest_version(tmp_path, capsys):
     path = write_manifest(tmp_path, "1.65.2")
-    code, out, _ = run(
-        ["marketing-version", "--manifest", str(path)],
-        {"IOS_VERSION_FROM_MANIFEST": "true"},
-        capsys,
-    )
+    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
     assert code == 0 and out.strip() == "1.65.2"
 
 
-@pytest.mark.parametrize("raw", ["True", "TRUE", "1", "yes", " true", "on"])
-def test_marketing_version_fails_closed_on_a_loose_switch(raw, tmp_path, capsys):
-    path = write_manifest(tmp_path)
-    code, out, err = run(
-        ["marketing-version", "--manifest", str(path)], {"IOS_VERSION_FROM_MANIFEST": raw}, capsys
-    )
-    assert code == 1 and out == "" and "IOS_VERSION_FROM_MANIFEST" in err
-
-
-def test_marketing_version_on_with_a_bad_manifest_fails(tmp_path, capsys):
-    path = write_manifest(tmp_path, "1.64")
-    assert (
-        run(
+def test_marketing_version_ignores_any_switch_variable(tmp_path, capsys):
+    # The old IOS_VERSION_FROM_MANIFEST switch is gone: the version always follows the manifest.
+    path = write_manifest(tmp_path, "1.65.2")
+    for raw in ("", "false", "true", "nonsense"):
+        code, out, _ = run(
             ["marketing-version", "--manifest", str(path)],
-            {"IOS_VERSION_FROM_MANIFEST": "true"},
+            {"IOS_VERSION_FROM_MANIFEST": raw},
             capsys,
-        )[0]
-        == 1
-    )
+        )
+        assert code == 0 and out.strip() == "1.65.2"
+
+
+@pytest.mark.parametrize("version", ["1.64", "1.64.0-rc1", "v1.64.0", "", "1.64.0.1"])
+def test_marketing_version_fails_on_a_manifest_version_apple_would_reject(
+    version, tmp_path, capsys
+):
+    path = write_manifest(tmp_path, version)
+    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
+    assert code == 1 and out == ""
 
 
 def _run(path, status, conclusion=None, started="2026-12-30T10:00:00Z"):
@@ -1166,13 +1147,14 @@ def test_app_version_step_feeds_archive_through_an_env_var(workflow):
     names = [s["name"] for s in steps]
     assert names.index("Choose the app version") < names.index("Archive")
     choose = steps[names.index("Choose the app version")]
-    assert choose["env"] == {"IOS_VERSION_FROM_MANIFEST": "${{ vars.IOS_VERSION_FROM_MANIFEST }}"}
+    assert "env" not in choose  # no switch: the version always comes from the manifest
+    assert "ios_testflight.py marketing-version" in choose["run"]
+    assert choose["id"] == "version"
     archive = steps[names.index("Archive")]
     assert archive["env"]["MARKETING_VERSION"] == "${{ steps.version.outputs.value }}"
-    assert 'VERSION_ARGS=("MARKETING_VERSION=$MARKETING_VERSION")' in archive["run"]
-    assert '"${VERSION_ARGS[@]}"' in archive["run"]
-    # With the switch off nothing overrides project.yml.
-    assert "VERSION_ARGS=()" in archive["run"]
+    assert 'MARKETING_VERSION="$MARKETING_VERSION"' in archive["run"]
+    assert "VERSION_ARGS" not in archive["run"]
+    assert "IOS_VERSION_FROM_MANIFEST" not in WORKFLOW.read_text()
 
 
 def test_the_tag_filter_only_matches_release_tags():
