@@ -1222,6 +1222,234 @@
       "origin": "BITB-509 verification findings.",
       "skip": [],
       "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_story_comma",
+      "input": "你好，约翰福音 3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_story_full_stop",
+      "input": "你并不孤单。腓立比书4:6说",
+      "language": "zh",
+      "expected": { "book": "philippians", "chapter": 4, "verseStart": 6, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_comma",
+      "input": "记住，约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_full_stop",
+      "input": "记住。约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_semicolon",
+      "input": "记住；约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_colon",
+      "input": "记住：约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_enumeration_comma",
+      "input": "记住、约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_exclamation",
+      "input": "记住！约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_after_question",
+      "input": "记住？约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_en_own_punctuation",
+      "input": "Remember,John 3:16",
+      "language": "en",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_it_own_punctuation",
+      "input": "Coraggio!Giovanni 3:16",
+      "language": "it",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_de_own_punctuation",
+      "input": "Sei getrost;Johannes 3,16",
+      "language": "de",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_es_own_punctuation",
+      "input": "Recuerda:Juan 3:16",
+      "language": "es",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_fr_own_punctuation",
+      "input": "Courage.Jean 3:16",
+      "language": "fr",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_pt_own_punctuation",
+      "input": "Lembre-se?João 3:16",
+      "language": "pt",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_ar_own_punctuation",
+      "input": "تذكر،يوحنا 3:16",
+      "language": "ar",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_ru_own_punctuation",
+      "input": "Помни…Иоанна 3:16",
+      "language": "ru",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_own_punctuation",
+      "input": "平安．约翰福音3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_hi_own_punctuation",
+      "input": "याद रखें।यूहन्ना 3:16",
+      "language": "hi",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_ko_own_punctuation",
+      "input": "기억하세요,요한복음 3:16",
+      "language": "ko",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_zh_hant_after_comma",
+      "input": "你好，約翰福音 3:16",
+      "language": "zh",
+      "expected": { "book": "john", "chapter": 3, "verseStart": 16, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_en_numbered_after_comma",
+      "input": "In short,1 John 4:8",
+      "language": "en",
+      "expected": { "book": "1 john", "chapter": 4, "verseStart": 8, "verseEnd": null },
+      "origin": "BITB-524 — a reference straight after punctuation.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_negative_time_label",
+      "input": "时间：3:16",
+      "language": "zh",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-524 negative control — a time after punctuation is not a reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_negative_time_now",
+      "input": "现在，10:30",
+      "language": "zh",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-524 negative control — a time after punctuation is not a reference.",
+      "skip": [],
+      "skipReason": ""
+    },
+    {
+      "id": "bitb524_negative_time_about",
+      "input": "会议：约10:30",
+      "language": "zh",
+      "expected": null,
+      "expectNone": true,
+      "origin": "BITB-524 negative control — a time after punctuation is not a reference.",
+      "skip": [],
+      "skipReason": ""
     }
   ]
 }

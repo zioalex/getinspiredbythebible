@@ -21,7 +21,7 @@
 #   n/a       — does not apply to this client (decision or by construction; note says why)
 
 schema_version: 1
-updated: "2026-12-20"
+updated: "2026-12-30"
 
 clients:
   api:
@@ -131,12 +131,12 @@ contracts:
       api:
         status: drifted
         evidence:
-          - api/utils/verse_parser.py:351
+          - api/utils/verse_parser.py:361
           - api/tests/test_verse_grammar_parity.py
-        story: BITB-267
+        story: BITB-559
         note: >-
-          Reconciled by parity tests, but the whitelist lookbehind still misses a citation after `**`, `—` or `¿` that
-          web/Android catch (BITB-267, Todo) — a live backend drift.
+          Reconciled by parity tests. Punctuation before a reference is accepted since BITB-524; the whitelist
+          lookbehind still misses a citation glued to `|` `>` `/` `&` `#` `+` `=` `~` `～`, which web/Android link.
       web:
         status: synced
         evidence:
@@ -471,22 +471,27 @@ capabilities:
       api:
         status: drifted
         evidence:
-          - api/utils/verse_parser.py:351
-          - docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md
-        story: BITB-267
+          - api/utils/verse_parser.py:361
+          - docs/BACKLOG_STORIES/BITB-559-backend-misses-references-after-symbols.md
+        story: BITB-559
         note: >-
-          The whitelist lookbehind misses citations after `**`, `—` or `¿` that web/Android catch; missed backend
-          references mean no lookup, passage context or grounding (BITB-267, Todo).
+          Finds references after punctuation (BITB-524) like web/Android; the whitelist lookbehind still misses them
+          after `|` `>` `/` `&` `#` `+` `=` `~` `～`.
       web:
         status: synced
         evidence:
           - frontend/src/lib/versePatterns.ts
           - frontend/src/lib/verseCorpus.crossplatform.test.ts
+          - frontend/src/lib/versePunctuation.test.ts
       android:
-        status: synced
+        status: drifted
         evidence:
-          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:516
+          - android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:218
           - android/app/src/test/kotlin/org/voxquieta/app/components/VerseCorpusParityTest.kt
+          - android/app/src/test/kotlin/org/voxquieta/app/components/VerseRefLinkTest.kt
+        story: BITB-560
+        note: >-
+          No start boundary: links `John` in the letter-glued `abcJohn 3:16`, which backend and web reject.
       ios:
         status: obligated
         story: BITB-087

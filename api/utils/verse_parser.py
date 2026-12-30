@@ -341,8 +341,15 @@ _BOUNDARY_CLOSERS = (
 # markdown emphasis `*` (so bold `**John 3:16**` parses), hyphen / en dash / em dash
 # (`—John 3:16`) and the Spanish inverted marks `¿` `¡`. Letters, digits and `_` stay out.
 _BOUNDARY_OPENERS = r"*\u2013\u2014\u00bf\u00a1"
-# A hyphen opens a reference too, but not straight after a digit 1-3: `1-John 1:9` is a
-# numbered-book prefix glued to the name, not "John" after a dash (`5-1 John` still works).
+# BITB-524: punctuation after which a book name may start with no space (`，约翰福音3:16`,
+# `。John 3:16`): Chinese / fullwidth marks and ASCII , ; : ! ?. Listed with the ASCII full
+# stop in verse_grammar.json (reference_opening_punctuation). Arabic and Devanagari marks
+# are already covered by their script ranges. Used inside a regex character class.
+_BOUNDARY_PUNCTUATION = "，。；：、！？．｡､…‥・·,;:!?"
+# A hyphen or full stop opens a reference too, but not straight after a digit 1-3:
+# `1-John 1:9` / `1.Johannes 4,8` is a numbered-book prefix glued to the name, not "John"
+# after a dash or a sentence (`5-1 John` still works).
+_DIGIT_GUARDED_OPENER = r"(?<=(?<![1-3])[-.])"
 _HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
 
 
@@ -351,7 +358,7 @@ _HYPHEN_OPENER = r"(?<=(?<![1-3])-)"
 _WORD_START_ONLY = r"(?!(?<=[\uac00-\ud7af])(?:아가|애가|미가|요나))"
 
 
-def _build_verse_pattern() -> str:
+def _build_verse_pattern(*, after_punctuation: bool = True) -> str:
     """Build the regex pattern for matching verse references.
 
     Returns the full pattern string with a capture group for the book name
@@ -379,14 +386,21 @@ def _build_verse_pattern() -> str:
     # to a quote, e.g. 「神爱世人」约翰福音3:16, parses. Still a whitelist (not \w):
     # letter-glued starts like "abcJohn" or "3John" stay rejected.
     # BITB-267: also _BOUNDARY_OPENERS (`*`, dashes, `¿` `¡`).
+    # BITB-524: also _BOUNDARY_PUNCTUATION, and `-` / `.` via _DIGIT_GUARDED_OPENER
+    # (`after_punctuation=False` leaves both additions out, for quote pairing).
     # The optional closing bracket class [\u300b\u300d\u300f] after the book name
     # handles 《约翰福音》3:16 and 「요한복음」3:16 / 『시편』23:1.
-    return rf"(?:^|(?<=\s)|{_HYPHEN_OPENER}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{_BOUNDARY_CLOSERS}])){_WORD_START_ONLY}({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
+    punctuation = _BOUNDARY_PUNCTUATION if after_punctuation else ""
+    opener = _DIGIT_GUARDED_OPENER if after_punctuation else _HYPHEN_OPENER
+    return rf"(?:^|(?<=\s)|{opener}|(?<=[\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u0900-\u097f\u0600-\u06ff\u300a\u300c\u300e([\uff08\u3010{_BOUNDARY_OPENERS}{punctuation}{_BOUNDARY_CLOSERS}])){_WORD_START_ONLY}({book_alternatives})[\u300b\u300d\u300f]?\s*{cv_pattern}"
 
 
 # Compiled regex cached at module load time — avoids rebuilding the ~710-term
 # alternation pattern on every call to parse_verse_reference / extract_all_references.
 _VERSE_PATTERN = re.compile(_build_verse_pattern(), re.IGNORECASE)
+# Which quote belongs to which reference is still decided without the references BITB-524 added:
+# seeing them moved quotes to the wrong verse, which grounding then rewrote (BITB-561).
+_PAIRING_PATTERN = re.compile(_build_verse_pattern(after_punctuation=False), re.IGNORECASE)
 
 
 def _match_to_verse_reference(match: re.Match) -> VerseReference | None:
@@ -662,7 +676,7 @@ def _find_adjacent_reference(
     skip = max(0, len(before) - _ADJACENCY_WINDOW)
     before, before_at = before[skip:], before_at[skip:]
     last = None
-    for mm in _VERSE_PATTERN.finditer(
+    for mm in _PAIRING_PATTERN.finditer(
         normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
     ):
         last = mm
@@ -682,7 +696,7 @@ def _find_adjacent_reference(
         text[close_end : close_end + 2 * _ADJACENCY_WINDOW]
     )
     after = after[:_ADJACENCY_WINDOW]
-    m = _VERSE_PATTERN.search(
+    m = _PAIRING_PATTERN.search(
         normalize_traditional_to_simplified(after).translate(_BRACKET_TO_SPACE)
     )
     if m:
@@ -726,7 +740,7 @@ def _find_loose_reference(
     skip = max(0, len(before) - _LOOSE_WINDOW)
     before, before_at = before[skip:], before_at[skip:]
     matches = list(
-        _VERSE_PATTERN.finditer(
+        _PAIRING_PATTERN.finditer(
             normalize_traditional_to_simplified(before).translate(_BRACKET_TO_SPACE)
         )
     )
@@ -745,7 +759,7 @@ def _find_loose_reference(
     following = normalize_traditional_to_simplified(
         _ARABIC_MARKS.sub("", sentence_after(text, close_end))
     )
-    if _VERSE_PATTERN.search(following.translate(_BRACKET_TO_SPACE)):
+    if _PAIRING_PATTERN.search(following.translate(_BRACKET_TO_SPACE)):
         return None
     # From the start of the sentence up to the quote, without the reference itself.
     ref_start = start + before_at[last.start()]

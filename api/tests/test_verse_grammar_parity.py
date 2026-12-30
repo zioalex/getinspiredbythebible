@@ -36,6 +36,8 @@ import re
 from pathlib import Path
 
 from utils.verse_parser import (
+    _BOUNDARY_PUNCTUATION,
+    _DIGIT_GUARDED_OPENER,
     CV_PATTERN,
     _build_verse_pattern,
     extract_all_references,
@@ -182,3 +184,23 @@ def test_chapter_and_verse_markers_match_canonical_json():
             text = f"John 3{chapter_marker} 16{verse_marker}"
             m = compiled.search(text)
             assert m and m.group(0) == text, text
+
+
+_PUNCTUATION = _GRAMMAR["reference_opening_punctuation"]
+
+
+def test_every_reference_opening_punctuation_mark_opens_a_reference():
+    """BITB-524: a book name glued to any canonical mark is found."""
+    for mark in _PUNCTUATION:
+        refs = [str(r) for r in extract_all_references(f"x{mark}John 3:16")]
+        assert refs == ["John 3:16"], f"{mark!r} -> {refs}"
+
+
+def test_backend_punctuation_matches_canonical_json():
+    """The backend's list is the canonical one minus the marks its Arabic and Devanagari
+    ranges already cover; the ASCII full stop sits in the digit-guarded lookbehind."""
+    covered_by_script_range = {
+        m for m in _PUNCTUATION if re.match(r"[\u0600-\u06ff\u0900-\u097f]", m)
+    }
+    assert set(_BOUNDARY_PUNCTUATION) | {"."} == set(_PUNCTUATION) - covered_by_script_range
+    assert "." in _DIGIT_GUARDED_OPENER

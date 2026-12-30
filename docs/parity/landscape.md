@@ -1,6 +1,6 @@
 # Cross-Client Parity Landscape
 
-> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-12-20) by `tools/parity-graph/render.py` — do not edit; regenerate.
+> Generated from [`docs/parity/registry.yaml`](registry.yaml) (BITB-262, updated 2026-12-30) by `tools/parity-graph/render.py` — do not edit; regenerate.
 
 38 capabilities (2 negative obligations) × 4 clients. Evidence for every cell lives in the registry; this page is the view.
 
@@ -78,7 +78,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | `chat-stream-sse` | `api/chat/service.py`, `docs/parity/openapi.json`, `BITB-086` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced |
 | `citations-spans` | `api/utils/verse_parser.py`, `api/chat/service.py:2135-2141`, `docs/DONE/BITB-086-server-emitted-citation-spans.md` | 🟢 synced | 🟢 synced (BITB-109) | 🟡 partial | 🟢 synced |
-| `verse-grammar` | `tests/fixtures/verse_grammar.json`, `scripts/generate_localized_book_map.py` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | ⚪ n/a |
+| `verse-grammar` | `tests/fixtures/verse_grammar.json`, `scripts/generate_localized_book_map.py` | 🔴 drifted (BITB-559) | 🟢 synced | 🟢 synced | ⚪ n/a |
 | `strings-catalog` | `android/app/src/main/res/values/strings.xml`, `.github/workflows/android-ci.yml`, `frontend/src/test/translations.test.ts` | — | 🟢 synced | 🟢 synced | 🟢 synced |
 | `telemetry-os-enum` | `api/main.py:567`, `docs/DONE/BITB-247-tts-start-failed-telemetry.md` | — | 🟢 synced | 🟢 synced | ⚪ n/a |
 | `platform-flags` | `docs/BACKLOG_STORIES/BITB-242-platform-selective-feature-flags.md` | ⚫ absent | ⚫ absent | ⚫ absent | ⚪ n/a |
@@ -94,7 +94,7 @@ flowchart LR
 | **Feedback rethink window + maintainer-sharing notice (BITB-042)**<br/>`feedback-rethink` | ⚪ n/a | 🟢 synced (BITB-042) | 🟢 synced (BITB-042) | 🟢 synced (BITB-429) |
 | **Markdown rendering of assistant answers**<br/>`markdown-rendering` | ⚪ n/a | 🟢 synced | 🟢 synced | ⚪ n/a |
 | **Tappable verse references inside the message body**<br/>`inline-verse-links` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced |
-| **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-267) | 🟢 synced | 🟢 synced | 🔵 obligated (BITB-087) |
+| **Verse-reference detection in free text (the three parsers)**<br/>`verse-reference-detection` | 🔴 drifted (BITB-559) | 🟢 synced | 🔴 drifted (BITB-560) | 🔵 obligated (BITB-087) |
 | **Verses panel with Referenced / All-Related filter**<br/>`verses-panel` | ⚪ n/a | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
 | **Chapter reading view**<br/>`chapter-reading` | 🟢 synced | 🟢 synced | 🟢 synced | 🟢 synced (BITB-429) |
 | **Adaptive large-screen layout (tablet / iPad)**<br/>`large-screen-layout` | ⚪ n/a | ⚫ absent | ⚫ absent | 🟢 synced (BITB-428) |
@@ -132,12 +132,17 @@ flowchart LR
 
 The rows below are the registry's payload, not CI failures — each stays visible until its story closes. Drifted rows are the loudest; partial and absent are the backlog's shape.
 
-## Drifted (1)
+## Drifted (2)
 
-- 🔴 **`verse-reference-detection`** · api — **BITB-267**
-  - The whitelist lookbehind misses citations after `**`, `—` or `¿` that web/Android catch; missed backend references mean no lookup, passage context or grounding (BITB-267, Todo).
-  - evidence: `api/utils/verse_parser.py:351`
-  - evidence: `docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md`
+- 🔴 **`verse-reference-detection`** · android — **BITB-560**
+  - No start boundary: links `John` in the letter-glued `abcJohn 3:16`, which backend and web reject.
+  - evidence: `android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:218`
+  - evidence: `android/app/src/test/kotlin/org/voxquieta/app/components/VerseCorpusParityTest.kt`
+  - evidence: `android/app/src/test/kotlin/org/voxquieta/app/components/VerseRefLinkTest.kt`
+- 🔴 **`verse-reference-detection`** · api — **BITB-559**
+  - Finds references after punctuation (BITB-524) like web/Android; the whitelist lookbehind still misses them after `|` `>` `/` `&` `#` `+` `=` `~` `～`.
+  - evidence: `api/utils/verse_parser.py:361`
+  - evidence: `docs/BACKLOG_STORIES/BITB-559-backend-misses-references-after-symbols.md`
 
 ## Partial (3)
 
@@ -174,8 +179,8 @@ The rows below are the registry's payload, not CI failures — each stays visibl
 
 | Status | Cells |
 |---|---|
-| 🟢 synced | 94 |
-| 🔴 drifted | 1 |
+| 🟢 synced | 93 |
+| 🔴 drifted | 2 |
 | 🟡 partial | 3 |
 | ⚫ absent | 6 |
 | 🔵 obligated | 9 |

@@ -85,12 +85,12 @@ class RealRegistryIntegrationTest(unittest.TestCase):
             self.assertTrue((REPO_ROOT / checkable).exists(), f"missing evidence: {checkable}")
 
     def test_live_drift_surfaces_as_red_row(self):
-        """BITB-267: the backend parser drift must be recorded as drifted, not prose."""
+        """BITB-559: the backend parser drift must be recorded as drifted, not prose."""
         registry = load_real_registry()
         row = next(c for c in registry["capabilities"] if c["id"] == "verse-reference-detection")
         api_cell = row["parity"]["api"]
         self.assertEqual(api_cell["status"], "drifted")
-        self.assertEqual(api_cell["story"], "BITB-267")
+        self.assertEqual(api_cell["story"], "BITB-559")
 
     def test_negative_obligations_present(self):
         registry = load_real_registry()

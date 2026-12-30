@@ -8,13 +8,24 @@
   "drifted": [
     {
       "capability": "verse-reference-detection",
+      "client": "android",
+      "evidence": [
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:218",
+        "android/app/src/test/kotlin/org/voxquieta/app/components/VerseCorpusParityTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/components/VerseRefLinkTest.kt"
+      ],
+      "note": "No start boundary: links `John` in the letter-glued `abcJohn 3:16`, which backend and web reject.",
+      "story": "BITB-560"
+    },
+    {
+      "capability": "verse-reference-detection",
       "client": "api",
       "evidence": [
-        "api/utils/verse_parser.py:351",
-        "docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md"
+        "api/utils/verse_parser.py:361",
+        "docs/BACKLOG_STORIES/BITB-559-backend-misses-references-after-symbols.md"
       ],
-      "note": "The whitelist lookbehind misses citations after `**`, `—` or `¿` that web/Android catch; missed backend references mean no lookup, passage context or grounding (BITB-267, Todo).",
-      "story": "BITB-267"
+      "note": "Finds references after punctuation (BITB-524) like web/Android; the whitelist lookbehind still misses them after `|` `>` `/` `&` `#` `+` `=` `~` `～`.",
+      "story": "BITB-559"
     }
   ],
   "edges": [
@@ -1404,24 +1415,27 @@
     },
     {
       "evidence": [
-        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:516",
-        "android/app/src/test/kotlin/org/voxquieta/app/components/VerseCorpusParityTest.kt"
+        "android/app/src/main/kotlin/org/voxquieta/app/presentation/components/ChatMessageItem.kt:218",
+        "android/app/src/test/kotlin/org/voxquieta/app/components/VerseCorpusParityTest.kt",
+        "android/app/src/test/kotlin/org/voxquieta/app/components/VerseRefLinkTest.kt"
       ],
       "from": "capability:verse-reference-detection",
       "kind": "parity",
-      "status": "synced",
+      "note": "No start boundary: links `John` in the letter-glued `abcJohn 3:16`, which backend and web reject.",
+      "status": "drifted",
+      "story": "BITB-560",
       "to": "client:android"
     },
     {
       "evidence": [
-        "api/utils/verse_parser.py:351",
-        "docs/BACKLOG_STORIES/BITB-267-backend-boundary-bold-dash-inverted-question.md"
+        "api/utils/verse_parser.py:361",
+        "docs/BACKLOG_STORIES/BITB-559-backend-misses-references-after-symbols.md"
       ],
       "from": "capability:verse-reference-detection",
       "kind": "parity",
-      "note": "The whitelist lookbehind misses citations after `**`, `—` or `¿` that web/Android catch; missed backend references mean no lookup, passage context or grounding (BITB-267, Todo).",
+      "note": "Finds references after punctuation (BITB-524) like web/Android; the whitelist lookbehind still misses them after `|` `>` `/` `&` `#` `+` `=` `~` `～`.",
       "status": "drifted",
-      "story": "BITB-267",
+      "story": "BITB-559",
       "to": "client:api"
     },
     {
@@ -1435,7 +1449,8 @@
     {
       "evidence": [
         "frontend/src/lib/versePatterns.ts",
-        "frontend/src/lib/verseCorpus.crossplatform.test.ts"
+        "frontend/src/lib/verseCorpus.crossplatform.test.ts",
+        "frontend/src/lib/versePunctuation.test.ts"
       ],
       "from": "capability:verse-reference-detection",
       "kind": "parity",
@@ -1640,14 +1655,14 @@
     },
     {
       "evidence": [
-        "api/utils/verse_parser.py:351",
+        "api/utils/verse_parser.py:361",
         "api/tests/test_verse_grammar_parity.py"
       ],
       "from": "client:api",
       "kind": "consumes",
-      "note": "Reconciled by parity tests, but the whitelist lookbehind still misses a citation after `**`, `—` or `¿` that web/Android catch (BITB-267, Todo) — a live backend drift.",
+      "note": "Reconciled by parity tests. Punctuation before a reference is accepted since BITB-524; the whitelist lookbehind still misses a citation glued to `|` `>` `/` `&` `#` `+` `=` `~` `～`, which web/Android link.",
       "status": "drifted",
-      "story": "BITB-267",
+      "story": "BITB-559",
       "to": "contract:verse-grammar"
     },
     {
@@ -2178,16 +2193,16 @@
       "status": "active"
     }
   ],
-  "registry_updated": "2026-12-20",
+  "registry_updated": "2026-12-30",
   "schema_version": 1,
   "source": "docs/parity/registry.yaml",
   "status_counts": {
     "absent": 6,
-    "drifted": 1,
+    "drifted": 2,
     "n/a": 39,
     "obligated": 9,
     "partial": 3,
-    "synced": 94
+    "synced": 93
   },
   "strings_catalog": {
     "android_locales": [
