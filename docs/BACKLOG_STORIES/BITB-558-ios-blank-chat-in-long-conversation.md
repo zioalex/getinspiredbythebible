@@ -6,7 +6,7 @@ kind: fix
 milestone: R2
 size: M
 created: 2026-12-29
-prs: [1572, 1573]
+prs: [1572, 1573, 1577]
 depends_on: [BITB-554]
 ---
 
@@ -41,6 +41,18 @@ The diagnostic report records the list's scroll position, content height, visibl
 count: at reply start, first text, every 2 seconds while streaming, reply end, a new chat and the start of a drag.
 Numbers only. The reproduction test is in draft PR #1572.
 
+## Second report: the list jumps (2026-12-29)
+
+The owner's log from an iPhone SE-sized screen (iOS 27.2), with very tall replies, shows:
+
+- at the end of a reply the list jumped back about 2900 points, to the previous exchange;
+- the content height changed by up to 2000 points while the user was only dragging, because a lazy list
+  estimates the height of rows it has not built;
+- a reply appeared 27 seconds later than it had finished downloading.
+
+The fix removes the estimated heights and most of the app's own scrolling, and updates the text less often.
+Whether it also cures the blank screen is not proven; that needs the reporter's phone.
+
 ## Plan
 
 1. Reproduce both cases in iOS CI with 10, 100 and 374 messages and record the scroll position.
@@ -54,10 +66,27 @@ Numbers only. The reproduction test is in draft PR #1572.
 1. The chat is never blank while a reply arrives, or after **+** (the welcome screen shows).
 2. The reply still rests on its top (BITB-547); iPhone and iPad; all 11 languages (no new strings).
 
+Approved by the owner for the jumping list:
+
+3. Only the newest messages (about 10) are in the list, each with its real height. Scrolling near the top adds
+   about 10 older ones automatically, with no button, and what is on screen does not move. A new chat or another
+   conversation starts again with the newest ones.
+4. The app moves the list by itself only when a message is sent or a chat is opened, and while a reply arrives
+   only until the top of the reply reaches the top of the screen. After that, nothing moves it for that reply.
+5. The user can always scroll freely. Once they drag, the list is not moved until the next send or chat switch.
+6. A crisis card that arrives is still shown, and nothing moves when the message limit is reached (BITB-554).
+7. A reply's text appears at once, then updates at most about every 0.1 seconds; the final text is never held back.
+
 ## Acceptance criteria
 
 - [ ] The blank screen is reproduced by an automated test or by measurements from the reporter's phone.
 - [ ] The cause is shown by removing and restoring it.
 - [ ] A regression test fails without the fix and passes with it.
+- [ ] A long chat opens at the newest message; adding older messages does not change the distance to the end.
+- [ ] After a reply's top reaches the top of the screen, later text, completion and follow-ups do not move the list.
+- [ ] After a drag the list stays where the user left it until the next send or chat switch.
+- [ ] Streamed text updates at most about every 0.1 seconds and ends with the full text.
+- [ ] Owner step: on the next TestFlight build, scroll up through a long chat with tall replies and watch a reply
+  arrive: older messages appear on their own and nothing jumps.
 - [ ] Owner step: on the build with the scroll logging, reproduce the blank once, scroll back and send the report.
 - [ ] Owner step: on the next TestFlight build, send a message and press **+** in the long conversation.
