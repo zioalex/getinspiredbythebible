@@ -61,8 +61,10 @@ version 26 show a global 12+ with regional exceptions. Age Suitability URL: empt
 rejection.
 
 Other *App Information* values seen the same day: primary category Health & Fitness, no secondary category;
-subtitle in App Store Connect "Get inspired by the Bible", while `ios/fastlane/metadata/en-US/subtitle.txt` says
-"Daily Bible comfort and study" (the repo text is not yet applied there).
+subtitle "Get inspired by the Bible". The repo listing text under `ios/fastlane/metadata/en-US/` was aligned with
+the App Store Connect text on 2026-12-30 (keywords include the owner's choice of `depression`, `anxiety` and
+`burnout`; the description carries the storage claim, 90 days for support and bug reports, 30 days for rated
+answers and messages the safety check blocks).
 
 ## Review notes
 
