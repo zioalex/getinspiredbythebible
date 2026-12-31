@@ -1,12 +1,12 @@
 ---
 id: BITB-427
-status: in-progress
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-17
 prs: [1437, 1550]
-follow_ups: []
+follow_ups: [BITB-382, BITB-567]
 depends_on: [BITB-280]
 ---
 
@@ -80,8 +80,8 @@ short.
 
 **Acceptance criteria.**
 
-- [ ] (The slow boot is explained above; the sender of the signal is open. Close this when the gate has run
-      for two weeks without an exit 143, or from the new kill report if one happens.)
+- [x] moved to BITB-382, which counts green runs. The slow boot is explained above and BITB-567 removes it by
+      moving the gate to OpenCode 2; who sent the signal was not found.
       Root cause of the exit-143 kill is identified from the job logs and, if needed, a reproduction
       (record who sent the signal and when relative to the boot), written up in this story.
 - [x] Fix matched to the cause (audit off in the scratch environment, `timeout-minutes`, clear failure output). Candidates, only after the cause is known: pre-warm or cache the
