@@ -26,6 +26,8 @@ run-name: >-
       - "scripts/test_cluster_triage.py"
       - "scripts/collect-k8s-diagnostics.sh"
       - "scripts/test-opencode-config-live.py"
+      - "scripts/test_opencode_live_gate.py"
+      - "k8s/openshell/image/Dockerfile"
       - "Makefile"
       - "docs/RUNBOOK-CLUSTER-TRIAGE.md"
       - "k8s/kubeopencode/**"
@@ -47,6 +49,8 @@ run-name: >-
       - "scripts/test_cluster_triage.py"
       - "scripts/collect-k8s-diagnostics.sh"
       - "scripts/test-opencode-config-live.py"
+      - "scripts/test_opencode_live_gate.py"
+      - "k8s/openshell/image/Dockerfile"
       - "Makefile"
       - "docs/RUNBOOK-CLUSTER-TRIAGE.md"
       - "k8s/kubeopencode/**"
@@ -140,16 +144,15 @@ jobs:
           fi
           echo "opencode.json is in sync with .opencode/agents/*.md"
 
-  # BITB-280. The 2026-11-08 18:51 incident: a plugin with 26 green unit tests
-  # was dead on arrival in the live opencode 1.18.31 loader ("Plugin export is
-  # not a function"). Static tests cannot see the runtime contract, so this job
-  # boots a SCRATCH opencode instance against the tree's COMMITTED opencode.json
-  # and asserts the runtime accepts it. The self-test injects the exact 18:51
-  # bug into a plugin copy and REQUIRES the gate to catch it — the job is green
-  # only if the injected bug is detected.
+  # BITB-280, BITB-567. Static tests cannot see whether the real opencode accepts
+  # the config: this job boots a scratch server of the version the OpenShell sandbox
+  # runs and fails when a plugin or agent does not load or a config value is skipped.
+  # The self-test injects known defects and requires the gate to catch each one.
   opencode-live-gate:
     name: opencode Live Config Gate
     runs-on: ubuntu-latest
+    # Normally about a minute; each boot has its own limit in the script.
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
@@ -165,20 +168,17 @@ jobs:
         with:
           node-version: "22"
 
-      # The gate's [5/8] step invokes `make verify-opencode-config`, whose
+      # The gate's [4/5] step invokes `make verify-opencode-config`, whose
       # generator imports PyYAML (not in the stdlib).
       - name: Install dependencies
         run: pip install pyyaml pytest
 
-      # The pinned version lives in scripts/test-opencode-config-live.py
-      # (PINNED_OPENCODE_VERSION) and must track the pod's opencode version
-      # (the oc<x.y.z> suffix of agentImage in k8s/kubeopencode/agent-default-wf2.yaml).
-      # The gate itself fails if binary, constant, and agent.yaml disagree.
-      - name: Install the pinned opencode binary
-        run: npm install -g "opencode-ai@$(python3 scripts/test-opencode-config-live.py --print-version)"
+      # The version comes from ARG OPENCODE_VERSION in k8s/openshell/image/Dockerfile.
+      - name: Install the opencode version of the sandbox image
+        run: npm install -g "@opencode/cli@$(python3 scripts/test-opencode-config-live.py --print-version)"
 
       - name: Live gate (normal mode)
         run: make test-opencode-config-live
 
-      - name: Live gate self-test (must catch the injected 18:51 bug)
+      - name: Live gate self-test (must catch every injected defect)
         run: make test-opencode-config-live-selftest
