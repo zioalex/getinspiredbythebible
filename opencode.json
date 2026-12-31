@@ -62,7 +62,7 @@
         "apiKey": "dummy",
         "timeout": false,
         "headerTimeout": false,
-        "chunkTimeout": false
+        "chunkTimeout": 3600000
       },
       "models": {
         "gemma-4-26b": {

@@ -258,7 +258,9 @@ PROVIDER = {
             "apiKey": "dummy",  # pragma: allowlist secret
             "timeout": False,
             "headerTimeout": False,
-            "chunkTimeout": False,
+            # One hour stands for "no limit": opencode 2 accepts False for the two
+            # above but drops the whole provider for this one (BITB-567).
+            "chunkTimeout": 3600000,
         },
         "models": {
             "gemma-4-26b": {

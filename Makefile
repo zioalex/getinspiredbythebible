@@ -480,11 +480,11 @@ verify-opencode-config: gen-opencode-config ## Verify generated opencode.json
 	if not any('opencode-runtime-fallback' in str(e) for e in p) else None"
 	@echo "$(GREEN)✓ Runtime-fallback plugin configured$(NC)"
 
-test-opencode-config-live: ## Live-load gate: boot a scratch opencode on the committed config (BITB-280)
+test-opencode-config-live: ## Live-load gate: boot the sandbox's opencode version on the committed config (BITB-280)
 	@echo "$(BLUE)Running the live opencode config gate (normal mode)...$(NC)"
 	@$(SCRIPT_PYTHON) scripts/test-opencode-config-live.py
 
-test-opencode-config-live-selftest: ## Prove the gate catches the 18:51 plugin-load bug class (BITB-280)
+test-opencode-config-live-selftest: ## Prove the live-load gate catches known defects (BITB-280)
 	@echo "$(BLUE)Running the live opencode config gate (self-test mode)...$(NC)"
 	@$(SCRIPT_PYTHON) scripts/test-opencode-config-live.py --self-test
 

@@ -1,62 +1,32 @@
 #!/usr/bin/env python3
-"""Live-load gate for the committed opencode config (BITB-280).
+"""Live-load gate for the committed opencode config (BITB-280, BITB-567).
 
-Motivating failure (2026-11-08 18:51 incident): the task-reliability plugin
-shipped with 26 green unit tests, yet the live opencode 1.18.31 loader
-rejected it with `Plugin export is not a function` and skipped it silently —
-a config/plugin change can be statically green and still be dead on arrival
-in the real runtime. This gate boots a SCRATCH opencode instance against the
-tree's COMMITTED opencode.json (what actually gets deployed) and asserts the
-runtime accepts it, so that class of failure can never merge again.
+Unit tests cannot see whether the real opencode accepts opencode.json and the
+plugins: on 2026-11-08 a plugin with 26 green tests was dead on arrival. This
+gate boots a scratch server of the opencode version the OpenShell sandbox runs
+(ARG OPENCODE_VERSION in k8s/openshell/image/Dockerfile) in this checkout and
+fails when opencode does not load a plugin, skips a config value, or misses an
+agent. It needs no provider key and calls no model. Stdlib only.
 
-Why Python (the brief offered bash or python): the gate must parse and
-rewrite JSON, extract agent rosters, classify log lines, and drive
-subprocesses with hard bounds — all painful in bash — and it must run
-stdlib-only on the pod, CI runners, and laptops alike. (A python file under
-the brief's `.sh` name would also trip the shellcheck pre-push hook, so the
-extension is `.py`.)
+opencode 2.6.7 behaviors it depends on (seen on the real binary, BITB-567):
 
-Empirically verified opencode 1.18.31 behaviors this gate depends on
-(re-verified 2026-11-08, see the BITB-280 story):
-
-* `OPENCODE_CONFIG` is IGNORED by the kubeopencode 1.18.31 build. The
-  honored scratch mechanism is placing the config at
-  `$XDG_CONFIG_HOME/opencode/config.json` (proved with an invalid-JSON
-  canary: boot crashes there, not via the env var).
-* Plugin loading is LAZY: a bare `opencode serve` boot loads NO plugins.
-  `opencode run` loads them (config-listed + auto-discovered) right after
-  config loading, before the first model call — so a keyless run still
-  produces plugin evidence in the log.
-* The opencode binary at /tools/opencode ALSO loads /tools/opencode.json
-  (compiled in). In-pod scratch instances therefore merge the live config;
-  plugin failures with paths OUTSIDE the tree under test are attributed to
-  that leak and reported as warnings, never as gate failures.
-* opencode auto-discovers `.opencode/plugin/*` from the instance directory
-  (cwd). A failure of a plugin in this tree's .opencode/plugin/, or of a
-  config-listed one, is a strict failure; other tree plugins only warn.
-* Plugin entries must be 2-element `[name, options]` tuples; a 1-element
-  entry is a fatal config error ("Missing key plugin.1.1"). A BARE STRING
-  entry is valid too: the committed config (since #1254) lists the
-  task-reliability plugin as a plain `file:///…` string, and 1.18.31 loads
-  it (proved live by the dispatch phase's registry lines) — the gate tracks
-  file:// entries of BOTH shapes for its strict zero-failure assertion.
-* A fresh scratch can transiently stall before instance init (npm plugin
-  resolution). Signature: log has config-loading lines but no `message=init`.
-  The gate retries once, then fails loudly.
+* A bare `serve` loads nothing. The first request for a directory (here
+  `plugin list`) starts loading its config, plugins and agents.
+* `plugin list` fills up as plugins load, npm installs last, so the gate waits
+  for every plugin it expects. One that could not be loaded is listed with "-"
+  as its id; one whose setup() throws keeps its id. Both are logged as
+  "failed to load plugin".
+* A config value it cannot read is skipped and logged as "configuration
+  normalization diagnostic"; everything else keeps working.
 
 Usage:
-  scripts/test-opencode-config-live.py                 # normal mode
-  scripts/test-opencode-config-live.py --self-test     # prove the gate itself
-  scripts/test-opencode-config-live.py --print-version  # print pinned version
-  scripts/test-opencode-config-live.py --dispatch=off  # force-skip dispatch
-  scripts/test-opencode-config-live.py --keep          # keep the scratch dir
+  scripts/test-opencode-config-live.py                  # the gate
+  scripts/test-opencode-config-live.py --self-test      # prove the gate itself
+  scripts/test-opencode-config-live.py --print-version  # version under test
+  scripts/test-opencode-config-live.py --keep           # keep the scratch dirs
 
-Scratch dirs live under /tmp/opencode/ and are removed on success. The live
-server is never touched: every opencode process the gate starts runs with an
-isolated HOME and XDG_* and a scratch config copy (the committed
-opencode.json is never modified — file:// plugin paths are rewritten to this
-checkout's real paths in the COPY only, because the committed absolute
-/workspace/repo paths are pod-specific).
+Scratch dirs live under /tmp/opencode/, with their own HOME and XDG_*, and are
+removed on success.
 """
 
 from __future__ import annotations
@@ -66,6 +36,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -76,24 +47,14 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 AGENTS_DIR = REPO_ROOT / ".opencode" / "agents"
 PLUGIN_DIR = REPO_ROOT / ".opencode" / "plugin"
 PLUGIN_LIB_DIR = REPO_ROOT / ".opencode" / "lib"
-# BITB-285: the canonical Agent manifest lives in k8s/kubeopencode/ (owner
-# ruling 2026-11-09); the deployment/kubeopencode/ copy was removed after a
-# verified zero-drift twin-check.
-AGENT_YAML = REPO_ROOT / "k8s" / "kubeopencode" / "agent-default-wf2.yaml"
+DOCKERFILE = REPO_ROOT / "k8s" / "openshell" / "image" / "Dockerfile"
 
-# The opencode version the deployed pod runs. Single pinned source of truth:
-# - CI installs exactly this via `npm install -g opencode-ai@$(--print-version)`.
-# - The gate FAILS if the booted binary reports a different version, and
-#   cross-checks the `oc<x.y.z>` suffix of `agentImage` in
-#   k8s/kubeopencode/agent-default-wf2.yaml (the deployed pin). When the pod's
-#   opencode is upgraded, bump BOTH the image tag and this constant in the
-#   same change or the gate will block the merge — by design.
-PINNED_OPENCODE_VERSION = "1.18.31"
-
-BOOT_TIMEOUT_S = 240  # keyless boot: poll the log for `message=init`
-DISPATCH_TIMEOUT_S = 300  # full parent->child->reply round trip (keyed)
+BOOT_TIMEOUT_S = 120  # server start plus loading, npm download included
+COMMAND_TIMEOUT_S = 30
 STATIC_TIMEOUT_S = 300  # make verify-opencode-config / node suite
-GRACE_AFTER_EVIDENCE_S = 2  # log flush grace after the init line appears
+POLL_S = 0.5
+GRACE_S = 2  # lets a failing setup() and the last log lines reach the log
+LOG_TAIL_LINES = 20
 
 EXIT_PASS = 0
 EXIT_FAIL = 1
@@ -107,203 +68,97 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+def sandbox_version() -> str:
+    match = re.search(r"^ARG OPENCODE_VERSION=(\S+)$", DOCKERFILE.read_text(), re.MULTILINE)
+    if not match:
+        raise GateError(f"no ARG OPENCODE_VERSION in {DOCKERFILE}")
+    return match.group(1)
+
+
 def resolve_binary() -> str:
-    """OPENCODE_BINARY env -> `opencode` on PATH -> /tools/opencode (pod)."""
+    """OPENCODE_BINARY, else `opencode` on PATH."""
     override = os.environ.get("OPENCODE_BINARY")
-    if override:
-        if not pathlib.Path(override).exists():
-            raise GateError(f"OPENCODE_BINARY={override} does not exist")
-        return override
-    on_path = shutil.which("opencode")
-    if on_path:
-        return on_path
-    if pathlib.Path("/tools/opencode").exists():
-        return "/tools/opencode"  # pod default
-    raise GateError(
-        "no opencode binary found: set OPENCODE_BINARY, put opencode on PATH, "
-        "or (in-pod) rely on /tools/opencode"
-    )
+    if override and not pathlib.Path(override).exists():
+        raise GateError(f"OPENCODE_BINARY={override} does not exist")
+    binary = override or shutil.which("opencode")
+    if not binary:
+        raise GateError("no opencode binary: set OPENCODE_BINARY or put it on PATH")
+    return binary
 
 
 def check_version(binary: str) -> None:
-    """The booted binary must be exactly the pinned version the pod runs."""
     out = subprocess.run(
         [binary, "--version"], capture_output=True, text=True, timeout=60, check=False
     ).stdout.strip()
-    if out != PINNED_OPENCODE_VERSION:
+    expected = sandbox_version()
+    if out.split()[-1:] not in ([expected], [f"v{expected}"]):
         raise GateError(
-            f"opencode binary is {out!r} but the gate pins "
-            f"{PINNED_OPENCODE_VERSION!r} (what the pod runs). Install the "
-            "pinned version or bump PINNED_OPENCODE_VERSION together with "
-            "the agent.yaml image tag."
+            f"opencode is {out!r}, but the sandbox image runs {expected}. Install it "
+            f"with: npm install -g @opencode/cli@{expected}"
         )
-    # Cross-check the deployed pin: agent.yaml's agentImage carries -oc<x.y.z>.
-    if AGENT_YAML.exists():
-        text = AGENT_YAML.read_text()
-        match = re.search(r"agentImage:.*?-oc(\d+\.\d+\.\d+)", text)
-        if match:
-            deployed = match.group(1)
-            if deployed != PINNED_OPENCODE_VERSION:
-                raise GateError(
-                    f"k8s/kubeopencode/agent-default-wf2.yaml pins oc{deployed} "
-                    f"but the gate pins {PINNED_OPENCODE_VERSION}. Bump both "
-                    "in the same change (the gate must test what the pod "
-                    "runs)."
-                )
-        else:
-            log(
-                "[WARN] could not find an -oc<x.y.z> agentImage suffix in "
-                "agent.yaml; skipped the deployed-version cross-check"
-            )
 
 
-def scratch_env(scratch: pathlib.Path, *, with_keys: bool) -> dict:
-    """Isolated HOME/XDG for every opencode process the gate starts.
-
-    The scratch config is placed at $XDG_CONFIG_HOME/opencode/config.json —
-    the mechanism 1.18.31 actually honors (OPENCODE_CONFIG is ignored).
-    """
-    env = dict(os.environ)
-    env["HOME"] = str(scratch / "home")
-    env["XDG_DATA_HOME"] = str(scratch / "xdg" / "data")
-    env["XDG_CONFIG_HOME"] = str(scratch / "xdg" / "config")
-    env["XDG_STATE_HOME"] = str(scratch / "xdg" / "state")
-    env["XDG_CACHE_HOME"] = str(scratch / "xdg" / "cache")
-    env.pop("OPENCODE_CONFIG", None)  # ignored by 1.18.31; drop pod leftovers
-    if not with_keys:
-        for key in ("OPENROUTER_API_KEY", "OPENCODE_API_KEY"):
-            env.pop(key, None)
-    return env
+# ------------------------------------------------------------------ the boot
 
 
-def make_scratch(tag: str) -> pathlib.Path:
-    base = pathlib.Path("/tmp/opencode")
-    base.mkdir(parents=True, exist_ok=True)
-    scratch = base / f"live-gate-{tag}-{os.getpid()}-{int(time.time())}"
-    for sub in ("home", "xdg/data", "xdg/config/opencode", "xdg/state", "xdg/cache"):
-        (scratch / sub).mkdir(parents=True, exist_ok=True)
+def make_scratch(phase: str) -> pathlib.Path:
+    scratch = pathlib.Path("/tmp/opencode") / (  # nosec B108 - disposable, never reused
+        f"live-gate-{phase}-{os.getpid()}-{secrets.token_hex(4)}"
+    )
+    for sub in ("home", "xdg/config/opencode", "xdg/data", "xdg/state", "xdg/cache"):
+        (scratch / sub).mkdir(parents=True)
     return scratch
 
 
-def plugin_entries(config: dict) -> list:
-    """Normalize config["plugin"] to a list of (name, options) tuples."""
-    entries = []
-    for entry in config.get("plugin", []):
-        if isinstance(entry, str):
-            entries.append((entry, None))
-        elif isinstance(entry, list) and entry:
-            name = entry[0]
-            options = entry[1] if len(entry) > 1 else None
-            entries.append((name, options))
-    return entries
+def scratch_env(scratch: pathlib.Path) -> dict:
+    """An isolated environment: no provider keys, no user or pod opencode settings."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("OPENCODE_", "OPENROUTER_"))
+    }
+    env["HOME"] = str(scratch / "home")
+    for name in ("config", "data", "state", "cache"):
+        env[f"XDG_{name.upper()}_HOME"] = str(scratch / "xdg" / name)
+    env["OPENCODE_PASSWORD"] = secrets.token_hex(16)  # serve and its clients share it
+    return env
 
 
-def rewrite_file_url(url: str) -> str:
-    """Test-only shim: rewrite a file:// plugin path to THIS checkout.
-
-    The committed config carries absolute /workspace/repo paths (pod-specific
-    — that is where the pod clones the repo). When the gate runs from a
-    worktree or CI checkout those paths do not exist, so the scratch COPY is
-    rewritten to the invoking tree's real path by longest-suffix match. The
-    committed opencode.json is never modified.
-    """
-    path = url[len("file://") :]
-    if not path.startswith("/"):
-        path = "/" + path
-    parts = [p for p in pathlib.PurePosixPath(path).parts if p != "/"]
-    for i in range(len(parts)):
-        candidate = REPO_ROOT.joinpath(*parts[i:])
-        if candidate.exists():
-            return "file://" + str(candidate)
-    return url  # boot will fail loudly; the strict assertion will catch it
+def read_log(scratch: pathlib.Path) -> str:
+    path = scratch / "xdg" / "data" / "opencode" / "log" / "opencode.log"
+    return path.read_text(errors="replace") if path.exists() else ""
 
 
-def build_scratch_config(scratch: pathlib.Path, config: dict) -> list:
-    """Write the scratch config; return the (rewritten) file:// entries.
-
-    Both entry shapes must be tracked: the committed config lists the
-    task-reliability plugin as a BARE STRING ('file:///workspace/repo/...')
-    — opencode 1.18.31 accepts and loads it (proved live: the dispatch
-    registry lines) — while opencode-runtime-fallback uses the
-    [name, options] tuple. A file:// entry of either shape that the loader
-    rejects is a strict failure, so both must reach the classifier.
-    """
-    cfg = json.loads(json.dumps(config))  # deep copy: committed file untouched
-    rewritten = []
-    entries = []
-    for entry in cfg.get("plugin", []):
-        if isinstance(entry, str):
-            name = rewrite_file_url(entry)
-            entries.append(name)
-            if name.startswith("file://"):
-                rewritten.append(name)
-        elif isinstance(entry, list) and entry:
-            name = rewrite_file_url(entry[0])
-            new_entry = [name] + [e for e in entry[1:]]
-            entries.append(new_entry)
-            if name.startswith("file://"):
-                rewritten.append(name)
-        else:
-            entries.append(entry)
-    if "plugin" in cfg:
-        cfg["plugin"] = entries
-    dest = scratch / "xdg" / "config" / "opencode" / "config.json"
-    dest.write_text(json.dumps(cfg, indent=2) + "\n")
-    return rewritten
+# What is booting right now, for the report of a killed gate (BITB-427).
+CURRENT_BOOT: dict = {}
 
 
-def run_opencode(
-    binary: str, env: dict, prompt: str, timeout_s: int, cwd: pathlib.Path
-) -> tuple:
-    """Bounded `opencode run`. Returns (stdout, stderr, returncode)."""
-    try:
-        proc = subprocess.run(
-            [binary, "run", prompt],
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            cwd=str(cwd),
-            env=env,
-            check=False,
-        )
-        return proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired:
-        return "", f"gate timeout after {timeout_s}s", 124
-
-
-def boot_until_evidence(binary: str, env: dict, prompt: str, timeout_s: int) -> tuple:
-    """Launch a keyless `opencode run` and poll the scratch log for the init
-    line — plugin loading (the thing under test) completes BEFORE init, and a
-    keyless run would otherwise slog through the fallback plugin's retry
-    machinery for minutes. On evidence (or process exit / timeout) the run is
-    killed immediately: the model call is not part of the load check.
-
-    Returns (log_text, reached_init).
-    """
-    proc = subprocess.Popen(
-        [binary, "run", prompt],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        cwd=str(REPO_ROOT),
-        env=env,
-        start_new_session=True,
+def boot_report(phase: str, elapsed_s: float, log_text: str) -> str:
+    lines = log_text.splitlines()[-LOG_TAIL_LINES:] or ["(the boot log is empty)"]
+    return "\n".join(
+        [f"phase={phase} elapsed={elapsed_s:.0f}s, end of the boot log:"]
+        + [f"      | {line}" for line in lines]
     )
-    deadline = time.time() + timeout_s
-    log_text = ""
-    reached = False
-    while time.time() < deadline:
-        time.sleep(1)
-        log_text = read_log(scratch_of(env))
-        if "message=init" in log_text:
-            time.sleep(GRACE_AFTER_EVIDENCE_S)
-            log_text = read_log(scratch_of(env))
-            reached = True
-            break
-        if proc.poll() is not None:
-            log_text = read_log(scratch_of(env))
-            break
-    _kill_process_group(proc)
-    return log_text, reached
+
+
+def on_kill(signum, _frame) -> None:
+    """Say where the gate was, stop the scratch opencode (it has its own session,
+    so it would outlive the gate) and exit with the usual 128+signal code."""
+    name = signal.Signals(signum).name
+    if CURRENT_BOOT:
+        report = boot_report(
+            CURRENT_BOOT["phase"],
+            time.time() - CURRENT_BOOT["started"],
+            read_log(CURRENT_BOOT["scratch"]),
+        )
+        log(f"\nGATE KILLED by {name}: {report}")
+        try:
+            os.killpg(CURRENT_BOOT["pid"], signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    else:
+        log(f"\nGATE KILLED by {name}: no scratch opencode was booting")
+    os._exit(128 + signum)
 
 
 def _kill_process_group(proc: subprocess.Popen) -> None:
@@ -321,85 +176,137 @@ def _kill_process_group(proc: subprocess.Popen) -> None:
         proc.wait(timeout=10)
 
 
-def read_log(scratch: pathlib.Path) -> str:
-    log_path = scratch / "xdg" / "data" / "opencode" / "log" / "opencode.log"
-    if not log_path.exists():
-        return ""
-    return log_path.read_text(errors="replace")
-
-
-LOAD_FAIL_RE = re.compile(r'message="failed to load plugin" path=(\S+) error="([^"]*)"')
-
-
-def parse_load_failures(log_text: str) -> list:
-    return [(m.group(1), m.group(2)) for m in LOAD_FAIL_RE.finditer(log_text)]
-
-
-def boot_with_retry(binary, env, prompt, timeout_s, phase: str) -> str:
-    """boot_until_evidence with one retry on the pre-init stall signature
-    (known transient: fresh-scratch npm plugin resolution)."""
-    for attempt in (1, 2):
-        log_text, reached = boot_until_evidence(binary, env, prompt, timeout_s)
-        if reached or attempt == 2:
-            return log_text
-        log(
-            f"[WARN] {phase}: scratch boot stalled before instance init "
-            "(known transient: npm plugin resolution); retrying once"
+def ask(binary: str, env: dict, url: str, *command: str) -> str:
+    """Output of a client command against the scratch server; "" when it failed."""
+    try:
+        proc = subprocess.run(
+            [binary, *command, "--server", url],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=COMMAND_TIMEOUT_S,
+            check=False,
         )
-    return log_text
+    except subprocess.TimeoutExpired:
+        return ""
+    return proc.stdout if proc.returncode == 0 else ""
 
 
-def dispatch_run_with_retry(binary, env, prompt, timeout_s, phase: str):
-    """Full keyed run (the dispatch must complete); one retry on the
-    pre-init stall signature. Returns (stdout, returncode, log_text)."""
-    scratch = scratch_of(env)
+def parse_plugin_list(text: str) -> dict:
+    """`plugin list` output as {source: id}. Empty while plugins still load."""
+    rows = [line.split(None, 2) for line in text.splitlines()]
+    if ["ID", "VERSION", "SOURCE"] not in rows:
+        return {}
+    rows = rows[rows.index(["ID", "VERSION", "SOURCE"]) + 1 :]
+    return {row[2].strip(): row[0] for row in rows if len(row) == 3}
+
+
+def boot(
+    binary: str, env: dict, scratch: pathlib.Path, phase: str, plugins: list
+) -> dict | None:
+    """Boot a server on this checkout. Returns what it loaded once every source in
+    `plugins` is listed, failed or not; None when that never happens."""
+    output = scratch / "serve.out"
+    with output.open("w") as sink:
+        proc = subprocess.Popen(
+            [binary, "serve", "--port", "0"],
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,  # its own process group, for the kill
+        )
+    CURRENT_BOOT.update(phase=phase, started=time.time(), scratch=scratch, pid=proc.pid)
+    deadline = time.time() + BOOT_TIMEOUT_S
+    try:
+        while time.time() < deadline and proc.poll() is None:
+            url = re.search(r"listening on (http://\S+)", output.read_text())
+            listed = url and parse_plugin_list(
+                ask(binary, env, url[1], "plugin", "list")
+            )
+            if listed and set(plugins) <= set(listed):
+                agents = json.loads(ask(binary, env, url[1], "debug", "agents") or "[]")
+                time.sleep(GRACE_S)
+                return {
+                    "plugins": listed,
+                    "agents": {agent["id"] for agent in agents},
+                    "log": read_log(scratch),
+                }
+            time.sleep(POLL_S)
+        return None
+    finally:
+        _kill_process_group(proc)
+        CURRENT_BOOT.clear()
+
+
+def boot_with_retry(
+    binary: str, phase: str, scratches: list, plugins: list, prepare=None
+) -> dict:
+    """boot(), retried once in a fresh scratch: a killed boot leaves state behind."""
     for attempt in (1, 2):
-        stdout, _, code = run_opencode(binary, env, prompt, timeout_s, REPO_ROOT)
-        log_text = read_log(scratch)
-        if "message=init" in log_text or attempt == 2:
-            return stdout, code, log_text
-        log(f"[WARN] {phase}: run stalled before instance init; retrying once")
-    raise GateError("unreachable")
+        scratch = make_scratch(phase)
+        scratches.append(scratch)
+        if prepare:
+            prepare(scratch)
+        started = time.time()
+        loaded = boot(binary, scratch_env(scratch), scratch, phase, plugins)
+        elapsed = time.time() - started
+        if loaded:
+            log(f"      {phase}: scratch opencode loaded in {elapsed:.0f}s")
+            return loaded
+        text = (scratch / "serve.out").read_text() + read_log(scratch)
+        text = re.sub(r"server password \S+", "server password (hidden)", text)
+        log(
+            f"[WARN] {phase}: scratch boot {attempt} of 2 did not finish loading; "
+            + boot_report(phase, elapsed, text)
+        )
+    raise GateError(f"{phase}: the scratch opencode never finished loading")
 
 
-def scratch_of(env: dict) -> pathlib.Path:
-    return pathlib.Path(env["XDG_CONFIG_HOME"]).parents[1]
+# ------------------------------------------------------------ what went wrong
 
 
-def classify_load_failures(log_text: str, listed_file_urls: list) -> tuple:
-    """Classify every `failed to load plugin` line.
+def expected_plugins(config: dict) -> list:
+    """Sources opencode must list: the config's entries and .opencode/plugin/ files."""
+    entries = [e if isinstance(e, str) else e[0] for e in config.get("plugin") or []]
+    listed = [entry.removeprefix("file://") for entry in entries]  # as opencode does
+    files = [
+        str(path)
+        for path in sorted(PLUGIN_DIR.glob("*"))
+        if path.suffix in (".ts", ".js")
+    ]
+    return listed + files
 
-    - config-listed file:// entry (this tree)        -> strict failure
-    - this tree's .opencode/plugin/ (auto-discovered)-> strict failure
-    - other not-listed tree plugin                   -> loud warning
-    - outside the tree (pod /tools/opencode.json leak)-> warning, attributed
-    - npm-resolved entry                              -> warning (infra flakiness
-      != our code; the deployed pod resolves it in its own long-lived boot)
-    Returns (strict_failures, warnings).
-    """
-    strict, warns = [], []
-    listed_names = {u[len("file://") :] for u in listed_file_urls}
-    for path, error in parse_load_failures(log_text):
-        line = f"failed to load plugin path={path} error={error!r}"
-        if path.startswith("file://"):
-            local = path[len("file://") :]
-            if local in listed_names:
-                strict.append(line + " [config-listed plugin: STRICT]")
-            elif local.startswith(str(REPO_ROOT / ".opencode" / "plugin") + "/"):
-                strict.append(line + " [auto-discovered repo plugin: STRICT]")
-            elif local.startswith(str(REPO_ROOT) + "/"):
-                warns.append(
-                    line + " [tree plugin outside .opencode/plugin/, NOT config-listed]"
-                )
-            else:
-                warns.append(
-                    line + " [outside the tree under test — in-pod leak from "
-                    "/tools/opencode.json, the live pod config; not a "
-                    "property of this tree]"
-                )
-        else:
-            warns.append(line + " [npm-resolved entry: infra flakiness, not our code]")
-    return strict, warns
+
+def logged_problems(log_text: str) -> list:
+    """Plugin failures and skipped config values, each once."""
+    problems = []
+    for line in log_text.splitlines():
+        for message, fields in (
+            ("failed to load plugin", ("target", "plugin.id", "cause")),
+            ("configuration normalization diagnostic", ("source", "path", "action")),
+        ):
+            if f'message="{message}"' not in line:
+                continue
+            found = [
+                f"{name}={match[1]}"
+                for name in fields
+                if (match := re.search(rf' {name}=("(?:[^"\\]|\\.)*"|\S+)', line))
+            ]
+            problems.append(f"{message}: {' '.join(found)}")
+    return list(dict.fromkeys(problems))
+
+
+def find_problems(loaded: dict, plugins: list, agents: set) -> list:
+    problems = logged_problems(loaded["log"])
+    for source in plugins:
+        if loaded["plugins"].get(source, "-") == "-":
+            problems.append(f"plugin not loaded: {source}")
+    problems += [
+        f"agent missing at runtime: {a}" for a in sorted(agents - loaded["agents"])
+    ]
+    return problems
 
 
 # ---------------------------------------------------------------- normal mode
@@ -409,14 +316,14 @@ def static_assertions(results: list) -> None:
     """Assertions against the COMMITTED config file itself."""
     committed = REPO_ROOT / "opencode.json"
     log("")
-    log("[1/8] committed opencode.json parses as valid JSON")
+    log("[1/5] committed opencode.json parses as valid JSON")
     try:
         config = json.loads(committed.read_text())
     except (ValueError, OSError) as exc:
         raise GateError(f"opencode.json is not valid JSON: {exc}")
     results.append(True)
 
-    log("[2/8] expected agent roster present (.opencode/agents/*.md ⊆ config)")
+    log("[2/5] expected agent roster present (.opencode/agents/*.md ⊆ config)")
     md_agents = sorted(p.stem for p in AGENTS_DIR.glob("*.md"))
     if not md_agents:
         raise GateError("no .opencode/agents/*.md found — nothing to gate")
@@ -426,7 +333,7 @@ def static_assertions(results: list) -> None:
     results.append(True)
 
     log(
-        "[3/8] every mode:subagent agent carries permission.question=deny "
+        "[3/5] every mode:subagent agent carries permission.question=deny "
         "(asserted for those that DECLARE the question permission)"
     )
     subagents = [
@@ -463,21 +370,9 @@ def static_assertions(results: list) -> None:
     )
     results.append(True)
 
-    log("[4/8] config-listed file:// plugin entries point at real files")
-    listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
-    for url in listed:
-        local = pathlib.Path(url[len("file://") :])
-        if not local.exists():
-            # Not fatal yet: the rewrite may rescue pod-specific paths.
-            log(
-                f"      {url}: absolute path absent here (pod-specific); "
-                f"scratch shim will rewrite to this checkout"
-            )
-    results.append(True)
-
 
 def tooling_assertions(results: list) -> None:
-    log("[5/8] make verify-opencode-config (existing static gate) passes")
+    log("[4/5] make verify-opencode-config and the node plugin suite pass")
     proc = subprocess.run(
         ["make", "verify-opencode-config"],
         cwd=str(REPO_ROOT),
@@ -491,7 +386,6 @@ def tooling_assertions(results: list) -> None:
         raise GateError(f"make verify-opencode-config failed:\n{tail}")
     results.append(True)
 
-    log("[6/8] node plugin suite passes (if plugin files exist)")
     tests = sorted(PLUGIN_LIB_DIR.glob("*.test.ts")) if PLUGIN_LIB_DIR.exists() else []
     if not tests:
         log("      SKIP: no .opencode/lib/*.test.ts present")
@@ -517,278 +411,104 @@ def tooling_assertions(results: list) -> None:
         results.append(True)
 
 
-def live_load_check(binary: str, results: list, keep_dirs: list) -> list:
-    """Boot a scratch instance (keyless) and assert zero tree-plugin load
-    failures. Returns the scratch dir (kept for the caller's dispatch phase
-    diagnostics) — actually returns the rewritten file:// urls."""
-    log(
-        "[7/8] scratch live boot: zero 'failed to load plugin' for every "
-        "repo plugin (config-listed or in .opencode/plugin/)"
-    )
-    committed = json.loads((REPO_ROOT / "opencode.json").read_text())
-    scratch = make_scratch("normal")
-    keep_dirs.append(scratch)
-    listed = build_scratch_config(scratch, committed)
-    env = scratch_env(scratch, with_keys=False)
-    log_text = boot_with_retry(
-        binary, env, "Reply with the single word ping", BOOT_TIMEOUT_S, "load-check"
-    )
-    if "message=init" not in log_text:
-        raise GateError(
-            "scratch instance never reached init (no plugin evidence); "
-            f"scratch kept at {scratch}"
-        )
-    strict, warns = classify_load_failures(log_text, listed)
-    for w in warns:
-        log(f"      [WARN] {w}")
-    if strict:
-        for s in strict:
-            log(f"      [FAIL] {s}")
-        raise GateError(
-            f"{len(strict)} repo plugin(s) failed the live loader "
-            f"(scratch: {scratch})"
-        )
-    if listed:
-        log(
-            f"      {len(listed)} config-listed file:// plugin(s) loaded with "
-            "zero failures"
-        )
-    else:
-        log(
-            "      no file:// entries in the committed config; the plugins in "
-            ".opencode/plugin/ logged no load failures"
-        )
-    results.append(True)
-    return listed
-
-
-def dispatch_check(binary: str, results: list, keep_dirs: list, dispatch_mode: str):
-    log(
-        "[8/8] noop subagent dispatch: child created + completed "
-        "(env-gated: needs a provider key)"
-    )
-    key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get(
-        "OPENCODE_LIVE_TEST_KEY"
-    )
-    if dispatch_mode == "off" or not key:
-        log(
-            "      SKIP (loudly): dispatch-level validation deferred to pod "
-            "pre-flight — no OPENROUTER_API_KEY/OPENCODE_LIVE_TEST_KEY in "
-            "this environment (bare CI runners have none; the pod does)."
-        )
-        results.append(None)
-        return
-
+def live_load_check(binary: str, results: list, scratches: list) -> None:
+    log("[5/5] scratch boot: every plugin and agent loads, no config value is skipped")
     config = json.loads((REPO_ROOT / "opencode.json").read_text())
-    scratch = make_scratch("dispatch")
-    keep_dirs.append(scratch)
-    build_scratch_config(scratch, config)
-    env = scratch_env(scratch, with_keys=True)
-    env["TASK_RELIABILITY_REGISTRY"] = str(scratch / "registry.jsonl")
-    (scratch / "registry.jsonl").touch()
-
-    # Pick the cheapest dispatch target: noop-child if the config defines it,
-    # else the first subagent with a free-tier primary, else any subagent.
-    agent = "noop-child" if "noop-child" in config.get("agent", {}) else None
-    if agent is None:
-        subs = {n: s for n, s in config["agent"].items() if s.get("mode") == "subagent"}
-        free = [
-            n
-            for n, s in subs.items()
-            if str(s.get("model", "")).endswith((":free", "-free"))
-        ]
-        agent = min(free) if free else min(subs)
-
-    prompt = (
-        f"Use the task tool to dispatch the {agent} subagent with the prompt: "
-        "Reply with the single word done. After it returns, reply with the "
-        "single word ok."
-    )
-    stdout, code, log_text = dispatch_run_with_retry(
-        binary, env, prompt, DISPATCH_TIMEOUT_S, "dispatch"
-    )
-    child_ids = []
-    for line in log_text.splitlines():
-        if "message=created" not in line or "parentID=ses_" not in line:
-            continue
-        if f"agent={agent} " not in line:
-            continue
-        if f"(@{agent} subagent)" not in line:
-            continue
-        match = re.search(r"message=created id=(\S+)", line)
-        if match:
-            child_ids.append(match.group(1))
-    if not child_ids:
+    plugins = expected_plugins(config)
+    if not plugins:
+        raise GateError("no plugins expected: nothing would prove the boot finished")
+    agents = {name for name, a in config["agent"].items() if not a.get("disable")}
+    loaded = boot_with_retry(binary, "load-check", scratches, plugins)
+    problems = find_problems(loaded, plugins, agents)
+    for problem in problems:
+        log(f"      [FAIL] {problem}")
+    if problems:
         raise GateError(
-            f"no child session created for agent {agent!r} (log has no "
-            f'created line with a real parentID and title "(@{agent} '
-            f'subagent)"); scratch kept at {scratch}'
+            f"{len(problems)} problem(s) in the real opencode (scratch: {scratches[-1]})"
         )
-    log(f"      child session created: {', '.join(child_ids)} (agent={agent})")
-    completed = "✓ Dispatch" in stdout
-    if not completed and code != 0:
-        raise GateError(
-            f"dispatch did not complete: no '✓ Dispatch' marker and run "
-            f"exited {code}; scratch kept at {scratch}"
-        )
-    log(
-        f"      dispatch completed (exit={code}, stdout carries the "
-        "completion marker)"
-    )
-
-    # Registry assertions activate only when the committed config carries a
-    # file:// plugin (task-reliability writes the registry; on a config
-    # without it — current main — there is nothing to assert yet).
-    listed = [u for u, _ in plugin_entries(config) if u.startswith("file://")]
-    discovered = (REPO_ROOT / ".opencode" / "plugin" / "task-reliability.ts").is_file()
-    registry_path = scratch / "registry.jsonl"
-    if listed or discovered:
-        lines = [
-            json.loads(x) for x in registry_path.read_text().splitlines() if x.strip()
-        ]
-        created = [
-            x
-            for x in lines
-            if x.get("kind") == "created" and x.get("childID") in child_ids
-        ]
-        idle = [
-            x
-            for x in lines
-            if x.get("kind") == "status"
-            and x.get("status") == "idle"
-            and x.get("childID") in child_ids
-        ]
-        if not created or not idle:
-            raise GateError(
-                f"registry file incomplete: {len(created)} created / "
-                f"{len(idle)} idle lines for child(ren) {child_ids}; "
-                f"scratch kept at {scratch}"
-            )
-        log(f"      registry: created + idle lines recorded for {', '.join(child_ids)}")
-    else:
-        log(
-            "      NOTE: registry-line assertion N/A — no task-reliability plugin; "
-            "child create/complete was asserted from the runtime log instead"
-        )
+    log(f"      {len(plugins)} plugin(s) and {len(agents)} agent(s) loaded")
     results.append(True)
 
 
-def normal_mode(binary: str, args) -> int:
+def normal_mode(binary: str, scratches: list) -> None:
     results: list = []
-    keep_dirs: list = []
-    try:
-        check_version(binary)
-        static_assertions(results)
-        tooling_assertions(results)
-        live_load_check(binary, results, keep_dirs)
-        dispatch_check(binary, results, keep_dirs, args.dispatch)
-    except GateError as exc:
-        log(f"\nGATE FAILED: {exc}")
-        return EXIT_FAIL
-    passed = sum(1 for r in results if r is True)
-    skipped = sum(1 for r in results if r is None)
-    log(f"\nGATE PASSED: {passed} assertion group(s) green, {skipped} skipped")
-    for d in keep_dirs:
-        if not args.keep:
-            shutil.rmtree(d, ignore_errors=True)
-        else:
-            log(f"[--keep] scratch kept at {d}")
-    return EXIT_PASS
+    check_version(binary)
+    static_assertions(results)
+    tooling_assertions(results)
+    live_load_check(binary, results, scratches)
+    log(f"\nGATE PASSED: {len(results)} assertion group(s) green")
 
 
 # --------------------------------------------------------------- self-test
 
 
-def self_test(binary: str, args) -> int:
-    """Regression-prove the gate itself: inject the exact 18:51 bug.
+def self_test(binary: str, scratches: list) -> None:
+    """Boot with known defects next to the committed config; each must be caught."""
+    check_version(binary)
 
-    Writes a canary plugin with the defect that slipped past 26 green unit
-    tests on 2026-11-08 18:51 (a function default export plus a non-function
-    export), points a scratch config entry at it, boots, and REQUIRES the
-    gate's detection to fire. The self-test PASSES only if the injected bug
-    is CAUGHT.
-
-    The canary is its own module, not a copy of the repo's plugin: since
-    BITB-472 the plugin's default export is an object with `server()`, and
-    opencode then reads only that export, so an extra constant on a copy of
-    it no longer fails the load (verified on 1.18.31).
-    """
-    config = json.loads((REPO_ROOT / "opencode.json").read_text())
-
-    scratch = make_scratch("selftest")
-    canary_dir = scratch / "canary"
-    canary_dir.mkdir(parents=True, exist_ok=True)
-    canary = canary_dir / "canary-plugin.ts"
-    canary.write_text(
-        "export default async () => ({});\n"
-        'export const CANARY_LOAD_BREAKER = "x";\n'
-    )
-    log(f"self-test: wrote the 18:51 bug into a canary plugin at {canary}")
-
-    cfg = json.loads(json.dumps(config))
-    cfg.setdefault("plugin", []).append(["file://" + str(canary), {}])
-    dest = scratch / "xdg" / "config" / "opencode" / "config.json"
-    dest.write_text(json.dumps(cfg, indent=2) + "\n")
-
-    env = scratch_env(scratch, with_keys=False)
-    log_text = boot_with_retry(
-        binary, env, "Reply with the single word ping", BOOT_TIMEOUT_S, "self-test"
-    )
-    if "message=init" not in log_text:
-        log(f"SELF-TEST FAILED: scratch never reached init; kept at {scratch}")
-        return EXIT_FAIL
-
-    failures = parse_load_failures(log_text)
-    caught = [
-        (p, e)
-        for p, e in failures
-        if p == "file://" + str(canary) and "export is not a function" in e.lower()
-    ]
-    for p, e in failures:
-        if (p, e) not in caught:
-            log(f"      (context) also observed: path={p} error={e!r}")
-    if not caught:
-        log(
-            "SELF-TEST FAILED: the injected canary was NOT caught — the gate "
-            "is blind to the 18:51 bug class! Scratch kept at "
-            f"{scratch}"
+    def inject(scratch: pathlib.Path) -> None:
+        user_config = scratch / "xdg" / "config" / "opencode"
+        (user_config / "plugin").mkdir()
+        # The 2026-11-08 defect: a module shape the loader rejects.
+        (user_config / "plugin" / "canary-shape.ts").write_text(
+            "export default async () => ({});\nexport const CANARY = 'x';\n"
         )
-        return EXIT_FAIL
-    log("      caught:")
-    for p, e in caught:
-        log(f'        failed to load plugin path={p} error="{e}"')
-    log(
-        "\nSELF-TEST PASSED: the gate catches the injected 18:51 bug "
-        "(a non-function export that unit tests cannot see)"
+        (user_config / "plugin" / "canary-setup.ts").write_text(
+            "export default { id: 'canary-setup',"
+            " setup() { throw new Error('canary') } };\n"
+        )
+        (user_config / "opencode.json").write_text(
+            '{"provider": {"canary-provider": {"options": {"chunkTimeout": false}}}}'
+        )
+
+    config = json.loads((REPO_ROOT / "opencode.json").read_text())
+    loaded = boot_with_retry(
+        binary, "self-test", scratches, expected_plugins(config), inject
     )
-    if not args.keep:
-        shutil.rmtree(scratch, ignore_errors=True)
-    else:
-        log(f"[--keep] scratch kept at {scratch}")
-    return EXIT_PASS
+    problems = find_problems(loaded, ["canary-not-listed"], {"canary-agent"})
+    missed = [
+        canary
+        for canary in (
+            "canary-shape.ts",
+            "plugin.id=canary-setup",
+            "$.provider.canary-provider",
+            "plugin not loaded: canary-not-listed",
+            "agent missing at runtime: canary-agent",
+        )
+        if not any(canary in problem for problem in problems)
+    ]
+    for problem in problems:
+        log(f"      caught: {problem}")
+    if missed:
+        raise GateError(f"the gate is blind to: {', '.join(missed)}")
+    log("\nSELF-TEST PASSED: every injected defect was caught")
 
 
 def main() -> int:
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, on_kill)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--print-version", action="store_true")
-    parser.add_argument("--dispatch", choices=["auto", "off"], default="auto")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
 
     if args.print_version:
-        print(PINNED_OPENCODE_VERSION)
+        print(sandbox_version())
         return EXIT_PASS
-    if args.self_test:
-        return self_test(resolve_binary(), args)
-    return normal_mode(resolve_binary(), args)
+    scratches: list = []
+    (self_test if args.self_test else normal_mode)(resolve_binary(), scratches)
+    for scratch in scratches:
+        if args.keep:
+            log(f"[--keep] scratch kept at {scratch}")
+        else:
+            shutil.rmtree(scratch, ignore_errors=True)
+    return EXIT_PASS
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
     except GateError as exc:
-        print(f"GATE FAILED: {exc}", file=sys.stderr)
+        log(f"\nGATE FAILED: {exc}")
         sys.exit(EXIT_FAIL)
-    except KeyboardInterrupt:
-        sys.exit(130)

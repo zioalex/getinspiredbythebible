@@ -360,7 +360,7 @@ def test_openrouter_provider_timeouts(config):
 
 def test_llama_cpp_provider_v1_shape(config):
     """BITB-363: the self-hosted llama.cpp server is emitted with the exact
-    V1 shape validated live on opencode 1.18.31 — singular top-level
+    shape validated live on opencode 1.18.31 — singular top-level
     "provider" (NOT the V2 plural), api "openai-compatible", and the
     api/name/options/models key set. The baseURL host is deliberately NOT
     hardcoded here: the pattern pins http + a bare IPv4 host + :8080 + /v1,
@@ -379,7 +379,8 @@ def test_llama_cpp_provider_v1_shape(config):
     assert opts["apiKey"] == "dummy"  # pragma: allowlist secret
     assert opts["timeout"] is False
     assert opts["headerTimeout"] is False
-    assert opts["chunkTimeout"] is False
+    # False makes opencode 2 skip the whole provider (BITB-567).
+    assert opts["chunkTimeout"] == 3600000
     assert set(llama["models"]) == {"gemma-4-26b"}
     model = llama["models"]["gemma-4-26b"]
     assert model["id"] == "unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_M"
