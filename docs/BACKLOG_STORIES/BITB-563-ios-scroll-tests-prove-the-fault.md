@@ -22,6 +22,10 @@ The chat jump and blank screen (BITB-558) were fixed and the owner confirmed it 
   before their fixed waits were replaced by waiting for a stable layout. Simulators on the CI runners can stall.
 - No hosted test covers a drag or loading older messages during a fling.
 
+iOS CI on `main` at commit 543f36b2 (2026-12-30, run 52838204301) failed on the iPad step:
+`ChatScrollTests` `testALongChatOpensAtTheEndAndLoadingEarlierMessagesDoesNotMoveIt`,
+`ChatScrollTests.swift:359`, "14322.0" not equal to "667.0" +/- 2.0.
+
 ## Acceptance criteria
 
 - [ ] A test fails with the previous `LazyVStack` list and passes with the current one, or the story records why
