@@ -1,6 +1,6 @@
 ---
 id: BITB-370
-status: in-progress
+status: cancelled
 priority: P1
 size: L
 created: 2026-11-26
@@ -9,6 +9,8 @@ follow_ups: [BITB-371]
 ---
 
 # BITB-370: Migrate KubeOpenCode from opencode 1.18.31 to opencode 2.4.2
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 ## User story
 
