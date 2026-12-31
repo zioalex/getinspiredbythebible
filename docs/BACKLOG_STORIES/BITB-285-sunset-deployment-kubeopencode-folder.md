@@ -1,6 +1,6 @@
 ---
 id: BITB-285
-status: in-progress
+status: cancelled
 priority: P2
 kind: chore
 size: M
@@ -9,6 +9,8 @@ created: 2026-11-09
 ---
 
 # BITB-285: Sunset the Obsolete `deployment/kubeopencode/` Folder — Consolidate KubeOpenCode Manifests and Docs in `k8s/kubeopencode/`
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** implementation PR (desktop manifest promoted, runbooks migrated, folder stubbed, references repointed; owner sign-off pending)
 **Owner ruling:** 2026-11-09 — `k8s/kubeopencode/` is **THE canonical home** for all KubeOpenCode manifests and docs; `deployment/kubeopencode/` is **obsolete**

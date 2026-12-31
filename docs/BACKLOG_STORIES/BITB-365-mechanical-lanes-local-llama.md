@@ -5,7 +5,7 @@ priority: P2
 size: S
 created: 2026-11-26
 prs: [1344]
-depends_on: [BITB-363]
+depends_on: [BITB-363, BITB-507]
 ---
 
 # BITB-365: Mechanical Lanes (i18n-qa, verse-parity-keeper) Run on the Local llama.cpp Server

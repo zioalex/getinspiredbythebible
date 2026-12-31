@@ -1,6 +1,6 @@
 ---
 id: BITB-128
-status: in-progress
+status: cancelled
 priority: P2
 kind: chore
 size: S
@@ -9,6 +9,8 @@ created: 2026-09-12
 ---
 
 # BITB-128: Persistent KubeOpenCode Workspace Volume
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, size):** (reduced from M — the CRD provides this natively; see *Gate: resolved*)
 **Affects:** `deployment/kubeopencode/` only — no application code
