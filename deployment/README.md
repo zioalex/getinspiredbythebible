@@ -430,6 +430,24 @@ source, never to hide a gap.
 The audit exits 1 when it finds a gap. If the source is complete but the database is not, re-load;
 if a source book is reported as unmapped, fix the name map in `api/utils/translation_registry.py`.
 
+#### Verses without embeddings (BITB-519)
+
+Semantic search cannot find a verse whose embedding is missing, for example right after a re-load.
+The same script checks for that in the database:
+
+```bash
+DATABASE_URL=... python scripts/audit_translation_chapters.py --embeddings --all
+# One translation, tolerating up to 10 unembedded verses (default 0)
+DATABASE_URL=... python scripts/audit_translation_chapters.py --embeddings -t cuv --max-missing 10
+# Repair: embeds every verse that has none (needs AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY)
+DATABASE_URL=... python scripts/create_azure_embeddings.py
+```
+
+It exits 1 when a translation has more than `--max-missing` unembedded verses, or no verses at all.
+The production deploy runs it after "Generate Embeddings" and fails on a gap. It is skipped when the
+deploy is dispatched with `skip_embeddings` or the `AZURE_OPENAI_ENDPOINT` variable is not set.
+`load_bible.py --status` is not a substitute: it shows READY from 95% coverage and never fails.
+
 ## 🌐 Access Your Application
 
 After deployment, get URLs with:
