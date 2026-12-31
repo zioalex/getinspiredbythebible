@@ -1,6 +1,6 @@
 ---
 id: BITB-283
-status: in-progress
+status: cancelled
 priority: P2
 kind: chore
 size: S
@@ -9,6 +9,8 @@ created: 2026-11-09
 ---
 
 # BITB-283: desktop Agent Manifest Unverified and Unpinned; wf3 Live-Spec Verification; KubeOpenCode Manifest Home Ruled `k8s/` (Owner Correction)
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** wf2/wf3 verified converged (owner kubectl diff, 2026-11-09) and the desktop manifest promoted with its pin (BITB-285 PR); remaining: the owner's desktop wake-or-delete decision (+ the BITB-282 upstream filings)
 **Incident:** 2026-11-09 ~09:10–09:56 UTC (the outage that exposed the gap)

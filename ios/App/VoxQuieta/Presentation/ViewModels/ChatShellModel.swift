@@ -35,6 +35,9 @@ final class ChatShellModel {
     private(set) var readerModel: VerseSheetViewModel?
     /// The id of the message at the top of the list, restored after a layout change.
     var scrollAnchorId: String?
+    /// The part of the conversation the list holds; kept here so a layout change does not lose it.
+    private(set) var messageWindow = MessageWindow()
+    @ObservationIgnored let listController = ChatListController()
 
     @ObservationIgnored private let makeReaderModel: (VerseTarget) -> VerseSheetViewModel
 
@@ -48,6 +51,23 @@ final class ChatShellModel {
         self.speech = speech
         self.conversations = conversations
         self.makeReaderModel = makeReaderModel
+        listController.onLoadEarlier = { [weak self] in self?.loadEarlierMessages() ?? false }
+        listController.onUserScroll = { [weak self] id in self?.scrollAnchorId = id }
+    }
+
+    /// Holds the list's oldest message where it is while newer ones are appended.
+    func pinMessageWindow() {
+        var window = messageWindow
+        window.pin(chat.messages.map { $0.id })
+        if window != messageWindow { messageWindow = window }
+    }
+
+    /// Adds a page of older messages to the list; false when all are in it.
+    func loadEarlierMessages() -> Bool {
+        var window = messageWindow
+        guard window.loadEarlier(chat.messages.map { $0.id }) else { return false }
+        messageWindow = window
+        return true
     }
 
     /// The window changed shape. Entering the wide layout with a verse sheet open moves its chapter

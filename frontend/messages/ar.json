@@ -118,7 +118,8 @@
     "testerTitle": "ساعدنا في تطوير Vox Quieta",
     "testerBody": "كن من مختبري أندرويد — الأمر يستغرق دقيقة.",
     "appTitle": "احصل على Vox Quieta على هاتفك",
-    "appBody": "الآن على Google Play — إلهام يومي ومحادثات مستندة إلى الكتاب المقدس، خاصة ومصمّمة من أجلك."
+    "appBodyComingSoon": "متوفر الآن على Google Play وقريبًا على iPhone وiPad — إلهام يومي ومحادثات مستندة إلى الكتاب المقدس، والخصوصية أولًا.",
+    "appBodyLive": "متوفر الآن على App Store وGoogle Play — إلهام يومي ومحادثات مستندة إلى الكتاب المقدس، والخصوصية أولًا."
   },
   "Chat": {
     "inputPlaceholder": "شارك ما يشغل قلبك...",
@@ -228,6 +229,13 @@
     "churchData": "بيانات الكنائس مقدمة من",
     "churchDataLink": "DisciplesToday.org"
   },
+  "AppLaunchBanner": {
+    "comingSoon": "<b>قريبًا على iPhone وiPad.</b> يتوفر Vox Quieta بالفعل على Google Play.",
+    "learnMore": "اعرف المزيد",
+    "live": "<b>جديد: Vox Quieta لأجهزة iPhone وiPad.</b> مجانًا على App Store.",
+    "getOnAppStore": "احصل عليه من App Store",
+    "dismiss": "إغلاق"
+  },
   "Share": {
     "share": "مشاركة",
     "copyToClipboard": "نسخ إلى الحافظة",
@@ -304,19 +312,26 @@
     "topics": "المواضيع"
   },
   "App": {
-    "metaTitle": "احصل على تطبيق Vox Quieta",
-    "metaDescription": "أصبح Vox Quieta الآن على Google Play. احمل معك الإلهام الكتابي اليومي والعزاء في اللحظات الصعبة والمحادثات المستندة إلى الكتاب المقدس أينما ذهبت — خاص وشخصي وبدون إعلانات.",
+    "metaTitleComingSoon": "احصل على تطبيق Vox Quieta — على أندرويد الآن، وقريبًا على iPhone وiPad",
+    "metaTitleLive": "احصل على تطبيق Vox Quieta لأجهزة iPhone وiPad وأندرويد",
+    "metaDescriptionComingSoon": "يتوفر Vox Quieta على Google Play وقريبًا على iPhone وiPad. إلهام كتابي يومي وعزاء ومحادثات مستندة إلى الكتاب المقدس — خاص وشخصي وبدون إعلانات.",
+    "metaDescriptionLive": "أصبح Vox Quieta الآن على iPhone وiPad وأندرويد. احمل معك الإلهام الكتابي اليومي والعزاء في اللحظات الصعبة والمحادثات المستندة إلى الكتاب المقدس أينما ذهبت — خاص وشخصي وبدون إعلانات.",
     "heroAlt": "Vox Quieta — استلهم يوميًا من كلمة الله",
     "iconAlt": "أيقونة تطبيق Vox Quieta",
-    "title": "أصبح Vox Quieta الآن على Google Play",
+    "labelComingSoon": "جديد · قريبًا على iPhone وiPad",
+    "labelLive": "جديد · الآن على iPhone وiPad",
+    "titleComingSoon": "‏Vox Quieta متوفر على Google Play — وقريبًا على iPhone وiPad",
+    "titleLive": "أصبح Vox Quieta الآن على iPhone وiPad وأندرويد",
     "storyLead": "ما بدأ كفكرة هادئة — رفيق يلتقيك في الكتاب المقدس كلما احتجت إليه — أصبح الآن تطبيقًا يمكنك حمله في يدك.",
     "storyBody1": "في بعض الأيام تحتاج إلى تشجيع. وفي أيام أخرى تحمل حزنًا أو سؤالًا لا يفارقك أو مجرد شوق للاقتراب من الله. يصغي Vox Quieta ويجيب بكلمات الكتاب المقدس الحية — بلطف، ويعيدك دائمًا إلى الكلمة.",
-    "storyBody2": "الآن يعيش في هاتفك. افتحه في القطار أو في غرفة الانتظار أو في وقت متأخر من الليل حين لا يأتي النوم، وستجد آية وصلاة ومحادثة في انتظارك.",
-    "ctaButton": "احصل عليه من Google Play",
-    "ctaSub": "مجانًا على أندرويد",
-    "iosCtaTitle": "أضف Vox Quieta إلى شاشتك الرئيسية",
+    "storyBody2ComingSoon": "الآن يعيش في هاتفك الأندرويد، وقريبًا في iPhone وiPad. افتحه في القطار أو في غرفة الانتظار أو في وقت متأخر من الليل حين لا يأتي النوم.",
+    "storyBody2Live": "الآن يعيش في هاتفك وجهازك اللوحي. افتحه في القطار أو في غرفة الانتظار أو في وقت متأخر من الليل حين لا يأتي النوم.",
+    "appStoreBadgeAlt": "تنزيل من App Store",
+    "playBadgeAlt": "احصل عليه من Google Play",
+    "iosComingSoon": "قريبًا على iPhone وiPad",
+    "ctaSub": "مجاني · لا حاجة لحساب",
+    "iosCtaTitle": "استخدمه اليوم على iPhone",
     "iosCtaBody": "اضغط على زر المشاركة، ثم اختر \"إضافة إلى الشاشة الرئيسية\".",
-    "iosCtaSub": "مجاني، لا حاجة لحساب",
     "featuresTitle": "لماذا ستحبه",
     "feature1Title": "إلهام يومي",
     "feature1Body": "كلمة تشجيع جديدة متجذرة في الكتاب المقدس كل يوم.",
