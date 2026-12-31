@@ -5,7 +5,7 @@ priority: P1
 kind: chore
 size: XS
 created: 2026-12-31
-prs: []
+prs: [1586]
 follow_ups: []
 depends_on: []
 ---
