@@ -1,6 +1,6 @@
 ---
 id: BITB-371
-status: blocked
+status: cancelled
 priority: P1
 size: M
 created: 2026-11-26
@@ -9,6 +9,8 @@ depends_on: [BITB-370]
 ---
 
 # BITB-371: KubeOpenCode Controller Compatibility with opencode 2.x Agents
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 ## User story
 

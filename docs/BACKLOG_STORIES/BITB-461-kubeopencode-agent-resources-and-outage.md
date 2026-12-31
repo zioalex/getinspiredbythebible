@@ -1,6 +1,6 @@
 ---
 id: BITB-461
-status: in-progress
+status: cancelled
 priority: P1
 kind: chore
 size: S
@@ -10,6 +10,8 @@ follow_ups: [BITB-462, BITB-463, BITB-464]
 ---
 
 # BITB-461: Agent resource limits after the cold-boot outage
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 ## Bug report
 
