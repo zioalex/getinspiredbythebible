@@ -27,8 +27,8 @@ App Store Connect rejects any other size with "File dimensions are invalid". Por
 | iPhone | 1206 x 2622 or 1179 x 2556 |
 | iPad 13" (the app supports iPad, so required) | 2064 x 2752 or 2048 x 2732 |
 
-Take them from the iOS app: in the Simulator (iPhone 17 Pro, iPad Pro 13-inch) with Cmd+S, or on a
-device. Move them to the Mac with AirDrop or a cable. Messengers such as Signal shrink pictures.
+Take them with the "iOS Store Screenshots" workflow (no Mac needed, see `ios/README.md`), or on a device
+with one of these screen sizes. Messengers such as Signal shrink pictures.
 
 Sources: [creative assets](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications),
 [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
