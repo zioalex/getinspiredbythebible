@@ -1,11 +1,11 @@
 ---
 id: BITB-492
-status: in-progress
+status: done
 priority: P1
 kind: chore
 size: S
 created: 2026-12-26
-prs: [1507]
+prs: [1507, 1548]
 follow_ups: [BITB-493, BITB-522, BITB-530]
 ---
 
@@ -45,16 +45,17 @@ which this story does not cover.
    Gradle files. Otherwise a vulnerable jar would stay in it after the upgrade.
 6. CI test and build jobs try Google's mirror of Maven Central first, because GitHub removes caches when
    the repository passes 10 GB. The Google Play release build stays on Maven Central (owner decision,
-   2026-12-28).
+   2026-12-28) until BITB-493 checks every library against a recorded checksum.
 7. No new third-party action.
 
 ## Acceptance criteria
 
 - [x] A test fails if a workflow goes back to `cache: gradle`, if a job runs Gradle without the action,
       or if two jobs save the same scope.
-- [ ] Android CI is green on the PR both without any cache and with every scope restored.
+- [x] Android CI is green on the PR without any cache (`dd7dfd68`), and on `main` with every scope restored
+      (run 52372506617).
 - [x] `docs/CONTRIBUTING.md` explains the scopes and what to do when a job is added.
-- [ ] After merge: a run on `main` saves the scopes and the next one restores them.
+- [x] After merge: a run on `main` saves the scopes (52358812606) and the next one restores them (52372506617).
 
 ## Follow-ups
 

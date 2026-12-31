@@ -103,7 +103,7 @@ internal fun referencedVerses(
             null
         } else {
             normalizeVerseDigits(verseGroup)
-                .split(*VerseGrammar.RANGE_SEPARATORS.toCharArray()).first().toIntOrNull()
+                .split(*VerseGrammar.RANGE_SEPARATORS.toCharArray()).first().trim().toIntOrNull()
         }
         val hits = if (chapterNum == null || verseNum == null) {
             emptyList()

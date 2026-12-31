@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # Informativa sulla privacy
 
 > _Questa traduzione è stata generata dall'intelligenza artificiale ed è fornita esclusivamente per comodità. In caso di omissioni, ambiguità o contraddizioni rispetto all'originale inglese, prevale la versione inglese, che resta canonica._
 
-Ultimo aggiornamento: 28 dicembre 2026
+Ultimo aggiornamento: 30 dicembre 2026
 
 ## Chi siamo
 
@@ -40,6 +40,8 @@ Il testo del tuo messaggio viene utilizzato da questi fornitori **esclusivamente
 - **Segnalazioni di crash**: in caso di arresto anomalo dell'app, Firebase Crashlytics raccoglie informazioni diagnostiche anonime (modello del dispositivo, versione del sistema operativo, versione dell'app, stack trace). Non sono inclusi identificatori personali.
 - **Analisi dell'utilizzo**: Firebase Analytics raccoglie eventi di utilizzo anonimi (visualizzazioni di schermata, interazioni con le funzionalità) per aiutarci a migliorare l'app. Non sono inclusi identificatori personali.
 
+Firebase è usato solo nell'app Android. L'app per iPhone e iPad e il sito web non usano Firebase, quindi i due punti precedenti non li riguardano.
+
 ### Dati che NON raccogliamo
 
 - Non richiediamo la registrazione di un account.
@@ -61,8 +63,8 @@ Puoi visualizzare, rinominare, eliminare o cancellare questa cronologia in quals
 
 | Servizio                            | Scopo                                                                                                       | Informativa sulla privacy                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Segnalazione di crash                                                                                       | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics (Google)         | Analisi anonima dell'utilizzo                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics (Google)       | Segnalazione di crash (solo app Android)                                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Analisi anonima dell'utilizzo (solo app Android)                                                            | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                          | Generazione di risposte IA e controllo di sicurezza dei contenuti                                           | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI (Microsoft)            | Embedding testuali per la ricerca dei passi biblici                                                         | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                              | Controllo di sicurezza dei contenuti di riserva (solo quando il controllo principale non è disponibile)     | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -102,7 +104,8 @@ Contiamo l'uso della lettura ad alta voce in forma anonima, per lingua, famiglia
   utilizzati solo per migliorare la qualità della ricerca.
 - **Feedback**: il tuo messaggio, la risposta dell'IA e il tuo commento sono conservati per 30 giorni e poi eliminati. Il resto del record di feedback (valutazione, motivo, identificativo del messaggio, modello, tempo di risposta, riferimenti ai versetti e un hash unidirezionale dell'identificativo di sessione) è conservato per 90 giorni e poi eliminato. Le e-mail di notifica che riceviamo non contengono il testo dei messaggi.
 - **Messaggi del modulo di contatto**: l'oggetto, il messaggio, l'indirizzo e-mail che hai indicato e un hash unidirezionale dell'identificativo di sessione sono conservati per 90 giorni e poi eliminati. Sono usati solo per risponderti. Le segnalazioni di bug dall'app mobile sono conservate per lo stesso periodo.
-- **Segnalazioni di crash e analisi**: conservati da Google fino a 14 mesi secondo la loro policy standard.
+- **Indirizzi IP**: non conserviamo il tuo indirizzo IP insieme a feedback, messaggi del modulo di contatto o segnalazioni di bug.
+- **Segnalazioni di crash e analisi**: conservati da Google fino a 14 mesi secondo la loro policy standard. Solo per l'app Android.
 - **Cronologia locale delle conversazioni**: archiviata sul tuo dispositivo fino a quando non la elimini tramite l'app o disinstalli l'app.
 
 ## I tuoi diritti (GDPR)
