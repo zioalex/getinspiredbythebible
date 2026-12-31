@@ -1,6 +1,6 @@
 ---
 id: BITB-284
-status: in-progress
+status: cancelled
 priority: P2
 kind: chore
 size: S
@@ -10,6 +10,8 @@ prs: [1272]
 ---
 
 # BITB-284: Controller Owns the Deployment — Reconcile Re-Renders Templates and Reverts Hand-Patches; Behavior Undocumented
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** PR #1272 (README section + this investigation shipped)
 **Incident:** 2026-11-09 ~09:10–09:56 UTC (where the behavior was observed)
