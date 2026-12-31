@@ -1,10 +1,11 @@
 ---
 id: BITB-519
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-27
+prs: [1585]
 depends_on: [BITB-516]
 ---
 
@@ -29,6 +30,14 @@ to search.
 
 ## Acceptance criteria
 
-- [ ] A translation with unembedded verses fails the check with the count and translation
-- [ ] Wired into `seed-database-post` after embeddings are generated
-- [ ] Subprocess test of the script entrypoint, as for the chapter audit
+- [x] A translation with unembedded verses fails the check with the count and translation
+- [x] Wired into `seed-database-post` after embeddings are generated
+- [x] Subprocess test of the script entrypoint, as for the chapter audit
+
+## Implementation notes
+
+- `audit_translation_chapters.py --embeddings` (with `-t` or `--all`, `--max-missing`), run in
+  `seed-database-post` after "Generate Embeddings", with the same gate.
+- The chapter audit step added by BITB-516 piped into `tee` without `pipefail`, so it could never
+  fail the deploy. Both audit steps now set `pipefail` and exit with the audit's status.
+- Running the check on a schedule moved to BITB-518.
