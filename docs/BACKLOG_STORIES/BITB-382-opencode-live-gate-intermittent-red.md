@@ -1,10 +1,11 @@
 ---
 id: BITB-382
-status: todo
+status: in-progress
 priority: P2
 kind: chore
 size: S
 created: 2026-12-03
+prs: [1589]
 depends_on: [BITB-280]
 ---
 
@@ -35,10 +36,11 @@ BITB-280.
 
 ## Acceptance criteria
 
-- [ ] Root cause of the instant-fail retry found from a kept scratch log (the gate already keeps
+- [x] Superseded by BITB-567: every attempt now starts in a fresh scratch directory.
+      Root cause of the instant-fail retry found from a kept scratch log (the gate already keeps
       `/tmp/opencode/live-gate-*`; upload it as an artifact on failure)
-- [ ] The retry boots from a fresh scratch directory (or clears the stale state), with a bounded wait
-- [ ] Each boot attempt and the whole job have explicit timeouts, so a hang fails with a clear message
+- [x] The retry boots from a fresh scratch directory (or clears the stale state), with a bounded wait
+- [x] Each boot attempt and the whole job have explicit timeouts, so a hang fails with a clear message
       instead of a runner shutdown
-- [ ] The gate still fails on the 18:51 bug class (`make test-opencode-config-live-selftest` stays green)
+- [x] The gate still fails on the 18:51 bug class (`make test-opencode-config-live-selftest` stays green)
 - [ ] 10 consecutive green runs of the gate on an unchanged config (e.g. via `workflow_dispatch`)

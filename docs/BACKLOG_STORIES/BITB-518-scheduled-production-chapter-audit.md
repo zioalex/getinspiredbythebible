@@ -28,9 +28,12 @@ API; it does not check the database itself, and it needs no credentials, so it s
 2. Fail (exit 1) on any gap; write the report to the job summary. A telegram alert on pass-to-fail,
    like `prod-monitor.yml`.
 3. Document it in `docs/CONTRIBUTING.md` -> *Scheduled workflows*.
+4. Also run `audit_translation_chapters.py --embeddings --all` (BITB-519). Set `pipefail` on any step
+   that pipes an audit into `tee`, or its failure is lost.
 
 ## Acceptance criteria
 
 - [ ] Runs on schedule and by hand; a gap fails the run and alerts
+- [ ] Verses without embeddings fail the run too
 - [ ] Reuses the existing deploy credentials; no host or password literal in the workflow
 - [ ] **Owner step:** confirm the runner may reach the database (firewall rule or service tag)

@@ -394,11 +394,12 @@ CI: `.github/workflows/ios-ci.yml` (macOS runner). See `ios/README.md`.
 
 Any change to `opencode.json`, `.opencode/**`, or
 `scripts/generate-opencode-config.py` must pass the **live-config gate**
-before pushing: `make test-opencode-config-live` (boots a scratch opencode
-pinned to the pod's version against the committed config — isolated
-HOME/XDG, never the live server) and `make test-opencode-config-live-selftest`
-(proves the gate catches the 18:51 bug class: a plugin green in unit tests
-but rejected by the live loader). CI runs both on every config-path change.
+before pushing: `make test-opencode-config-live` (boots a scratch server of the
+opencode version in `k8s/openshell/image/Dockerfile` on this checkout, with an
+isolated HOME/XDG; every plugin and agent must load and no config value may be
+skipped) and `make test-opencode-config-live-selftest` (injects known defects and
+requires the gate to catch them). CI runs both on every config-path change and
+when the sandbox's opencode version changes (BITB-567).
 See `k8s/kubeopencode/README.md` → *Pre-merge checklist for opencode
 config changes*.
 

@@ -1,10 +1,14 @@
 """Tests for scripts/audit_translation_chapters.py and load_bible --books (BITB-516)."""
 
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "api"))
@@ -296,3 +300,228 @@ def test_web_source_with_feed_name_is_complete_and_without_alias_is_not(monkeypa
     report = audit.audit_source("web", source)
     assert report["unmapped_source_books"] == ["Song of Songs"]
     assert report["missing_books"] == ["Song of Solomon"]
+
+
+# --- Embedding coverage (BITB-519) ---------------------------------------------------------
+
+_SCRIPT = Path(__file__).parent / "audit_translation_chapters.py"
+
+
+class _AllResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return self._rows
+
+
+class _EmbeddingSession:
+    """Answers the grouped count query with `(translation, verses, missing)` rows."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.statements = []
+
+    async def execute(self, statement, params=None):
+        self.statements.append(str(statement))
+        return _AllResult(self.rows)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+class _FakeEngine:
+    disposed = False
+
+    async def dispose(self):
+        self.disposed = True
+
+
+def _rows(**overrides):
+    """Every registered translation fully embedded; `overrides[code]` = (verses, missing) or None."""
+    counts = {code: (100, 0) for code in TRANSLATIONS}
+    counts.update(overrides)
+    return [(code, *value) for code, value in counts.items() if value is not None]
+
+
+def _fake_db(monkeypatch, rows):
+    import sqlalchemy.ext.asyncio
+    import sqlalchemy.orm
+
+    engine, session = _FakeEngine(), _EmbeddingSession(rows)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost/db")
+    monkeypatch.setattr(sqlalchemy.ext.asyncio, "create_async_engine", lambda *a, **k: engine)
+    monkeypatch.setattr(sqlalchemy.orm, "sessionmaker", lambda *a, **k: lambda: session)
+    return engine, session
+
+
+@pytest.mark.asyncio
+async def test_embedding_counts_uses_one_grouped_query():
+    session = _EmbeddingSession([("cuv", 10, 3)])
+    assert await audit.embedding_counts(session) == {"cuv": (10, 3)}
+    assert len(session.statements) == 1
+    assert "GROUP BY translation" in session.statements[0]
+
+
+def test_all_embedded_passes(monkeypatch, capsys):
+    engine, _ = _fake_db(monkeypatch, _rows())
+    assert audit.main(["--embeddings", "--all"]) == 0
+    assert "FAIL" not in capsys.readouterr().out
+    assert engine.disposed
+
+
+def test_missing_embeddings_fail_naming_translation_and_count(monkeypatch, capsys):
+    _fake_db(monkeypatch, _rows(cuv=(100, 7)))
+    assert audit.main(["--embeddings", "--all"]) == 1
+    out = capsys.readouterr().out
+    assert "7 of 100 verses in 'cuv' have no embedding" in out
+    assert "python scripts/create_azure_embeddings.py" in out
+    assert out.count("FAIL") == 1
+
+
+def test_translation_without_verses_fails(monkeypatch, capsys):
+    _fake_db(monkeypatch, _rows(krv=None))
+    assert audit.main(["--embeddings", "--all", "--max-missing", "1000"]) == 1
+    assert "no verses loaded for 'krv'" in capsys.readouterr().out
+
+
+def test_unregistered_database_translation_is_ignored(monkeypatch, capsys):
+    _fake_db(monkeypatch, _rows() + [("legacy", 50, 50)])
+    assert audit.main(["--embeddings", "--all"]) == 0
+    assert "legacy" not in capsys.readouterr().out
+
+
+def test_single_translation_ignores_the_others(monkeypatch):
+    _fake_db(monkeypatch, _rows(cuv=(100, 7)))
+    assert audit.main(["--embeddings", "-t", "krv"]) == 0
+    assert audit.main(["--embeddings", "-t", "cuv"]) == 1
+
+
+@pytest.mark.parametrize("missing,expected", [(5, 0), (6, 1)])
+def test_max_missing_boundary(monkeypatch, missing, expected):
+    _fake_db(monkeypatch, _rows(cuv=(100, missing)))
+    assert audit.main(["--embeddings", "--all", "--max-missing", "5"]) == expected
+
+
+def test_embeddings_json_output(monkeypatch, capsys):
+    _fake_db(monkeypatch, _rows(cuv=(100, 7)))
+    assert audit.main(["--embeddings", "-t", "cuv", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out) == {
+        "translation": "cuv",
+        "verses": 100,
+        "missing_embeddings": 7,
+    }
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--embeddings", "--db", "--all"],
+        ["--embeddings", "-t", "cuv", "--file", "x.json"],
+        ["--embeddings", "-t", "cuv", "--download"],
+        ["--embeddings", "--all", "--max-missing", "-1"],
+        ["--embeddings", "-t", "nope"],
+        ["--embeddings", "--all"],  # no DATABASE_URL
+    ],
+)
+def test_embeddings_usage_errors_exit_2(argv, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    try:
+        code = audit.main(argv)
+    except SystemExit as exc:  # argparse rejects the mutually exclusive flags itself
+        code = exc.code
+    assert code == 2
+
+
+@pytest.mark.parametrize("missing,expected", [(7, 1), (0, 0)])
+def test_embeddings_script_entrypoint(missing, expected):
+    """Run as `python scripts/audit_translation_chapters.py --embeddings --all`, with a fake DB."""
+    driver = f"""
+import runpy, sys
+import sqlalchemy.ext.asyncio as sa
+
+class Result:
+    def all(self):
+        return {_rows(cuv=(100, missing))!r}
+
+class Session:
+    def __init__(self, *a, **k): pass
+    async def __aenter__(self): return self
+    async def __aexit__(self, *exc): return False
+    async def execute(self, *a, **k): return Result()
+
+class Engine:
+    async def dispose(self): pass
+
+sa.create_async_engine = lambda *a, **k: Engine()
+sa.AsyncSession = Session
+sys.argv = [{str(_SCRIPT)!r}, "--embeddings", "--all"]
+runpy.run_path({str(_SCRIPT)!r}, run_name="__main__")
+"""
+    env = {**os.environ, "DATABASE_URL": "postgresql://u:p@localhost/db"}
+    result = subprocess.run(
+        [sys.executable, "-c", driver], capture_output=True, text=True, env=env, check=False
+    )
+    assert result.returncode == expected, result.stderr
+    assert f"{missing} of 100 verses in 'cuv' have no embedding" in result.stdout
+
+
+def _seed_post_steps() -> list[dict]:
+    path = Path(__file__).parent.parent / ".github" / "workflows" / "azure-deploy.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]["seed-database-post"]["steps"]
+
+
+def _step(name: str) -> dict:
+    return next(s for s in _seed_post_steps() if s.get("name") == name)
+
+
+def test_embedding_audit_runs_after_generation_and_can_fail_the_job():
+    names = [s.get("name") for s in _seed_post_steps()]
+    audit_name = "Embedding coverage audit (all translations)"
+    assert names.index(audit_name) > names.index("Generate Embeddings")
+    step = _step(audit_name)
+    assert step["if"] == "inputs.skip_embeddings != true && vars.AZURE_OPENAI_ENDPOINT != ''"
+    assert "continue-on-error" not in step
+    assert "--embeddings --all" in step["run"]
+
+
+@pytest.mark.parametrize(
+    "name,heading",
+    [
+        ("Chapter coverage audit (all translations)", "## Chapter coverage audit"),
+        ("Embedding coverage audit (all translations)", "## Embedding coverage audit"),
+    ],
+)
+def test_audit_step_fails_when_the_script_fails(tmp_path, name, heading):
+    """GitHub runs `run:` with `bash -e`; piping into tee must not swallow the exit status."""
+    stub = tmp_path / "python"
+    # Only the audit fails; the `python -c` that encodes the DB password must still succeed.
+    stub.write_text(
+        '#!/bin/sh\n[ "$1" = "-c" ] && exit 0\necho "stub audit output"\nexit 1\n',
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "DB_USER": "u",
+        "DB_PASS": "p",
+        "DB_HOST": "h",
+        "DB_NAME": "d",
+    }
+    result = subprocess.run(
+        [shutil.which("bash"), "-e", "-c", _step(name)["run"]],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    written = summary.read_text(encoding="utf-8")
+    assert heading in written and "stub audit output" in written
