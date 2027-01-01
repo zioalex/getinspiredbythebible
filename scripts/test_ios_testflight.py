@@ -204,51 +204,27 @@ def test_export_options_rejects_bad_team(tmp_path, capsys):
 # -------------------------------------------------------------- build-number
 
 
-@pytest.mark.parametrize(
-    "run_no,attempt,expected",
-    [
-        ("1", "1", 11),
-        ("41", "1", 411),
-        ("41", "2", 412),
-        ("42", "1", 421),
-        ("100", "9", 1009),
-    ],
-)
-def test_build_number(run_no, attempt, expected, capsys):
-    env = {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt}
-    code, out, _ = run(["build-number"], env, capsys)
-    assert code == 0 and out.strip() == str(expected)
+def test_build_number_is_the_current_unix_time(capsys):
+    import time
+
+    before = int(time.time())
+    code, out, _ = run(["build-number"], {}, capsys)
+    after = int(time.time())
+    assert code == 0 and before <= int(out.strip()) <= after
 
 
-def test_build_number_monotonic_across_attempts_and_runs():
-    seq = [
-        mod.build_number({"GITHUB_RUN_NUMBER": str(r), "GITHUB_RUN_ATTEMPT": str(a)})
-        for r in range(1, 30)
-        for a in range(1, 10)
-    ]
+def test_build_number_rises_with_time_and_beats_every_run_number_build():
+    # The old scheme was run number * 10 + attempt (about 350 in December 2026).
+    old_max = 1_000 * 10 + 9
+    seq = [mod.build_number(t) for t in range(1_767_000_000, 1_767_000_100, 7)]
     assert seq == sorted(seq) and len(set(seq)) == len(seq)
+    assert min(seq) > old_max
 
 
-@pytest.mark.parametrize(
-    "run_no,attempt",
-    [
-        ("5", "10"),
-        ("5", "0"),
-        ("0", "1"),
-        ("x", "1"),
-        ("5", ""),
-        ("", "1"),
-        ("-3", "1"),
-        ("1.5", "1"),
-    ],
-)
-def test_build_number_rejects_bad_input(run_no, attempt, capsys):
-    code, _, err = run(
-        ["build-number"],
-        {"GITHUB_RUN_NUMBER": run_no, "GITHUB_RUN_ATTEMPT": attempt},
-        capsys,
-    )
-    assert code == 1 and "GITHUB_RUN" in err
+@pytest.mark.parametrize("now", [0, 1, 351, 999_999_999, -5])
+def test_build_number_refuses_a_wrong_clock(now):
+    with pytest.raises(mod.ConfigError):
+        mod.build_number(now)
 
 
 # ----------------------------------------------------------------- write-key
@@ -299,13 +275,14 @@ def _steps(workflow):
     return workflow["jobs"]["testflight"]["steps"]
 
 
-def test_triggers_are_manual_dispatch_and_push_to_main_only(workflow):
+def test_triggers_are_manual_dispatch_push_to_main_and_release_tags_only(workflow):
     triggers = _on(workflow)
     assert set(triggers) == {"workflow_dispatch", "push"}
     dry = triggers["workflow_dispatch"]["inputs"]["dry_run"]
     assert dry["type"] == "boolean" and dry["default"] is False
     assert triggers["push"]["branches"] == ["main"]
-    assert "tags" not in triggers["push"]
+    # BITB-088: release-please's vX.Y.Z tag uploads too; nothing else (no branch glob, no pull_request).
+    assert triggers["push"]["tags"] == ["v[0-9]+.[0-9]+.[0-9]+"]
     text = WORKFLOW.read_text()
     assert "pull_request" not in text  # also rules out pull_request_target
 
@@ -344,7 +321,10 @@ def test_an_automatic_run_never_is_a_dry_run_and_can_be_skipped(workflow):
 
 def test_workflow_permissions_concurrency_runner(workflow):
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["concurrency"]["group"] == "ios-testflight"
+    # A tag gets its own group so a later push to main cannot replace a queued release upload.
+    assert workflow["concurrency"]["group"] == (
+        "ios-testflight${{ github.ref_type == 'tag' && format('-{0}', github.ref_name) || '' }}"
+    )
     assert workflow["concurrency"]["cancel-in-progress"] is False
     job = workflow["jobs"]["testflight"]
     assert job["runs-on"] == "macos-15-intel"
@@ -876,7 +856,10 @@ def _with(**changes):
     [
         (_with(UIDeviceFamily=[1]), "does not contain 2"),
         (_with(UIDeviceFamily=[2]), "does not contain 1"),
-        (_without("UISupportedInterfaceOrientations~ipad"), "UISupportedInterfaceOrientations~ipad"),
+        (
+            _without("UISupportedInterfaceOrientations~ipad"),
+            "UISupportedInterfaceOrientations~ipad",
+        ),
         (
             _with(**{"UISupportedInterfaceOrientations~ipad": list(mod.IPAD_ORIENTATIONS[:3])}),
             "UIInterfaceOrientationLandscapeRight",
@@ -941,8 +924,372 @@ def test_ios_ci_and_makefile_generate_whats_new_before_xcodegen():
     assert names.index("Generate What's New notes") < names.index("Generate Xcode project")
     for trigger in ("pull_request", "push"):
         paths = ci.get("on", ci.get(True))[trigger]["paths"]  # PyYAML reads the key `on` as True
-        for needed in ("scripts/generate_ios_whats_new.py", "release-notes/**", ".release-please-manifest.json"):
+        for needed in (
+            "scripts/generate_ios_whats_new.py",
+            "release-notes/**",
+            ".release-please-manifest.json",
+        ):
             assert needed in paths
     make = (ROOT / "Makefile").read_text()
     target = make[make.index("ios-app-test:") :]
     assert target.index("generate_ios_whats_new.py") < target.index("xcodegen generate")
+
+
+# ------------------------------------------------ release tags and app version (BITB-088)
+
+MANIFEST = ROOT / ".release-please-manifest.json"
+
+
+def write_manifest(tmp_path, version="1.64.0"):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({".": version}))
+    return path
+
+
+@pytest.mark.parametrize("version", ["1.64.0", "2.0.10", "10.20.30"])
+def test_check_tag_accepts_a_matching_tag(version, tmp_path, capsys):
+    path = write_manifest(tmp_path, version)
+    code, out, _ = run(
+        ["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": f"v{version}"}, capsys
+    )
+    assert code == 0 and f"v{version}" in out
+
+
+@pytest.mark.parametrize(
+    "tag", ["v1.64.1", "v1.65.0", "v2.64.0", "1.64.0", "v1.64", "v1.64.0-rc1", "vx", ""]
+)
+def test_check_tag_refuses_a_tag_that_differs_or_is_malformed(tag, tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, err = run(["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": tag}, capsys)
+    assert code == 1 and out == "" and "error" in err
+
+
+@pytest.mark.parametrize(
+    "content", ["", "not json", "[]", '{"x": "1.0.0"}', '{".": 1}', '{".": "1.64"}']
+)
+def test_check_tag_refuses_an_unusable_manifest(content, tmp_path, capsys):
+    path = tmp_path / "manifest.json"
+    path.write_text(content)
+    assert (
+        run(["check-tag", "--manifest", str(path)], {"GITHUB_REF_NAME": "v1.64.0"}, capsys)[0] == 1
+    )
+
+
+def test_check_tag_refuses_a_missing_manifest(tmp_path, capsys):
+    code, _, err = run(
+        ["check-tag", "--manifest", str(tmp_path / "none.json")],
+        {"GITHUB_REF_NAME": "v1.0.0"},
+        capsys,
+    )
+    assert code == 1 and "manifest" in err
+
+
+def test_the_real_manifest_is_usable_for_the_app_version():
+    assert mod.manifest_version(MANIFEST) == json.loads(MANIFEST.read_text())["."]
+
+
+def test_marketing_version_is_the_manifest_version(tmp_path, capsys):
+    path = write_manifest(tmp_path, "1.65.2")
+    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
+    assert code == 0 and out.strip() == "1.65.2"
+
+
+def test_marketing_version_ignores_any_switch_variable(tmp_path, capsys):
+    # The old IOS_VERSION_FROM_MANIFEST switch is gone: the version always follows the manifest.
+    path = write_manifest(tmp_path, "1.65.2")
+    for raw in ("", "false", "true", "nonsense"):
+        code, out, _ = run(
+            ["marketing-version", "--manifest", str(path)],
+            {"IOS_VERSION_FROM_MANIFEST": raw},
+            capsys,
+        )
+        assert code == 0 and out.strip() == "1.65.2"
+
+
+@pytest.mark.parametrize("version", ["1.64", "1.64.0-rc1", "v1.64.0", "", "1.64.0.1"])
+def test_marketing_version_fails_on_a_manifest_version_apple_would_reject(
+    version, tmp_path, capsys
+):
+    path = write_manifest(tmp_path, version)
+    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
+    assert code == 1 and out == ""
+
+
+def _run(path, status, conclusion=None, started="2026-12-30T10:00:00Z"):
+    return {"path": path, "status": status, "conclusion": conclusion, "run_started_at": started}
+
+
+IOS_CI = ".github/workflows/ios-ci.yml"
+
+
+@pytest.mark.parametrize(
+    "runs,expected",
+    [
+        ([], "missing"),
+        ([_run(".github/workflows/android-ci.yml", "completed", "success")], "missing"),
+        ([_run(IOS_CI, "completed", "success")], "success"),
+        ([_run(IOS_CI, "completed", "failure")], "failed"),
+        ([_run(IOS_CI, "completed", "cancelled")], "cancelled"),
+        ([_run(IOS_CI, "completed", "skipped")], "failed"),
+        ([_run(IOS_CI, "completed", "timed_out")], "failed"),
+        ([_run(IOS_CI, "completed", None)], "failed"),
+        ([_run(IOS_CI, "in_progress")], "pending"),
+        ([_run(IOS_CI, "queued")], "pending"),
+        # The newest run wins, so a re-run after a failure counts, and a later failure counts too.
+        (
+            [
+                _run(IOS_CI, "completed", "failure", "2026-12-30T10:00:00Z"),
+                _run(IOS_CI, "completed", "success", "2026-12-30T10:30:00Z"),
+            ],
+            "success",
+        ),
+        (
+            [
+                _run(IOS_CI, "completed", "success", "2026-12-30T10:00:00Z"),
+                _run(IOS_CI, "completed", "failure", "2026-12-30T10:30:00Z"),
+            ],
+            "failed",
+        ),
+        # Other workflows' failures do not matter.
+        (
+            [
+                _run(IOS_CI, "completed", "success"),
+                _run(".github/workflows/test_update.yml", "completed", "failure"),
+            ],
+            "success",
+        ),
+    ],
+)
+def test_ci_verdict(runs, expected):
+    assert mod.ci_verdict({"workflow_runs": runs}) == expected
+    assert mod.ci_verdict(runs) == expected
+
+
+def test_ci_verdict_command_reads_stdin(monkeypatch, capsys):
+    import io
+
+    payload = json.dumps({"workflow_runs": [_run(IOS_CI, "completed", "success")]})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
+    code, out, _ = run(["ci-verdict"], {}, capsys)
+    assert code == 0 and out.strip() == "success"
+
+
+@pytest.mark.parametrize("stdin", ["", "nope", '{"workflow_runs": 3}', "3"])
+def test_ci_verdict_command_fails_closed_on_bad_input(stdin, monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
+    code, out, _ = run(["ci-verdict"], {}, capsys)
+    assert code == 1 and out == ""
+
+
+def test_gate_job_runs_only_for_tags_and_has_read_only_permissions(workflow):
+    gate = workflow["jobs"]["gate"]
+    assert gate["if"] == "github.ref_type == 'tag'"
+    assert gate["runs-on"] == "ubuntu-latest"
+    assert gate["permissions"] == {"contents": "read", "actions": "read"}
+    # The gate never sees the signing secrets or the environment.
+    assert "environment" not in gate
+    assert "APPSTORE" not in yaml.safe_dump(gate)
+    names = [s["name"] for s in gate["steps"]]
+    assert names.index("Tag matches the release manifest") < names.index(
+        "Wait for iOS CI on the tagged commit"
+    )
+
+
+def test_upload_waits_for_the_gate_but_is_not_skipped_when_the_gate_is_skipped(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert job["needs"] == ["gate"]
+    condition = " ".join(job["if"].split())
+    # !cancelled(), not always(): a job whose `if` is true under always() cannot be cancelled while it
+    # runs, and this job publishes.
+    assert condition.startswith("!cancelled() &&")
+    assert "always()" not in condition
+    assert (
+        "needs.gate.result == 'success'" in condition
+        and "needs.gate.result == 'skipped'" in condition
+    )
+    # A failed or cancelled gate matches neither, so the upload does not run.
+    assert "needs.gate.result != " not in condition
+    # A release tag is never skipped by [skip testflight].
+    assert "github.ref_type == 'tag'" in condition
+
+
+def test_gate_polls_with_a_deadline_and_fails_closed(workflow):
+    text = next(
+        s for s in workflow["jobs"]["gate"]["steps"] if s["name"].startswith("Wait for iOS CI")
+    )["run"]
+    assert "ci-verdict" in text and "exit 1" in text and "DEADLINE" in text and "GRACE" in text
+    assert "${{" not in text
+
+
+def test_app_version_step_feeds_archive_through_an_env_var(workflow):
+    steps = _steps(workflow)
+    names = [s["name"] for s in steps]
+    assert names.index("Choose the app version") < names.index("Archive")
+    choose = steps[names.index("Choose the app version")]
+    assert "env" not in choose  # no switch: the version always comes from the manifest
+    assert "ios_testflight.py marketing-version" in choose["run"]
+    assert choose["id"] == "version"
+    archive = steps[names.index("Archive")]
+    assert archive["env"]["MARKETING_VERSION"] == "${{ steps.version.outputs.value }}"
+    assert 'MARKETING_VERSION="$MARKETING_VERSION"' in archive["run"]
+    assert "VERSION_ARGS" not in archive["run"]
+    assert "IOS_VERSION_FROM_MANIFEST" not in WORKFLOW.read_text()
+
+
+def test_the_tag_filter_only_matches_release_tags():
+    pattern = _on(yaml.safe_load(WORKFLOW.read_text()))["push"]["tags"][0]
+    # GitHub's filter is a glob, where + repeats the previous character class: mirror it as a regex.
+    regex = re.compile(pattern)
+    for tag in ("v1.64.0", "v10.2.33"):
+        assert regex.fullmatch(tag)
+    for tag in ("1.64.0", "v1.64", "v1.64.0-rc1", "release-1", "vx.y.z"):
+        assert not regex.fullmatch(tag)
+
+
+def test_exact_conditions_and_commands(workflow):
+    job = workflow["jobs"]["testflight"]
+    assert " ".join(job["if"].split()) == (
+        "!cancelled() && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && "
+        "(github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || "
+        "!contains(github.event.head_commit.message, '[skip testflight]'))"
+    )
+    check = next(
+        s
+        for s in workflow["jobs"]["gate"]["steps"]
+        if s["name"] == "Tag matches the release manifest"
+    )
+    assert check["run"].strip() == "python3 scripts/ios_testflight.py check-tag"
+
+
+def test_project_yml_takes_the_app_version_from_marketing_version():
+    # The Archive step overrides MARKETING_VERSION; it only reaches the app through this setting.
+    project = yaml.safe_load((ROOT / "ios/project.yml").read_text())
+    plist = project["targets"]["VoxQuieta"]["info"]["properties"]
+    assert plist["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
+
+
+# ------------------------------------------------ the gate's shell, run with stubs
+
+
+def _run_gate(tmp_path, responses, *, api_fails=(), env_extra=None):
+    """Run the gate's wait step under bash -eo pipefail with fake gh, date and sleep.
+
+    `responses` is a list of workflow-run lists, one per poll (the last repeats). `api_fails` is a set
+    of poll numbers (1-based) on which `gh api` exits 1. Fake time starts at 1000 and `sleep 30` adds 30.
+    """
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "now").write_text("1000")
+    (state / "polls").write_text("0")
+    (state / "responses.json").write_text(json.dumps(responses))
+    (state / "fails").write_text(json.dumps(sorted(api_fails)))
+    (bindir / "date").write_text(f"#!/bin/bash\ncat {state}/now\n")
+    (bindir / "sleep").write_text(
+        f"#!/bin/bash\necho $(( $(cat {state}/now) + $1 )) > {state}/now\n"
+    )
+    (bindir / "gh").write_text(f"""#!/usr/bin/env python3
+import json, sys
+n = int(open("{state}/polls").read()) + 1
+open("{state}/polls", "w").write(str(n))
+if n in json.load(open("{state}/fails")):
+    # Real gh prints the error body on stdout and exits 1.
+    print(json.dumps({{"message": "Server Error", "status": "502"}}))
+    sys.exit(1)
+responses = json.load(open("{state}/responses.json"))
+print(json.dumps({{"workflow_runs": responses[min(n, len(responses)) - 1]}}))
+""")
+    for f in bindir.iterdir():
+        f.chmod(0o755)
+    wf = yaml.safe_load(WORKFLOW.read_text())
+    script = next(
+        s for s in wf["jobs"]["gate"]["steps"] if s["name"].startswith("Wait for iOS CI")
+    )["run"]
+    env = {
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "GITHUB_REPOSITORY": "owner/repo",
+        "GITHUB_SHA": "abc123",
+        "HOME": str(tmp_path),
+        **(env_extra or {}),
+    }
+    import subprocess
+
+    proc = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", script],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return proc, int((state / "now").read_text()) - 1000, int((state / "polls").read_text())
+
+
+OK = [_run(IOS_CI, "completed", "success")]
+RUNNING = [_run(IOS_CI, "in_progress")]
+
+
+def test_gate_passes_on_a_green_run(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [OK])
+    assert proc.returncode == 0 and elapsed == 0 and polls == 1
+
+
+@pytest.mark.parametrize(
+    "conclusion,word", [("failure", "did not succeed"), ("cancelled", "cancelled")]
+)
+def test_gate_refuses_a_red_or_cancelled_run_at_once(tmp_path, conclusion, word):
+    proc, elapsed, _ = _run_gate(tmp_path, [[_run(IOS_CI, "completed", conclusion)]])
+    assert proc.returncode == 1 and elapsed == 0 and word in proc.stderr
+
+
+def test_gate_waits_while_pending_then_passes(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [RUNNING, RUNNING, OK])
+    assert proc.returncode == 0 and elapsed == 60 and polls == 3
+
+
+def test_gate_gives_up_after_the_deadline_while_pending(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [RUNNING])
+    assert proc.returncode == 1 and 2700 <= elapsed < 2800 and "45 minutes" in proc.stderr
+
+
+def test_gate_waits_ten_minutes_for_a_missing_run_then_fails(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [[]])
+    assert proc.returncode == 1 and 600 <= elapsed < 700 and "no iOS CI run" in proc.stderr
+
+
+def test_gate_accepts_a_run_that_appears_during_the_grace(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [[], [], RUNNING, OK])
+    assert proc.returncode == 0 and elapsed == 90
+
+
+def test_gate_survives_a_transient_api_error(tmp_path):
+    proc, elapsed, polls = _run_gate(tmp_path, [OK], api_fails={1, 2})
+    assert proc.returncode == 0 and polls == 3 and elapsed == 60
+
+
+def test_gate_survives_an_api_error_after_the_grace_while_ci_is_still_running(tmp_path):
+    # Poll 25 is at 720 s, past the 10 minute grace. An error there must not read as "no CI run".
+    proc, _, _ = _run_gate(tmp_path, [RUNNING] * 30 + [OK], api_fails={25})
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_a_persistently_failing_api_never_passes_the_gate(tmp_path):
+    proc, elapsed, _ = _run_gate(tmp_path, [OK], api_fails=set(range(1, 200)))
+    assert proc.returncode == 1 and 2700 <= elapsed < 2800 and "45 minutes" in proc.stderr
+
+
+def test_gate_and_build_number_wiring(workflow):
+    gate = workflow["jobs"]["gate"]
+    assert all("continue-on-error" not in step for step in gate["steps"])
+    assert "continue-on-error" not in gate
+    wait = next(s for s in gate["steps"] if s["name"].startswith("Wait for iOS CI"))["run"]
+    assert "head_sha=${GITHUB_SHA}" in wait
+    number = next(s for s in _steps(workflow) if s["name"] == "Compute build number")
+    assert 'NUMBER="$(python3 scripts/ios_testflight.py build-number)"' in number["run"]
+    assert "GITHUB_RUN" not in number["run"]
+    project = yaml.safe_load((ROOT / "ios/project.yml").read_text())
+    plist = project["targets"]["VoxQuieta"]["info"]["properties"]
+    assert plist["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
