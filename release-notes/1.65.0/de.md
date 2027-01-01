@@ -1,0 +1,4 @@
+- Vox Quieta gibt es jetzt für iPhone und iPad, mit Chat, Versverlinkungen, Vorlesen, Kopieren, Teilen und Gemeindesuche.
+- Die Verse zu einer Antwort passen besser zum Thema, und zitierte Verse entsprechen genauer der gewählten Bibel.
+- Bibelstellen werden in mehr Schreibweisen erkannt, auch auf Koreanisch, Hindi und Chinesisch.
+- Flüssigere Chats, eine zuverlässige Hilfekarte und besseres Vorlesen auf Android.
