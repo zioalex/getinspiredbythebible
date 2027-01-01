@@ -116,6 +116,26 @@ destructive, and keep one off-region if the data matters beyond a week.
 
 ---
 
+## The app login's grants after a logical restore (BITB-481)
+
+`make db-backup` dumps with `--no-acl`, so **a logical restore (scenarios B and C, or any
+`pg_restore` of these dumps) has no grants** for `voxquieta_app`, the running app's login. If the
+app uses it, it would get `permission denied` on every table. Replay the grants as the
+administrator **before restarting the app** (from `api/`, with the Python dependencies installed;
+`--sql` only prints, so `DATABASE_URL` just has to parse):
+
+```bash
+DATABASE_URL="postgresql://unused@localhost/unused" alembic upgrade r0013:r0014 --sql \
+  | psql -v ON_ERROR_STOP=1 "<admin connection to the restored database>"
+```
+
+If `r0014`'s `down_revision` is no longer `r0013`, start the range there instead. Re-run the
+`GRANT`s of any later revision that created a table too. On a server that does not have the role
+yet, this creates it without a password (`\password voxquieta_app`). Azure point-in-time restore
+(scenario A) copies the whole server, roles and grants included, so it needs none of this.
+
+---
+
 ## Preparation (all scenarios)
 
 ```bash
@@ -166,7 +186,7 @@ az containerapp update -g "$PG_RG" -n <backend-app> \
 ```
 
 ⚠️ **Terraform drift.** The connection string is managed in
-[`deployment/main.tf:93`](../deployment/main.tf). A manual `containerapp update`
+[`deployment/main.tf (DATABASE_URL)`](../deployment/main.tf). A manual `containerapp update`
 will be reverted by the next `terraform apply`. Cutover is only finished when
 the change is reflected in Terraform/its variables.
 
@@ -196,7 +216,8 @@ az containerapp update -g "$PG_RG" -n <backend-app> --min-replicas 0 --max-repli
 DATABASE_URL="postgresql://bibleadmin@<fqdn>:5432/${PG_DB}?sslmode=verify-full" \
   make db-restore-same-server DUMP=good.dump
 
-# 4. Verify, then bring the backend back
+# 4. Replay the app login's grants (see "The app login's grants after a logical restore"),
+#    verify, then bring the backend back
 DATABASE_URL="postgresql://bibleadmin@<fqdn>:5432/${PG_DB}?sslmode=verify-full" make db-restore-verify
 az containerapp update -g "$PG_RG" -n <backend-app> --min-replicas 1 --max-replicas <n>
 ```
@@ -524,7 +545,7 @@ off-region copy.
 | `extension "pg_cron" is not available` (local)    | Azure-only extension in the dump. Filtered by default — see Scenario C. |
 | `must be superuser`                               | Expected on Azure. Use `--no-owner --no-acl`; never `pg_dumpall`.      |
 | PITR refuses your timestamp                       | Outside the window — check `earliestRestoreDate`, and use UTC.         |
-| Restored server reverts after a deploy            | Terraform still points at the old FQDN (`deployment/main.tf:93`).      |
+| Restored server reverts after a deploy            | Terraform still points at the old FQDN (`deployment/main.tf (DATABASE_URL)`).      |
 
 ---
 

@@ -77,6 +77,18 @@ variable "db_admin_password" {
   }
 }
 
+variable "db_app_password" {
+  description = "Password of the least-privilege app login voxquieta_app (BITB-481). Empty = the app keeps using the administrator login."
+  type        = string
+  sensitive   = true
+  default     = ""
+
+  validation {
+    condition     = var.db_app_password == "" || length(var.db_app_password) >= 16
+    error_message = "db_app_password must be empty or at least 16 characters long."
+  }
+}
+
 variable "db_name" {
   description = "Name of the application database"
   type        = string

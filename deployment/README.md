@@ -745,6 +745,7 @@ The workflow uses a split configuration approach:
 | `ARM_TENANT_ID` | Azure Tenant ID |
 | `TF_STORAGE_ACCOUNT` | Storage account name for Terraform state |
 | `TF_VAR_DB_ADMIN_PASSWORD` | Database admin password |
+| `TF_VAR_DB_APP_PASSWORD` | Password of the app's own database login (optional, [see below](#least-privilege-database-login-for-the-app-bitb-481)). Must be a **repository** secret, not an environment secret |
 | `TF_VAR_OPENROUTER_API_KEY` | OpenRouter API key |
 | `TF_VAR_CLAUDE_API_KEY` | Claude API key (optional, if using Claude) |
 | `CLOUDFLARE_ORIGIN_CERT_B64` | Base64-encoded Cloudflare Origin Certificate (optional) |
@@ -931,6 +932,72 @@ max_message_length             = 500
 5. **Monitor Security Violations**
    - Check logs for rate limit and content filter violations
    - Review Azure Log Analytics for suspicious patterns
+
+## Least-privilege database login for the app (BITB-481)
+
+With `TF_VAR_DB_APP_PASSWORD` unset, the backend connects as the Postgres administrator. With it
+set, `DATABASE_URL` uses `voxquieta_app`, which can read scripture and write only feedback,
+contact, telemetry, session and rate-limit rows (see
+[`docs/SECURITY.md`](../docs/SECURITY.md#database-logins)). Migrations, seeding and backups keep
+using the administrator.
+
+The secret must be a **repository** secret. The `tf-plan` job on `main` runs outside the
+`production` environment, so an environment secret would be missing from the plan and the app
+would silently stay on the administrator.
+
+### Switch it on
+
+1. Deploy the release that contains Alembic revision `r0014` (the deploy runs migrations). It
+   creates the role **without** a password.
+2. Generate a password of at least 16 characters (`openssl rand -hex 24`) and set it on the role,
+   connected as the administrator. `\password` keeps it out of the shell history and server logs:
+
+   ```bash
+   psql "host=<server-fqdn> port=5432 dbname=<db> user=<admin> sslmode=verify-full sslrootcert=system"
+   \password voxquieta_app
+   ```
+
+3. **Verify the login before setting the secret** (a wrong password would take the app down):
+
+   ```bash
+   psql "host=<server-fqdn> port=5432 dbname=<db> user=voxquieta_app sslmode=verify-full sslrootcert=system" \
+     -c "SELECT current_user, count(*) FROM books;"
+   ```
+
+4. Store it and redeploy without rebuilding the images:
+
+   ```bash
+   gh secret set TF_VAR_DB_APP_PASSWORD        # paste the same password
+   gh workflow run azure-deploy.yml -f action=deploy -f skip_build=true
+   ```
+
+5. Confirm chat, search and feedback work in production, and that the backend logs show no
+   `permission denied`.
+
+A database rebuilt on a **new** server has the role without a password. If the secret is already
+set, set the password on the role (or delete the secret) before starting the app.
+
+A local `terraform apply` needs `db_app_password` in `terraform.tfvars.secrets` as well, or it
+switches the app back to the administrator.
+
+### Rotate the password
+
+The running app keeps its open connections, but every new one needs the new password, so do this
+at a quiet time and run the steps back to back: `\password voxquieta_app`, verify the login,
+`gh secret set TF_VAR_DB_APP_PASSWORD`, then dispatch the deploy as above. To avoid that window
+altogether, roll back first (below), change the password, and switch it on again.
+
+### Roll back
+
+Delete the secret and redeploy; the app returns to the administrator login:
+
+```bash
+gh secret delete TF_VAR_DB_APP_PASSWORD
+gh workflow run azure-deploy.yml -f action=deploy -f skip_build=true
+```
+
+Do not use `alembic downgrade` for this, and never downgrade past `r0014` while the app connects
+as `voxquieta_app`: that removes its grants and drops the role.
 
 ## 🔍 Synthetic Monitor Probe Secrets
 

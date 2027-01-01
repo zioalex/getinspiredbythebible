@@ -437,6 +437,21 @@ substitute** for the per-revision `SET LOCAL`:
 `api/tests/test_alembic_migrations.py` enforces this mechanically: every new
 revision's `upgrade()` must reach a `lock_timeout` call.
 
+### A new table needs its grants in the same revision (BITB-481)
+
+The running app connects as `voxquieta_app`, which gets nothing on a new table by default (there
+is deliberately no `ALTER DEFAULT PRIVILEGES`). The revision that creates a table must:
+
+- `GRANT` exactly the privileges the app uses on it (none if the app never touches it);
+- `GRANT USAGE ON SEQUENCE` for its `id` sequence if the app inserts into it;
+- add the table (and sequence) to `EXPECTED` / `EXPECTED_SEQUENCES` in
+  `api/tests/test_app_db_login.py`, which fails on any unlisted table.
+
+```python
+op.execute("GRANT SELECT, INSERT ON TABLE public.new_table TO voxquieta_app")
+op.execute("GRANT USAGE ON SEQUENCE public.new_table_id_seq TO voxquieta_app")
+```
+
 ### New code and old schema must both work — keep schema off the hot ORM models
 
 This is a corollary of Rule #7. `text_tsv` being added directly to the

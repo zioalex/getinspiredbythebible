@@ -1,11 +1,12 @@
 ---
 id: BITB-481
-status: todo
+status: in-progress
 priority: P1
 kind: nfr
 milestone: R3
 size: M
 created: 2026-12-25
+prs: [1526]
 ---
 
 # BITB-481: The App Uses a Database Login That Can Only Do What the App Needs
@@ -28,13 +29,23 @@ private; this story limits what a connection can do once it is open.
 
 ## Acceptance criteria
 
-- [ ] List every table the app reads and writes at runtime, from the code.
-- [ ] Terraform and a migration create the login and its grants.
-- [ ] An integration test runs the app's flows as that login, and shows that changing scripture text
+- [x] List every table the app reads and writes at runtime, from the code.
+- [x] Terraform and a migration create the login and its grants.
+- [x] An integration test runs the app's flows as that login, and shows that changing scripture text
       or the schema is refused.
-- [ ] `docs/SECURITY.md` and `deployment/README.md` describe the two logins.
+- [x] `docs/SECURITY.md` and `deployment/README.md` describe the two logins.
 - [ ] Owner step: apply Terraform, switch the app's connection string, confirm chat, search and
       feedback work in production.
+
+## Implementation
+
+- Migration `api/alembic/versions/r0014_add_app_login.py` creates `voxquieta_app` without a
+  password.
+- Terraform uses the app login only when `db_app_password` is set
+  (`TF_VAR_DB_APP_PASSWORD`); until then nothing changes.
+- The runtime table and privilege list is in `docs/SECURITY.md` ("Database logins");
+  `api/tests/test_app_db_login.py` checks it and runs the app's flows as that login.
+- Switch-on, rotation and rollback: `deployment/README.md`.
 
 ## Related
 

@@ -28,6 +28,7 @@ standing guard rather than a one-time fix.
 Adapted from the style of `api/tests/test_search_eval_workflow_credentials.py`.
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -122,15 +123,68 @@ def _main_tf_text() -> str:
 
 
 def test_database_url_env_var_percent_encodes_the_password():
+    """Both logins the app may use (BITB-481) are percent-encoded in the DSN."""
     text = _main_tf_text()
     idx = text.index('"DATABASE_URL" = {')
     block = text[idx : idx + 600]
-    assert "urlencode(var.db_admin_password)" in block, (
-        "deployment/main.tf's DATABASE_URL env var does not urlencode() "
-        "var.db_admin_password -- a password containing :/?#[]@%& would "
-        "silently repoint the running app's own database connection "
-        "(BITB-112)"
-    )
+    assert "postgresql://${local.database_userinfo}@" in block
+    assert "?sslmode=verify-full" in block
+
+    local_start = text.index("database_userinfo = (")
+    userinfo = text[local_start : text.index("\n  )", local_start)]
+    assert 'var.db_app_password != ""' in userinfo
+    for expected in (
+        '"${local.db_app_username}:${urlencode(var.db_app_password)}"',
+        '"${var.db_admin_username}:${urlencode(var.db_admin_password)}"',
+    ):
+        assert expected in userinfo, (
+            f"deployment/main.tf's database_userinfo lacks {expected} -- a password containing "
+            ":/?#[]@%& would silently repoint the running app's own database connection "
+            "(BITB-112)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# BITB-481: the running app's least-privilege login.
+# ---------------------------------------------------------------------------
+
+_APP_PASSWORD_ENV = "TF_VAR_db_app_password"  # pragma: allowlist secret
+_MIGRATION_PATH = _REPO_ROOT / "api" / "alembic" / "versions" / "r0014_add_app_login.py"
+
+
+def test_app_password_variable_is_sensitive_and_off_by_default():
+    text = (_REPO_ROOT / "deployment" / "variables.tf").read_text()
+    start = text.index('variable "db_app_password"')
+    block = text[start : text.index("\n}\n", start)]
+    assert "sensitive   = true" in block
+    assert 'default     = ""' in block
+    assert "length(var.db_app_password) >= 16" in block
+
+
+def test_every_terraform_job_passes_the_app_password():
+    """A job that runs terraform without it would plan a switch back to the administrator."""
+    jobs = _load_workflow()["jobs"]
+    with_admin = {
+        name for name, job in jobs.items() if "TF_VAR_db_admin_password" in job.get("env", {})
+    }
+    assert with_admin == {"tf-plan", "deploy", "destroy"}
+    for name in with_admin:
+        assert jobs[name]["env"].get(_APP_PASSWORD_ENV) == "${{ secrets.TF_VAR_DB_APP_PASSWORD }}"
+
+
+def test_terraform_app_username_is_the_migrated_role():
+    role = re.search(r'^ROLE_NAME = "(\w+)"', _MIGRATION_PATH.read_text(), re.MULTILINE)
+    username = re.search(r'db_app_username\s*=\s*"(\w+)"', _main_tf_text())
+    assert role and username
+    assert username.group(1) == role.group(1)
+
+
+def test_migrations_and_seeding_keep_the_administrator_login():
+    for job_name, step_name, step in _run_steps_with_dsn():
+        env = step.get("env", {})
+        assert env.get("DB_USER") == "${{ secrets.TF_VAR_DB_ADMIN_USERNAME }}", step_name
+        assert env.get("DB_PASS") == "${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}", step_name
+        assert "DB_APP" not in yaml.safe_dump(step), f"{job_name}/{step_name}"
 
 
 def test_administrator_password_stays_literal():

@@ -276,6 +276,30 @@ Enable these in your Cloudflare dashboard for extra protection:
    - Block known bad actors
    - Challenge suspicious traffic
 
+## Database logins
+
+The running app and the maintenance jobs do not share a database login (BITB-481).
+
+| Login | Used by | May do |
+| --- | --- | --- |
+| Administrator (`TF_VAR_DB_ADMIN_USERNAME`) | migrations, seeding, backups, operators | everything on the server |
+| `voxquieta_app` | the running backend, once `TF_VAR_DB_APP_PASSWORD` is set | only what the table below lists; no schema changes |
+
+| Table | `voxquieta_app` |
+| --- | --- |
+| `verses`, `books`, `chapters`, `passages`, `topics`, `translations`, `verse_tsv`, `verse_topics` | SELECT |
+| `feedback`, `blocked_message_samples`, `retrieval_miss_samples` | SELECT, INSERT, UPDATE, DELETE |
+| `contact_submissions` | SELECT, INSERT, DELETE |
+| `tts_event_daily`, `loose_quote_mismatch_daily`, `sessions`, `rate_limit_sessions` | SELECT, INSERT, UPDATE |
+| `rate_limit_hits` | SELECT, INSERT (old rows are purged by pg_cron, as the administrator) |
+| `alembic_version`, `schema_migrations` | nothing |
+
+It also has `USAGE` on the sequences behind the `id` columns of the tables it inserts into. The
+grants are created by Alembic revision `r0014`, and `api/tests/test_app_db_login.py` checks them
+against every table. The role is created without a password, so it cannot log in until one is
+set. How to switch it on, rotate the password and roll back:
+[`deployment/README.md`](../deployment/README.md#least-privilege-database-login-for-the-app-bitb-481).
+
 ## Environment Variables Summary
 
 ```bash
