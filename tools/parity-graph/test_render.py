@@ -64,7 +64,7 @@ class LandscapeRenderTest(unittest.TestCase):
         self.assertNotIn("🟢", watch)
         # The live backend drift renders red with its story.
         self.assertIn("**`verse-reference-detection`** · api", watch)
-        self.assertIn("**BITB-267**", watch)
+        self.assertIn("**BITB-559**", watch)
         # Subordinate evidence lines are present for spot-checking.
         self.assertRegex(watch, r"evidence: `api/utils/verse_parser.py:\d+`")
 

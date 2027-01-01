@@ -697,3 +697,119 @@ def test_equally_near_references_pair_with_the_attribution(layout, lang, behavio
     text = layout.format(b=ALTERED_ROMANS, rb=rb)
     out, _ = ground_response(text, VERSES, set(), language=lang, unresolved_behavior=behavior)
     assert f'"{ROMANS}"' in out and ALTERED_ROMANS not in out
+
+
+# A lead and a mark after which the reference follows with no space.
+GLUED_LEADS = {
+    "en": "Remember,",
+    "it": "Coraggio!",
+    "de": "Sei getrost;",
+    "es": "Recuerda:",
+    "fr": "Courage.",
+    "pt": "Lembre-se?",
+    "ar": "تذكر.",
+    "ru": "Помни…",
+    "zh": "记住，",
+    "hi": "याद रखें,",
+    "ko": "기억하세요,",
+}
+
+
+async def _answer(content: str, lang: str, stream: bool, verses: dict[str, str]):
+    """Run ``content`` through chat() or chat_stream() with ``verses`` as the database."""
+    service, llm, _ = _make_chat_service()
+    service.search_service = AsyncMock()
+    empty = SearchResults(query="t", verses=[], passages=[])
+    service.search_service.search = AsyncMock(return_value=empty)
+    service.search_service.search_hybrid = AsyncMock(return_value=empty)
+
+    async def _get_verse(book, chapter, verse, translation=None):
+        assert translation == "t"
+        if book not in verses:
+            return None
+        return VerseResult(
+            reference=f"{book} {chapter}:{verse}",
+            text=verses[book],
+            book=book,
+            chapter=chapter,
+            verse=verse,
+            translation="t",
+        )
+
+    service.search_service.get_verse = AsyncMock(side_effect=_get_verse)
+    llm.chat = AsyncMock(return_value=LLMResponse(content=content, provider="test", model="m"))
+
+    async def _stream(*args, **kwargs):
+        for i in range(0, len(content), 7):
+            yield content[i : i + 7]
+
+    llm.chat_stream = _stream
+    request = ChatRequest(message="help", language=lang)
+    with (
+        patch("chat.service.detect_language", return_value=lang),
+        patch("chat.service.resolve_translation", return_value="t"),
+        patch("chat.service.get_translation_info", return_value=None),
+        patch("chat.service.is_verse_lookup_request", return_value=False),
+        patch("chat.service.extract_references", return_value=([], None)),
+    ):
+        if not stream:
+            return (await service.chat(request)).message, None, service
+        chunks = [c async for c in service.chat_stream(request)]
+    done = next(c for c in chunks if isinstance(c, dict) and c.get("type") == "completion")
+    return done.get("corrected_message", content), done["citations"], service
+
+
+def _span_texts(message: str, citations: list[dict]) -> list[str]:
+    utf16 = message.encode("utf-16-le")
+    texts = [utf16[c["start"] * 2 : c["end"] * 2].decode("utf-16-le") for c in citations]
+    assert texts == [c["text"] for c in citations]
+    return texts
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stream", [False, True], ids=["chat", "chat_stream"])
+@pytest.mark.parametrize("lang", IDS)
+async def test_reference_after_punctuation_is_looked_up_and_linked(lang, stream):
+    """BITB-524: found for lookup and linking; the quote beside it is left alone (BITB-561)."""
+    data = LANGS[lang]
+    content = f"{GLUED_LEADS[lang]}{data['ref']}: {_q(lang, data['altered'])}"
+    message, citations, service = await _answer(
+        content, lang, stream, {"Philippians": data["verse"]}
+    )
+    assert message.startswith(content)
+    looked_up = [c.args[:3] for c in service.search_service.get_verse.await_args_list]
+    assert ("Philippians", 4, 6) in looked_up
+    if citations is not None:
+        assert _span_texts(message, citations) == [data["ref"]]
+
+
+# Parallel verses: close enough that the wrong pairing replaces one with the other.
+MATTHEW_ZH = "你们要先求他的国和他的义，这些东西都要加给你们了。"
+LUKE_ZH = "你们只要求他的国，这些东西就必加给你们了。"
+
+
+@pytest.mark.parametrize("behavior", ["keep", "strip"])
+@pytest.mark.parametrize(
+    "layout",
+    [
+        "马太福音6:33说“{a}”，路加福音12:31也说“{b}”",
+        "马太福音6:33：“{a}”，路加福音12:31写道“{b}”",
+        "马太福音6:33：“{a}”，路加福音12:31也有类似的话。",
+        "马太福音6:33：\n\n“{b}”\n路加福音12:31 (NIV)",
+    ],
+)
+def test_parallel_verses_are_not_swapped(layout, behavior):
+    text = layout.format(a=MATTHEW_ZH, b=LUKE_ZH)
+    verses = [
+        FakeVerse("Matthew", 6, 33, MATTHEW_ZH),
+        FakeVerse("Luke", 12, 31, LUKE_ZH),
+    ]
+    out = ground_response(text, verses, set(), language="zh", unresolved_behavior=behavior)
+    assert out == (text, [])
+
+
+@pytest.mark.parametrize("mark", ["，", "。", "；", ",", ".", ";"])
+def test_a_reference_after_punctuation_does_not_change_quote_pairing(mark):
+    text = f"John 3:16: “{ALTERED_JOHN}”{mark}Romans 8:28 says “{ALTERED_ROMANS}”"
+    pairs = {q.quoted_text: str(q.reference) for q in extract_inline_quotes(text)}
+    assert pairs[ALTERED_JOHN] == "John 3:16"

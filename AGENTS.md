@@ -894,7 +894,11 @@ reference the parser misses, or a translation with no rows — it no-ops as
    always test parenthesized + CJK/fullwidth-punctuation citations.
    The backend whitelist also covers closing brackets/quotes (BITB-189), so
    `「…」约翰福音3:16` parses with no space; BITB-267 adds `*` (bold `**John 3:16**`), hyphen/dashes
-   and `¿` `¡` as accepted starts (letter/digit/underscore-glued starts stay rejected)
+   and `¿` `¡` as accepted starts (letter/digit/underscore-glued starts stay rejected).
+   BITB-524 adds Chinese/fullwidth punctuation and ASCII `, . ; : ! ?` (`，约翰福音3:16`); `-` and `.`
+   do not open a reference straight after a digit 1-3 (`1.John`). The marks every suite checks are
+   `reference_opening_punctuation` in `tests/fixtures/verse_grammar.json`. Quote pairing
+   (`_PAIRING_PATTERN`) does not use these BITB-524 additions yet (BITB-561)
 3. **Three verse parsers must stay in sync** - Changes to verse detection
    must be mirrored across backend, frontend, and Android
 4. **Translation registry is the source of truth** - Never hardcode book

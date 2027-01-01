@@ -1,5 +1,8 @@
 """Tests for the verse reference and prayer pattern parser."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from utils import translation_registry as _registry
@@ -1800,3 +1803,68 @@ class TestCitationAfterClosingBracket:
     @pytest.mark.parametrize("text", ["abcJohn 3:16", "_John 3:16", "3John 3:16"])
     def test_letter_glued_starts_stay_rejected(self, text):
         assert extract_all_references(text) == []
+
+
+_PUNCTUATION = json.loads(
+    (Path(__file__).resolve().parents[2] / "tests/fixtures/verse_grammar.json").read_text(
+        encoding="utf-8"
+    )
+)["reference_opening_punctuation"]
+
+# (language, John, Romans) as each language writes the book names
+_AFTER_PUNCTUATION_BOOKS = [
+    ("en", "John", "Romans"),
+    ("it", "Giovanni", "Romani"),
+    ("de", "Johannes", "Römer"),
+    ("es", "Juan", "Romanos"),
+    ("fr", "Jean", "Romains"),
+    ("pt", "João", "Romanos"),
+    ("ar", "يوحنا", "رومية"),
+    ("ru", "Иоанна", "Римлянам"),
+    ("zh", "约翰福音", "罗马书"),
+    ("hi", "यूहन्ना", "रोमियों"),
+    ("ko", "요한복음", "로마서"),
+]
+
+
+class TestReferenceAfterPunctuation:
+    """BITB-524: Chinese puts no space after punctuation, and typed text often omits it."""
+
+    @pytest.mark.parametrize("lang,john,romans", _AFTER_PUNCTUATION_BOOKS)
+    def test_every_mark_and_number_form(self, lang, john, romans):
+        for mark in _PUNCTUATION:
+            for numbers in ("3:16", "3：16", "３：１６"):
+                ref = f"{john} {numbers}" if lang != "zh" else f"{john}{numbers}"
+                text = f"abc{mark}{ref}"
+                assert [str(r) for r in extract_all_references(text)] == ["John 3:16"], text
+                (span,) = extract_citation_spans(text)
+                assert (span.start, span.text) == (len(f"abc{mark}"), ref), text
+
+    @pytest.mark.parametrize("lang,john,romans", _AFTER_PUNCTUATION_BOOKS)
+    def test_every_reference_of_a_list_is_found(self, lang, john, romans):
+        for mark in _PUNCTUATION:
+            text = f"{john} 3:16{mark}{romans} 8:28"
+            refs = [str(r) for r in extract_all_references(text)]
+            # `.` straight after a verse ending in 1-3 is guarded; 16 is not.
+            assert refs == ["John 3:16", "Romans 8:28"], text
+
+    def test_numbered_book_after_a_comma(self):
+        assert [str(r) for r in extract_all_references("，1 John 4:8")] == ["1 John 4:8"]
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "abcJohn 3:16",
+            "_John 3:16",
+            "3John 3:16",
+            "1.John 1:9",
+            "1.Johannes 4,8",
+            "，Johnny 3:16",
+            "时间：3:16",
+            "现在，10:30",
+            "会议：约10:30",
+        ],
+    )
+    def test_still_rejected_as_john(self, text):
+        refs = [str(r) for r in extract_all_references(text)]
+        assert not [r for r in refs if r.startswith("John ")], f"{text!r} -> {refs}"

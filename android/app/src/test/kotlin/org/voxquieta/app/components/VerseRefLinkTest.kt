@@ -3,6 +3,7 @@ package org.voxquieta.app.components
 import org.voxquieta.app.presentation.components.QUOTE_HIGHLIGHT_REGEX
 import org.voxquieta.app.presentation.components.buildVerseRefRegex
 import org.voxquieta.app.presentation.components.citedVerses
+import org.voxquieta.app.presentation.components.cjkBookNamesFrom
 import org.voxquieta.app.presentation.components.handleVerseLink
 import org.voxquieta.app.presentation.components.injectVerseLinks
 import org.voxquieta.app.presentation.components.injectVerseQuoteHighlights
@@ -10,6 +11,10 @@ import org.voxquieta.app.presentation.components.parseVerseLink
 import org.voxquieta.app.domain.models.Message
 import org.voxquieta.app.domain.models.Verse
 import org.voxquieta.app.utils.LOCALIZED_BOOK_TO_ENGLISH
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -1350,6 +1355,38 @@ class VerseRefLinkTest {
                 assertEquals("[$lang] $input", 3, link.chapter)
                 assertEquals("[$lang] $input", 16, link.verseNumber)
                 assertTrue("[$lang] $url", url.lowercase().startsWith("verse://john/3/16"))
+            }
+        }
+    }
+
+    // ── Reference straight after punctuation (BITB-524) ───────────────────────
+
+    @Test
+    fun `injectVerseLinks links a reference glued to every canonical punctuation mark`() {
+        val raw = requireNotNull(javaClass.classLoader?.getResourceAsStream("verse_grammar.json"))
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val marks = Json.parseToJsonElement(raw).jsonObject
+            .getValue("reference_opening_punctuation")
+            .jsonArray
+            .map { it.jsonPrimitive.content }
+        assertTrue(marks.isNotEmpty())
+
+        val multiWordNames =
+            LOCALIZED_BOOK_TO_ENGLISH.keys.filter { it.contains(' ') && !it.first().isDigit() }
+        val regex = buildVerseRefRegex(multiWordNames, cjkBookNamesFrom(LOCALIZED_BOOK_TO_ENGLISH))
+        // One per supported language: en, it, de, es, fr, pt, ar, ru, zh, hi, ko.
+        val references = listOf(
+            "John 3:16", "Giovanni 3:16", "Johannes 3,16", "Juan 3:16", "Jean 3:16", "João 3:16",
+            "يوحنا 3:16", "Иоанна 3:16", "约翰福音3：16", "यूहन्ना 3:16", "요한복음 3:16",
+        )
+
+        for (reference in references) {
+            for (mark in marks) {
+                val input = "abc$mark$reference"
+                val result = injectVerseLinks(input, regex)
+                assertTrue("$input -> $result", result.startsWith("abc$mark**["))
+                assertTrue("$input -> $result", result.lowercase().contains("verse://john/3/16"))
             }
         }
     }
