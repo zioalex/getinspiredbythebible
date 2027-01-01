@@ -481,20 +481,24 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
-**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+**Build number scheme.** The Unix time (seconds) when the macOS job starts (`ios_testflight.py build-number`, BITB-088). It rises with every upload and every re-run, so a release tag that waits for iOS CI in the gate still lands above a push to `main` that started later. The old scheme, `run number * 10 + attempt` (about 350 at the time), is far below it. Two macOS jobs that start within 10 to 20 minutes of each other can still upload out of order; re-run the one that failed.
 
-**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
 (archive and export with signing, no upload), then again with it cleared to upload. The
-marketing version is `1.0.0` (`MARKETING_VERSION` in `project.yml`, BITB-531).
+marketing version is the release manifest's (BITB-088, below); `1.0.0` in `project.yml` is only the local default (BITB-531).
+
+**Release tags (BITB-088).** A `vX.Y.Z` tag from release-please also runs this workflow. A `gate` job (Ubuntu) goes first, and it needs the setup below, once: a tag run uses the workflow file of the tagged commit, so restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*` tags (a tag ruleset with restrict creations, updates and deletions) and allow that pattern in the `testflight` environment. The gate: the tag must equal the version in `.release-please-manifest.json` (`ios_testflight.py check-tag`), and iOS CI must be green on the tagged commit (`ci-verdict`, polled for up to 45 minutes; no iOS CI run after 10 minutes fails). The macOS job runs only when the gate passed or was skipped (a push to `main` or a dispatch). It uploads to TestFlight and never submits for App Review. `docs/RELEASE_PROCESS.md`, "iOS publish chain", has the whole flow and what to do when one store fails.
+
+**App version (BITB-088).** Every upload (tag, push to `main` or dispatch) is built with `MARKETING_VERSION=<version in .release-please-manifest.json>`, the same number as the release tag and as Android's `versionName` (`ios_testflight.py marketing-version`; a manifest that is not `X.Y.Z` fails the run). The `1.0.0` in `ios/project.yml` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not need to be built as the old number.
 
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
 
 **Who can run it.** The four secrets belong to the GitHub Environment `testflight` (*Settings > Environments*), and
 the job names it (`environment: testflight`). Set the environment up with *Deployment branches and tags* = *Selected
-branches and tags* with the single branch rule `main`, and no required reviewers (they would hold up the automatic
+branches and tags* with the branch rule `main` and, for release tags (BITB-088), the tag rule `v[0-9]*.[0-9]*.[0-9]*`, and no required reviewers (they would hold up the automatic
 uploads). A run dispatched from any other branch is then refused before it starts, so a dry run also has to run from
 `main`. The three variables stay at repository level. Do not keep repository-level copies of the four secrets: any
 branch could read those.
@@ -520,7 +524,7 @@ the build. They install it from the TestFlight app on their iPhone.
   Recreate the key with **Admin** access (App Manager may not be enough for cloud signing
   operations), replace the three key secrets and dispatch a new run.
 - "The bundle version must be higher" or a duplicate build: a build with that number already
-  exists. Dispatch a new run (a new run number gives a higher one); attempts above 9 are refused.
+  exists. Dispatch a new run or re-run the job (the build number is the Unix time when it starts, so it is higher).
 - "Revoke certificate" or "No profiles ... Apple Development" at the Archive step: this was the
   2026-12-18 failure. Automatic signing at archive time makes Xcode create an Apple Development
   certificate on the throwaway runner and lose its key, so the next run fails. The workflow now
