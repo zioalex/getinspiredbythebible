@@ -31,6 +31,7 @@ ios/
     Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)
     Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
+  app_store_assets/         App Store header/search images + screenshot sizes (BITB-534, not in the app)
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
     Package.swift           swift-tools-version 5.9, iOS 17 + macOS 14
     Sources/VoxQuietaCore/
@@ -228,7 +229,7 @@ The iPhone app follows the Android app visually; Android is the reference.
 - **Follow-up chips**: the server's `follow_ups` (already stored on each assistant message) show as tappable chips
   under the latest finished answer, never while streaming, at the session limit, or when empty
   (`FollowUpChips.shouldShow`, the same rule as Android `shouldShowFollowUps`; `ChatViewModel.followUps` is derived
-  from the last message, so a new send, a new chat or the limit notice hides them, and a loaded conversation shows
+  from the last message, so a new send or a new chat clears them (the limit hides them), and a loaded conversation shows
   the ones stored with its latest answer). A tap goes through `ChatViewModel.sendFollowUp`, which has the same guards
   as the starter chips. `FollowUpChips.followUpsEnabled` (true) switches them off in one place. The chips wrap with
   `FlowLayout`, a small SwiftUI `Layout` (mirrored by hand for right to left, still to be checked in Arabic on a device); the row packing is `FlowPacking`, unit tested.
@@ -311,10 +312,12 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   (`ChurchFinderSheet`, `ChurchFinderViewModel`) has Android's states: idle prompt, loading, error with
   Retry, "No churches found" and the result list (name, city/state/country, address, Website and Email
   buttons; only http(s) websites and valid addresses open, `ChurchLinks`). The prompt rule
-  (`ChurchPrompt`, pure and tested) is Android's exactly: the banner above the input appears at the
-  third finished exchange and goes at the next one, the inline card in the message list from the fifth,
-  Find a Church turns the banner into the card, and a new chat clears both. Like Android, dismissal is
-  per session and in memory (it is not stored across launches). The entry in Settings (Support >
+  (`ChurchPrompt`, pure and tested) offers it once per chat (BITB-553): the banner above the input
+  appears after the third finished exchange and goes at the next one, Find a Church turns it into the
+  card in the message list, and once offered or closed it does not come back, also after "Continue".
+  A new chat offers it again; a saved chat opened from history offers nothing. It is in memory only
+  (not stored across launches). Android keeps the older, repeating rule until BITB-555.
+  The entry in Settings (Support >
   "Search a community") is the iPhone counterpart of Android's drawer item.
   *Difference:* no "Found N churches" count line (Android uses a plural string; the iOS string
   generator has no plural support yet).
@@ -335,7 +338,10 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   wrapper) and **Copy**; nothing is sent until Send is pressed.
   `DiagnosticLog` is a 200-line in-memory ring buffer (gone when the app quits, like Android's
   `LogCollector`). `APIClient` appends one line per failed request (`church.search http 500`,
-  `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Callers
+  `chat.stream failed: URLError -1009`), the church and contact view models append the outcome. Each chat
+  reply also leaves its sizes and times (`stream ended: 812 chars, 5300 ms, completion yes, followups 3`,
+  `ChatStreamTrace`), and `DiagnosticAppEvents` logs background/foreground, memory warnings and the
+  keyboard (BITB-557). Scroll positions are not logged. Callers
   pass fixed event names and error codes, never message text, tokens, addresses or anything typed;
   `DiagnosticRedactor` is a best-effort safety net, not a guarantee (control characters flattened,
   emails, URLs, bare hostnames with or without a port, dotted-quad addresses and anything with a slash
@@ -352,6 +358,24 @@ Ported from Android (`ChurchFinderBanner`, `ChurchFinderBottomSheet`, `ContactFo
   `scripts/test_ios_privacy_manifest.py`. **The App Privacy answers in App Store Connect must match
   this file**; they are listed in `docs/ios/app-store-compliance.md`.
 - **Not verified by a compiler** when written (no Swift toolchain): the macOS CI job is the compile gate.
+
+The log also holds the chat list's scroll position (BITB-558): when a reply starts, shows text (then every 2 seconds)
+and ends, on a new chat and at the start of a drag. Numbers only; "rows" are the messages the list holds.
+
+## Chat list scrolling (BITB-558)
+
+- The list is a plain `VStack` over the newest messages only (`MessageWindow`, 10 of them), so no row height is
+  estimated. Scrolling near the top adds 10 older ones with no button and keeps the screen still
+  (`ChatListController`, which watches the `UIScrollView`). Messages appended later do not push older ones out;
+  a new chat or another conversation resets the window.
+- The app moves the list only after a send or when a chat is opened, and while a reply arrives only until the
+  reply's top reaches the top of the screen (`ReplyFollowRule`). A drag stops it until the next send or chat
+  switch. A crisis card that arrives is still shown once; nothing moves at the message limit.
+- A streaming reply's text is shown at most every 0.1 s (`StreamPublisher`), with a trailing update; the first
+  and the final text are never held back. A publish renders only the streaming row: finished rows are
+  compared by what they show (`MessageRow`).
+- A new list width (rotation, sidebar toggle) keeps the row at the top of the screen and the place in it,
+  unless the list was at the end.
 
 ## Build and test
 
@@ -420,6 +444,21 @@ Owner steps on a real iPad (not provable in CI): portrait, landscape, Split View
 resizing with a chat open; a hardware keyboard (Return, Shift+Return, Cmd+N); Arabic; the largest
 Dynamic Type size; VoiceOver pane order.
 
+## App Store screenshots (BITB-536)
+
+No Mac needed: on GitHub open Actions, "iOS Store Screenshots", Run workflow, then download the
+`app-store-screenshots` artifact (kept 30 days). It holds `iphone/` (portrait) and `ipad/` (landscape, 13")
+PNGs in sizes App Store Connect accepts.
+
+- `Screenshots/StoreScreenshots.swift` walks the real app on both simulators and takes the pictures.
+- `scripts/ios_screenshots.py` is the mock server with the sample conversations (`CONVERSATIONS`; the verse
+  text comes from `data/bible/kjv.json`), picks the simulators and checks the sizes. Its tests:
+  `python -m pytest scripts/test_ios_screenshots.py`.
+- `screenshots.yml` is a separate XcodeGen spec on top of `project.yml`, so nothing of this is in the app.
+
+To change a question, edit it in both the script and the Swift file; a test compares them. The workflow also
+runs on pull requests that change these files.
+
 ## TestFlight upload (slice 4)
 
 `.github/workflows/ios-testflight.yml` archives the app with cloud-managed signing (App Store
@@ -432,28 +471,37 @@ an `always()` step) and the ExportOptions plist, and computes the build number.
 
 | Kind | Name | Content |
 | ---- | ---- | ------- |
-| Secret | `APPSTORE_ISSUER_ID` | App Store Connect API issuer id (UUID) |
-| Secret | `APPSTORE_KEY_ID` | API key id (10 characters) |
-| Secret | `APPSTORE_KEY_P8` | base64 of the downloaded `AuthKey_<id>.p8` file |
-| Secret | `APPLE_TEAM_ID` | Apple Developer team id (10 characters) |
+| Environment secret | `APPSTORE_ISSUER_ID` | App Store Connect API issuer id (UUID) |
+| Environment secret | `APPSTORE_KEY_ID` | API key id (10 characters) |
+| Environment secret | `APPSTORE_KEY_P8` | base64 of the downloaded `AuthKey_<id>.p8` file |
+| Environment secret | `APPLE_TEAM_ID` | Apple Developer team id (10 characters) |
 | Variable | `IOS_API_BASE_URL` | API base address (https only) |
 | Variable | `IOS_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key |
 | Variable | `IOS_FRONTEND_URL` | public web app address (https only) |
 
 Encode the key with `base64 < AuthKey_<id>.p8 | tr -d '\n'` and paste the output into the secret.
 
-**Build number scheme.** `run number * 10 + run attempt` (attempt limited to 1..9). A re-run attempt of the same run gets a higher number, but prefer dispatching a new run. BITB-088's future release workflow must continue above the last uploaded build number.
+**Build number scheme.** The Unix time (seconds) when the macOS job starts (`ios_testflight.py build-number`, BITB-088). It rises with every upload and every re-run, so a release tag that waits for iOS CI in the gate still lands above a push to `main` that started later. The old scheme, `run number * 10 + attempt` (about 350 at the time), is far below it. Two macOS jobs that start within 10 to 20 minutes of each other can still upload out of order; re-run the one that failed.
 
-**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. The the build number still comes from the run number, so it always rises. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
+**Automatic uploads (BITB-436).** A push to `main` that touches `ios/App/`, `ios/VoxQuietaCore/`, `ios/project.yml`, `ios/Config/` or `ios/Localization/`, or that changes `release-notes/**` or `.release-please-manifest.json` (a release PR, whose What's New notes ship in the app; test folders excluded) starts the workflow by itself and always uploads (never a dry run). Docs-only, test-only and workflow-only merges do not start it. Put `[skip testflight]` in the squash-merge commit message to skip one upload. Runs share the concurrency group `ios-testflight`: one runs at a time and only the newest pending run is kept (a pending manual dry run can be replaced by an automatic one). Put the skip token in the PR title or the squash commit message so it reaches the merge commit. Each upload goes through Apple's processing (about 5 to 30 minutes) and testers may be notified per build. If a build shows "Missing Compliance", answer the encryption question once (standard HTTPS only). The secrets and variables above must stay configured, or the run fails at `check-env`.
 
 **How to dispatch.** The workflow only appears in the Actions tab once it is merged to the default
 branch. Then: Actions, "iOS TestFlight", "Run workflow". The optional `xcode_version` input (digits and dots, e.g. `16.4`) selects that Xcode; empty selects the highest `Xcode_<version>.app` on the runner (`pick-xcode`), and the job fails clearly if the requested one is missing. Run it **first with `dry_run` ticked**
 (archive and export with signing, no upload), then again with it cleared to upload. The
-marketing version is `1.0.0` (`MARKETING_VERSION` in `project.yml`, BITB-531).
+marketing version is the release manifest's (BITB-088, below); `1.0.0` in `project.yml` is only the local default (BITB-531).
+
+**Release tags (BITB-088).** A `vX.Y.Z` tag from release-please also runs this workflow. A `gate` job (Ubuntu) goes first, and it needs the setup below, once: a tag run uses the workflow file of the tagged commit, so restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*` tags (a tag ruleset with restrict creations, updates and deletions) and allow that pattern in the `testflight` environment. The gate: the tag must equal the version in `.release-please-manifest.json` (`ios_testflight.py check-tag`), and iOS CI must be green on the tagged commit (`ci-verdict`, polled for up to 45 minutes; no iOS CI run after 10 minutes fails). The macOS job runs only when the gate passed or was skipped (a push to `main` or a dispatch). It uploads to TestFlight and never submits for App Review. `docs/RELEASE_PROCESS.md`, "iOS publish chain", has the whole flow and what to do when one store fails.
+
+**App version (BITB-088).** Every upload (tag, push to `main` or dispatch) is built with `MARKETING_VERSION=<version in .release-please-manifest.json>`, the same number as the release tag and as Android's `versionName` (`ios_testflight.py marketing-version`; a manifest that is not `X.Y.Z` fails the run). The `1.0.0` in `ios/project.yml` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not need to be built as the old number.
 
 **Xcode and SDK minimum.** The runner image's default Xcode was 16.4 when this was written. Apple may require a newer SDK for new uploads; this was not confirmed, so check Apple's developer news (the "Upcoming requirements" posts). If the upload is rejected for an SDK reason and no suitable `Xcode_<version>.app` is installed on `macos-15-intel`, the runner label in `ios-testflight.yml` (and `ios-ci.yml`) has to change to a newer image.
 
-**Who can run it.** Under the current repository-level secrets, anyone with write access to the repository can dispatch this workflow on any branch and read the secrets. Recommended: move the secrets to a GitHub Environment limited to the `main` branch and add `environment: <name>` to the job. This is deliberately not forced by the workflow.
+**Who can run it.** The four secrets belong to the GitHub Environment `testflight` (*Settings > Environments*), and
+the job names it (`environment: testflight`). Set the environment up with *Deployment branches and tags* = *Selected
+branches and tags* with the branch rule `main` and, for release tags (BITB-088), the tag rule `v[0-9]*.[0-9]*.[0-9]*`, and no required reviewers (they would hold up the automatic
+uploads). A run dispatched from any other branch is then refused before it starts, so a dry run also has to run from
+`main`. The three variables stay at repository level. Do not keep repository-level copies of the four secrets: any
+branch could read those.
 
 **Workflow lint.** `scripts-tests.yml` has an `actionlint` job (`actionlint-py==1.7.12.25`) that lints only `.github/workflows/ios-testflight.yml`. Locally: `pip install actionlint-py==1.7.12.25 && actionlint .github/workflows/ios-testflight.yml`.
 
@@ -476,7 +524,7 @@ the build. They install it from the TestFlight app on their iPhone.
   Recreate the key with **Admin** access (App Manager may not be enough for cloud signing
   operations), replace the three key secrets and dispatch a new run.
 - "The bundle version must be higher" or a duplicate build: a build with that number already
-  exists. Dispatch a new run (a new run number gives a higher one); attempts above 9 are refused.
+  exists. Dispatch a new run or re-run the job (the build number is the Unix time when it starts, so it is higher).
 - "Revoke certificate" or "No profiles ... Apple Development" at the Archive step: this was the
   2026-12-18 failure. Automatic signing at archive time makes Xcode create an Apple Development
   certificate on the throwaway runner and lose its key, so the next run fails. The workflow now

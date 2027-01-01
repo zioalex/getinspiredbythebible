@@ -512,6 +512,7 @@ private struct ChatColumn: View {
             }
             if model.isSessionLimitReached {
                 BreakBanner(
+                    message: model.sessionLimitNotice,
                     onContinue: { model.continueSession() },
                     onNewSession: { shell.startNewChat() }
                 )
@@ -653,10 +654,11 @@ private extension View {
     }
 }
 
+/// The messages. Not private, so the hosted scroll test can build it (BITB-558).
 @MainActor
-private struct MessageList: View {
+struct MessageList: View {
     let model: ChatViewModel
-    @Bindable var shell: ChatShellModel
+    let shell: ChatShellModel
     let languageCode: String
     let capsReadableWidth: Bool
     let onCitationTap: (VerseTarget) -> Void
@@ -666,82 +668,158 @@ private struct MessageList: View {
     let onCopied: () -> Void
     let onFindChurch: () -> Void
 
-    private func railActions(for message: ChatMessage, at index: Int) -> MessageRailActions? {
-        guard MessageActions.showsRail(for: message) else { return nil }
-        let answer = MessageActions.plainText(of: message)
-        let question = MessageActions.question(before: index, in: model.messages)
-        return MessageRailActions(
-            speechState: speech.state(for: message.id),
-            shareText: MessageActions.shareText(prefix: L10n.messageSharePrefix, question: question, answer: answer),
-            copyText: answer,
-            onToggleListen: {
+    /// Records where the list is, for the diagnostic report (BITB-558). Not private, which would
+    /// make the memberwise initializer private too.
+    @State var trace = ScrollTrace()
+
+    private var controller: ChatListController { shell.listController }
+
+    private var messageIds: [String] { model.messages.map { $0.id } }
+
+    /// Changes with every send and every other chat.
+    private var lastSentId: String? { model.messages.last(where: { $0.role == .user })?.id }
+
+    /// The messages in the list, each with its index in `model.messages`.
+    private var shownMessages: [(Int, ChatMessage)] {
+        let start = shell.messageWindow.start(in: messageIds)
+        return Array(zip(start..<model.messages.count, model.messages[start...]))
+    }
+
+    /// Split into parts so the compiler can type-check each.
+    var body: some View {
+        ScrollViewReader { proxy in
+            followingReply(observedList(proxy), proxy: proxy)
+        }
+    }
+
+    private func row(_ message: ChatMessage, at index: Int) -> MessageRow {
+        let feedback = model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil
+        let showsRail = MessageActions.showsRail(for: message)
+        return MessageRow(
+            key: MessageRow.Key(
+                message: message,
+                speechState: speech.state(for: message.id),
+                question: showsRail ? MessageActions.question(before: index, in: model.messages) : nil,
+                languageCode: languageCode,
+                followUps: model.showsFollowUps(at: index) ? model.followUps : [],
+                feedbackId: feedback.map { ObjectIdentifier($0) }
+            ),
+            feedback: feedback,
+            onCitationTap: onCitationTap,
+            onCrisisCountry: { code in model.chooseCrisisCountry(messageId: message.id, code: code) },
+            onToggleListen: { answer in
                 speech.toggle(messageId: message.id, text: answer, languageCode: languageCode)
             },
-            onCopy: {
+            onCopy: { answer in
                 UIPasteboard.general.string = answer
                 onCopied()
-            }
+            },
+            onFollowUp: onFollowUp
         )
     }
 
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if model.messages.isEmpty {
-                        WelcomeView(onPrompt: onPrompt)
-                    }
-                    ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
-                        VStack(alignment: .leading, spacing: 8) {
-                            MessageBubble(
-                                message: message,
-                                onCitationTap: onCitationTap,
-                                feedback: model.canGiveFeedback(message) ? model.feedbackModel(for: message) : nil,
-                                languageCode: languageCode,
-                                onCrisisCountry: { code in
-                                    model.chooseCrisisCountry(messageId: message.id, code: code)
-                                },
-                                rail: railActions(for: message, at: index)
-                            )
-                            if model.showsFollowUps(at: index) {
-                                FollowUpChipsView(suggestions: model.followUps, onSelect: onFollowUp)
-                            }
-                        }
-                        .id(message.id)
-                    }
-                    // The inline church-finder card (from the fifth exchange), after the thread.
-                    if model.churchPrompt.showsInlineCard {
-                        ChurchFinderBannerView(onFind: onFindChurch, onDismiss: { model.dismissChurchFinder() })
-                    }
+    private var list: some View {
+        ScrollView {
+            // A plain `VStack`: a lazy one estimates the heights of rows it has not built, and
+            // the list jumped when the estimates changed (BITB-558).
+            VStack(alignment: .leading, spacing: 12) {
+                if model.messages.isEmpty {
+                    WelcomeView(onPrompt: onPrompt)
                 }
-                .scrollTargetLayout()
-                .readableWidth(capped: capsReadableWidth)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                ForEach(shownMessages, id: \.1.id) { index, message in
+                    row(message, at: index)
+                        .equatable()
+                        .background(RowProbe(controller: controller, id: message.id))
+                        .id(message.id)
+                }
+                // The inline church-finder card (after "Find a Church"), after the thread.
+                if model.churchPrompt.showsInlineCard {
+                    ChurchFinderBannerView(onFind: onFindChurch, onDismiss: { model.dismissChurchFinder() })
+                }
             }
-            .scrollPosition(id: $shell.scrollAnchorId, anchor: .top)
-            .scrollDismissesKeyboard(.interactively)
-            .onAppear {
-                // A layout change rebuilds this list: scroll back to where the reader was.
-                restoreScrollPosition(proxy)
+            .readableWidth(capped: capsReadableWidth)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(ScrollViewProbe(trace: trace, onAttach: { [controller] probe in
+                controller.attach(probe: probe)
+            }))
+        }
+    }
+
+    private func observedList(_ proxy: ScrollViewProxy) -> some View {
+        list
+        .scrollDismissesKeyboard(.interactively)
+        // A drag means the reader has taken over: stop moving the list (BITB-547).
+        .simultaneousGesture(DragGesture().onChanged { _ in
+            controller.follow.userDragged()
+            trace.dragChanged(messages: model.messages.count)
+        })
+        .onAppear {
+            trace.firstRow = { [weak shell, weak model] in
+                guard let shell = shell, let model = model else { return 0 }
+                return shell.messageWindow.start(in: model.messages.map { $0.id })
             }
-            .onChange(of: model.messages.last?.content) { _, _ in
+            shell.pinMessageWindow()
+            // A layout change rebuilds this list: scroll back to where the reader was.
+            restoreScrollPosition(proxy)
+        }
+        .onChange(of: messageIds) { _, _ in
+            shell.pinMessageWindow()
+        }
+    }
+
+    /// Every change that may move the list; `scrollToEnd` decides whether it does.
+    private func followingReply(_ content: some View, proxy: ScrollViewProxy) -> some View {
+        content
+        .onChange(of: model.messages.last?.content) { _, content in
+            trace.textChanged(
+                hasText: !(content ?? "").isEmpty,
+                streaming: model.isStreaming,
+                messages: model.messages.count
+            )
+            scrollToEnd(proxy)
+        }
+        // A send or another chat: the list may be moved again.
+        .onChange(of: lastSentId) { _, _ in
+            showNewest(proxy)
+        }
+        // Another saved conversation can hold as many messages. The first save of a new one
+        // (nil to id) is the same conversation, so a drag is kept then. At the limit nothing can be
+        // saved, so nil to id is a chat opened from history.
+        .onChange(of: model.currentConversationId) { old, _ in
+            if old != nil || model.isSessionLimitReached {
+                showNewest(proxy, evenAtLimit: true)
+            }
+        }
+        .onChange(of: model.messages.count) { _, count in
+            // A send is logged as "reply start"; only an emptied chat needs its own line.
+            if count == 0 { trace.note("new chat", messages: count) }
+            scrollToEnd(proxy)
+        }
+        .onChange(of: model.messages.last?.crisis) { old, new in
+            // A card that has just arrived is shown once even after a drag, as on web. A later
+            // change of its country does not move the list.
+            if old == nil && new != nil {
+                controller.follow.restart()
+                scrollToEnd(proxy, force: true)
+            } else {
                 scrollToEnd(proxy)
             }
-            .onChange(of: model.messages.count) { _, _ in
-                scrollToEnd(proxy)
-            }
-            .onChange(of: model.followUps) { _, _ in
-                scrollToEnd(proxy)
-            }
-            .onChange(of: model.isStreaming) { _, streaming in
-                if !streaming { scrollToEnd(proxy) }
-            }
+        }
+        .onChange(of: model.followUps) { _, _ in
+            scrollToEnd(proxy)
+        }
+        .onChange(of: model.isStreaming) { _, streaming in
+            trace.replyChanged(streaming: streaming, messages: model.messages.count)
+            if !streaming { scrollToEnd(proxy) }
         }
     }
 
     private func restoreScrollPosition(_ proxy: ScrollViewProxy) {
-        guard let anchor = shell.scrollAnchorId else { return }
+        guard let anchor = shell.scrollAnchorId else {
+            scrollToEnd(proxy)
+            return
+        }
         proxy.scrollTo(anchor, anchor: .top)
         // Once more after layout: one scroll call alone can land before the rows have a size.
         DispatchQueue.main.async {
@@ -749,10 +827,97 @@ private struct MessageList: View {
         }
     }
 
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        if let last = model.messages.last {
-            proxy.scrollTo(last.id, anchor: .bottom)
+    private func showNewest(_ proxy: ScrollViewProxy, evenAtLimit: Bool = false) {
+        controller.restart()
+        scrollToEnd(proxy, evenAtLimit: evenAtLimit)
+        // Once more after layout, for the same reason as above.
+        DispatchQueue.main.async {
+            guard evenAtLimit || !model.isSessionLimitReached,
+                  !controller.follow.userHasScrolled,
+                  let last = model.messages.last else { return }
+            proxy.scrollTo(last.id, anchor: ChatScrollRule.anchor(for: last))
         }
+    }
+
+    /// Moves to the newest message while `ReplyFollowRule` allows it. At the message limit the input
+    /// bar is swapped for the banner while the last answer ends. The list is left where it is then:
+    /// scrolling during that change left the screen blank (BITB-554).
+    private func scrollToEnd(_ proxy: ScrollViewProxy, evenAtLimit: Bool = false, force: Bool = false) {
+        guard evenAtLimit || !model.isSessionLimitReached else { return }
+        guard let last = model.messages.last else { return }
+        let anchor = ChatScrollRule.anchor(for: last)
+        let replyTop = anchor == .top ? controller.distanceFromTop(of: last.id) : nil
+        guard force || controller.follow.shouldMove(replyTop: replyTop) else { return }
+        shell.scrollAnchorId = last.id
+        proxy.scrollTo(last.id, anchor: anchor)
+    }
+}
+
+/// One message in the list. Equatable on everything it shows, so a publish of the streaming reply
+/// does not render the finished rows again (BITB-558). The closures are not compared: what they
+/// use is the message and the language, which are.
+@MainActor
+private struct MessageRow: View, Equatable {
+    struct Key: Equatable, Sendable {
+        let message: ChatMessage
+        let speechState: SpeechState
+        /// The question the rail shares with the answer; nil on a message with no rail.
+        let question: String?
+        let languageCode: String
+        let followUps: [String]
+        let feedbackId: ObjectIdentifier?
+    }
+
+    nonisolated let key: Key
+    let feedback: FeedbackViewModel?
+    let onCitationTap: (VerseTarget) -> Void
+    let onCrisisCountry: (String) -> Void
+    let onToggleListen: (String) -> Void
+    let onCopy: (String) -> Void
+    let onFollowUp: (String) -> Void
+
+    nonisolated static func == (lhs: MessageRow, rhs: MessageRow) -> Bool {
+        return lhs.key == rhs.key
+    }
+
+    private var rail: MessageRailActions? {
+        guard MessageActions.showsRail(for: key.message) else { return nil }
+        let answer = MessageActions.plainText(of: key.message)
+        let question = key.question ?? ""
+        return MessageRailActions(
+            speechState: key.speechState,
+            shareText: MessageActions.shareText(prefix: L10n.messageSharePrefix, question: question, answer: answer),
+            copyText: answer,
+            onToggleListen: { onToggleListen(answer) },
+            onCopy: { onCopy(answer) }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            MessageBubble(
+                message: key.message,
+                onCitationTap: onCitationTap,
+                feedback: feedback,
+                languageCode: key.languageCode,
+                onCrisisCountry: onCrisisCountry,
+                rail: rail
+            )
+            if !key.followUps.isEmpty {
+                FollowUpChipsView(suggestions: key.followUps, onSelect: onFollowUp)
+            }
+        }
+    }
+}
+
+/// Where the list rests on the newest message. A reply is shown from its top and stays there while it
+/// streams, as on Android, so it can be read from the start (BITB-547) and a crisis card stays on
+/// screen (BITB-542). While the reply is still short, the list cannot scroll that far and rests at
+/// the end. A local notice or error is shown at the end instead: anchoring a short notice at the
+/// top left the list past the end of its content, blank (BITB-554).
+enum ChatScrollRule {
+    static func anchor(for message: ChatMessage) -> UnitPoint {
+        message.role == .assistant && message.kind == .normal ? .top : .bottom
     }
 }
 
@@ -833,6 +998,7 @@ private struct PromptChip: View {
 private struct InputBar: View {
     @Bindable var model: ChatViewModel
     let capsReadableWidth: Bool
+    @FocusState private var isInputFocused: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
@@ -841,8 +1007,9 @@ private struct InputBar: View {
                 .font(.body)
                 .padding(.leading, 16)
                 .padding(.vertical, 12)
+                .focused($isInputFocused)
                 .submitLabel(.send)
-                .onSubmit { sendIfPossible() }
+                .onSubmit { sendIfPossible(from: .submit) }
                 // Hardware keyboard: Return sends, Shift+Return inserts a line break (BITB-428).
                 .onKeyPress(keys: [.return], phases: .down) { press in
                     switch KeyboardInput.returnAction(
@@ -851,7 +1018,7 @@ private struct InputBar: View {
                         isStreaming: model.isStreaming
                     ) {
                     case .send:
-                        sendIfPossible()
+                        sendIfPossible(from: .hardwareReturn)
                         return .handled
                     case .newline:
                         return .ignored
@@ -868,7 +1035,7 @@ private struct InputBar: View {
                 }
                 .accessibilityLabel(L10n.stop)
             } else {
-                Button { sendIfPossible() } label: {
+                Button { sendIfPossible(from: .button) } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
                         .foregroundStyle(model.canSend ? Theme.primary : Theme.outline)
@@ -894,9 +1061,12 @@ private struct InputBar: View {
         }
     }
 
-    private func sendIfPossible() {
+    private func sendIfPossible(from source: SendSource) {
         if model.canSend {
             model.send()
+            if KeyboardInput.dismissesKeyboard(after: source) {
+                isInputFocused = false
+            }
         }
     }
 }
@@ -935,12 +1105,28 @@ private struct ErrorBanner: View {
 
 @MainActor
 private struct BreakBanner: View {
+    let message: String
     let onContinue: () -> Void
     let onNewSession: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var notice: some View {
+        Text(message)
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.onBackground)
+            .frame(maxWidth: .infinity)
+    }
 
     var body: some View {
         // Like Android `SessionLimitActions`: continue keeps the thread, new session clears it.
         VStack(spacing: 8) {
+            // At accessibility text sizes the notice scrolls, so it cannot push the chat off screen.
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView { notice }.frame(maxHeight: 120)
+            } else {
+                notice.fixedSize(horizontal: false, vertical: true)
+            }
             Button(action: onContinue) {
                 Text(L10n.continueConversation).frame(maxWidth: .infinity)
             }

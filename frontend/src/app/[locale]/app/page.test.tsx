@@ -1,11 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
-import enMessages from "../../../../messages/en.json";
+import { describe, it, expect, vi, afterEach } from "vitest";
 
 vi.mock("next-intl/server", () => ({
   setRequestLocale: vi.fn(),
-  getTranslations: vi.fn(async ({ namespace }: { namespace: "App" }) => {
-    const ns = enMessages[namespace] as Record<string, string>;
+  getTranslations: vi.fn(async ({ locale }: { locale: string }) => {
+    const ns = catalogs[locale].App;
     return (key: string) => ns[key];
   }),
 }));
@@ -17,45 +16,75 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 vi.mock("@/i18n/routing", () => ({
-  routing: { locales: ["en"] },
+  routing: {
+    locales: ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"],
+    defaultLocale: "en",
+  },
 }));
 
-vi.mock("@/lib/testerLinks", () => ({
-  PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=test",
-}));
-
-// The page no longer branches on the User-Agent itself (that moved
-// client-side into AppInstallCta, see AppInstallCta.test.tsx for the
-// iOS-vs-non-iOS behavioral coverage) — this page just needs to render the
-// component with the right translated strings, as a fully static server
-// component (no `headers()` call, so it can stay prerendered).
+// Platform behaviour lives client-side in AppInstallCta (see its own tests);
+// this page only has to hand it the right strings and links.
 vi.mock("@/components/AppInstallCta", () => ({
-  default: (props: Record<string, string>) => (
+  default: (props: Record<string, string | null>) => (
     <div data-testid="app-install-cta">{JSON.stringify(props)}</div>
   ),
 }));
 
-import AppStoryPage from "./page";
+import AppStoryPage, { generateMetadata } from "./page";
 
-describe("AppStoryPage", () => {
-  it("renders as a static page and passes the translated CTA strings to AppInstallCta", async () => {
-    const jsx = await AppStoryPage({
-      params: Promise.resolve({ locale: "en" }),
-    });
-    render(jsx);
+const catalogs = Object.fromEntries(
+  Object.entries(
+    import.meta.glob("../../../../messages/*.json", {
+      eager: true,
+      import: "default",
+    }) as Record<string, unknown>,
+  ).map(([path, mod]) => [path.match(/([a-z]+)\.json$/)![1], mod]),
+) as Record<string, { App: Record<string, string> }>;
 
-    expect(screen.getByText(enMessages.App.title)).toBeInTheDocument();
+const LIVE = "https://apps.apple.com/app/vox-quieta/id1234567890";
 
-    const cta = screen.getByTestId("app-install-cta");
-    const props = JSON.parse(cta.textContent ?? "{}");
-    expect(props).toEqual({
-      iconAlt: enMessages.App.iconAlt,
-      ctaSub: enMessages.App.ctaSub,
-      ctaButton: enMessages.App.ctaButton,
-      iosCtaTitle: enMessages.App.iosCtaTitle,
-      iosCtaBody: enMessages.App.iosCtaBody,
-      iosCtaSub: enMessages.App.iosCtaSub,
-      playStoreUrl: "https://play.google.com/store/apps/details?id=test",
-    });
-  });
+const PHASES = [
+  ["coming soon", "", "ComingSoon", null],
+  ["live", LIVE, "Live", LIVE],
+] as const;
+
+describe.each(PHASES)("AppStoryPage (%s)", (_phase, url, suffix, storeUrl) => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(Object.keys(catalogs))(
+    "renders the phase copy and metadata for %s",
+    async (locale) => {
+      vi.stubEnv("NEXT_PUBLIC_APP_STORE_URL", url);
+      const params = Promise.resolve({ locale });
+      const t = catalogs[locale].App;
+
+      render(await AppStoryPage({ params }));
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        t[`title${suffix}`],
+      );
+      expect(screen.getByText(t[`label${suffix}`])).toBeInTheDocument();
+      expect(screen.getByText(t[`storyBody2${suffix}`])).toBeInTheDocument();
+
+      const cta = screen.getByTestId("app-install-cta");
+      expect(JSON.parse(cta.textContent ?? "{}")).toEqual({
+        locale,
+        iconAlt: t.iconAlt,
+        ctaSub: t.ctaSub,
+        iosCtaTitle: t.iosCtaTitle,
+        iosCtaBody: t.iosCtaBody,
+        comingSoonCaption: t.iosComingSoon,
+        appStoreAlt: t.appStoreBadgeAlt,
+        playAlt: t.playBadgeAlt,
+        playStoreUrl:
+          "https://play.google.com/store/apps/details?id=org.voxquieta",
+        appStoreUrl: storeUrl,
+      });
+
+      const meta = await generateMetadata({ params });
+      expect(meta.title).toBe(t[`metaTitle${suffix}`]);
+      expect(meta.description).toBe(t[`metaDescription${suffix}`]);
+      expect(meta.alternates?.canonical).toBe(`/${locale}/app`);
+    },
+  );
 });

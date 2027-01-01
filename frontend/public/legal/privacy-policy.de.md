@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # Datenschutzrichtlinie
 
 > _Diese Übersetzung wurde von einer KI erstellt und dient ausschließlich der Bequemlichkeit. Bei Auslassungen, Unklarheiten oder Widersprüchen zum englischen Original ist die englische Fassung verbindlich und vorrangig._
 
-Letzte Aktualisierung: 28. Dezember 2026
+Letzte Aktualisierung: 30. Dezember 2026
 
 ## Wer wir sind
 
@@ -40,6 +40,8 @@ Dein Nachrichtentext wird von diesen Anbietern **ausschließlich** verwendet, um
 - **Absturzberichte**: Wenn die App abstürzt, erfasst Firebase Crashlytics anonymisierte Diagnosedaten (Gerätemodell, Betriebssystemversion, App-Version, Stack-Trace). Persönliche Kennzeichen sind nicht enthalten.
 - **Nutzungsanalysen**: Firebase Analytics erfasst anonymisierte Nutzungsereignisse (Bildschirmaufrufe, Funktionsinteraktionen), um uns bei der Verbesserung der App zu helfen. Persönliche Kennzeichen sind nicht enthalten.
 
+Firebase wird nur in der Android-App verwendet. Die iPhone- und iPad-App sowie die Website verwenden Firebase nicht; die beiden obigen Punkte gelten für sie daher nicht.
+
 ### Daten, die wir NICHT erheben
 
 - Wir verlangen keine Kontoregistrierung.
@@ -61,8 +63,8 @@ Du kannst diesen Verlauf jederzeit ansehen, umbenennen, löschen oder vollständ
 
 | Dienst                              | Zweck                                                                                                                 | Datenschutzrichtlinie                                                           |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | Absturzberichte                                                                                                       | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics (Google)         | Anonymisierte Nutzungsanalysen                                                                                        | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics (Google)       | Absturzberichte (nur Android-App)                                                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | Anonymisierte Nutzungsanalysen (nur Android-App)                                                                      | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                          | KI-Antworterzeugung und Inhaltssicherheitsprüfung                                                                     | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI (Microsoft)            | Text-Embeddings für die Bibelstellensuche                                                                             | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                              | Ersatz-Inhaltssicherheitsprüfung (nur wenn die primäre Prüfung nicht verfügbar ist)                                   | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -101,7 +103,8 @@ Wir zählen die Nutzung der Vorlesefunktion anonym nach Sprache, Browser-Familie
   ausschließlich zur Verbesserung der Suchqualität verwendet.
 - **Feedback**: Deine Nachricht, die KI-Antwort und dein Kommentar werden 30 Tage lang aufbewahrt und danach gelöscht. Der übrige Feedback-Eintrag (Bewertung, Grund, Nachrichten-ID, Modell, Antwortzeit, Bibelstellenangaben und ein Einweg-Hash der Sitzungs-ID) wird 90 Tage lang aufbewahrt und danach gelöscht. Die Benachrichtigungs-E-Mails, die wir erhalten, enthalten keinen Nachrichtentext.
 - **Nachrichten über das Kontaktformular**: Betreff, Nachricht, die von dir angegebene E-Mail-Adresse und ein Einweg-Hash der Sitzungs-ID werden 90 Tage lang aufbewahrt und danach gelöscht. Sie werden ausschließlich verwendet, um dir zu antworten. Fehlerberichte aus der mobilen App werden ebenso lange aufbewahrt.
-- **Absturzberichte und Analysen**: von Google bis zu 14 Monate gemäß deren Standardrichtlinie aufbewahrt.
+- **IP-Adressen**: Wir speichern Ihre IP-Adresse nicht zusammen mit Feedback, Nachrichten des Kontaktformulars oder Fehlerberichten.
+- **Absturzberichte und Analysen**: von Google bis zu 14 Monate gemäß deren Standardrichtlinie aufbewahrt. Nur in der Android-App.
 - **Lokaler Gesprächsverlauf**: auf deinem Gerät gespeichert, bis du ihn über die App löschst oder die App deinstallierst.
 
 ## Deine Rechte (DSGVO)

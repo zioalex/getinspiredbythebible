@@ -1,6 +1,6 @@
 ---
 id: BITB-362
-status: in-review
+status: cancelled
 priority: P2
 size: S
 created: 2026-11-26
@@ -8,6 +8,8 @@ prs: [1342]
 ---
 
 # BITB-362: Allow Agent-Pod Egress to the llama.cpp LLM Provider (Supplemental Strict-Tier LAN Opt-In)
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 ## User story
 

@@ -339,8 +339,9 @@ describe("privacy policy discloses the church finder, bug reports and iOS permis
           .join("\n")
           .split(/\n(?=- |\s*\n)/)
           .filter((block) => bugReport[locale].test(block));
-        // Collected bullet, email exception, retention bullet, GDPR paragraph.
-        expect(mentions).toHaveLength(4);
+        // Collected bullet, email exception, retention bullet, IP address bullet (BITB-565),
+        // GDPR paragraph.
+        expect(mentions).toHaveLength(5);
       });
 
       it("says where to withdraw the permission for AI services", () => {
@@ -532,6 +533,74 @@ describe("privacy policy discloses feedback, contact form and SMTP2GO (BITB-329)
       it("has lastUpdated >= 2026-11-16", () => {
         const m = raw.match(/^lastUpdated:\s*(\d{4}-\d{2}-\d{2})\s*$/m);
         expect(m![1] >= "2026-11-16").toBe(true);
+      });
+    });
+  }
+});
+
+// BITB-565: the policy states that feedback, contact form messages and bug reports are stored without
+// an IP address, and that Firebase (crash reports and analytics) is used in the Android app only, in
+// every language. The backend stores no IP column for these records (api/feedback/models.py).
+describe("privacy policy states the IP address rule and the Android-only Firebase scope (BITB-565)", () => {
+  const ipLabel: Record<string, string> = {
+    en: "IP addresses",
+    it: "Indirizzi IP",
+    de: "IP-Adressen",
+    es: "Direcciones IP",
+    fr: "Adresses IP",
+    pt: "Endereços IP",
+    ru: "IP-адреса",
+    zh: "IP 地址",
+    ko: "IP 주소",
+    ar: "عناوين IP",
+    hi: "IP पते",
+  };
+
+  for (const locale of Object.keys(ipLabel)) {
+    const file =
+      locale === "en" ? "privacy-policy.md" : `privacy-policy.${locale}.md`;
+    const lines = readFileSync(join(legalDir, file), "utf8").split("\n");
+
+    describe(locale, () => {
+      it("has one IP address bullet in the retention list, before the crash report bullet", () => {
+        const ip = lines.findIndex((l) =>
+          l.startsWith(`- **${ipLabel[locale]}**`),
+        );
+        const crash = lines.findIndex(
+          (l) =>
+            l.startsWith("- **") && l.includes("14") && l.includes("Google"),
+        );
+        expect(ip).toBeGreaterThan(0);
+        expect(crash).toBe(ip + 1);
+        expect(
+          lines.filter((l) => l.startsWith(`- **${ipLabel[locale]}**`)),
+        ).toHaveLength(1);
+      });
+
+      it("says Firebase is Android only, in a paragraph, both table rows and the retention bullet", () => {
+        const paragraph = lines.filter(
+          (l) =>
+            /^[^-|#\s]/.test(l) &&
+            l.includes("Firebase") &&
+            l.includes("Android") &&
+            l.includes("iPad"),
+        );
+        expect(paragraph).toHaveLength(1);
+        const rows = lines.filter((l) =>
+          /^\| Firebase (Crash|Analytics)/.test(l),
+        );
+        expect(rows).toHaveLength(2);
+        rows.forEach((r) => expect(r).toContain("Android"));
+        const retention = lines.find(
+          (l) =>
+            l.startsWith("- **") && l.includes("14") && l.includes("Google"),
+        );
+        expect(retention).toContain("Android");
+      });
+
+      it("has lastUpdated >= 2026-12-30", () => {
+        const m = lines.join("\n").match(/^lastUpdated:\s*(\S+)\s*$/m);
+        expect(m![1] >= "2026-12-30").toBe(true);
       });
     });
   }

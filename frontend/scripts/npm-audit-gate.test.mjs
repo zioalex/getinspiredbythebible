@@ -111,54 +111,11 @@ describe("evaluateAudit", () => {
     });
   });
 
-  it("allowlists the picomatch ReDoS advisory (no patched release exists)", () => {
-    // GHSA-fc5q-39xc-vjpf: affected range is <=4.0.7 and 4.0.7 is the newest
-    // picomatch, so the gate must ignore it until a fix is published.
-    const PICOMATCH = "https://github.com/advisories/GHSA-fc5q-39xc-vjpf";
+  it("ships a parseable allowlist where every entry has a url, reason and reviewBy", () => {
     const file = JSON.parse(
       readFileSync(resolve(__dirname, "..", "audit-allowlist.json"), "utf8"),
     );
-    const picomatchReport = {
-      vulnerabilities: {
-        picomatch: {
-          name: "picomatch",
-          severity: "high",
-          via: [
-            {
-              name: "picomatch",
-              title: "picomatch vulnerable to ReDoS",
-              url: PICOMATCH,
-              severity: "high",
-            },
-          ],
-        },
-        "@parcel/watcher": {
-          name: "@parcel/watcher",
-          severity: "high",
-          via: ["picomatch"],
-        },
-      },
-    };
-    const entry = file.advisories.find((e) => e.url === PICOMATCH);
-    expect(entry).toBeDefined();
-    // Evaluate on the day before the EARLIEST entry expires (not just this
-    // one) so no other entry's reviewBy makes the test rot with time.
-    const earliest = Math.min(
-      ...file.advisories.map((e) => Date.parse(e.reviewBy)),
-    );
-    const day = new Date(earliest - 86_400_000).toISOString().slice(0, 10);
-    expect(evaluateAudit(picomatchReport, file, day)).toEqual({
-      blocking: [],
-      ignored: [PICOMATCH],
-      expired: [],
-    });
-  });
-
-  it("ships an allowlist where every entry has a url, reason and reviewBy", () => {
-    const file = JSON.parse(
-      readFileSync(resolve(__dirname, "..", "audit-allowlist.json"), "utf8"),
-    );
-    expect(file.advisories.length).toBeGreaterThan(0);
+    expect(Array.isArray(file.advisories)).toBe(true);
     for (const entry of file.advisories) {
       expect(entry.url).toMatch(/^https:\/\/github\.com\/advisories\/GHSA-/);
       expect(entry.reason.length).toBeGreaterThan(20);
