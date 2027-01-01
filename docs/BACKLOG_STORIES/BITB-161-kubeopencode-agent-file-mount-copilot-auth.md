@@ -1,6 +1,6 @@
 ---
 id: BITB-161
-status: todo
+status: cancelled
 priority: P2
 kind: chore
 size: S
@@ -9,6 +9,8 @@ created: 2026-09-13
 ---
 
 # BITB-161: KubeOpenCode Agent File-Mount Support for Copilot Auth
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 > **Note:** Originally filed as BITB-133 in PR #1069; renumbered to BITB-161
 > after BITB-111 (#1068) reclaimed BITB-133 for the renumbered
