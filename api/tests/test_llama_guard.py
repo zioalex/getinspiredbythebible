@@ -1215,3 +1215,105 @@ async def test_secondary_recovery_from_malformed_primary_resets_breaker():
     assert result.allowed is True
     assert mock_post.await_count == 2
     assert provider._breaker._consecutive_failures == 0
+
+
+# ---------------------------------------------------------------------------
+# BITB-474: a 200 with a non-JSON body is a malformed response
+# ---------------------------------------------------------------------------
+
+_BODY_MARKER = "ECHOED-USER-TEXT"
+
+_NON_JSON_BODIES = {
+    "html_page": f"<html><body>Bad gateway {_BODY_MARKER}</body></html>".encode(),
+    "empty_body": b"",
+    "truncated_json": f'{{"choices": [{{"message": "{_BODY_MARKER}'.encode(),
+    "invalid_utf8": _BODY_MARKER.encode() + b"\xff\xfe\xfa",
+    "nested_too_deeply": b"[" * 200_000,
+}
+
+
+def _raw_response(body: bytes) -> httpx.Response:
+    return httpx.Response(
+        200,
+        content=body,
+        headers={"content-type": "text/html"},
+        request=httpx.Request("POST", LlamaGuardProvider.OPENROUTER_ENDPOINT),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", _NON_JSON_BODIES.values(), ids=_NON_JSON_BODIES.keys())
+async def test_non_json_primary_recovers_through_secondary(body):
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    provider._breaker.record_failure()
+
+    def post(*args, **kwargs):
+        primary = kwargs["json"]["model"] == LlamaGuardProvider.MODEL
+        return _raw_response(body) if primary else _ok_response("safe")
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = post
+        result = await provider.analyze_text("hi", "en")
+
+    assert result.allowed is True
+    assert mock_post.await_count == 2
+    assert provider._breaker._consecutive_failures == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", _NON_JSON_BODIES.values(), ids=_NON_JSON_BODIES.keys())
+async def test_non_json_from_both_models_raises_and_opens_breaker(body):
+    from providers.llama_guard import LlamaGuardResponseError
+    from utils.circuit_breaker import CircuitOpenError
+
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = lambda *a, **k: _raw_response(body)
+        for _ in range(provider._breaker.failure_threshold):
+            with pytest.raises(LlamaGuardResponseError) as exc_info:
+                await provider.analyze_text("hi", "en")
+            assert exc_info.value.reason == "malformed_response"
+        calls = mock_post.await_count
+        assert calls == 2 * provider._breaker.failure_threshold
+        with pytest.raises(CircuitOpenError):
+            await provider.analyze_text("hi", "en")
+        assert mock_post.await_count == calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", _NON_JSON_BODIES.values(), ids=_NON_JSON_BODIES.keys())
+async def test_non_json_body_is_never_logged(body, caplog):
+    from providers.llama_guard import LlamaGuardResponseError
+
+    provider = LlamaGuardProvider(api_key="k")
+    provider.retry_jitter_max_ms = 0
+    with (
+        patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post,
+        caplog.at_level("DEBUG", logger="providers.llama_guard"),
+    ):
+        mock_post.side_effect = lambda *a, **k: _raw_response(body)
+        with pytest.raises(LlamaGuardResponseError):
+            await provider.analyze_text("hi", "en")
+
+    records = [r for r in caplog.records if "non-JSON body" in r.getMessage()]
+    assert [r.model for r in records] == [provider.MODEL, provider.SECONDARY_MODEL]
+    for record in records:
+        assert record.levelname == "WARNING"
+        assert record.status_code == 200
+        assert record.content_type == "text/html"
+        assert record.error_type in ("JSONDecodeError", "UnicodeDecodeError", "RecursionError")
+    logged = " ".join(str(vars(r)) for r in caplog.records) + caplog.text
+    for fragment in (_BODY_MARKER, "Bad gateway", "0xff"):
+        assert fragment not in logged
+
+
+@pytest.mark.asyncio
+async def test_value_error_outside_json_decoding_still_propagates():
+    provider = LlamaGuardProvider(api_key="k")
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
+        mock_post.side_effect = ValueError("programmer error")
+        with pytest.raises(ValueError, match="programmer error"):
+            await provider.analyze_text("hi", "en")
+    assert mock_post.await_count == 1

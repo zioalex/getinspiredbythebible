@@ -203,6 +203,7 @@ class AzLogsScriptTests(unittest.TestCase):
             "chat_stream_unhandled",
             "llm_all_models_exhausted",
             "llama_guard_malformed",
+            "Llama Guard API returned a non-JSON body",
             "content_safety_block",
             # BITB-320: client-side early stream ends and the recovery calls they trigger.
             "client_disconnected",

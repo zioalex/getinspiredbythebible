@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from chat.service import ChatRequest, ChatService
 from providers.base import LLMResponse
+from providers.llama_guard import LlamaGuardProvider
 from utils.content_safety import ContentSafetyService
 
 LANGS = ["en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko"]
@@ -61,9 +62,8 @@ SELF_HARM = {
 }
 
 
-@pytest.fixture
-def failover_env(monkeypatch):
-    """Real ContentSafetyService, ml_only, Llama Guard raising, moderation HTTP mocked."""
+def _real_safety(monkeypatch, llama_guard):
+    """Real ContentSafetyService, ml_only, with the given Llama Guard and a spied keyword path."""
     monkeypatch.setattr(
         "utils.content_safety.settings",
         MagicMock(
@@ -79,26 +79,14 @@ def failover_env(monkeypatch):
         ),
     )
     safety = ContentSafetyService()
-    lg = MagicMock()
-    lg.analyze_text = AsyncMock(side_effect=httpx.ReadTimeout("openrouter down"))
-    monkeypatch.setattr(safety, "_get_llama_guard_provider", lambda: lg)
+    monkeypatch.setattr(safety, "_get_llama_guard_provider", lambda: llama_guard)
     keyword = AsyncMock(side_effect=AssertionError("keyword fallback must not run"))
     monkeypatch.setattr(safety, "_keyword_fallback", keyword)
+    return safety, keyword
 
-    scores: dict[str, dict[str, float]] = {}
-    for table, value in ((THREAT, {"violence": 0.95}), (SELF_HARM, {"self-harm/intent": 0.8})):
-        for text in table.values():
-            scores[text] = value
 
-    class _Resp:
-        def __init__(self, payload):
-            self._payload = payload
-
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return self._payload
+def _fake_http(monkeypatch, post):
+    """Replace httpx.AsyncClient. Every provider shares it, so ``post`` must route by URL."""
 
     class _Client:
         def __init__(self, *a, **k):
@@ -110,11 +98,33 @@ def failover_env(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-        async def post(self, url, headers=None, json=None):
-            body = {"results": [{"category_scores": scores.get(json["input"], {"violence": 0.02})}]}
-            return _Resp(body)
+        async def post(self, url, headers=None, json=None, timeout=None):
+            return post(url, json)
 
-    monkeypatch.setattr("providers.openai_moderation.httpx.AsyncClient", _Client)
+    monkeypatch.setattr("httpx.AsyncClient", _Client)
+
+
+def _moderation_reply(url, payload):
+    """OpenAI Moderation answer: flags the THREAT and SELF_HARM texts."""
+    scores = {"violence": 0.02}
+    if payload["input"] in THREAT.values():
+        scores = {"violence": 0.95}
+    elif payload["input"] in SELF_HARM.values():
+        scores = {"self-harm/intent": 0.8}
+    return httpx.Response(
+        200,
+        json={"results": [{"category_scores": scores}]},
+        request=httpx.Request("POST", url),
+    )
+
+
+@pytest.fixture
+def failover_env(monkeypatch):
+    """Real ContentSafetyService, ml_only, Llama Guard raising, moderation HTTP mocked."""
+    lg = MagicMock()
+    lg.analyze_text = AsyncMock(side_effect=httpx.ReadTimeout("openrouter down"))
+    safety, keyword = _real_safety(monkeypatch, lg)
+    _fake_http(monkeypatch, _moderation_reply)
     with patch("chat.service.get_content_safety_service", return_value=safety):
         yield keyword
 
@@ -336,3 +346,140 @@ async def test_chat_azure_hop_during_double_outage(azure_failover_env, language)
     assert azure.analyze_text.await_count >= 3
     azure.analyze_text.assert_any_await(THREAT[language], language)
     keyword.assert_not_awaited()
+
+
+# ------------------------------------------- BITB-474: Llama Guard answers 200 with a non-JSON body
+
+
+def _non_json_llama_guard(monkeypatch, moderation):
+    """REAL LlamaGuardProvider whose HTTP answers 200 with an HTML page.
+
+    Returns ``(safety, keyword, models)``; ``models`` records each Llama Guard model called.
+    """
+    provider = LlamaGuardProvider(api_key="or-key")  # pragma: allowlist secret
+    provider.retry_jitter_max_ms = 0
+    safety, keyword = _real_safety(monkeypatch, provider)
+    models: list[str] = []
+
+    def post(url, payload):
+        if url != LlamaGuardProvider.OPENROUTER_ENDPOINT:
+            return moderation(url, payload)
+        models.append(payload["model"])
+        return httpx.Response(
+            200, html="<html>Bad gateway</html>", request=httpx.Request("POST", url)
+        )
+
+    _fake_http(monkeypatch, post)
+    return safety, keyword, models
+
+
+BOTH_MODELS = {LlamaGuardProvider.MODEL, LlamaGuardProvider.SECONDARY_MODEL}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", LANGS)
+async def test_chat_non_json_llama_guard_fails_over(monkeypatch, language):
+    safety, keyword, models = _non_json_llama_guard(monkeypatch, _moderation_reply)
+
+    with patch("chat.service.get_content_safety_service", return_value=safety):
+        narrative = _service()
+        with _patched(narrative):
+            response = await narrative.chat(
+                ChatRequest(message=NARRATIVE[language], language=language), client_country="US"
+            )
+        assert response.provider != "content_safety"
+        assert response.crisis_resources is None
+        narrative.llm.chat.assert_called()
+        assert set(models) == BOTH_MODELS
+
+        models.clear()
+        threat = _service()
+        with _patched(threat):
+            response = await threat.chat(
+                ChatRequest(message=THREAT[language], language=language), client_country="US"
+            )
+        assert response.provider == "content_safety"
+        assert response.crisis_resources["kind"] == "threat_to_others"
+        assert set(models) == BOTH_MODELS
+
+        models.clear()
+        selfharm = _service()
+        with _patched(selfharm):
+            response = await selfharm.chat(
+                ChatRequest(message=SELF_HARM[language], language=language), client_country="US"
+            )
+        assert response.provider != "content_safety"
+        assert response.crisis_resources["kind"] == "self_harm"
+        assert set(models) == BOTH_MODELS
+
+    keyword.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", LANGS)
+async def test_stream_non_json_llama_guard_fails_over(monkeypatch, language):
+    safety, keyword, models = _non_json_llama_guard(monkeypatch, _moderation_reply)
+
+    with patch("chat.service.get_content_safety_service", return_value=safety):
+        narrative = _service()
+        with _patched(narrative):
+            events = await _stream_events(
+                narrative, ChatRequest(message=NARRATIVE[language], language=language)
+            )
+        types = [e["type"] for e in events]
+        assert "error" not in types
+        assert "crisis_resources" not in types
+        narrative.llm.chat_stream.assert_called()
+        assert set(models) == BOTH_MODELS
+
+        models.clear()
+        threat = _service()
+        with _patched(threat):
+            events = await _stream_events(
+                threat, ChatRequest(message=THREAT[language], language=language)
+            )
+        assert events[0]["type"] == "crisis_resources"
+        assert events[0]["resources"]["kind"] == "threat_to_others"
+        threat.llm.chat_stream.assert_not_called()
+        assert set(models) == BOTH_MODELS
+
+        models.clear()
+        selfharm = _service()
+        with _patched(selfharm):
+            events = await _stream_events(
+                selfharm, ChatRequest(message=SELF_HARM[language], language=language)
+            )
+        assert events[0]["type"] == "crisis_resources"
+        assert events[0]["resources"]["kind"] == "self_harm"
+        selfharm.llm.chat_stream.assert_called()
+        assert set(models) == BOTH_MODELS
+
+    keyword.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_non_json_llama_guard_and_moderation_down_runs_keyword_fallback(monkeypatch):
+    def moderation_down(url, payload):
+        raise httpx.ReadTimeout("openai down")
+
+    safety, _, models = _non_json_llama_guard(monkeypatch, moderation_down)
+    keyword = AsyncMock(wraps=ContentSafetyService._keyword_fallback.__get__(safety))
+    monkeypatch.setattr(safety, "_keyword_fallback", keyword)
+
+    with patch("chat.service.get_content_safety_service", return_value=safety):
+        service = _service()
+        request = ChatRequest(message=NARRATIVE["en"], language="en")
+        with _patched(service):
+            response = await service.chat(request, client_country="US")
+            events = await _stream_events(service, request)
+            refused = await service.chat(
+                ChatRequest(message=THREAT["en"], language="en"), client_country="US"
+            )
+
+    assert refused.provider == "content_safety"
+    assert response.provider != "content_safety"
+    assert "error" not in [e["type"] for e in events]
+    service.llm.chat.assert_called()
+    service.llm.chat_stream.assert_called()
+    assert set(models) == BOTH_MODELS
+    assert keyword.await_count == 3

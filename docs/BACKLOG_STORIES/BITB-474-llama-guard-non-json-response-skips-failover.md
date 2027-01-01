@@ -1,11 +1,12 @@
 ---
 id: BITB-474
-status: todo
+status: done
 priority: P2
 kind: fix
 milestone: R3
 size: XS
 created: 2026-12-24
+prs: [1556]
 depends_on: []
 ---
 
@@ -32,6 +33,13 @@ production logs (not checked).
 
 ## Acceptance criteria
 
-- [ ] A non-JSON 200 is treated as a malformed response: secondary model, breaker and ML failover
+- [x] A non-JSON 200 is treated as a malformed response: secondary model, breaker and ML failover
   apply
-- [ ] Tests through the provider and through `chat()` and `chat_stream()`
+- [x] Tests through the provider and through `chat()` and `chat_stream()`
+
+## Resolution
+
+`_call_model` turns any body that cannot be decoded as JSON (HTML, empty, truncated, invalid
+UTF-8, nested too deeply) into `LlamaGuardResponseError` (`malformed_response`), which the existing handlers already
+send to the secondary model, the breaker and the ML failover. The warning it logs names the status
+code and content type, never the body.

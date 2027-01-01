@@ -386,7 +386,7 @@ class LlamaGuardProvider:
         Make one classification request against `model` and parse the response.
 
         Raises httpx.HTTPError/httpx.TimeoutException on transport failure,
-        LlamaGuardResponseError on an empty/malformed response body. Does not
+        LlamaGuardResponseError on an empty, non-JSON or malformed response body. Does not
         touch the circuit breaker — analyze_text() records the outcome of the
         overall primary+secondary attempt sequence, not individual model calls.
         Records this call's latency to llama_guard.model_call_duration_ms
@@ -422,7 +422,24 @@ class LlamaGuardProvider:
                     timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
                 )
                 response.raise_for_status()
-                data = response.json()
+                try:
+                    data = response.json()
+                except (ValueError, RecursionError) as e:
+                    # Not JSON, or nested too deeply (BITB-474).
+                    # Never log the body or str(e): it could echo the user's message.
+                    logger.warning(
+                        "Llama Guard API returned a non-JSON body",
+                        extra={
+                            "text_hash": text_hash,
+                            "model": model,
+                            "error_type": type(e).__name__,
+                            "status_code": response.status_code,
+                            "content_type": response.headers.get("content-type"),
+                        },
+                    )
+                    raise LlamaGuardResponseError(
+                        "Llama Guard returned a non-JSON body", reason="malformed_response"
+                    ) from e
             except httpx.TimeoutException:
                 logger.warning(
                     "Llama Guard API timeout",
