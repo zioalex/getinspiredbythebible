@@ -1,0 +1,4 @@
+- Vox Quieta llega a iPhone y iPad, con chat, enlaces a versículos, escucha, copiar y compartir, y buscador de iglesias.
+- Los versículos de cada respuesta encajan mejor con el tema, y las citas respetan más fielmente la Biblia que elegiste.
+- Se reconocen más formas de citar versículos, también en coreano, hindi y chino.
+- Chats más fluidos, una tarjeta de ayuda fiable y mejor lectura en voz alta en Android.
