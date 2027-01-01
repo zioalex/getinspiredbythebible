@@ -25,8 +25,8 @@ Pre-recorded BITB-085 decisions: **no Ko-fi/donate entry point on iOS v1** (Guid
 Add one dated line per review: the outcome, the guideline cited if rejected, and what changed.
 
 - 2027-01-01 (owner report): the first version submitted by hand was **approved** and is live at
-  <https://apps.apple.com/app/vox-quieta/id6848645007>. The owner did not give a guideline, a rejection or a version
-  number; add them here if earlier rounds had any.
+  <https://apps.apple.com/app/vox-quieta/id6848645007>. No rejection happened (owner, 2027-01-01). The
+  owner gave no version number; add it here.
 
 ## App Privacy answers (BITB-532)
 

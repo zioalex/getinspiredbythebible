@@ -180,10 +180,14 @@ criteria below stay open. The only manual step per release is *Submit for Review
 - [x] **App approved and downloadable from the App Store.** (owner, 2027-01-01: live at `https://apps.apple.com/app/vox-quieta/id6848645007`)
 - [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
+      Checked 2027-01-01 against the live site: all 11 locales still say "iPhone and iPad coming soon" and carry
+      no App Store link, because the switch is unset. Owner step: set the repository variable
+      `NEXT_PUBLIC_APP_STORE_URL` to `https://apps.apple.com/app/vox-quieta/id6848645007` (Settings > Secrets and
+      variables > Actions > Variables), then redeploy the frontend (BITB-539). Re-check the 11 locales afterwards.
 - [x] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
       `docs/RELEASE_PROCESS.md` documents the two-store tag fan-out.
-- [ ] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
-      trail matters more than the pass.
+- [x] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
+      trail matters more than the pass. (No rejection happened: approved on the first review, owner 2027-01-01.)
 - [x] Owner step: before the first release tag, restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*`
       tags (*Settings > Rules > Rulesets*, target tags, restrict creations, updates and deletions; bypass for
       the admin role of release-please's token) and check that `RELEASE_PLEASE_TOKEN` still creates the tag.
