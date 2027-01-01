@@ -316,6 +316,17 @@ jobs:
             -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
             2>&1 | tee "$LOG_DIR/export.log"
 
+      # BITB-574: everything the manual step needs, on the run's Summary page. The upload is done, so a
+      # missing text is said there and does not fail the run.
+      - name: Show what to submit
+        if: github.ref_type == 'tag'
+        env:
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+          APP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          python3 scripts/ios_testflight.py submit-summary \
+            --version "$APP_VERSION" --build "$BUILD_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
       # Logs are not masked once uploaded as an artifact, so blank the identifiers first. The upload
       # below runs only when this step succeeded.
       - name: Scrub identifiers from logs

@@ -1,0 +1,3 @@
+- Smoother chats: the conversation stays still while a reply arrives.
+- The verses shown with an answer fit the point being made, and quoted verses match your chosen Bible more faithfully.
+- Verse references are recognised in more styles, including Korean, Hindi and Chinese.

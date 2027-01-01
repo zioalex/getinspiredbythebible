@@ -274,6 +274,34 @@ def ci_verdict(payload: object) -> str:
     return "cancelled" if conclusion == "cancelled" else "failed"
 
 
+def submit_summary(version: str, build: str, notes_dir: Path) -> str:
+    """Markdown for a release run's Summary page: the build to submit and the text to paste (BITB-574)."""
+    path = notes_dir / version / "app-store.txt"
+    text = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    lines = [
+        f"### Submit {version} for review",
+        "",
+        f"1. In App Store Connect, open version **{version}** (create it if needed) and choose build "
+        f"**{build}** once Apple has processed it (5 to 30 minutes).",
+    ]
+    if text:
+        lines += [
+            "2. Paste this into *What's New in This Version*:",
+            "",
+            "```text",
+            text,
+            "```",
+            "",
+        ]
+    else:
+        lines.append(
+            f"2. Write *What's New in This Version* yourself: `{path.as_posix()}` does not exist. "
+            "Do not name other platforms."
+        )
+    lines.append("3. Press *Submit for Review*.")
+    return "\n".join(lines)
+
+
 _XCODE_APP = re.compile(r"Xcode_([0-9]+(?:\.[0-9]+)*)\.app", re.ASCII)
 _XCODE_VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)*", re.ASCII)
 
@@ -433,6 +461,11 @@ def _cmd_marketing_version(args: argparse.Namespace, env: Mapping[str, str]) -> 
     return 0
 
 
+def _cmd_submit_summary(args: argparse.Namespace, env: Mapping[str, str]) -> int:
+    print(submit_summary(args.version, args.build, args.notes_dir))
+    return 0
+
+
 def _cmd_check_tag(args: argparse.Namespace, env: Mapping[str, str]) -> int:
     print(f"ok: tag v{check_tag(args.manifest, env)} matches the release manifest")
     return 0
@@ -451,6 +484,7 @@ _COMMANDS = {
     "marketing-version": _cmd_marketing_version,
     "check-tag": _cmd_check_tag,
     "ci-verdict": _cmd_ci_verdict,
+    "submit-summary": _cmd_submit_summary,
     "check-env": _cmd_check_env,
     "check-device-family": _cmd_check_device_family,
     "write-xcconfig": _cmd_write_xcconfig,
@@ -491,6 +525,10 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
     p = sub.add_parser("check-tag")
     p.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
     sub.add_parser("ci-verdict")
+    p = sub.add_parser("submit-summary")
+    p.add_argument("--version", required=True)
+    p.add_argument("--build", required=True)
+    p.add_argument("--notes-dir", type=Path, default=Path("release-notes"))
     args = parser.parse_args(argv)
 
     try:

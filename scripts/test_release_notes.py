@@ -169,12 +169,73 @@ GOOD_NOTE = (
 )
 
 
-def _write_notes(root: Path, version: str, locales=release_notes.LOCALES, text: str = GOOD_NOTE):
+def _write_notes(
+    root: Path,
+    version: str,
+    locales=release_notes.LOCALES,
+    text: str = GOOD_NOTE,
+    app_store: bool = True,
+):
     folder = root / release_notes.USER_NOTES_DIR / version
     folder.mkdir(parents=True, exist_ok=True)
     for locale in locales:
         (folder / f"{locale}.md").write_text(text, encoding="utf-8")
+    if app_store:
+        (folder / release_notes.APP_STORE_NOTES_FILE).write_text(GOOD_NOTE, encoding="utf-8")
     return folder
+
+
+# ------------------------------------------------ App Store "What's New in This Version" (BITB-574)
+
+
+def _app_store_errors(root: Path) -> list[str]:
+    return [e for e in release_notes.check_user_notes(root) if "app-store.txt" in e]
+
+
+@pytest.mark.parametrize(
+    ("version", "required"),
+    [("1.64.0", False), ("1.9.0", False), ("1.65.0", True), ("1.65.10", True), ("2.0.0", True)],
+)
+def test_app_store_text_is_required_from_the_first_ios_release(
+    tmp_path: Path, version: str, required: bool
+) -> None:
+    folder = _write_notes(tmp_path, version, app_store=False)
+    assert bool(_app_store_errors(tmp_path)) is required
+    (folder / release_notes.APP_STORE_NOTES_FILE).write_text(GOOD_NOTE, encoding="utf-8")
+    assert release_notes.check_user_notes(tmp_path, version) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "needle"),
+    [
+        ("- Better read aloud on Android\n", "names another platform (Android)"),
+        ("- Also on GOOGLE PLAY\n", "names another platform"),
+        ("- Get it from the Play Store\n", "names another platform"),
+        ("Plain line\n", "must be a '- ' bullet"),
+        ("- Done in BITB-123\n", "a story id"),
+        ("- " + "x" * 4000 + "\n", "App Store Connect allows 4000"),
+        (" \n", "empty"),
+    ],
+)
+def test_app_store_text_rules(tmp_path: Path, text: str, needle: str) -> None:
+    folder = _write_notes(tmp_path, "1.66.0")
+    (folder / release_notes.APP_STORE_NOTES_FILE).write_text(text, encoding="utf-8")
+    errors = _app_store_errors(tmp_path)
+    assert any(needle in e for e in errors), errors
+
+
+def test_app_store_text_may_be_longer_than_the_play_store_limit(tmp_path: Path) -> None:
+    folder = _write_notes(tmp_path, "1.66.0")
+    (folder / release_notes.APP_STORE_NOTES_FILE).write_text("- " + "x" * 600, encoding="utf-8")
+    assert _app_store_errors(tmp_path) == []
+
+
+def test_the_draft_workflow_writes_and_shows_the_app_store_text() -> None:
+    workflow = (_SCRIPTS_DIR.parent / ".github" / "workflows" / "user-release-notes.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "Write release-notes/${{ steps.guard.outputs.version }}/app-store.txt" in workflow
+    assert 'cat "$folder/app-store.txt"' in workflow
 
 
 def test_draft_user_notes_lists_done_features_then_fixes(stories) -> None:

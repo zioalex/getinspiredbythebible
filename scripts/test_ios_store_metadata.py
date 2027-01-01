@@ -23,7 +23,6 @@ LIMITS = {
     "keywords": 100,
     "promotional_text": 170,
     "description": 4000,
-    "release_notes": 4000,
 }
 
 
@@ -54,7 +53,7 @@ def test_urls_point_at_voxquieta_with_a_locale():
 
 
 def test_listing_does_not_mention_other_platforms_or_overclaim_privacy():
-    text = " ".join(read(f) for f in ("description", "promotional_text", "release_notes")).lower()
+    text = " ".join(read(f) for f in ("description", "promotional_text")).lower()
     for banned in ("android", "google play", "play store"):
         assert banned not in text
     # The privacy policy says normal use stores nothing, but contact messages and bug reports are
