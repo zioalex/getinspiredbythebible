@@ -60,6 +60,12 @@ CVE scan reads them. Until `main` has saved a new `build` cache, the scan still 
 On `main` the `build` job makes no release bundle, so what only a release build needs is still
 downloaded by `android-publish.yml` and by pull requests.
 
+The scan does not rely on the cache (BITB-530). It downloads the libraries of the release build itself
+(`scripts/android_release_libraries.init.gradle`) and runs `assembleDebug` for the build tools, then
+`scripts/check_android_scan_inputs.py` fails the job if a release library is not in the scanned
+directory or there are too few. If that check fails, fix the dependency resolution. Lower
+`MIN_LIBRARIES` only after removing libraries on purpose.
+
 When you add an Android job:
 
 - Call the action with the scope that fits best and `save: "false"`.

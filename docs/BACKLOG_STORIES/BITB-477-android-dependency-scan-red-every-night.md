@@ -41,3 +41,10 @@ and gRPC. Accepting a CVSS 9.8 finding is the owner's call.
 - [ ] The cause of the cancelled runs is found and fixed
 - [ ] A nightly run on `main` is green
 - [ ] Any suppression names the exact jars, so the same CVE in a shipped library still fails the scan
+
+## Notes from BITB-530 (2027-01-01)
+
+- CVE-2026-53914 is also reported on `kotlin-stdlib`, which is on the release classpath, so not every flagged jar is
+  build-time only.
+- The runs read on 2027-01-01 found no cached NVD database and downloaded it again. Likely cause, not checked:
+  `actions/cache` saves only after a successful job, and this job has not succeeded.
