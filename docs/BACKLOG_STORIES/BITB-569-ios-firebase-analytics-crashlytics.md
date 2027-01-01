@@ -16,6 +16,8 @@ As the owner, I want the iOS app to report the same product events and crashes a
 GA4/Crashlytics project shows engagement and stability for both platforms (BITB-137 Phase 2), without adding an
 advertising-ID permission prompt or weakening the App Privacy label more than necessary.
 
+Evaluate against Apple App Analytic. What are the main difference?
+
 ## Decisions (owner, 2027-01-01)
 
 | Question | Decision |
