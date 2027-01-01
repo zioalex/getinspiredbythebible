@@ -31,6 +31,7 @@ ios/
     Presentation/Theme/     Theme.swift: Android palette (light/dark), fonts, view modifiers (BITB-437)
     Resources/              Localizable.xcstrings (generated, 11 languages)
   App/VoxQuietaTests/       XCTest unit tests for the app target
+  app_store_assets/         App Store header/search images + screenshot sizes (BITB-534, not in the app)
   VoxQuietaCore/            Swift package: pure Foundation, no UIKit/SwiftUI/WebKit
     Package.swift           swift-tools-version 5.9, iOS 17 + macOS 14
     Sources/VoxQuietaCore/
