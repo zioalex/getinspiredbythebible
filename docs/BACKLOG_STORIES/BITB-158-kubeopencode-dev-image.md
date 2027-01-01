@@ -1,6 +1,6 @@
 ---
 id: BITB-158
-status: in-progress
+status: cancelled
 priority: P1
 kind: chore
 size: M
@@ -9,6 +9,8 @@ created: 2026-09-15
 ---
 
 # BITB-158: KubeOpenCode Dev Image — Bake CLI/Toolchain into Agent Image
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** PR pending (Dockerfile + CI build validation implemented; registry push and `executorImage` cutover on the live cluster are a manual follow-up, out of scope for this PR)
 **Migration note (2026-11-13, size):** (Dockerfile + build/push pipeline + docs; no app code)

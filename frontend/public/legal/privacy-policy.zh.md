@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # 隐私政策
 
 > _本译文由人工智能生成，仅供参考。如有遗漏、含糊或与英文原文不一致之处，以英文版本为准（英文版本为权威文本）。_
 
-最后更新：2026 年 12 月 28 日
+最后更新：2026 年 12 月 30 日
 
 ## 关于我们
 
@@ -40,6 +40,8 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 - **崩溃报告**：如果应用程序崩溃，Firebase Crashlytics 会收集匿名诊断信息（设备型号、操作系统版本、应用版本、堆栈跟踪）。不包含个人标识符。
 - **使用分析**：Firebase Analytics 收集匿名使用事件（屏幕查看次数、功能交互情况），以帮助我们改进应用程序。不包含个人标识符。
 
+Firebase 仅用于 Android 应用。iPhone 和 iPad 应用以及网站不使用 Firebase，因此上述两项不适用于它们。
+
 ### 我们不收集的数据
 
 - 我们不要求账号注册。
@@ -61,8 +63,8 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
 
 | 服务                                 | 用途                                                             | 隐私政策                                                                        |
 | ------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics（Google）       | 崩溃报告                                                         | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics（Google）         | 匿名使用分析                                                     | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics（Google）       | 崩溃报告（仅限 Android 应用）                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics（Google）         | 匿名使用分析（仅限 Android 应用）                                | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                           | AI 回应生成及内容安全检查                                        | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI（Microsoft）            | 用于圣经段落检索的文本嵌入                                       | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                               | 备用内容安全检查（仅在主要检查不可用时）                         | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -93,7 +95,8 @@ Vox Quieta（以下简称"我们"）是一款免费的圣经灵感应用程序�
   账户或任何 user-agent 字符串与其一起保存。这些记录仅用于提升检索质量。
 - **反馈**：您的消息、AI 回复和您的评论保留 30 天，之后删除。反馈记录的其余部分（评分、原因、消息标识符、模型、响应时间、经文引用以及会话标识符的单向哈希）保留 90 天，之后删除。我们收到的通知邮件不包含消息文本。
 - **联系表单消息**：主题、消息、您提供的电子邮件地址以及会话标识符的单向哈希保留 90 天，之后删除。这些数据仅用于回复您。移动应用的错误报告保留时间相同。
-- **崩溃报告和分析**：根据 Google 的标准政策，由 Google 保留最长 14 个月。
+- **IP 地址**：我们不会将您的 IP 地址与反馈、联系表单消息或错误报告一并保存。
+- **崩溃报告和分析**：根据 Google 的标准政策，由 Google 保留最长 14 个月。 仅限 Android 应用。
 - **本地对话历史记录**：存储在您的设备上，直至您通过应用程序将其删除或卸载该应用程序。
 
 ## 您的权利（GDPR）

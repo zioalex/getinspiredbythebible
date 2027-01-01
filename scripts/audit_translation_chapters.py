@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a translation's chapter coverage against the canonical Bible structure (BITB-516).
+"""Audit a translation's chapter coverage (BITB-516) and embedding coverage (BITB-519).
 
 The chapter endpoint answers 404 when a (book, chapter, translation) has no rows, and topic
 pages throw on that. This finds the gaps, either in the source JSON that
@@ -16,9 +16,15 @@ Usage:
     python scripts/audit_translation_chapters.py --translation krv --file krv.json
     python scripts/audit_translation_chapters.py --translation cuv --download     # fetch the source URL
     DATABASE_URL=... python scripts/audit_translation_chapters.py --translation cuv --db
+    DATABASE_URL=... python scripts/audit_translation_chapters.py --embeddings --all
 
-Exit code 1 when any gap is found, 0 when the translation is complete, 2 on a usage error.
-Fix: ``python scripts/load_bible.py --translation cuv --books "Revelation"``.
+``--embeddings`` checks the database for verses with no embedding, which semantic search cannot
+find. It fails when a translation has more than ``--max-missing`` (default 0) of them, or no
+verses at all. ``--all`` needs ``--db`` or ``--embeddings``.
+
+Exit codes: 0 complete, 1 a gap (chapters or embeddings) was found, 2 usage error.
+Fix chapter gaps: ``python scripts/load_bible.py --translation cuv --books "Revelation"``.
+Fix missing embeddings: ``python scripts/create_azure_embeddings.py``.
 """
 
 import argparse
@@ -141,6 +147,60 @@ async def audit_db(translation_code: str, database_url: str) -> dict:
     }
 
 
+async def embedding_counts(session) -> dict[str, tuple[int, int]]:
+    """``{translation: (verses, verses without an embedding)}`` for every translation with rows."""
+    from sqlalchemy import text
+
+    rows = (
+        await session.execute(
+            text(
+                "SELECT translation, COUNT(*), COUNT(*) - COUNT(embedding) "
+                "FROM verses GROUP BY translation"
+            )
+        )
+    ).all()
+    return {code: (verses, missing) for code, verses, missing in rows}
+
+
+async def audit_embeddings(codes: list[str], database_url: str) -> list[dict]:
+    """Embedding coverage for each of ``codes``; a code with no rows reports zero verses."""
+    from db_url import asyncpg_engine_args
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.orm import sessionmaker
+
+    url, connect_args = asyncpg_engine_args(database_url)
+    engine = create_async_engine(url, connect_args=connect_args)
+    try:
+        maker = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with maker() as session:
+            counts = await embedding_counts(session)
+    finally:
+        await engine.dispose()
+    reports = []
+    for code in codes:
+        verses, missing = counts.get(code, (0, 0))
+        reports.append({"translation": code, "verses": verses, "missing_embeddings": missing})
+    return reports
+
+
+def embeddings_failed(report: dict, max_missing: int) -> bool:
+    return report["verses"] == 0 or report["missing_embeddings"] > max_missing
+
+
+def format_embedding_report(report: dict, max_missing: int) -> str:
+    code, verses, missing = report["translation"], report["verses"], report["missing_embeddings"]
+    head = f"Embedding audit for '{code}'"
+    if verses == 0:
+        return f"{head}\n  FAIL: no verses loaded for '{code}'"
+    summary = f"{missing} of {verses} verses in '{code}' have no embedding"
+    if not embeddings_failed(report, max_missing):
+        return f"{head}\n  ok: {summary} (allowed: {max_missing})"
+    return (
+        f"{head}\n  FAIL: {summary} (allowed: {max_missing})\n"
+        "  repair: python scripts/create_azure_embeddings.py"
+    )
+
+
 def format_report(report: dict) -> str:
     lines = [f"Chapter audit for '{report['translation']}'"]
     if not has_gaps(report):
@@ -181,27 +241,56 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--translation", "-t")
     parser.add_argument(
-        "--all", action="store_true", help="With --db: audit every configured translation"
+        "--all",
+        action="store_true",
+        help="With --db or --embeddings: audit every configured translation",
     )
     parser.add_argument("--file", help="Source JSON (default: data/bible/translations/<code>.json)")
     parser.add_argument("--download", action="store_true", help="Fetch the source URL if no file")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--db", action="store_true", help="Audit the database (DATABASE_URL) instead")
+    mode.add_argument(
+        "--embeddings",
+        action="store_true",
+        help="Audit the database (DATABASE_URL) for verses without an embedding",
+    )
     parser.add_argument(
-        "--db", action="store_true", help="Audit the database (DATABASE_URL) instead"
+        "--max-missing",
+        type=int,
+        default=0,
+        help="With --embeddings: unembedded verses allowed per translation (default 0)",
     )
     parser.add_argument("--json", action="store_true", help="Print the report as JSON")
     args = parser.parse_args(argv)
-    if args.all and not args.db:
-        print("--all needs --db", file=sys.stderr)
+    if args.all and not (args.db or args.embeddings):
+        print("--all needs --db or --embeddings", file=sys.stderr)
         return 2
     if not args.all and args.translation not in TRANSLATIONS:
         print(f"Unknown translation: {args.translation}", file=sys.stderr)
         return 2
-    if args.db:
+    if args.embeddings and (args.file or args.download):
+        print("--embeddings audits the database; drop --file/--download", file=sys.stderr)
+        return 2
+    if args.max_missing < 0:
+        print("--max-missing cannot be negative", file=sys.stderr)
+        return 2
+    codes = list(TRANSLATIONS) if args.all else [args.translation]
+    if args.db or args.embeddings:
         url = os.getenv("DATABASE_URL")
         if not url:
-            print("--db needs DATABASE_URL", file=sys.stderr)
+            flag = "--db" if args.db else "--embeddings"
+            print(f"{flag} needs DATABASE_URL", file=sys.stderr)
             return 2
-        codes = list(TRANSLATIONS) if args.all else [args.translation]
+    if args.embeddings:
+        coverage = asyncio.run(audit_embeddings(codes, url))
+        for report in coverage:
+            print(
+                json.dumps(report, ensure_ascii=False, indent=2)
+                if args.json
+                else format_embedding_report(report, args.max_missing)
+            )
+        return 1 if any(embeddings_failed(r, args.max_missing) for r in coverage) else 0
+    if args.db:
         reports = [asyncio.run(audit_db(code, url)) for code in codes]
     else:
         reports = [
