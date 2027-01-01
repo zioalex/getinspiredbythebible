@@ -355,6 +355,11 @@ jobs:
         with:
           google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
+      # Built before the emulator starts, so that it only has to install and run.
+      - name: Build app and test APKs
+        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon -PbaseUrl=https://api.voxquieta.org/
+        working-directory: android
+
       - name: Enable KVM group for emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -364,8 +369,6 @@ jobs:
 
       - name: Install, launch, and test production TLS
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          TEST_CLASS: -Pandroid.testInstrumentationRunnerArguments.class=org.voxquieta.app.ApiCompatibilityTest
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86
@@ -374,11 +377,23 @@ jobs:
           emulator-options: >-
             -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            ./gradlew installDebug --no-daemon -PbaseUrl=https://api.voxquieta.org/
-            adb shell am start -W -n org.voxquieta.debug/org.voxquieta.app.MainActivity
-            ./gradlew connectedDebugAndroidTest --no-daemon -PbaseUrl=https://api.voxquieta.org/ "$TEST_CLASS"
-          working-directory: android
+          # Not connectedDebugAndroidTest: its second install of the app sometimes hung (BITB-522).
+          script: >-
+            bash scripts/android_api_compat.sh
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            org.voxquieta.app.ApiCompatibilityTest
+            device-log
+
+      # Also on success: an install that hung once and then worked leaves its evidence here.
+      - name: Upload device log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-log-api-${{ matrix.api-level }}
+          path: device-log/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
   # Prod APK build (debuggable, points to production backend), release AAB
