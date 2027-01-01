@@ -297,12 +297,17 @@ def test_push_paths_cover_the_app_and_exclude_tests_docs_and_this_workflow(workf
         "ios/project.yml",
         "ios/Config/**",
         "ios/Localization/**",
-        "release-notes/**",
-        ".release-please-manifest.json",
     }
     assert set(negative) == {"ios/App/VoxQuietaTests/**", "ios/VoxQuietaCore/Tests/**"}
     # A change to the README, the helper script or this workflow must not upload a build.
-    for not_triggering in ("ios/README.md", ".github/workflows/ios-testflight.yml"):
+    # BITB-564: nor may the files of a Release PR or of its What's New PR; the tag builds the release.
+    for not_triggering in (
+        "ios/README.md",
+        ".github/workflows/ios-testflight.yml",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "release-notes/1.65.0/en.md",
+    ):
         assert not any(fnmatch.fnmatch(not_triggering, p) for p in positive)
     # Every positive pattern is a real location in the repository.
     for pattern in positive:
@@ -988,30 +993,51 @@ def test_the_real_manifest_is_usable_for_the_app_version():
     assert mod.manifest_version(MANIFEST) == json.loads(MANIFEST.read_text())["."]
 
 
-def test_marketing_version_is_the_manifest_version(tmp_path, capsys):
-    path = write_manifest(tmp_path, "1.65.2")
-    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
-    assert code == 0 and out.strip() == "1.65.2"
+@pytest.mark.parametrize(
+    ("ref_type", "released", "expected"),
+    [
+        ("tag", "1.65.2", "1.65.2"),  # a release: exactly the tag's version
+        ("branch", "1.65.0", "1.65.1"),  # a test build: the next patch (BITB-564)
+        ("branch", "1.65.9", "1.65.10"),  # a number, not a digit
+        ("branch", "2.0.0", "2.0.1"),
+    ],
+)
+def test_marketing_version_by_ref_type(ref_type, released, expected, tmp_path, capsys):
+    path = write_manifest(tmp_path, released)
+    code, out, _ = run(
+        ["marketing-version", "--manifest", str(path)], {"GITHUB_REF_TYPE": ref_type}, capsys
+    )
+    assert code == 0 and out.strip() == expected
 
 
-def test_marketing_version_ignores_any_switch_variable(tmp_path, capsys):
-    # The old IOS_VERSION_FROM_MANIFEST switch is gone: the version always follows the manifest.
-    path = write_manifest(tmp_path, "1.65.2")
-    for raw in ("", "false", "true", "nonsense"):
-        code, out, _ = run(
-            ["marketing-version", "--manifest", str(path)],
-            {"IOS_VERSION_FROM_MANIFEST": raw},
-            capsys,
-        )
-        assert code == 0 and out.strip() == "1.65.2"
+def test_a_test_build_is_above_the_last_release_and_not_above_the_next(tmp_path):
+    path = write_manifest(tmp_path, "1.65.9")
+
+    def key(version):
+        return tuple(int(part) for part in version.split("."))
+
+    test_build = key(mod.marketing_version(path, {"GITHUB_REF_TYPE": "branch"}))
+    assert test_build > key("1.65.9")
+    for next_release in ("1.65.10", "1.66.0", "2.0.0"):
+        assert test_build <= key(next_release)
 
 
+@pytest.mark.parametrize("env", [{}, {"GITHUB_REF_TYPE": ""}, {"GITHUB_REF_TYPE": "Tag"}])
+def test_marketing_version_refuses_to_guess_the_ref_type(env, tmp_path, capsys):
+    path = write_manifest(tmp_path)
+    code, out, err = run(["marketing-version", "--manifest", str(path)], env, capsys)
+    assert code == 1 and out == "" and "GITHUB_REF_TYPE" in err
+
+
+@pytest.mark.parametrize("ref_type", ["tag", "branch"])
 @pytest.mark.parametrize("version", ["1.64", "1.64.0-rc1", "v1.64.0", "", "1.64.0.1"])
 def test_marketing_version_fails_on_a_manifest_version_apple_would_reject(
-    version, tmp_path, capsys
+    version, ref_type, tmp_path, capsys
 ):
     path = write_manifest(tmp_path, version)
-    code, out, _ = run(["marketing-version", "--manifest", str(path)], {}, capsys)
+    code, out, _ = run(
+        ["marketing-version", "--manifest", str(path)], {"GITHUB_REF_TYPE": ref_type}, capsys
+    )
     assert code == 1 and out == ""
 
 
@@ -1128,7 +1154,7 @@ def test_app_version_step_feeds_archive_through_an_env_var(workflow):
     names = [s["name"] for s in steps]
     assert names.index("Choose the app version") < names.index("Archive")
     choose = steps[names.index("Choose the app version")]
-    assert "env" not in choose  # no switch: the version always comes from the manifest
+    assert "env" not in choose  # no switch: the manifest and GITHUB_REF_TYPE decide
     assert "ios_testflight.py marketing-version" in choose["run"]
     assert choose["id"] == "version"
     archive = steps[names.index("Archive")]

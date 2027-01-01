@@ -6,8 +6,9 @@ name: iOS TestFlight
 # on a release tag vX.Y.Z (see "Release tags" below).
 #
 # Automatic runs (push to main) always upload (never a dry run). The path filter lists only what
-# ends up in the app binary (including the What's New notes a release PR bumps): tests, the
-# README and this workflow do not start an upload. Put
+# changes the app between releases: tests, the README and this workflow do not start an upload, and
+# neither do release-notes/ or .release-please-manifest.json (BITB-564): merging the Release PR changes
+# only the manifest and CHANGELOG.md, and its tag builds the release, so each release is built once. Put
 # [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
 # pending wins); the build number is the Unix time when the macOS job starts, so it only goes up.
 #
@@ -34,9 +35,10 @@ name: iOS TestFlight
 # (a tag ruleset: create, move and delete) AND allow the tag pattern in the `testflight` environment; without the environment
 # rule GitHub refuses the job before it can read a secret (ios/README.md, "Release tags").
 #
-# APP VERSION: every upload (tag, push to main or dispatch) takes its version from
-# .release-please-manifest.json, the same version as the tag and as Android's versionName. The
-# 1.0.0 in ios/project.yml is only the default for a local build.
+# APP VERSION: a tag build has the version in .release-please-manifest.json, the same as the tag and as
+# Android's versionName. A test build (push to main, or a dispatch from main) has the next patch version,
+# 1.65.1 after release 1.65.0: Apple takes no more builds of a version once it is approved (BITB-564).
+# The 1.0.0 in ios/project.yml is only the default for a local build.
 #
 # Dry run (input dry_run=true): archive and export with signing but do NOT upload. Run this first
 # to prove signing before the first real upload. The first dispatch after merge is the real test:
@@ -54,8 +56,6 @@ on:
       - "ios/project.yml"
       - "ios/Config/**"
       - "ios/Localization/**"
-      - "release-notes/**"
-      - ".release-please-manifest.json"
       - "!ios/App/VoxQuietaTests/**"
       - "!ios/VoxQuietaCore/Tests/**"
     # Path filters are not applied to a tag push.
@@ -231,7 +231,7 @@ jobs:
         id: version
         run: |
           VERSION="$(python3 scripts/ios_testflight.py marketing-version)"
-          echo "App version from the release manifest: $VERSION"
+          echo "App version: $VERSION"
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Write export options

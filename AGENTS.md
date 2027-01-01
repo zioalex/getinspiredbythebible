@@ -499,14 +499,14 @@ See `android/COMPOSE_TESTS.md` for the tier design and promotion checklist.
 Path-filtered to `ios/**`, the string and What's New generators, `release-notes/**`, `.release-please-manifest.json` and Android `values*/strings.xml`. The guard also scans `ios/App/VoxQuieta`. XCUITest arrives with a later
 BITB-087 slice.
 
-`ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message, and also started by changes to `release-notes/**` or the release manifest; it runs `scripts/generate_ios_whats_new.py` before `xcodegen generate`): cloud-signed
+`ios-testflight.yml` (slice 4; `workflow_dispatch` with input `dry_run`, and since BITB-436 an automatic upload on every push to `main` that changes the app, skippable with `[skip testflight]` in the commit message, but not by the What's New or Release PR, whose tag builds the release (BITB-564); it runs `scripts/generate_ios_whats_new.py` before `xcodegen generate`): cloud-signed
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
 `check-env`, `check-device-family`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
 `destination`, `pick-xcode`, `scrub-logs`, and since BITB-088 `check-tag`, `marketing-version`, `ci-verdict`. A `vX.Y.Z`
 tag also runs it: a `gate` job checks the tag against `.release-please-manifest.json` and iOS CI before the upload,
 the build number is the Unix time when the macOS job starts, and the app version is the manifest's
-(`docs/RELEASE_PROCESS.md` -> *iOS publish chain*). It never submits for App Review. Unproven until its first real dispatch or tag.
+for a tag, the next patch for a test build from `main` (`docs/RELEASE_PROCESS.md` -> *iOS publish chain*). It never submits for App Review. Unproven until its first real dispatch or tag.
 
 ### Auto-update PR branches (`auto-update-prs.yml`)
 
