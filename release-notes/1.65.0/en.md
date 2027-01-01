@@ -1,0 +1,4 @@
+- Vox Quieta now comes to iPhone and iPad, with chat, verse links, listen, copy and share, and finding a church.
+- The verses shown with an answer fit the point being made, and quoted verses match your chosen Bible more faithfully.
+- Verse references are recognised in more styles, including Korean, Hindi and Chinese.
+- Smoother chats, a reliable help card, and better read aloud on Android.
