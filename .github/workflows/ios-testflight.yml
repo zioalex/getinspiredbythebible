@@ -2,14 +2,14 @@ name: iOS TestFlight
 
 # BITB-087 slice 4: archive the iOS app with cloud-managed signing (App Store Connect API key) and
 # upload it to TestFlight with plain xcodebuild. Runs by hand (workflow_dispatch) and, since
-# BITB-436, automatically on every push to main that changes the app itself; tag-triggered releases
-# and fastlane arrive with BITB-088.
+# BITB-436, automatically on every push to main that changes the app itself, and, since BITB-088,
+# on a release tag vX.Y.Z (see "Release tags" below).
 #
 # Automatic runs (push to main) always upload (never a dry run). The path filter lists only what
 # ends up in the app binary (including the What's New notes a release PR bumps): tests, the
 # README and this workflow do not start an upload. Put
 # [skip testflight] in the squash-merge message to skip one. Runs queue (one at a time, newest
-# pending wins); the build number is run number * 10 + attempt, so it only goes up.
+# pending wins); the build number is the Unix time when the macOS job starts, so it only goes up.
 #
 # SECRETS of the `testflight` ENVIRONMENT (Settings > Environments > testflight):
 #   APPSTORE_ISSUER_ID  App Store Connect API issuer id (UUID)
@@ -21,8 +21,22 @@ name: iOS TestFlight
 #     become ios/Config/Local.xcconfig (https only; the double-slash comment gotcha is handled).
 # The job fails closed, naming every missing or malformed one, and never prints a value.
 #
-# The environment allows the `main` branch only, so a run dispatched from another branch is refused
-# before it can read the secrets (ios/README.md, "Who can run it").
+# The environment allows the `main` branch (and the release tags) only, so a run dispatched from
+# another branch is refused before it can read the secrets (ios/README.md, "Who can run it").
+#
+# RELEASE TAGS (BITB-088): release-please's vX.Y.Z tag also uploads a TestFlight build, in this same
+# workflow so there is one build-number rule: the Unix time when the macOS job starts, which rises
+# with every upload and every re-run. The `gate` job runs first and refuses the upload when the tag and
+# .release-please-manifest.json disagree, or when iOS CI on the tagged commit is not green (it waits
+# up to 45 minutes). It never submits for App Review: that stays a manual step in App Store Connect.
+# A TAG RUN USES THE WORKFLOW FILE OF THE TAGGED COMMIT, so anyone who can push a tag can run a
+# modified copy of it with the signing secrets. Before the first tag, restrict who can create v* tags
+# (a tag ruleset: create, move and delete) AND allow the tag pattern in the `testflight` environment; without the environment
+# rule GitHub refuses the job before it can read a secret (ios/README.md, "Release tags").
+#
+# APP VERSION: every upload (tag, push to main or dispatch) takes its version from
+# .release-please-manifest.json, the same version as the tag and as Android's versionName. The
+# 1.0.0 in ios/project.yml is only the default for a local build.
 #
 # Dry run (input dry_run=true): archive and export with signing but do NOT upload. Run this first
 # to prove signing before the first real upload. The first dispatch after merge is the real test:
@@ -44,6 +58,9 @@ on:
       - ".release-please-manifest.json"
       - "!ios/App/VoxQuietaTests/**"
       - "!ios/VoxQuietaCore/Tests/**"
+    # Path filters are not applied to a tag push.
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -58,8 +75,9 @@ on:
 permissions:
   contents: read
 
+# A tag has its own group, so a later push to main cannot replace a queued release upload.
 concurrency:
-  group: ios-testflight
+  group: ios-testflight${{ github.ref_type == 'tag' && format('-{0}', github.ref_name) || '' }}
   cancel-in-progress: false
 
 # A pipe into tee must not mask a failing xcodebuild: every run step uses pipefail.
@@ -68,13 +86,84 @@ defaults:
     shell: bash -eo pipefail {0}
 
 jobs:
+  # Release tags only (BITB-088). A push to main or a dispatch skips it, and testflight runs anyway.
+  gate:
+    name: Check the release tag
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Tag matches the release manifest
+        run: python3 scripts/ios_testflight.py check-tag
+
+      # iOS CI runs on a push to main that changes the manifest or release notes, which every release
+      # commit does. No run after 10 minutes means this tag is not on such a commit: run iOS CI on
+      # it first (Actions, "iOS CI", Run workflow).
+      - name: Wait for iOS CI on the tagged commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          START="$(date +%s)"
+          GRACE=$((START + 600))
+          DEADLINE=$((START + 2700))
+          while :; do
+            # An API error (gh prints the error body and exits 1) is "no answer yet": only the 45 minute
+            # deadline ends the wait, so a blip late in the wait cannot be mistaken for a missing run.
+            if RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${GITHUB_SHA}&per_page=100")"; then
+              VERDICT="$(printf '%s' "$RUNS" | python3 scripts/ios_testflight.py ci-verdict)"
+            else
+              VERDICT="api-error"
+            fi
+            echo "iOS CI on ${GITHUB_SHA}: ${VERDICT}"
+            NOW="$(date +%s)"
+            case "$VERDICT" in
+              success)
+                echo "ok: iOS CI is green on the tagged commit"
+                exit 0
+                ;;
+              cancelled)
+                echo "error: iOS CI on ${GITHUB_SHA} was cancelled (a newer push replaced it?); re-run it on that commit, then re-run this job" >&2
+                exit 1
+                ;;
+              failed)
+                echo "error: iOS CI did not succeed on ${GITHUB_SHA}; nothing is uploaded" >&2
+                exit 1
+                ;;
+              missing)
+                if [ "$NOW" -ge "$GRACE" ]; then
+                  echo "error: no iOS CI run exists for ${GITHUB_SHA}; run iOS CI on it, then re-run this job" >&2
+                  exit 1
+                fi
+                ;;
+            esac
+            if [ "$NOW" -ge "$DEADLINE" ]; then
+              echo "error: iOS CI on ${GITHUB_SHA} did not finish within 45 minutes" >&2
+              exit 1
+            fi
+            sleep 30
+          done
+
   testflight:
     name: Archive and upload (macOS)
-    # An automatic run can be skipped with [skip testflight] in the squash-merge message.
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip testflight]')
+    needs: [gate]
+    # gate is skipped for a push to main or a dispatch, and that must not skip the upload; a failed
+    # gate must. An automatic run can be skipped with [skip testflight] in the squash-merge message,
+    # but a release tag is never skipped.
+    if: >-
+      !cancelled() &&
+      (needs.gate.result == 'success' || needs.gate.result == 'skipped') &&
+      (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip testflight]'))
     runs-on: macos-15-intel
     timeout-minutes: 60
-    # The four signing secrets live in this environment, which GitHub releases to `main` only.
+    # The four signing secrets live in this environment, which GitHub releases to `main` and to release tags only.
     environment: testflight
     steps:
       # Paths only, no secret content. The runner context is not available in job-level env.
@@ -138,6 +227,13 @@ jobs:
           echo "Build number: $NUMBER"
           echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
 
+      - name: Choose the app version
+        id: version
+        run: |
+          VERSION="$(python3 scripts/ios_testflight.py marketing-version)"
+          echo "App version from the release manifest: $VERSION"
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Write export options
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -166,6 +262,7 @@ jobs:
       - name: Archive
         env:
           BUILD_NUMBER: ${{ steps.build.outputs.number }}
+          MARKETING_VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -o pipefail
           mkdir -p "$LOG_DIR"
@@ -179,6 +276,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
             2>&1 | tee "$LOG_DIR/archive.log"
 
       # App Store Connect rejects a build without the privacy manifest or the compiled app icon.
