@@ -1,12 +1,12 @@
 ---
-lastUpdated: 2026-12-28
+lastUpdated: 2026-12-30
 ---
 
 # 개인정보 처리방침
 
 > _이 번역문은 인공지능에 의해 생성되었으며 편의 제공을 위한 것입니다. 누락, 모호함 또는 영어 원본과의 불일치가 있는 경우 영어 원본이 정본이며 우선합니다._
 
-최종 수정일: 2026년 12월 28일
+최종 수정일: 2026년 12월 30일
 
 ## 소개
 
@@ -40,6 +40,8 @@ Vox Quieta(이하 "당사", "우리")는 무료 성경 영감 앱입니다. 당�
 - **충돌 보고서**: 앱이 충돌하면 Firebase Crashlytics가 익명화된 진단 정보(기기 모델, OS 버전, 앱 버전, 스택 추적)를 수집합니다. 개인 식별자는 포함되지 않습니다.
 - **사용 분석**: Firebase Analytics가 앱 개선을 위해 익명화된 사용 이벤트(화면 조회, 기능 상호작용)를 수집합니다. 개인 식별자는 포함되지 않습니다.
 
+Firebase는 Android 앱에서만 사용됩니다. iPhone 및 iPad 앱과 웹사이트는 Firebase를 사용하지 않으므로 위의 두 항목은 해당되지 않습니다.
+
 ### 수집하지 않는 데이터
 
 - 계정 등록이 필요하지 않습니다.
@@ -61,8 +63,8 @@ Vox Quieta(이하 "당사", "우리")는 무료 성경 영감 앱입니다. 당�
 
 | 서비스                              | 목적                                                                                    | 개인정보 처리방침                                                               |
 | ----------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Firebase Crashlytics (Google)       | 충돌 보고                                                                               | [policies.google.com/privacy](https://policies.google.com/privacy)              |
-| Firebase Analytics (Google)         | 익명화된 사용 분석                                                                      | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Crashlytics (Google)       | 충돌 보고 (Android 앱 전용)                                                             | [policies.google.com/privacy](https://policies.google.com/privacy)              |
+| Firebase Analytics (Google)         | 익명화된 사용 분석 (Android 앱 전용)                                                    | [policies.google.com/privacy](https://policies.google.com/privacy)              |
 | OpenRouter                          | AI 응답 생성 및 콘텐츠 안전성 검사                                                      | [openrouter.ai/privacy](https://openrouter.ai/privacy)                          |
 | Azure OpenAI (Microsoft)            | 성경 구절 검색용 텍스트 임베딩                                                          | [privacy.microsoft.com](https://privacy.microsoft.com)                          |
 | OpenAI                              | 예비 콘텐츠 안전성 검사(기본 검사를 사용할 수 없을 때만)                                | [openai.com/enterprise-privacy](https://openai.com/enterprise-privacy/)         |
@@ -96,7 +98,8 @@ Vox Quieta(이하 "당사", "우리")는 무료 성경 영감 앱입니다. 당�
   품질을 개선하는 용도로만 사용됩니다.
 - **피드백**: 귀하의 메시지, AI 응답 및 의견은 30일간 보관된 후 삭제됩니다. 피드백 기록의 나머지 부분(평가, 사유, 메시지 식별자, 모델, 응답 시간, 성경 구절 참조 및 세션 식별자의 단방향 해시)은 90일간 보관된 후 삭제됩니다. 당사가 받는 알림 이메일에는 메시지 텍스트가 포함되지 않습니다.
 - **문의 양식 메시지**: 제목, 메시지, 귀하가 입력한 이메일 주소 및 세션 식별자의 단방향 해시는 90일간 보관된 후 삭제됩니다. 이 정보는 귀하에게 답변하는 목적으로만 사용됩니다. 모바일 앱의 버그 신고도 같은 기간 동안 보관됩니다.
-- **충돌 보고서 및 분석**: Google의 표준 정책에 따라 최대 14개월 동안 Google이 보존합니다.
+- **IP 주소**: 피드백, 문의 양식 메시지 또는 버그 신고와 함께 IP 주소를 저장하지 않습니다.
+- **충돌 보고서 및 분석**: Google의 표준 정책에 따라 최대 14개월 동안 Google이 보존합니다. Android 앱에서만 해당됩니다.
 - **로컬 대화 기록**: 앱에서 삭제하거나 앱을 제거할 때까지 기기에 저장됩니다.
 
 ## 귀하의 권리 (GDPR)

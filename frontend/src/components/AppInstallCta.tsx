@@ -1,48 +1,76 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Smartphone } from "lucide-react";
-import { isIOSUserAgent } from "@/lib/platformDetection";
+import StoreBadges from "@/components/StoreBadges";
+import {
+  detectMobilePlatform,
+  isIOSUserAgent,
+  type MobilePlatform,
+} from "@/lib/platformDetection";
 
 interface AppInstallCtaProps {
+  locale: string;
   iconAlt: string;
   ctaSub: string;
-  ctaButton: string;
   iosCtaTitle: string;
   iosCtaBody: string;
-  iosCtaSub: string;
+  comingSoonCaption: string;
+  appStoreAlt: string;
+  playAlt: string;
   playStoreUrl: string;
+  /** Null while the iPhone/iPad app is "coming soon". */
+  appStoreUrl: string | null;
 }
 
 /**
- * Primary call to action on the /app story page — Google Play on
- * Android/desktop, iOS "Add to Home Screen" instructions on iPhone.
+ * Primary call to action on the /app story page: the store badges, ordered for
+ * the visitor's platform. Before the iOS launch, iPhone visitors get the
+ * disabled App Store badge and the web app "Add to Home Screen" instructions.
  *
- * The iOS/non-iOS branch is detected client-side (rather than server-side
- * via the User-Agent request header) so that the page this renders inside
- * of can stay a fully static server component. `isIOS` defaults to `false`
- * so the very first render — both server-rendered HTML and the client's
- * initial hydration pass — always matches: the non-iOS (Play Store) CTA.
- * The iOS variant only swaps in after the `useEffect` below runs on the
- * client, avoiding any hydration mismatch.
+ * The platform is detected client-side (rather than server-side via the
+ * User-Agent request header) so that the page this renders inside of can stay
+ * a fully static server component. The state defaults to "desktop" so the very
+ * first render (server HTML and the client's hydration pass) always matches;
+ * the iPhone/iPad variants swap in after the `useEffect` below runs.
  */
 export default function AppInstallCta({
+  locale,
   iconAlt,
   ctaSub,
-  ctaButton,
   iosCtaTitle,
   iosCtaBody,
-  iosCtaSub,
+  comingSoonCaption,
+  appStoreAlt,
+  playAlt,
   playStoreUrl,
+  appStoreUrl,
 }: AppInstallCtaProps) {
-  const [isIOS, setIsIOS] = useState(false);
+  const [platform, setPlatform] = useState<MobilePlatform>("desktop");
+  const [isIPhone, setIsIPhone] = useState(false);
 
   useEffect(() => {
-    setIsIOS(isIOSUserAgent(navigator.userAgent));
+    setPlatform(
+      detectMobilePlatform(navigator.userAgent, navigator.maxTouchPoints),
+    );
+    setIsIPhone(isIOSUserAgent(navigator.userAgent));
   }, []);
 
+  const showWebApp = isIPhone && !appStoreUrl;
+  const badges = (
+    <StoreBadges
+      locale={locale}
+      platform={platform}
+      playStoreUrl={playStoreUrl}
+      appStoreUrl={appStoreUrl}
+      appStoreAlt={appStoreAlt}
+      playAlt={playAlt}
+      comingSoonCaption={comingSoonCaption}
+      hidePlay={showWebApp}
+    />
+  );
+
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 bg-white border border-primary-100 rounded-xl mb-12">
+    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4 p-5 bg-white border border-primary-100 rounded-xl mb-12">
       <img
         src="/app-icon.png"
         alt={iconAlt}
@@ -50,30 +78,18 @@ export default function AppInstallCta({
         height={64}
         className="w-16 h-16 rounded-2xl shrink-0"
       />
-      {isIOS ? (
-        <div className="flex-1">
-          <p className="font-semibold text-primary-900">Vox Quieta</p>
-          <p className="text-sm font-medium text-gray-800">{iosCtaTitle}</p>
-          <p className="text-sm text-gray-500 mb-2">{iosCtaSub}</p>
-          <p className="text-sm text-gray-600">{iosCtaBody}</p>
-        </div>
-      ) : (
-        <>
-          <div className="flex-1">
-            <p className="font-semibold text-primary-900">Vox Quieta</p>
-            <p className="text-sm text-gray-500">{ctaSub}</p>
-          </div>
-          <a
-            href={playStoreUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-full shadow-xs hover:shadow-sm transition-all whitespace-nowrap"
-          >
-            <Smartphone className="w-4 h-4" />
-            {ctaButton}
-          </a>
-        </>
-      )}
+      <div className="flex-1">
+        <p className="font-semibold text-primary-900">Vox Quieta</p>
+        <p className="text-sm text-gray-500">{ctaSub}</p>
+        {showWebApp && (
+          <>
+            <div className="mt-3 mb-4">{badges}</div>
+            <p className="text-sm font-medium text-gray-800">{iosCtaTitle}</p>
+            <p className="text-sm text-gray-600">{iosCtaBody}</p>
+          </>
+        )}
+      </div>
+      {!showWebApp && badges}
     </div>
   );
 }

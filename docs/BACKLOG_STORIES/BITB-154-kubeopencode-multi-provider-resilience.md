@@ -1,6 +1,6 @@
 ---
 id: BITB-154
-status: in-progress
+status: cancelled
 priority: P1
 kind: chore
 size: S
@@ -10,6 +10,8 @@ prs: [1077]
 ---
 
 # BITB-154: KubeOpenCode Multi-Provider Resilience — Cross-Provider Fallback + Survive Provider Outage
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** (PR #1077)
 **Migration note (2026-11-13, size):** (config change, already implemented; pending merge + cluster sync)

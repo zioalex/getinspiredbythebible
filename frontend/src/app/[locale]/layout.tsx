@@ -10,6 +10,8 @@ import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { getOgImageAlt } from "@/lib/ogImage";
 import { pageMetadata, buildJsonLd, SITE_NAME } from "@/lib/seo";
+import { PLAY_STORE_URL, appStoreId, appStoreUrl } from "@/lib/appLinks";
+import { buildMobileAppNodes } from "@/lib/appJsonLd";
 import { Providers } from "./providers";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import FooterGate from "@/components/FooterGate";
@@ -99,7 +101,17 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   const t = await getTranslations({ locale, namespace: "Metadata" });
-  const jsonLd = buildJsonLd({ locale, description: t("homeDescription") });
+  const jsonLd = buildJsonLd({
+    locale,
+    description: t("homeDescription"),
+    extraNodes: buildMobileAppNodes({
+      name: SITE_NAME,
+      playStoreUrl: PLAY_STORE_URL,
+      appStoreUrl: appStoreUrl(),
+    }),
+  });
+  // Safari's native "Get / Open" banner on iPhone and iPad, once the app is live.
+  const iosAppId = appStoreId();
 
   // When the Turnstile site key is baked into the build, kick off the script
   // fetch from <head> so it races with the HTML download and the dynamic
@@ -110,6 +122,9 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <head>
+        {iosAppId && (
+          <meta name="apple-itunes-app" content={`app-id=${iosAppId}`} />
+        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLd }}

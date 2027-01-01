@@ -13,6 +13,8 @@ final class ChatViewModel {
     static let maxFinalizeAssistantChars = 8_000
     /// BITB-320: one attempt plus one silent retry.
     static let finalizeAttempts = 2
+    /// How often at most a streaming reply's text is shown (BITB-558).
+    nonisolated static let publishInterval: TimeInterval = 0.1
 
     var inputText = ""
     private(set) var messages: [ChatMessage] = []
@@ -24,7 +26,7 @@ final class ChatViewModel {
     /// (supported code, BITB-438). Cleared by a new chat, a new send, a loaded conversation, Switch
     /// and Dismiss.
     private(set) var languageSuggestion: String?
-    /// The church-finder banner and inline card (BITB-439); per session, in memory, like Android.
+    /// The church-finder banner and inline card (BITB-439); offered once per chat, in memory (BITB-553).
     private(set) var churchPrompt = ChurchPrompt()
     /// BITB-531: the AI permission sheet is up because a send is waiting for it.
     private(set) var showsAIConsent = false
@@ -35,6 +37,7 @@ final class ChatViewModel {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let makeID: () -> String
     @ObservationIgnored private let finalizeRetryDelay: TimeInterval
+    @ObservationIgnored private let publishInterval: TimeInterval
     @ObservationIgnored private let deviceRegion: () -> String?
     /// Replaces the real 10 s wait of the rating controls; tests only (nil keeps the real wait).
     @ObservationIgnored private let feedbackSleeper: ((TimeInterval) async throws -> Void)?
@@ -58,8 +61,10 @@ final class ChatViewModel {
         makeID: @escaping () -> String = { UUID().uuidString },
         finalizeRetryDelay: TimeInterval = 1.5,
         deviceRegion: @escaping () -> String? = { Locale.current.region?.identifier },
-        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil
+        feedbackSleeper: ((TimeInterval) async throws -> Void)? = nil,
+        publishInterval: TimeInterval = ChatViewModel.publishInterval
     ) {
+        self.publishInterval = publishInterval
         self.feedbackSleeper = feedbackSleeper
         self.finalizeRetryDelay = finalizeRetryDelay
         self.deviceRegion = deviceRegion
@@ -79,10 +84,11 @@ final class ChatViewModel {
 
     /// The follow-up chips for the latest turn (BITB-438): the follow-ups of the last message when
     /// it is a finished, normal assistant reply. They live on the message, so they are cleared by a
-    /// new send (the last message is then the user's), a new chat, and the session-limit notice,
-    /// and a loaded conversation shows the ones stored with its latest answer.
+    /// new send (the last message is then the user's) and a new chat, and a loaded conversation
+    /// shows the ones stored with its latest answer. There are none at the message limit.
     var followUps: [String] {
-        guard let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
+        guard !isSessionLimitReached,
+              let last = messages.last, last.role == .assistant, last.kind == .normal, !last.isStreaming else {
             return []
         }
         return last.followUps
@@ -254,6 +260,8 @@ final class ChatViewModel {
         errorMessage = nil
         languageSuggestion = nil
         showsAIConsent = false
+        // BITB-553: a saved chat is not offered the church finder.
+        churchPrompt.endOffer()
         currentConversationId = id
         messages = (try? store.messages(conversationId: id)) ?? []
     }
@@ -320,6 +328,7 @@ final class ChatViewModel {
         var failure: Error?
         var errorEvent: StreamError?
         var stoppedByUser = false
+        let publisher = StreamPublisher(interval: publishInterval)
 
         do {
             let stream = try await api.streamChat(request)
@@ -345,11 +354,19 @@ final class ChatViewModel {
                     if !chunk.verses.isEmpty {
                         contextVerses = VerseList.unique(contextVerses + chunk.verses)
                     }
-                    updateMessage(assistantId) {
-                        $0.content = accumulated
-                        $0.contextVerses = contextVerses
+                    let text = accumulated
+                    let verses = contextVerses
+                    publisher.offer(hasText: !text.isEmpty) { [weak self] in
+                        // Never into another thread or a newer send.
+                        guard let self = self, myGeneration == self.generation else { return }
+                        self.updateMessage(assistantId) {
+                            $0.content = text
+                            $0.contextVerses = verses
+                        }
                     }
                 case .completion(let completion):
+                    // Nothing older may land on top of a corrected message.
+                    publisher.flush()
                     if let corrected = completion.correctedMessage, !corrected.isEmpty {
                         accumulated = corrected
                     }
@@ -386,6 +403,10 @@ final class ChatViewModel {
                 failure = error
             }
         }
+
+        // Everything received is shown before anything else happens (finalize can take a while). A
+        // stale task's waiting publish does nothing.
+        publisher.flush()
 
         // A stale task (the thread was switched or a newer send began) only saves its partial
         // text to its own conversation; it never touches the visible state or the counters.
@@ -670,16 +691,16 @@ final class ChatViewModel {
 
     // MARK: Internals
 
+    /// The "take a break" text shown with the two buttons at the limit.
+    var sessionLimitNotice: String {
+        return L10n.sessionLimit(preferences.sessionMaxRequests)
+    }
+
     private func reachSessionLimit() {
         guard !isSessionLimitReached else { return }
+        // No message is added to the thread: the notice is part of the banner that replaces the
+        // input bar, so the list does not have to move to show it (BITB-554).
         isSessionLimitReached = true
-        messages.append(ChatMessage(
-            id: makeID(),
-            role: .assistant,
-            content: L10n.sessionLimit(preferences.sessionMaxRequests),
-            kind: .notice,
-            createdAt: now()
-        ))
     }
 
     private func saveAbandoned(

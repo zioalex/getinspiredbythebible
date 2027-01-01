@@ -171,4 +171,35 @@ describe("Translation file consistency", () => {
       }
     }
   });
+
+  it("every locale has the store announcement keys (BITB-539)", () => {
+    const phased = [
+      "App.label",
+      "App.title",
+      "App.metaTitle",
+      "App.metaDescription",
+      "App.storyBody2",
+      "Welcome.appBody",
+    ].flatMap((key) => [`${key}ComingSoon`, `${key}Live`]);
+    const keys = [
+      ...phased,
+      "App.iosComingSoon",
+      "App.appStoreBadgeAlt",
+      "App.playBadgeAlt",
+      "AppLaunchBanner.comingSoon",
+      "AppLaunchBanner.live",
+      "AppLaunchBanner.learnMore",
+      "AppLaunchBanner.getOnAppStore",
+      "AppLaunchBanner.dismiss",
+    ];
+
+    for (const [locale, messages] of Object.entries(locales)) {
+      for (const key of keys) {
+        expect(
+          getValue(messages as Record<string, unknown>, key),
+          `${locale}.${key}`,
+        ).toBeTruthy();
+      }
+    }
+  });
 });

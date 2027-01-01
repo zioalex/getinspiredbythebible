@@ -1,13 +1,13 @@
 ---
 id: BITB-502
-status: in-progress
+status: done
 priority: P1
 kind: fix
 milestone: R2
 size: M
-prs: [1514, 1522]
+prs: [1514, 1522, 1560]
 created: 2026-12-26
-follow_ups: [BITB-509, BITB-513]
+follow_ups: [BITB-509, BITB-513, BITB-548]
 depends_on: []
 ---
 
@@ -63,7 +63,7 @@ for a quote that comes before its reference.
       reference in between are left unchanged, with tests.
 - [x] Integration test through `chat()` / `chat_stream()`: the fit-021 sentence is compared with
       the selected translation's Joshua 1:9, counted, and returned unchanged.
-- [ ] Owner step: decide on replacement after reviewing the logged mismatches and the
+- [x] moved to BITB-548: Owner step: decide on replacement after reviewing the logged mismatches and the
       alternative-solutions analysis.
 
 ## Plan
