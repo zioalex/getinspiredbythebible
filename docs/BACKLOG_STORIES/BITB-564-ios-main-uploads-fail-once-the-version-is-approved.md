@@ -1,6 +1,6 @@
 ---
 id: BITB-564
-status: todo
+status: done
 priority: P3
 kind: chore
 size: S
@@ -30,7 +30,21 @@ The fixed `1.0.0` of earlier uploads had the same problem; BITB-088 did not make
    separate train from the release.
 3. Leave it: a failed main upload is expected between releases and tags are the real builds.
 
+## Decision (owner, 2027-01-01)
+
+Release 1.65.0 produced three uploads: the What's New PR (as 1.64.0), the Release PR, and the tag (held back by
+its gate). The owner: "Cannot we configure the CI to avoid the double release when is a release PR? I need to test
+the releases in the testflight before promoting them...but when the Release PR is merged it means it has been
+already tested".
+
+So test builds from `main` must keep working, which is option 2, and merging a Release PR must not build:
+
+- `release-notes/**` and `.release-please-manifest.json` no longer start an upload. A Release PR changes only the
+  manifest and `CHANGELOG.md`, so only its tag builds the release.
+- Test builds get the next patch version; tag builds keep the manifest's.
+
 ## Acceptance criteria
 
-- [ ] The owner picks an option.
-- [ ] The chosen behaviour is built, tested and documented in `docs/RELEASE_PROCESS.md` (*iOS publish chain*).
+- [x] The owner picks an option. (option 2, see *Decision*)
+- [x] The chosen behaviour is built, tested and documented in `docs/RELEASE_PROCESS.md` (*iOS publish chain*).
+- [x] Merging a Release PR or its What's New PR starts no upload; the tag makes the only release build.

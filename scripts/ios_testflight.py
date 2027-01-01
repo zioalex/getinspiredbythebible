@@ -232,13 +232,22 @@ def manifest_version(path: Path) -> str:
     return version
 
 
-def marketing_version(manifest: Path) -> str:
-    """The app version of every upload: the release manifest's version, like Android's versionName.
+def marketing_version(manifest: Path, env: Mapping[str, str]) -> str:
+    """The app version of an upload, from the release manifest and the kind of ref being built.
 
-    Always on. A rejected 1.0.0 does not need a 1.0.0 build: rename the unreleased version in App
-    Store Connect to the new number and attach the newer build.
+    A release tag gets the manifest's version, like Android's versionName. A test build (any branch)
+    gets the next patch version (BITB-564): App Store Connect takes no more builds of a version once it
+    is approved, and the manifest keeps the last released version until the next Release PR merges. The
+    next patch is above the released version and never above the next release, whatever its bump is.
     """
-    return manifest_version(manifest)
+    version = manifest_version(manifest)
+    ref_type = env.get("GITHUB_REF_TYPE", "")
+    if ref_type == "tag":
+        return version
+    if ref_type != "branch":
+        raise ConfigError("GITHUB_REF_TYPE must be 'tag' or 'branch' to choose the app version")
+    major, minor, patch = version.split(".")
+    return f"{major}.{minor}.{int(patch) + 1}"
 
 
 def check_tag(manifest: Path, env: Mapping[str, str]) -> str:
@@ -429,7 +438,7 @@ def _cmd_write_key(args: argparse.Namespace, env: Mapping[str, str]) -> int:
 
 
 def _cmd_marketing_version(args: argparse.Namespace, env: Mapping[str, str]) -> int:
-    print(marketing_version(args.manifest))
+    print(marketing_version(args.manifest, env))
     return 0
 
 

@@ -365,11 +365,19 @@ re-running a workflow.
    and tags*): add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main`. Without it GitHub refuses the
    tag run before it can read a secret, which is the safe failure.
 
-**Each release uploads twice.** The Release PR changes `.release-please-manifest.json`, which also starts
-the push-to-`main` upload; the tag then uploads the same commit and version again with a higher build
-number. Both are fine, testers may be notified twice, and the tag build is the one to submit.
+**Test builds and the release build (BITB-564).** They come from different events, so each release is built
+once:
 
-**The app version.** Every upload (tag, push to `main` or dispatch) takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. **Limit (BITB-564):** once Apple approves a version, its pre-release train is closed, so a later push-to-`main` upload with the same version is rejected until the next release changes the manifest. Release tags are not affected.
+| What happens | TestFlight build | Version |
+|--------------|------------------|---------|
+| A push to `main` changes the app (or a dispatch from `main`) | Test build: try it before the Release PR merges | Next patch after the last release, e.g. `1.65.1` |
+| The What's New PR or the Release PR merges | None | |
+| release-please pushes the tag | Release build, behind the gate: the one to submit | The tag's, e.g. `1.66.0` |
+
+Merging the Release PR says the code on `main` was tested. The release build is compiled again from that
+code, so only its version, build number and What's New notes differ from the last test build.
+
+**The app version.** A release build takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. Test builds use the next patch because Apple closes a version to new builds once it is approved, and the manifest keeps that version until the next release. The next patch is above the last release and never above the next one.
 
 **When one store succeeds and the other fails.** The two workflows are independent, so a red run on one
 side never stops the other, and the stores can end up on different versions. Fix the failing side and
@@ -381,7 +389,8 @@ If the gate says iOS CI was **cancelled** on the tagged commit (a newer push to 
 run's 25 minutes replaces it), re-run iOS CI on that commit (*Actions > iOS CI > Run workflow* with the
 tag as the ref, or re-run its cancelled run), then re-run the failed gate. If iOS CI **failed**, fix it on
 `main` and cut a new release; do not upload a tag whose CI is red. Running *iOS TestFlight* from `main`
-builds `main`, which is not the tag, so only do that when `main` still has the release's code.
+makes a test build with the next patch version, never the release. To build the release again, re-run the
+tag's run or dispatch the workflow with the tag as the ref (the gate runs there too).
 
 **Tags not created by release-please.** The gate expects an iOS CI run on the tagged commit. If the tag
 points at a commit that changed no iOS path, run *iOS CI* on it first (*Actions > iOS CI > Run
