@@ -1,0 +1,24 @@
+// BITB-530: downloads the files of the Android release build and lists them, so that the nightly
+// CVE scan can check they are there. Fails if one cannot be resolved (`:app:dependencies` does not).
+allprojects {
+    if (path == ':app') {
+        tasks.register('listReleaseLibraries') {
+            // The desugaring library ships in the app too, but is not on the runtime classpath.
+            def desugaring = configurations.getByName('coreLibraryDesugaring')
+            if (!desugaring.canBeResolved) {
+                desugaring = configurations.detachedConfiguration(
+                    desugaring.allDependencies.toArray(new Dependency[0]))
+            }
+            def libraries = files(
+                configurations.getByName('releaseRuntimeClasspath').incoming.files,
+                desugaring.incoming.files)
+            def list = layout.buildDirectory.file('reports/release-libraries.txt')
+            inputs.files(libraries).withPropertyName('libraries')
+            outputs.file(list)
+            outputs.upToDateWhen { false }
+            doLast {
+                list.get().asFile.text = libraries.files*.path.sort().join('\n') + '\n'
+            }
+        }
+    }
+}

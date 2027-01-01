@@ -288,7 +288,8 @@ def _build_files() -> list[Path]:
         and not {"build", ".gradle"} & set(path.relative_to(ROOT).parts)
     ]
     github = [p for p in (ROOT / ".github").rglob("*") if p.suffix in SCANNED]
-    return [*android, *github, ROOT / "Makefile"]
+    init_scripts = list((ROOT / "scripts").glob("*.gradle"))
+    return [*android, *github, *init_scripts, ROOT / "Makefile"]
 
 
 def test_nothing_switches_verification_off() -> None:

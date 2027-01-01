@@ -15,7 +15,8 @@ jobs:
   # ---------------------------------------------------------------------------
   # Uses the official OWASP Dependency Check CLI (not the Gradle plugin) to
   # avoid BouncyCastle classpath conflicts between OWASP and AGP signing.
-  # Scans the Gradle dependency cache populated by resolving :app dependencies.
+  # Scans the Gradle dependency cache, after downloading the release libraries and build tools
+  # into it and checking that the release libraries are there.
   #
   # Moved out of android-ci.yml to avoid a 90-min NVD-download step on every
   # PR. The nightly schedule keeps CVE coverage fresh without blocking PRs.
@@ -27,7 +28,7 @@ jobs:
   dependency-check:
     name: OWASP Dependency Check
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
 
     steps:
       - name: Checkout
@@ -53,10 +54,19 @@ jobs:
         with:
           google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
-      - name: Resolve app dependencies to local cache
-        # Downloads all dependencies to ~/.gradle/caches without triggering AGP build tasks
-        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon
+      # BITB-530: `:app:dependencies` downloads no jars, so the scan depended on the restored cache.
+      # assembleDebug brings the build tools (KSP, Kotlin compiler), which are scanned too.
+      - name: Download the libraries of the release build and the build tools
+        run: >-
+          ./gradlew -I ../scripts/android_release_libraries.init.gradle
+          :app:listReleaseLibraries assembleDebug --no-daemon
         working-directory: android
+
+      - name: Check that the scan will see every release library
+        run: >-
+          python3 scripts/check_android_scan_inputs.py
+          --list android/app/build/reports/release-libraries.txt
+          --scan-dir "$HOME/.gradle/caches/modules-2/files-2.1"
 
       - name: Compute NVD cache key
         id: date
@@ -205,7 +215,10 @@ jobs:
         if: always()
         run: |
           EXIT="${{ steps.owasp.outputs.owasp_exit }}"
-          if [ -z "$EXIT" ] || [ "$EXIT" = "0" ]; then
+          if [ -z "$EXIT" ]; then
+            echo "❌ The OWASP Dependency Check did not run, see the first failed step."
+            exit 1
+          elif [ "$EXIT" = "0" ]; then
             echo "✅ OWASP Dependency Check passed."
           else
             echo "❌ OWASP Dependency Check failed with exit code $EXIT."
