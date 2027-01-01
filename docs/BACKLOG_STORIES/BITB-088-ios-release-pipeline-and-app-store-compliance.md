@@ -166,7 +166,7 @@ criteria below stay open. The only manual step per release is *Submit for Review
 Closed 2027-01-01 with the App Store approval and the publish pipeline merged (PR 1583). The four items below that
 only a live release or the deployed website can prove moved to BITB-573; they are not dropped.
 
-- [ ] Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step. (moved to BITB-573: proven only by the first real tag run)
+- [ ] *Moved to BITB-573 (proven only by the first real tag run).* Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
 - [x] The publish workflow refuses to upload when the tag and `.release-please-manifest.json`
       disagree, and when iOS CI on that commit is not green. (`gate` job in `ios-testflight.yml`, PR 1583; pinned by
       `scripts/test_ios_testflight.py`, including a shell simulation of the wait loop)
@@ -178,16 +178,16 @@ only a live release or the deployed website can prove moved to BITB-573; they ar
       pipeline, and the Guideline 4.2 native-capability list. (`ios/fastlane/metadata/review_information/notes.txt`, pasted into App Store Connect by the owner, 2026-12-30)
 - [x] Age rating questionnaire completed, with the reasoning recorded in
       `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten). (answered by the owner, 2026-12-30; the rating itself is still to be recorded in the doc)
-- [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
-      policy URLs pointing at `voxquieta.org`. (moved to BITB-573: owner checks screenshots and links)
+- [ ] *Moved to BITB-573 (owner checks screenshots and links).* Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
+      policy URLs pointing at `voxquieta.org`.
 - [x] Owner step: China mainland deselected in App Store Connect → Pricing and Availability. (owner, 2026-12-30)
 - [x] **App approved and downloadable from the App Store.** (owner, 2027-01-01: live at `https://apps.apple.com/app/vox-quieta/id6848645007`)
-- [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
+- [ ] *Moved to BITB-573 (the variable is set, the website needs its deploy and a re-check).* `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
       Checked 2027-01-01 against the live site: all 11 locales still say "iPhone and iPad coming soon" and carry
       no App Store link, because the switch is unset. Owner step: set the repository variable
       `NEXT_PUBLIC_APP_STORE_URL` to `https://apps.apple.com/app/vox-quieta/id6848645007` (Settings > Secrets and
-      variables > Actions > Variables), then redeploy the frontend (BITB-539). Re-check the 11 locales afterwards. (moved to BITB-573: the variable is set, the website needs its deploy and a re-check)
+      variables > Actions > Variables), then redeploy the frontend (BITB-539). Re-check the 11 locales afterwards.
 - [x] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
       `docs/RELEASE_PROCESS.md` documents the two-store tag fan-out.
 - [x] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
@@ -198,8 +198,8 @@ only a live release or the deployed website can prove moved to BITB-573; they ar
       A tag run uses the workflow file of the tagged commit, so this protects the signing secrets. (owner, 2026-12-31; ruleset `release tags` read back over the API: tag target, the pattern, creation/update/deletion/non-fast-forward, admin role bypass, active. `RELEASE_PLEASE_TOKEN` creating the tag is still to be seen at the next release.)
 - [x] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
       Environments > testflight > Deployment branches and tags*, or the tag run is refused. (owner-reported, 2026-12-31; the API for environments is not readable from the agent sandbox)
-- [ ] Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
-      *Submit for Review* in App Store Connect. That is the only manual step per release. (moved to BITB-573: first live release)
+- [ ] *Moved to BITB-573 (first live release).* Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
+      *Submit for Review* in App Store Connect. That is the only manual step per release.
 
 ## Follow-ups
 
