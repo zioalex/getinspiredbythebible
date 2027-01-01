@@ -1,12 +1,13 @@
 ---
 id: BITB-509
-status: todo
+status: done
 priority: P2
 kind: fix
 milestone: R2
 size: M
-prs: [1522]
+prs: [1522, 1561]
 created: 2026-12-26
+follow_ups: [BITB-543, BITB-544, BITB-545]
 depends_on: []
 ---
 
@@ -31,6 +32,29 @@ checked for these styles.
 
 ## Acceptance criteria
 
-- [ ] The three parsers recognise the styles above, with parity tests.
-- [ ] `2 Korinther`, `В Галатях` and `فيلبي` parse; a vocalised Arabic reference pairs with its quote.
-- [ ] Tests in all 11 languages show existing citation styles still parse.
+- [x] The three parsers recognise the styles above, with parity tests.
+- [x] `2 Korinther`, `В Галатях` and `فيلبي` parse; a vocalised Arabic reference pairs with its quote.
+- [x] Tests in all 11 languages show existing citation styles still parse.
+
+## Implemented
+
+- A chapter marker (`장`, `章`) separates chapter and verse only when a verse marker (`절`, `节`, `節`)
+  follows the verse number or range, so `5장 3가지` is not a citation. The markers live in
+  `tests/fixtures/verse_grammar.json`.
+- Book-name variants are in `api/utils/translation_registry.py` and
+  `tests/fixtures/localized_book_map.json`: `प्सल्म`, `1코린토서`, `2코린토서`, German numbered books
+  without the dot, `فيلبي`, `Галатях`.
+- `아가`, `애가`, `미가` and `요나` are read only at the start of a Hangul word, so `나아가 5장 3절`
+  is not Song of Solomon.
+- A spaced or `~` range (`3 - 5절`, `3~5절`) keeps its end verse. A spaced `~` is a range only
+  when `절` or `节` closes it.
+- Chapter markers and ranges never cross a line.
+- Android also reads `4 Mose` and `5 Mose`.
+- Quote pairing ignores Arabic diacritics and keeps offsets into the original text.
+- Parity is held by `tests/fixtures/verse_reference_corpus.json` (all three parsers).
+
+## Follow-ups
+
+- BITB-543: more Korean and Chinese forms (편/篇, 第…章第…节, ranges with repeated markers).
+- BITB-544: web loses Hindi numbered books once the server book names load.
+- BITB-545: Android does not link a citation in square brackets.

@@ -169,3 +169,12 @@ final class AdaptiveLayoutTests: XCTestCase {
         }
     }
 }
+
+/// BITB-546: the keyboard closes after sending from the screen, not after a hardware Return.
+final class KeyboardDismissalTests: XCTestCase {
+    func testSendingFromTheScreenClosesTheKeyboard() {
+        XCTAssertTrue(KeyboardInput.dismissesKeyboard(after: .button))
+        XCTAssertTrue(KeyboardInput.dismissesKeyboard(after: .submit))
+        XCTAssertFalse(KeyboardInput.dismissesKeyboard(after: .hardwareReturn))
+    }
+}

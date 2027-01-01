@@ -66,6 +66,7 @@ final class AppEnvironment {
             self.scriptureAPI = UnconfiguredAPI()
             self.supportAPI = UnconfiguredAPI()
         }
+        DiagnosticAppEvents.start(log: DiagnosticLog.shared)
         DiagnosticLog.shared.record(.info, .app, config.isValid ? "launch" : "launch without configuration")
         network.start()
     }

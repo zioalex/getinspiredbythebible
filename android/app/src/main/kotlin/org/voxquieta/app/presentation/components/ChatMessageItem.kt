@@ -140,6 +140,11 @@ private val RANGE_SEPARATOR_CLASS =
 private val NON_ASCII_DIGIT_CLASS =
     VerseGrammar.NON_ASCII_DIGIT_RANGES.joinToString("") { "${it.start}-${it.end}" }
 
+// BITB-509: `5장 3절` / `5章3节`. A chapter marker separates only when a verse marker follows
+// the verse number or range, so `5장 3가지` is not a citation.
+private val CHAPTER_MARKER_CLASS = VerseGrammar.CHAPTER_MARKERS.joinToString("")
+private val VERSE_MARKER_CLASS = VerseGrammar.VERSE_MARKERS.joinToString("")
+
 // Only the closing brackets are needed here — unlike versePatterns.ts, ChatMessageItem's
 // patterns never gate a match on an opening bracket before the book name.
 private val CLOSE_BRACKETS = VerseGrammar.CJK_BRACKET_PAIRS.joinToString("") { it.close.toString() }
@@ -192,6 +197,23 @@ private val COND_WS = "(?:(?<=[\\p{IsHan}\\p{IsHangul}$CLOSE_BRACKETS])\\s*|\\s+
 // BITB-113) for the same reason. Not `const val` for the same reason as COND_WS above.
 private val CV_DIGIT = "[0-9$NON_ASCII_DIGIT_CLASS]"
 
+// A range may be spaced ("3 - 5절") only when a verse marker closes it.
+private val SPACED_END = "(?=$CV_DIGIT+[$VERSE_MARKER_CLASS])"
+private val RANGE_SEP =
+    "(?:[$RANGE_SEPARATOR_CLASS]" +
+        "|\\h+[$RANGE_SEPARATOR_CLASS]\\h*$SPACED_END" +
+        "|[$RANGE_SEPARATOR_CLASS]\\h+$SPACED_END)"
+
+// Refuses a book name glued to a Hangul word it merely ends (아가 in 나아가).
+private val WORD_START_ONLY =
+    "(?!(?<=\\p{IsHangul})(?:${VerseGrammar.HANGUL_WORD_START_ONLY_BOOKS.joinToString("|")}))"
+
+private val CV_SEP =
+    // \h, not \s: a citation never crosses a line.
+    "(?:[$CV_SEPARATOR_CLASS]|\\h*[$CHAPTER_MARKER_CLASS]" +
+        "(?=\\h*$CV_DIGIT+(?:\\h*[$RANGE_SEPARATOR_CLASS]\\h*$CV_DIGIT+)?[$VERSE_MARKER_CLASS])\\h*)"
+private val VERSE_MARKER_OPT = "[$VERSE_MARKER_CLASS]?"
+
 /** Fallback regex used before book-name data loads from the API. */
 internal val DEFAULT_VERSE_REF_REGEX = Regex(
     // Alt 1 — numbered prefix ("1 ", "2 ", "3 ", "1. ", "2. ", "3. "), colon REQUIRED.
@@ -206,7 +228,7 @@ internal val DEFAULT_VERSE_REF_REGEX = Regex(
     // (e.g. Arabic "1 أخبار الأيام" = "1 Chronicles" — "أخبار" is matched by $BOOK_NAME,
     // "الأيام" is the one trailing word). {0,3} keeps 3x headroom, matching BITB-114's own bound.
     // See docs/DONE/BITB-117-android-verse-parser-alt1-redos-residual.md.
-    "([1-3](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$BOOK_NAME(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)[$CV_SEPARATOR_CLASS]($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)" +
+    "([1-5](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$BOOK_NAME(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
         "|" +
         // Alt 2 — no prefix. Colon branch or chapter-only branch (with guard).
         // Chapter-only uses (?!\s+[\p{Lu}\p{Lo}]) so that "See 1 Corinthians..." does NOT
@@ -221,7 +243,7 @@ internal val DEFAULT_VERSE_REF_REGEX = Regex(
         // [$CLOSE_BRACKETS] (from VerseGrammar.kt) optionally consumes a closing bracket
         // after the book name (e.g. 《约翰福音》3:16 or 「요한복음」3:16) so it does not
         // block the match.
-        "($BOOK_NAME)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:[$CV_SEPARATOR_CLASS]($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
+        "$WORD_START_ONLY($BOOK_NAME)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
 )
 
 /**
@@ -293,11 +315,11 @@ internal fun buildVerseRefRegex(
         // across LocalizedBookToEnglish.kt is 1 (e.g. Arabic "1 أخبار الأيام" = "1 Chronicles").
         // {0,3} keeps 3x headroom, matching BITB-114's bound. See
         // docs/DONE/BITB-117-android-verse-parser-alt1-redos-residual.md.
-        "([1-3](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$dynamicBookName(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)[$CV_SEPARATOR_CLASS]($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)" +
+        "([1-5](?:[\\s.][\\s]?|-[\\p{L}\\p{M}]{1,2}\\s+)$dynamicBookName(?:\\s+[\\p{L}][\\p{L}\\p{M}\\d]+){0,3})\\s+($CV_DIGIT+)$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT" +
             "|" +
             // Alt 2 — no prefix. Uses COND_WS for CJK/Hangul no-space support.
             // [$CLOSE_BRACKETS] (from VerseGrammar.kt) optionally consumes closing bracket after book name.
-            "($dynamicBookName)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:[$CV_SEPARATOR_CLASS]($CV_DIGIT+(?:[$RANGE_SEPARATOR_CLASS]$CV_DIGIT+)?)(?!$CV_DIGIT)|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
+            "$WORD_START_ONLY($dynamicBookName)[$CLOSE_BRACKETS]?$COND_WS($CV_DIGIT+)(?:$CV_SEP($CV_DIGIT+(?:$RANGE_SEP$CV_DIGIT+)?)(?!$CV_DIGIT)$VERSE_MARKER_OPT|(?!$CV_DIGIT)(?!\\s+[\\p{Lu}\\p{Lo}]))"
     )
 }
 
@@ -313,7 +335,9 @@ internal fun buildVerseRefRegex(
 internal fun cjkBookNamesFrom(localizedToEnglish: Map<String, String>): List<String> =
     localizedToEnglish.keys
         .filter { key ->
-            key.length >= 2 && key.all { ch ->
+            // A glued book number is allowed (1코린토서, BITB-509).
+            val name = if (key.isNotEmpty() && key[0] in '1'..'3') key.drop(1) else key
+            name.length >= 2 && name.all { ch ->
                 val script = Character.UnicodeScript.of(ch.code)
                 script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HANGUL
             }
@@ -459,13 +483,21 @@ internal fun injectVerseLinks(
             // regex allows nothing in between); chapter-only matches have none, and the verse
             // is empty then. The display text keeps the digits and range separator as written.
             val chapterGroup = result.groups[if (g[1].isNotEmpty()) 2 else 5]!!.range
-            val sep = if (verse.isNotEmpty()) search[chapterGroup.last + 1].toString() else ":"
-            val display = if (verse.isNotEmpty()) "$book $chapter$sep$verse" else "$book $chapter"
+            val sep = if (verse.isNotEmpty()) search[chapterGroup.last + 1] else ':'
+            // "5장 3절" / "3:16절" (BITB-509) cannot be rebuilt from its parts: show it as written.
+            val asWritten = verse.isNotEmpty() &&
+                (sep !in VerseGrammar.CHAPTER_VERSE_SEPARATORS ||
+                    search[result.range.last] in VerseGrammar.VERSE_MARKERS)
+            val display = when {
+                asWritten -> markdown.substring(result.range.first, result.range.last + 1)
+                verse.isNotEmpty() -> "$book $chapter$sep$verse"
+                else -> "$book $chapter"
+            }
             // The verse:// target carries ASCII digits and "-" only (BITB-179), whatever the
             // source used (Devanagari / fullwidth digits, "～" / "〜" ranges).
             val urlChapter = normalizeVerseDigits(chapter)
             val urlVerse = if (verse.isNotEmpty()) {
-                "/" + normalizeRangeSeparators(normalizeVerseDigits(verse))
+                "/" + normalizeRangeSeparators(normalizeVerseDigits(verse)).filterNot { it.isWhitespace() }
             } else {
                 ""
             }

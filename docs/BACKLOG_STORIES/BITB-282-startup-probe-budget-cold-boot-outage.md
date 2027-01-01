@@ -1,6 +1,6 @@
 ---
 id: BITB-282
-status: in-progress
+status: cancelled
 priority: P1
 kind: chore
 size: M
@@ -10,6 +10,8 @@ prs: [1272]
 ---
 
 # BITB-282: Startup-Probe Budget Too Tight for Cold Boots — 2026-11-09 Agent Outage (Slow Boot + Transient Network Dip = Kill Loop)
+
+**Cancelled (2026-12-26):** KubeOpenCode is no longer used (archived upstream 2026-12-01; owner stopped all KubeOpenCode activity). Closed without completing the remaining work; removal of the deployment is tracked in BITB-489.
 
 **Migration note (2026-11-13, status):** PR #1272 (constraint documented + upstream issue drafted; the probe budget itself is not fixable from this repo — it is hardcoded in the kubeopencode controller)
 **Incident:** 2026-11-09 ~09:10–09:56 UTC (KubeOpenCode rollout outage)

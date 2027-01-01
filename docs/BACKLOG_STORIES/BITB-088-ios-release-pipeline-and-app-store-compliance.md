@@ -1,13 +1,14 @@
 ---
 id: BITB-088
-status: todo
+status: done
 priority: P3
 kind: feature
 milestone: R2
 size: L
 rank: 260
 created: 2026-07-29
-prs: [1545]
+prs: [1545, 1581, 1583, 1594]
+follow_ups: [BITB-564, BITB-573]
 depends_on: [BITB-087]
 ---
 
@@ -55,9 +56,10 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
 - **fastlane** at `ios/fastlane/`, mirroring `android/fastlane/`, for build + upload. Signing per
   BITB-085's recorded strategy; if `match` is chosen, the certificate repo and its access are part of
   this story, not an afterthought.
-- **Build number continuity:** BITB-087 slice 4 uploads builds numbered run number * 10 + run
-  attempt from `ios-testflight.yml`. This pipeline must keep numbering above the last uploaded build
-  (App Store Connect rejects a number that is not higher).
+- **Build number continuity:** BITB-087 slice 4 uploaded builds numbered run number * 10 + run
+  attempt (about 350). A release tag waits in a gate for iOS CI, so a run-number would be fixed
+  before a later push to `main` could upload above it. Since BITB-088 the number is the Unix time
+  when the macOS job starts, which is above every earlier upload and rises with every re-run.
 - **Fail closed on missing secrets**, the way the Android release signing config does: non-signing
   tasks (build, test, lint) must keep working locally without any Apple credentials, and only an
   actual publish attempt may fail for missing secrets.
@@ -145,29 +147,65 @@ Mirror the Android pipeline's shape so there is one release mental model, not tw
   historical — leave the story's text intact (it is a `Done`-adjacent record) but ensure the iOS
   stories are the live pointer.
 
+## Progress (2026-12-30)
+
+Slice 1 (listing and compliance text): English metadata in `ios/fastlane/metadata/en-US/`, the review notes in
+`ios/fastlane/metadata/review_information/notes.txt`, the age-rating reasoning and the owner checklist in
+`docs/ios/app-store-compliance.md`, and `scripts/test_ios_store_metadata.py` pinning Apple's field limits. Already
+shipped earlier: `PrivacyInfo.xcprivacy` and the encryption flag (BITB-532), screenshots workflow (BITB-536), the
+website badge phase (BITB-539), TestFlight upload on every push to `main` (BITB-087).
+
+Slice 2 (PR 1583): the same `ios-testflight.yml` also runs on release tags (no separate `ios-publish.yml`, so
+there is one build-number rule). A `gate` job checks the tag against `.release-please-manifest.json` and waits for
+iOS CI on the tagged commit; the app version is the manifest's; the build number is the Unix time; the two-store
+section is in `docs/RELEASE_PROCESS.md`. It is not proven by a real tag run yet, which is why the first two
+criteria below stay open. The only manual step per release is *Submit for Review* in App Store Connect.
+
 ## Acceptance Criteria
 
-- [ ] Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
-- [ ] The publish workflow refuses to upload when the tag and `.release-please-manifest.json`
-      disagree, and when iOS CI on that commit is not green.
-- [ ] A local `xcodebuild` test/build run succeeds with **no** Apple credentials present.
-- [ ] `PrivacyInfo.xcprivacy` present and consistent with the App Privacy answers in App Store
-      Connect, which are in turn consistent with the Play Data safety answers.
-- [ ] `ITSAppUsesNonExemptEncryption` set; uploads stop prompting for export compliance.
-- [ ] Review notes cover: no account, no IAP/ads/tracking, no permissions, LLM content-safety
-      pipeline, and the Guideline 4.2 native-capability list.
-- [ ] Age rating questionnaire completed, with the reasoning recorded in
-      `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten).
-- [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
+Closed 2027-01-01 with the App Store approval and the publish pipeline merged (PR 1583). The four items below that
+only a live release or the deployed website can prove moved to BITB-573; they are not dropped.
+
+- [ ] *Moved to BITB-573 (proven only by the first real tag run).* Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
+- [x] The publish workflow refuses to upload when the tag and `.release-please-manifest.json`
+      disagree, and when iOS CI on that commit is not green. (`gate` job in `ios-testflight.yml`, PR 1583; pinned by
+      `scripts/test_ios_testflight.py`, including a shell simulation of the wait loop)
+- [x] A local `xcodebuild` test/build run succeeds with **no** Apple credentials present. (`app-tests` in `ios-ci.yml` builds unsigned with empty config placeholders, BITB-087)
+- [x] `PrivacyInfo.xcprivacy` present and consistent with the App Privacy answers in App Store
+      Connect, which are in turn consistent with the Play Data safety answers. (entered in App Store Connect by the owner, 2026-12-30; manifest pinned by `scripts/test_ios_privacy_manifest.py`)
+- [x] `ITSAppUsesNonExemptEncryption` set; uploads stop prompting for export compliance. (set in `ios/project.yml`; BITB-087 slice 4)
+- [x] Review notes cover: no account, no IAP/ads/tracking, no permissions, LLM content-safety
+      pipeline, and the Guideline 4.2 native-capability list. (`ios/fastlane/metadata/review_information/notes.txt`, pasted into App Store Connect by the owner, 2026-12-30)
+- [x] Age rating questionnaire completed, with the reasoning recorded in
+      `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten). (answered by the owner, 2026-12-30; the rating itself is still to be recorded in the doc)
+- [ ] *Moved to BITB-573 (owner checks screenshots and links).* Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
       policy URLs pointing at `voxquieta.org`.
-- [ ] Owner step: China mainland deselected in App Store Connect → Pricing and Availability.
-- [ ] **App approved and downloadable from the App Store.**
-- [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
+- [x] Owner step: China mainland deselected in App Store Connect → Pricing and Availability. (owner, 2026-12-30)
+- [x] **App approved and downloadable from the App Store.** (owner, 2027-01-01: live at `https://apps.apple.com/app/vox-quieta/id6848645007`)
+- [ ] *Moved to BITB-573 (the variable is set, the website needs its deploy and a re-check).* `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
-- [ ] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
+      Checked 2027-01-01 against the live site: all 11 locales still say "iPhone and iPad coming soon" and carry
+      no App Store link, because the switch is unset. Owner step: set the repository variable
+      `NEXT_PUBLIC_APP_STORE_URL` to `https://apps.apple.com/app/vox-quieta/id6848645007` (Settings > Secrets and
+      variables > Actions > Variables), then redeploy the frontend (BITB-539). Re-check the 11 locales afterwards.
+- [x] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
       `docs/RELEASE_PROCESS.md` documents the two-store tag fan-out.
-- [ ] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
-      trail matters more than the pass.
+- [x] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
+      trail matters more than the pass. (No rejection happened: approved on the first review, owner 2027-01-01.)
+- [x] Owner step: before the first release tag, restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*`
+      tags (*Settings > Rules > Rulesets*, target tags, restrict creations, updates and deletions; bypass for
+      the admin role of release-please's token) and check that `RELEASE_PLEASE_TOKEN` still creates the tag.
+      A tag run uses the workflow file of the tagged commit, so this protects the signing secrets. (owner, 2026-12-31; ruleset `release tags` read back over the API: tag target, the pattern, creation/update/deletion/non-fast-forward, admin role bypass, active. `RELEASE_PLEASE_TOKEN` creating the tag is still to be seen at the next release.)
+- [x] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
+      Environments > testflight > Deployment branches and tags*, or the tag run is refused. (owner-reported, 2026-12-31; the API for environments is not readable from the agent sandbox)
+- [ ] *Moved to BITB-573 (first live release).* Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
+      *Submit for Review* in App Store Connect. That is the only manual step per release.
+
+## Follow-ups
+
+- BITB-564: main uploads fail once their version is approved (owner decision pending).
+- BITB-573: prove the release pipeline on the first live tag, and the website badge after its deploy (the four
+  criteria above marked *moved to BITB-573*).
 
 ## Tests to Add
 

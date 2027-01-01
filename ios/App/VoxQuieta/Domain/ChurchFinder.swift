@@ -1,35 +1,37 @@
 import Foundation
 
-/// When the church-finder prompt shows in the chat. Mirrors Android `ChatViewModel`'s
-/// `showChurchFinderBanner` / `showChurchFinderInlineCard` exactly, including that the flags are
-/// per session in memory only (a restart or a new chat clears them; dismissing is not stored):
+/// When the church-finder prompt shows in the chat. It is offered once per chat (BITB-553), in
+/// memory only (a restart or a new chat clears it; nothing is stored). Android still has the older
+/// rule, which brings the card back, until BITB-555.
 ///
-/// - the banner above the input appears at exactly the third finished exchange (`== 3`, not
-///   `>= 3`, so a dismissed banner does not come back) and goes away at the next one;
-/// - the inline card in the message list appears from the fifth exchange when the banner is not
-///   showing, and stays until dismissed or until a new chat;
-/// - "Find a Church" hides the banner and shows the inline card;
-/// - dismissing hides both.
+/// - the banner above the input appears after the third finished exchange and goes away at the
+///   next one;
+/// - "Find a Church" hides the banner and shows the inline card in the message list, which stays
+///   until dismissed or until a new chat;
+/// - once offered, dismissed or opened, it does not come back in this chat, also not after
+///   "Continue" at the message limit restarts the count;
+/// - a saved chat opened from history offers nothing.
 struct ChurchPrompt: Equatable {
     static let bannerAtInteraction = 3
-    static let inlineCardFromInteraction = 5
 
     private(set) var showsBanner = false
     private(set) var showsInlineCard = false
+    /// The offer for this chat is used up.
+    private(set) var hasOffered = false
 
-    /// Called after a reply finished, with the session's new interaction count. Both flags are
-    /// worked out from the previous state, like Android's single state update.
+    /// Called after a reply finished, with the session's new interaction count.
     mutating func recordInteraction(count: Int) {
-        let banner = !showsBanner && !showsInlineCard && count == ChurchPrompt.bannerAtInteraction
-        let inline = showsInlineCard || (count >= ChurchPrompt.inlineCardFromInteraction && !showsBanner)
-        showsBanner = banner
-        showsInlineCard = inline
+        showsBanner = !hasOffered && count >= ChurchPrompt.bannerAtInteraction
+        if showsBanner {
+            hasOffered = true
+        }
     }
 
     /// The close button on the banner or the card.
     mutating func dismiss() {
         showsBanner = false
         showsInlineCard = false
+        hasOffered = true
     }
 
     /// "Find a Church" was tapped: the banner, the inline card or the Settings entry (Android's drawer
@@ -37,12 +39,21 @@ struct ChurchPrompt: Equatable {
     mutating func open() {
         showsBanner = false
         showsInlineCard = true
+        hasOffered = true
     }
 
-    /// A new chat starts a new session.
+    /// A new chat offers it again.
     mutating func reset() {
         showsBanner = false
         showsInlineCard = false
+        hasOffered = false
+    }
+
+    /// A saved chat was opened from history: nothing is offered until a new chat.
+    mutating func endOffer() {
+        showsBanner = false
+        showsInlineCard = false
+        hasOffered = true
     }
 }
 

@@ -213,36 +213,27 @@ green unit tests are not enough (the 2026-11-08 18:51 incident: a plugin
 with 26 green unit tests was dead on arrival in the live loader with
 `Plugin export is not a function`).
 
-1. **Run the live-config gate** (boots a scratch opencode pinned to the pod's
-   version on the COMMITTED `opencode.json`, isolated HOME/XDG — never the
-   live server):
+1. **Run the live-config gate.** It boots a scratch server of the opencode version the
+   OpenShell sandbox runs, on this checkout, with an isolated HOME/XDG. It needs no provider
+   key and calls no model:
 
    ```bash
-   make test-opencode-config-live           # normal mode
-   make test-opencode-config-live-selftest  # must catch the injected 18:51 bug
+   npm install -g "@opencode/cli@$(python3 scripts/test-opencode-config-live.py --print-version)"
+   make test-opencode-config-live           # the gate
+   make test-opencode-config-live-selftest  # must catch every injected defect
    ```
 
-   The `opencode Live Config Gate` CI job runs both modes automatically on
-   every `.opencode/**`/`opencode.json`/generator/Makefile change — but run
-   them locally first; a scratch boot takes seconds and the failure output
-   is richer than the CI log excerpt.
-2. **Zero `failed to load plugin` for every config-listed `file://` plugin and every
-   plugin in `.opencode/plugin/`**
-   is a hard requirement. npm-plugin resolution failures in the scratch env
-   are warnings (infra flakiness), and failures from outside the tree under
-   test are attributed to the pod's `/tools/opencode.json` leak — the gate
-   classifies all of these for you.
-3. **Pinned version discipline**: the gate pins the opencode version
-   (`PINNED_OPENCODE_VERSION` in `scripts/test-opencode-config-live.py`) and
-   cross-checks the `oc<x.y.z>` suffix of `agentImage` in
-   `agent-default-wf2.yaml` (the deployed pin). When the pod's opencode is
-   upgraded, bump the image tag AND the constant in the same change or the
-   gate blocks the merge — by design: the gate must test exactly what the
-   pod runs.
-4. **No provider key locally?** The dispatch-level check skips loudly
-   ("dispatch-level validation deferred to pod pre-flight"); everything
-   else still runs. In-pod runs have the key and exercise the full
-   parent→child dispatch.
+   `OPENCODE_BINARY` points it at an opencode that is not on `PATH`. The `opencode Live Config
+   Gate` CI job runs both modes on every `.opencode/**`, `opencode.json`, generator, Makefile
+   and sandbox `Dockerfile` change.
+2. **What fails it:** a plugin from `opencode.json` (npm ones included) or `.opencode/plugin/`
+   that does not load, a config value opencode skips as malformed, or an agent missing at
+   runtime. When a boot does not finish or the gate is killed, the output names the phase and
+   the elapsed time and shows the end of the log.
+3. **The version is not pinned in the gate.** It reads `ARG OPENCODE_VERSION` in
+   `k8s/openshell/image/Dockerfile`, so a PR that raises it tests the config against the new
+   version. The retired pod's 1.18.31 is no longer tested (BITB-567).
+4. **Not covered:** a real subagent dispatch (BITB-568).
 5. **Free-tier tier-1 invariant (BITB-279)**: every fallback chain's
    tier-1 hop must stay a free `openrouter/…:free` model — free models
    draw no credit, so the chain keeps serving while the paid key is

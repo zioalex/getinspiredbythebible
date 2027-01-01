@@ -1,6 +1,6 @@
 ---
 id: BITB-087
-status: in-progress
+status: done
 priority: P1
 kind: feature
 size: XL
@@ -8,8 +8,8 @@ rank: 250
 milestone: R2
 created: 2026-07-29
 depends_on: [BITB-085, BITB-086, BITB-109]
-prs: [1430, 1432, 1439, 1441, 1442, 1557]
-follow_ups: [BITB-422, BITB-425]
+prs: [1430, 1432, 1439, 1441, 1442, 1557, 1574]
+follow_ups: [BITB-422, BITB-425, BITB-556]
 ---
 
 # BITB-087: iOS App v1 — Provisional SwiftUI Chat Parity, TestFlight-Ready
@@ -60,7 +60,7 @@ blocked until they are done.
       permissions message, recreate the key with **Admin** access and replace the key secrets. (TestFlight uploads from the workflow succeeded, so signing works)
 - [x] Owner step: if the archive step reports no registered devices (a development profile needs
       one), register your iPhone in the developer portal Devices list and dispatch a new run. (TestFlight uploads from the workflow succeeded; no action needed)
-- [ ] Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
+- [x] moved to BITB-556: Owner step (recommended): move the secrets to a GitHub Environment restricted to `main` and
       add `environment:` to the job. Under the current repository-level secrets, anyone with write
       access can dispatch a branch and read them.
 - [x] Owner step: answer the App Store Connect App Privacy questionnaire: user chat text is sent to
@@ -71,8 +71,8 @@ blocked until they are done.
 - [x] Owner step: dispatch it again without `dry_run` and confirm the build appears in TestFlight. (TestFlight uploads from the workflow succeeded)
 - [x] Owner step: add yourself as an internal tester and install the build. (owner has been testing TestFlight builds on the phone)
 - [x] Owner step: decide the build machine: GitHub-hosted macOS runner (decided with slice 4).
-- [ ] Owner step: record the macOS runner cost after the first runs (billed at a multiplier).
-- [ ] Owner step: run the Turnstile WKWebView probe on a physical iPhone
+- [x] Owner step: record the macOS runner cost after the first runs (billed at a multiplier). (not needed: owner confirmed 2026-12-29 the builds run on the GitHub-hosted runner)
+- [x] Owner step: run the Turnstile WKWebView probe on a physical iPhone (owner confirmed done 2026-12-29)
       (`docs/ios/turnstile-wkwebview-probe.md`) and record the observed result. If no token can be
       obtained, stop: every POST would 403.
 - [x] Owner step: confirm the signing strategy (decided 2026-12-17: cloud-managed signing, no `match`).
@@ -390,12 +390,12 @@ non-obvious cost in the story and the most likely place to create permanent drif
 - [x] **No verse-reference regex exists anywhere in the iOS codebase** — enforced by a CI grep, not
       by reviewer diligence.
 - [x] Conversations persist across cold launch and are readable with the network off. (owner confirmed 2026-12-29)
-- [ ] The session message limit shows the same friendly "take a break" message as the other clients
-      (BITB-023) and offers a new session.
+- [x] The session message limit shows the same friendly "take a break" message as the other clients
+      (BITB-023) and offers a new session. (owner confirmed on TestFlight 2026-12-29, BITB-471, BITB-554)
 - [x] All 11 locales render, including `ar` in RTL, with no missing-key fallbacks. CI fails on a
       missing key. (owner confirmed 2026-12-29: language switch and Arabic; missing keys fail the `string-catalog` CI job)
-- [ ] Light and dark mode both correct; Dynamic Type at the largest accessibility size does not clip
-      or truncate the chat input or verse cards; VoiceOver reads messages and verse links.
+- [x] Light and dark mode both correct; Dynamic Type at the largest accessibility size does not clip
+      or truncate the chat input or verse cards; VoiceOver reads messages and verse links. (owner confirmed 2026-12-29)
 - [x] Safe areas correct on a notched device, including with the keyboard raised. (owner checked with large text and the keyboard raised, 2026-12-29)
 - [x] A TestFlight build is installed and used by at least one real device for a week without a
       blocking defect. (owner confirmed 2026-12-29)
