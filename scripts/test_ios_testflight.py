@@ -1293,3 +1293,37 @@ def test_gate_and_build_number_wiring(workflow):
     project = yaml.safe_load((ROOT / "ios/project.yml").read_text())
     plist = project["targets"]["VoxQuieta"]["info"]["properties"]
     assert plist["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
+
+
+# ------------------------------------------------ what to submit for review (BITB-574)
+
+
+def test_submit_summary_names_the_build_and_shows_the_text(tmp_path, capsys):
+    (tmp_path / "1.66.0").mkdir()
+    (tmp_path / "1.66.0" / "app-store.txt").write_text("- Smoother chats.\n", encoding="utf-8")
+    argv = ["submit-summary", "--version", "1.66.0", "--build", "1798841170"]
+    code, out, _ = run([*argv, "--notes-dir", str(tmp_path)], {}, capsys)
+    assert code == 0
+    assert "**1.66.0**" in out and "**1798841170**" in out
+    assert "```text\n- Smoother chats.\n```" in out
+    assert "Submit for Review" in out
+
+
+def test_submit_summary_says_when_the_text_is_missing(tmp_path, capsys):
+    argv = ["submit-summary", "--version", "1.66.0", "--build", "1", "--notes-dir", str(tmp_path)]
+    code, out, _ = run(argv, {}, capsys)
+    assert code == 0  # the build is already uploaded: say it, do not fail the run
+    assert "1.66.0/app-store.txt` does not exist" in out and "```" not in out
+
+
+def test_submit_summary_step_runs_after_the_upload_on_tags_only(workflow):
+    steps = _steps(workflow)
+    names = [s["name"] for s in steps]
+    step = steps[names.index("Show what to submit")]
+    assert names.index("Export (and upload unless dry run)") < names.index("Show what to submit")
+    assert step["if"] == "github.ref_type == 'tag'"
+    assert step["env"] == {
+        "BUILD_NUMBER": "${{ steps.build.outputs.number }}",
+        "APP_VERSION": "${{ steps.version.outputs.value }}",
+    }
+    assert "submit-summary" in step["run"] and '>> "$GITHUB_STEP_SUMMARY"' in step["run"]

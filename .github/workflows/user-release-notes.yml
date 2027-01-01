@@ -162,7 +162,12 @@ jobs:
             2. Translate en.md into it, de, es, fr, pt, ar, ru, zh, hi and ko, one file each in the same
                folder (e.g. release-notes/${{ steps.guard.outputs.version }}/it.md). Natural, idiomatic,
                same meaning and tone; at most 500 characters per file.
-            3. Run: python3 scripts/release_notes.py check --version ${{ steps.guard.outputs.version }}
+            3. Write release-notes/${{ steps.guard.outputs.version }}/app-store.txt: the English "What's New in
+               This Version" of the iPhone and iPad app on the App Store (README.md, "The App Store text").
+               1 to 5 lines, each starting with "- ", only what iPhone and iPad users notice: leave out
+               changes that only touch the website or Android, and never name Android, Google Play or the
+               Play Store (App Review rejects it). If nothing is left, write "- Bug fixes and improvements."
+            4. Run: python3 scripts/release_notes.py check --version ${{ steps.guard.outputs.version }}
                Fix every problem it reports and run it again until it prints OK.
 
             Write nothing outside release-notes/${{ steps.guard.outputs.version }}/. Do not commit or push.
@@ -212,12 +217,17 @@ jobs:
             echo
             cat "$folder/en.md"
             echo
+            echo "### App Store, \"What's New in This Version\" (pasted with Submit for Review)"
+            echo
+            cat "$folder/app-store.txt" || echo "❌ app-store.txt is missing"
+            echo
             echo "$check_line"
             echo
             echo "### Before merging"
             echo
             echo "- [ ] The English says what users notice, in plain words (edit \`$folder/en.md\` here if not)"
             echo "- [ ] Spot-check at least two translations"
+            echo "- [ ] The App Store text is right for iPhone and iPad users (edit \`$folder/app-store.txt\`)"
             if [ -n "$release_pr" ]; then
               echo "- [ ] Merge this PR **before** the Release PR #$release_pr"
             fi

@@ -11,7 +11,7 @@ Pre-recorded BITB-085 decisions: **no Ko-fi/donate entry point on iOS v1** (Guid
 - [x] `PrivacyInfo.xcprivacy` + App Privacy label answers (BITB-088). The file is complete (BITB-532); enter the answers below in App Store Connect. (owner, 2026-12-30)
 - [x] Age rating: answer the questionnaire in App Store Connect using the reasoning in *Age rating* below, then tick this and record the rating you got (BITB-088). (owner, 2026-12-30)
 - [x] Review notes: paste `ios/fastlane/metadata/review_information/notes.txt` into App Store Connect > App Review Information > Notes (covers Guideline 4.2, 5.1.2(i), the safety pipeline, no account/IAP/ads/tracking). Pinned by `scripts/test_ios_store_metadata.py`. (owner, 2026-12-30)
-- [x] Metadata under `ios/fastlane/metadata/en-US/` (English-only v1, limits pinned by `scripts/test_ios_store_metadata.py`). Enter each file's text in App Store Connect (no upload step exists until the publish workflow ships).
+- [x] Metadata under `ios/fastlane/metadata/en-US/` (English-only v1, limits pinned by `scripts/test_ios_store_metadata.py`). Enter each file's text in App Store Connect (nothing uploads it). The per-release *What's New in This Version* text is `release-notes/<version>/app-store.txt` (BITB-574).
 - [x] Screenshots: run the *iOS Store Screenshots* workflow (BITB-536) and upload its `app-store-screenshots` artifact for the required iPhone and iPad sizes. (owner, 2026-12-30)
 - [x] Support and privacy URLs entered: `https://voxquieta.org/en/about` and `https://voxquieta.org/en/privacy` (see the `*_url.txt` files). (owner, 2026-12-30)
 - [x] Owner step: China mainland deselected under Pricing and Availability (owner decision 2026-12-28, BITB-088 Part B). (owner, 2026-12-30)

@@ -33,6 +33,8 @@ Release PR whether the milestone is done:
   earlier release is never announced again; ``--milestone`` narrows the list to one milestone.
 * ``check``: validate every ``release-notes/<version>/`` folder (all 11 locales, at most 500
   characters, bullets only, no story ids or code); ``--version X.Y.Z`` also requires that folder.
+  From 1.65.0 on a folder also needs ``app-store.txt`` (BITB-574), the English "What's New in This
+  Version" for App Store Connect, which must not name another platform.
 
 The developer CHANGELOG.md stays as release-please writes it. Stdlib only.
 Tests: python -m pytest scripts/test_release_notes.py -v
@@ -68,6 +70,13 @@ USER_NOTES_DIR = "release-notes"
 LOCALES: tuple[str, ...] = ("en", "it", "de", "es", "fr", "pt", "ar", "ru", "zh", "hi", "ko")
 MAX_USER_NOTE_CHARS = 500
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+# App Store Connect "What's New in This Version" (BITB-574), pasted by hand with Submit for Review. The
+# listing is English only. App Review rejects text that names other platforms (Guideline 2.3.10).
+# Releases before the iPhone app joined the release tag have none.
+APP_STORE_NOTES_FILE = "app-store.txt"
+APP_STORE_NOTES_SINCE = "1.65.0"
+MAX_APP_STORE_NOTE_CHARS = 4000
+_OTHER_PLATFORM_RE = re.compile(r"\b(android|google play|play store)\b", re.IGNORECASE)
 STATUS_BLOCK_START = "<!-- release-gate-status:start -->"
 STATUS_BLOCK_END = "<!-- release-gate-status:end -->"
 _STATUS_BLOCK_RE = re.compile(
@@ -394,16 +403,23 @@ def unmatched_done_stories(stories: list[backlog.Story], milestone: str = "") ->
     return [s.id for s in pool if s.status == "done" and s.kind in ("feature", "fix") and not s.prs]
 
 
-def _check_note_file(path: Path, rel: str) -> list[str]:
-    """Problems with one ``release-notes/<version>/<locale>.md`` file."""
+def _check_note_file(
+    path: Path,
+    rel: str,
+    *,
+    missing: str = "every release needs all 11 languages",
+    limit: int = MAX_USER_NOTE_CHARS,
+    store: str = "the Play Store",
+) -> list[str]:
+    """Problems with one notes file of a ``release-notes/<version>/`` folder."""
     if not path.is_file():
-        return [f"{rel}: missing (every release needs all 11 languages)"]
+        return [f"{rel}: missing ({missing})"]
     text = path.read_text(encoding="utf-8").strip()
     if not text:
         return [f"{rel}: empty"]
     errors = []
-    if len(text) > MAX_USER_NOTE_CHARS:
-        errors.append(f"{rel}: {len(text)} characters, the Play Store allows {MAX_USER_NOTE_CHARS}")
+    if len(text) > limit:
+        errors.append(f"{rel}: {len(text)} characters, {store} allows {limit}")
     bad = next((ln for ln in text.splitlines() if ln.strip() and not ln.startswith("- ")), None)
     if bad is not None:
         errors.append(f"{rel}: every line must be a '- ' bullet: {bad!r}")
@@ -413,8 +429,28 @@ def _check_note_file(path: Path, rel: str) -> list[str]:
     return errors
 
 
+def _check_app_store_file(folder: Path, rel: str) -> list[str]:
+    """Problems with the App Store Connect text of a release that the iPhone app is part of."""
+    path = folder / APP_STORE_NOTES_FILE
+    if _version_tuple(folder.name) < _version_tuple(APP_STORE_NOTES_SINCE) and not path.exists():
+        return []
+    errors = _check_note_file(
+        path,
+        rel,
+        missing="the English App Store text, see release-notes/README.md",
+        limit=MAX_APP_STORE_NOTE_CHARS,
+        store="App Store Connect",
+    )
+    if path.is_file() and (found := _OTHER_PLATFORM_RE.search(path.read_text(encoding="utf-8"))):
+        errors.append(
+            f"{rel}: names another platform ({found.group(0)}); App Review rejects that, so say only "
+            "what iPhone and iPad users notice"
+        )
+    return errors
+
+
 def check_user_notes(root: Path, required_version: str = "") -> list[str]:
-    """Problems with ``release-notes/<version>/<locale>.md``, as ``path: problem`` lines."""
+    """Problems with the ``release-notes/<version>/`` folders, as ``path: problem`` lines."""
     base = root / USER_NOTES_DIR
     errors: list[str] = []
     versions = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
@@ -430,6 +466,7 @@ def check_user_notes(root: Path, required_version: str = "") -> list[str]:
             continue
         for locale in LOCALES:
             errors += _check_note_file(folder / f"{locale}.md", f"{rel}/{locale}.md")
+        errors += _check_app_store_file(folder, f"{rel}/{APP_STORE_NOTES_FILE}")
         extra = sorted(p.name for p in folder.glob("*.md") if p.stem not in LOCALES)
         for name in extra:
             errors.append(f"{rel}/{name}: not one of the app's locales ({', '.join(LOCALES)})")

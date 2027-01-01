@@ -503,7 +503,7 @@ BITB-087 slice.
 `xcodebuild archive` + `-exportArchive` upload to TestFlight via `scripts/ios_testflight.py`;
 secrets and variables listed in `ios/README.md`. Optional input `xcode_version`; helper subcommands
 `check-env`, `check-device-family`, `write-xcconfig`, `write-key`, `export-options`, `build-number`,
-`destination`, `pick-xcode`, `scrub-logs`, and since BITB-088 `check-tag`, `marketing-version`, `ci-verdict`. A `vX.Y.Z`
+`destination`, `pick-xcode`, `scrub-logs`, and since BITB-088 `check-tag`, `marketing-version`, `ci-verdict`, and `submit-summary` (BITB-574: the build and the App Store text to paste). A `vX.Y.Z`
 tag also runs it: a `gate` job checks the tag against `.release-please-manifest.json` and iOS CI before the upload,
 the build number is the Unix time when the macOS job starts, and the app version is the manifest's
 (`docs/RELEASE_PROCESS.md` -> *iOS publish chain*). It never submits for App Review. Unproven until its first real dispatch or tag.

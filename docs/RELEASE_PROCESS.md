@@ -348,7 +348,9 @@ release-please pushes vX.Y.Z
 ```
 
 **Nothing here submits the app for App Review.** After the build finishes processing in App Store
-Connect (5 to 30 minutes), pick it for the version and press *Submit for Review* by hand. That is
+Connect (5 to 30 minutes), open the tag run's Summary page (*Actions > iOS TestFlight*): it names the build
+to choose and has the *What's New in This Version* text to paste (`release-notes/<version>/app-store.txt`,
+BITB-574). Then press *Submit for Review* by hand. That is
 deliberate for now: Apple review is slow, can reject, and is the one step that cannot be un-done by
 re-running a workflow.
 
@@ -473,7 +475,8 @@ To go back to "coming soon", delete the URL variable and repeat steps 2 and 3.
 Users never see the developer `CHANGELOG.md`. After an update they see the curated notes in
 `release-notes/<version>/<locale>.md` (BITB-175): the web popup, the Android sheet and the Play
 Store "What's new" all read them, each in the user's language with English as the fallback.
-Rules: `release-notes/README.md`.
+Rules: `release-notes/README.md`. The same folder holds `app-store.txt`, the App Store's "What's New in This
+Version" (English, no other platform named), drafted and checked with the rest.
 
 1. **Automatic draft (BITB-378):** when the Release PR's milestone is done, the _Draft user release
    notes_ workflow (`.github/workflows/user-release-notes.yml`) drafts the English from the done
@@ -493,7 +496,8 @@ Rules: `release-notes/README.md`.
    needed, and merge it **before** the Release PR. A draft PR means the check still failed; its
    description lists what to fix.
 3. **By hand, if needed:** `python3 scripts/release_notes.py user --release X.Y.Z` prints the English
-   draft (`--milestone R1` narrows it to one milestone); rewrite it, save as `release-notes/<version>/en.md`, translate, run
+   draft (`--milestone R1` narrows it to one milestone); rewrite it, save as `release-notes/<version>/en.md`, translate,
+   write `app-store.txt`, run
    `python3 scripts/release_notes.py check`, and open the PR yourself.
 
 The tag build bakes the notes into the web image and the Android asset (`assets/whats_new.json`)
