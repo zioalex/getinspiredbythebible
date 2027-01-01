@@ -17,9 +17,14 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from main import app
+from providers import get_embedding_provider
+from scripture import get_db_session
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -640,3 +645,107 @@ class TestEnglishPassThrough:
 
         # The DB must be called with the same name (not modified)
         mock_repo.get_verse.assert_awaited_once_with(book, 3, 16, translation=translation)
+
+
+# ---------------------------------------------------------------------------
+# BITB-459 — /range honours ?translation= like /chapter does
+# ---------------------------------------------------------------------------
+
+_RANGE_TRANSLATIONS = [
+    "web",
+    "kjv",
+    "ita1927",
+    "luther1912",
+    "schlachter",
+    "valera",
+    "ls1910",
+    "almeida",
+    "arabicsv",
+    "synodal",
+    "cuv",
+    "hindi",
+    "krv",
+]
+
+
+def _range_rows():
+    """John 3:16-17 in every translation, interleaved by verse number like the real query."""
+    rows = []
+    for verse in (16, 17):
+        for code in _RANGE_TRANSLATIONS:
+            row = _make_mock_verse("John", code, verse=verse)
+            row.text = f"{code} text {verse}"
+            rows.append(row)
+    return rows
+
+
+class _FakeSession:
+    """Filters rows by the translation actually bound in the SQL statement."""
+
+    def __init__(self):
+        self.bound_params: list[dict] = []
+
+    async def execute(self, stmt):
+        params = stmt.compile(dialect=postgresql.dialect()).params
+        self.bound_params.append(params)
+        wanted = [value for name, value in params.items() if name.startswith("translation")]
+        rows = [r for r in _range_rows() if not wanted or r.translation in wanted]
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = rows
+        return result
+
+
+class TestVerseRangeTranslationFilter:
+    """The real route, service and repository run; only the DB session is faked."""
+
+    @pytest.fixture
+    def session(self):
+        fake = _FakeSession()
+        app.dependency_overrides[get_db_session] = lambda: fake
+        app.dependency_overrides[get_embedding_provider] = lambda: MagicMock()
+        yield fake
+        app.dependency_overrides.clear()
+
+    @pytest.fixture
+    def client(self, session):
+        return TestClient(app)
+
+    @pytest.mark.parametrize("translation", _RANGE_TRANSLATIONS)
+    def test_returns_only_requested_translation(self, client, translation):
+        response = client.get(
+            "/api/v1/scripture/range/John/3/16/17", params={"translation": translation}
+        )
+
+        assert response.status_code == 200
+        verses = response.json()["verses"]
+        assert [(v["translation"], v["verse"], v["text"]) for v in verses] == [
+            (translation, 16, f"{translation} text 16"),
+            (translation, 17, f"{translation} text 17"),
+        ]
+
+    def test_localized_book_name_is_normalized(self, client, session):
+        response = client.get(
+            "/api/v1/scripture/range/Giovanni/3/16/17", params={"translation": "ita1927"}
+        )
+
+        assert response.status_code == 200
+        assert "john" in session.bound_params[0].values()
+        assert {v["translation"] for v in response.json()["verses"]} == {"ita1927"}
+
+    def test_without_parameter_returns_all_translations(self, client, session):
+        response = client.get("/api/v1/scripture/range/John/3/16/17")
+
+        assert response.status_code == 200
+        verses = response.json()["verses"]
+        assert {(v["translation"], v["verse"]) for v in verses} == {
+            (code, verse) for code in _RANGE_TRANSLATIONS for verse in (16, 17)
+        }
+        assert not any(name.startswith("translation") for name in session.bound_params[0])
+
+    @pytest.mark.parametrize(
+        "path", ["/api/v1/scripture/range/John/3/16/17", "/api/v1/scripture/chapter/John/3"]
+    )
+    def test_unknown_translation_is_404(self, client, path):
+        response = client.get(path, params={"translation": "nope"})
+
+        assert response.status_code == 404

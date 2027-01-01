@@ -485,7 +485,7 @@ WITH (lists = 100);
 | GET | `/scripture/books` | List all Bible books |
 | GET | `/scripture/verse/{book}/{chapter}/{verse}` | Single verse |
 | GET | `/scripture/chapter/{book}/{chapter}` | All verses in chapter |
-| GET | `/scripture/range/{book}/{chapter}/{start}/{end}` | Verse range |
+| GET | `/scripture/range/{book}/{chapter}/{start}/{end}` | Verse range (optional `?translation=<code>`) |
 | GET | `/scripture/search?q={query}` | Semantic search |
 
 #### System Endpoints

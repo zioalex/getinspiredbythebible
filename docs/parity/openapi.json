@@ -1679,7 +1679,7 @@
     },
     "/api/v1/scripture/range/{book}/{chapter}/{start_verse}/{end_verse}": {
       "get": {
-        "description": "Get a range of verses (e.g., John 3:16-21).",
+        "description": "Get a range of verses (e.g., John 3:16-21), optionally filtered by translation.\n\nWithout ``translation`` the verses of every loaded translation are returned.",
         "operationId": "get_verse_range_api_v1_scripture_range__book___chapter___start_verse___end_verse__get",
         "parameters": [
           {
@@ -1716,6 +1716,24 @@
             "schema": {
               "title": "End Verse",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Translation code (e.g., 'kjv', 'ita1927')",
+            "in": "query",
+            "name": "translation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Translation code (e.g., 'kjv', 'ita1927')",
+              "title": "Translation"
             }
           }
         ],

@@ -1,10 +1,12 @@
 ---
 id: BITB-459
-status: todo
+status: done
 priority: P2
 kind: chore
 size: S
 created: 2026-12-20
+prs: [1591]
+follow_ups: [BITB-570]
 depends_on: []
 ---
 
@@ -33,6 +35,10 @@ requesting the whole chapter (one request per distinct chapter, BITB-301).
 
 ## Acceptance criteria
 
-- [ ] `/range?translation=<code>` returns only that translation's verses
-- [ ] No-parameter behaviour and existing tests unchanged
-- [ ] `docs/parity/openapi.json` regenerated; parity CI green
+- [x] `/range?translation=<code>` returns only that translation's verses
+- [x] No-parameter behaviour and existing tests unchanged
+- [x] `docs/parity/openapi.json` regenerated; parity CI green
+
+## Follow-ups
+
+- BITB-570: `/range` still serves placeholder text and has no database error handling, unlike `/chapter`.
