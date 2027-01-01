@@ -68,6 +68,11 @@ ENV NEXT_PUBLIC_FOLLOW_UPS_ENABLED=${NEXT_PUBLIC_FOLLOW_UPS_ENABLED}
 ARG NEXT_PUBLIC_BUILD_ID=
 ENV NEXT_PUBLIC_BUILD_ID=${NEXT_PUBLIC_BUILD_ID}
 
+# BITB-485: "true" enforces the full Content-Security-Policy; otherwise it is only
+# report-only. Response headers are fixed at build time (securityHeaders.js).
+ARG CSP_ENFORCE=
+ENV CSP_ENFORCE=${CSP_ENFORCE}
+
 # Build the application
 RUN npm run build
 

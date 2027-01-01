@@ -5,6 +5,8 @@ name: Frontend E2E
 # (see frontend/playwright.config.ts). The chat backend and speechSynthesis are mocked in the
 # spec, so no secrets or services are needed. Not a required check yet; make it required once
 # it has been stable for a while.
+# BITB-485: the build enforces the Content-Security-Policy, and the Chromium leg also runs
+# frontend/e2e/security-headers.spec.ts (the other projects' testMatch excludes it).
 
 # yamllint flags the unquoted `on` key as a YAML 1.1 truthy value.
 "on":
@@ -50,6 +52,7 @@ jobs:
         # the app, so the mocked backend needs no CORS preflight.
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3000/e2e-api
+          CSP_ENFORCE: "true"
         run: npm run build
 
       - name: Resolve Playwright browser
@@ -112,10 +115,10 @@ jobs:
           echo "::error::playwright install failed after 3 attempts"
           exit 1
 
-      - name: Run read-aloud spec
+      - name: Run read-aloud and security-header specs
         timeout-minutes: 6
         # CI=true (set by Actions) makes playwright.config.ts start `npm run start` on :3000.
-        run: npx playwright test e2e/read-aloud.spec.ts --project="${{ matrix.project }}"
+        run: npx playwright test e2e/read-aloud.spec.ts e2e/security-headers.spec.ts --project="${{ matrix.project }}"
 
       - name: Upload Playwright report
         if: failure()

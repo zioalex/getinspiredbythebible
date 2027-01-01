@@ -1,11 +1,13 @@
 ---
 id: BITB-485
-status: todo
+status: in-progress
 priority: P2
 kind: nfr
 milestone: R3
 size: M
 created: 2026-12-25
+prs: [1533]
+follow_ups: [BITB-525]
 ---
 
 # BITB-485: Browser Security Headers, and Safe Handling of Outside Content in Clients
@@ -29,8 +31,20 @@ created: 2026-12-25
 
 ## Acceptance criteria
 
-- [ ] A test checks the headers on localized pages, including Arabic (right to left), and the 404 page.
-- [ ] Chat, Turnstile, share image and read-aloud work with CSP enforced.
-- [ ] Tests on all three clients for images in answers.
-- [ ] Android link tests match the iOS cases.
+- [x] A test checks the headers on localized pages, including Arabic (right to left), and the 404 page.
+- [x] Chat, Turnstile, share image and read-aloud work with CSP enforced.
+- [x] Tests on all three clients for images in answers.
+- [x] Android link tests match the iOS cases.
 - [ ] Owner step: compare the live headers before and after.
+
+## Notes
+
+- The full policy ships report-only. CI builds with `CSP_ENFORCE=true`, so chat, a stubbed Turnstile
+  and read-aloud run under the enforced policy. The real Turnstile was not tested. The share image
+  (`/og/*.png`) is loaded by other sites, so this policy does not affect it.
+- `script-src` needs `'unsafe-inline'`: the pages are static, so there are no per-request nonces.
+- The Android wiring test reads the source; it does not observe a network request from the chat.
+
+## Follow-ups
+
+- BITB-525: enforce the policy in production and raise the HSTS duration.

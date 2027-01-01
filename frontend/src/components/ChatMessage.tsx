@@ -313,6 +313,8 @@ export default function ChatMessage({
                       {children}
                     </strong>
                   ),
+                  // Answers never load outside images (BITB-485): show the alt text.
+                  img: ({ alt }) => <>{alt}</>,
                   // Style blockquotes as scripture
                   blockquote: ({ children }) => (
                     <blockquote className="border-s-4 border-amber-500 ps-4 pe-3 py-3 my-3 bg-amber-50 rounded-e-lg italic font-serif text-amber-900">
