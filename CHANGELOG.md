@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.65.1](https://github.com/zioalex/getinspiredbythebible/compare/v1.65.0...v1.65.1) (2027-01-01)
+
+
+### Documentation
+
+* **backlog:** file coverage reporting and stale docs stories (BITB-514, BITB-515) ([#1528](https://github.com/zioalex/getinspiredbythebible/issues/1528)) ([ec49833](https://github.com/zioalex/getinspiredbythebible/commit/ec4983357100d46d35d0cf810c080d2e1fbcf5b0))
+
 ## [1.65.0](https://github.com/zioalex/getinspiredbythebible/compare/v1.64.0...v1.65.0) (2027-01-01)
 
 
