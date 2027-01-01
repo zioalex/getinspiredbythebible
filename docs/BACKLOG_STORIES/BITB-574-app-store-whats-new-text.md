@@ -5,7 +5,7 @@ priority: P2
 kind: chore
 size: S
 created: 2027-01-01
-prs: []
+prs: [1598]
 follow_ups: [BITB-575]
 depends_on: [BITB-088]
 ---
