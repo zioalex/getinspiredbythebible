@@ -2479,20 +2479,49 @@ jobs:
           DB_PASS_ENC=$(python -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["DB_PASS"], safe=""))')
           echo "::add-mask::${DB_PASS_ENC}"
           export DATABASE_URL="postgresql://${DB_USER}:${DB_PASS_ENC}@${DB_HOST}:5432/${DB_NAME}?sslmode=verify-full"
-          python scripts/audit_translation_chapters.py --db --all | tee audit.txt
+          # pipefail: without it the step takes tee's status and a gap never fails it (BITB-519).
+          set -o pipefail
+          status=0
+          python scripts/audit_translation_chapters.py --db --all | tee audit.txt || status=$?
           {
             echo "## Chapter coverage audit"
             echo '```'
             cat audit.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # BITB-519: rows without an embedding are invisible to semantic search. Gated like
+      # "Generate Embeddings": where that step does not run, missing embeddings are expected.
+      - name: Embedding coverage audit (all translations)
+        if: inputs.skip_embeddings != true && vars.AZURE_OPENAI_ENDPOINT != ''
+        env:
+          DB_USER: ${{ secrets.TF_VAR_DB_ADMIN_USERNAME }}
+          DB_PASS: ${{ secrets.TF_VAR_DB_ADMIN_PASSWORD }}
+          DB_HOST: ${{ steps.db.outputs.db_host }}
+          DB_NAME: ${{ secrets.TF_VAR_DB_NAME }}
+        run: |
+          # BITB-112: see "Run legacy migrations" above.
+          DB_PASS_ENC=$(python -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["DB_PASS"], safe=""))')
+          echo "::add-mask::${DB_PASS_ENC}"
+          export DATABASE_URL="postgresql://${DB_USER}:${DB_PASS_ENC}@${DB_HOST}:5432/${DB_NAME}?sslmode=verify-full"
+          set -o pipefail
+          status=0
+          python scripts/audit_translation_chapters.py --embeddings --all | tee embeddings.txt || status=$?
+          {
+            echo "## Embedding coverage audit"
+            echo '```'
+            cat embeddings.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       - name: Post Seeding Summary
         if: always()
         run: |
           echo "## Database Seeding Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "All translations loaded in parallel. Embeddings and verification complete." >> $GITHUB_STEP_SUMMARY
+          echo "Seeding finished. See the job status and the audit sections for the result." >> $GITHUB_STEP_SUMMARY
 
       - name: Close the database firewall for this runner
         if: always()
