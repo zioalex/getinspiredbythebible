@@ -265,11 +265,19 @@ async def get_verse_range(
     end_verse: int,
     db: DbSession,
     embedding: EmbeddingProviderDep,
+    translation: Annotated[
+        str | None, Query(description="Translation code (e.g., 'kjv', 'ita1927')")
+    ] = None,
 ):
-    """Get a range of verses (e.g., John 3:16-21)."""
+    """Get a range of verses (e.g., John 3:16-21), optionally filtered by translation.
+
+    Without ``translation`` the verses of every loaded translation are returned.
+    """
     book = normalize_book_name(book)
     service = ScriptureSearchService(db, embedding)
-    verses = await service.get_verse_range(book, chapter, start_verse, end_verse)
+    verses = await service.get_verse_range(
+        book, chapter, start_verse, end_verse, translation=translation
+    )
 
     if not verses:
         raise HTTPException(
