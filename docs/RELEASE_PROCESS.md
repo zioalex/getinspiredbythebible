@@ -376,6 +376,8 @@ once:
 
 Merging the Release PR says the code on `main` was tested. The release build is compiled again from that
 code, so only its version, build number and What's New notes differ from the last test build.
+That holds only if the last app change produced a test build: check first that its upload was green and not
+skipped with `[skip testflight]`.
 
 **The app version.** A release build takes its version from `.release-please-manifest.json`, the same number as the tag and as Android's `versionName`, so the two stores progress together. `ios/project.yml`'s `1.0.0` is only the default for a local build. If App Review rejects a version, rename the unreleased version in App Store Connect to the new number and attach a newer build; it does not have to be built as the old number. Test builds use the next patch because Apple closes a version to new builds once it is approved, and the manifest keeps that version until the next release. The next patch is above the last release and never above the next one.
 

@@ -32,8 +32,8 @@ The fixed `1.0.0` of earlier uploads had the same problem; BITB-088 did not make
 
 ## Decision (owner, 2027-01-01)
 
-Release 1.65.0 produced three uploads: the What's New PR (as 1.64.0), the Release PR, and the tag (held back by
-its gate). The owner: "Cannot we configure the CI to avoid the double release when is a release PR? I need to test
+Release 1.65.0 produced three uploads: the What's New PR (as 1.64.0), the Release PR, and the tag (its
+gate first refused it over a flaky iOS test, BITB-572, and passed on a re-run). The owner: "Cannot we configure the CI to avoid the double release when is a release PR? I need to test
 the releases in the testflight before promoting them...but when the Release PR is merged it means it has been
 already tested".
 
