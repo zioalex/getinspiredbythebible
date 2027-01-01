@@ -113,7 +113,8 @@ general `self-harm` score alone allows clean. Both constants are fixed, not tuna
 and Stage 2 of `keyword_only`/`hybrid`), an *allow* that is not help-seeking is re-checked with the
 full keyword fallback list (local regex, no network). A non-self-harm hit blocks with the reason's
 `(fallback)` suffix replaced by `(openai backstop)` and `decided_by` unchanged (`openai_moderation`);
-self-harm keyword hits are ignored. It does not count towards `content_safety.fallback_total`; it is
+self-harm keyword hits are ignored, except when only the BITB-475 table (time words inside the phrase)
+found the self-harm phrase and the violence list matches too: that blocks with crisis resources. It does not count towards `content_safety.fallback_total`; it is
 counted as `content_safety.failover_total{outcome="backstop"}`. `OPENAI_MODERATION_CATEGORY_THRESHOLDS`
 defaults to `{"violence": 0.6, "violence/graphic": 0.6}` in Terraform (`openai_moderation_category_thresholds`).
 
