@@ -1,14 +1,14 @@
 ---
 id: BITB-088
-status: in-progress
+status: done
 priority: P3
 kind: feature
 milestone: R2
 size: L
 rank: 260
 created: 2026-07-29
-prs: [1545, 1581, 1583]
-follow_ups: [BITB-564]
+prs: [1545, 1581, 1583, 1594]
+follow_ups: [BITB-564, BITB-573]
 depends_on: [BITB-087]
 ---
 
@@ -162,7 +162,11 @@ section is in `docs/RELEASE_PROCESS.md`. It is not proven by a real tag run yet,
 criteria below stay open. The only manual step per release is *Submit for Review* in App Store Connect.
 
 ## Acceptance Criteria
-- [ ] Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
+
+Closed 2027-01-01 with the App Store approval and the publish pipeline merged (PR 1583). The four items below that
+only a live release or the deployed website can prove moved to BITB-573; they are not dropped.
+
+- [ ] *Moved to BITB-573 (proven only by the first real tag run).* Pushing a `vX.Y.Z` tag produces a TestFlight build with no manual Xcode step.
 - [x] The publish workflow refuses to upload when the tag and `.release-please-manifest.json`
       disagree, and when iOS CI on that commit is not green. (`gate` job in `ios-testflight.yml`, PR 1583; pinned by
       `scripts/test_ios_testflight.py`, including a shell simulation of the wait loop)
@@ -174,11 +178,11 @@ criteria below stay open. The only manual step per release is *Submit for Review
       pipeline, and the Guideline 4.2 native-capability list. (`ios/fastlane/metadata/review_information/notes.txt`, pasted into App Store Connect by the owner, 2026-12-30)
 - [x] Age rating questionnaire completed, with the reasoning recorded in
       `docs/ios/app-store-compliance.md` (not just answered in the web form and forgotten). (answered by the owner, 2026-12-30; the rating itself is still to be recorded in the doc)
-- [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
+- [ ] *Moved to BITB-573 (owner checks screenshots and links).* Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
       policy URLs pointing at `voxquieta.org`.
 - [x] Owner step: China mainland deselected in App Store Connect → Pricing and Availability. (owner, 2026-12-30)
 - [x] **App approved and downloadable from the App Store.** (owner, 2027-01-01: live at `https://apps.apple.com/app/vox-quieta/id6848645007`)
-- [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
+- [ ] *Moved to BITB-573 (the variable is set, the website needs its deploy and a re-check).* `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
       Checked 2027-01-01 against the live site: all 11 locales still say "iPhone and iPad coming soon" and carry
       no App Store link, because the switch is unset. Owner step: set the repository variable
@@ -194,8 +198,14 @@ criteria below stay open. The only manual step per release is *Submit for Review
       A tag run uses the workflow file of the tagged commit, so this protects the signing secrets. (owner, 2026-12-31; ruleset `release tags` read back over the API: tag target, the pattern, creation/update/deletion/non-fast-forward, admin role bypass, active. `RELEASE_PLEASE_TOKEN` creating the tag is still to be seen at the next release.)
 - [x] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
       Environments > testflight > Deployment branches and tags*, or the tag run is refused. (owner-reported, 2026-12-31; the API for environments is not readable from the agent sandbox)
-- [ ] Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
+- [ ] *Moved to BITB-573 (first live release).* Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
       *Submit for Review* in App Store Connect. That is the only manual step per release.
+
+## Follow-ups
+
+- BITB-564: main uploads fail once their version is approved (owner decision pending).
+- BITB-573: prove the release pipeline on the first live tag, and the website badge after its deploy (the four
+  criteria above marked *moved to BITB-573*).
 
 ## Tests to Add
 
