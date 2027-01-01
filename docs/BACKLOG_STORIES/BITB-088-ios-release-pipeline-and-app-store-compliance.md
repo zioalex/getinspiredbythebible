@@ -177,19 +177,19 @@ criteria below stay open. The only manual step per release is *Submit for Review
 - [ ] Store listing live: metadata, screenshots for all required iPhone sizes, support and privacy
       policy URLs pointing at `voxquieta.org`.
 - [x] Owner step: China mainland deselected in App Store Connect → Pricing and Availability. (owner, 2026-12-30)
-- [ ] **App approved and downloadable from the App Store.**
+- [x] **App approved and downloadable from the App Store.** (owner, 2027-01-01: live at `https://apps.apple.com/app/vox-quieta/id6848645007`)
 - [ ] `/app` shows the App Store badge to iOS visitors in all 11 locales, and the Play badge is
       unchanged for everyone else.
-- [ ] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
+- [x] `docs/ios/app-store-compliance.md` exists with the Console-only checklist, and
       `docs/RELEASE_PROCESS.md` documents the two-store tag fan-out.
 - [ ] A rejection, if it happens, is recorded in the compliance doc with what changed — the paper
       trail matters more than the pass.
-- [ ] Owner step: before the first release tag, restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*`
+- [x] Owner step: before the first release tag, restrict who can create, move or delete `v[0-9]*.[0-9]*.[0-9]*`
       tags (*Settings > Rules > Rulesets*, target tags, restrict creations, updates and deletions; bypass for
       the admin role of release-please's token) and check that `RELEASE_PLEASE_TOKEN` still creates the tag.
-      A tag run uses the workflow file of the tagged commit, so this protects the signing secrets.
-- [ ] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
-      Environments > testflight > Deployment branches and tags*, or the tag run is refused.
+      A tag run uses the workflow file of the tagged commit, so this protects the signing secrets. (owner, 2026-12-31; ruleset `release tags` read back over the API: tag target, the pattern, creation/update/deletion/non-fast-forward, admin role bypass, active. `RELEASE_PLEASE_TOKEN` creating the tag is still to be seen at the next release.)
+- [x] Owner step: add the tag rule `v[0-9]*.[0-9]*.[0-9]*` next to the branch rule `main` in *Settings >
+      Environments > testflight > Deployment branches and tags*, or the tag run is refused. (owner-reported, 2026-12-31; the API for environments is not readable from the agent sandbox)
 - [ ] Owner step: after the first release tag, check the Actions run (gate green, upload green), then press
       *Submit for Review* in App Store Connect. That is the only manual step per release.
 
