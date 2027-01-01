@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-# The release build had about 220 libraries on 2026-12-31. Lower this only after a deliberate
+# The release build had 179 libraries on 2027-01-01. Lower this only after a deliberate
 # removal of libraries.
 MIN_LIBRARIES = 150
 
