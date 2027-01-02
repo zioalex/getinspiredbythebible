@@ -6,6 +6,7 @@ kind: feature
 milestone: R3
 size: L
 created: 2027-01-01
+prs: [1590]
 ---
 
 # BITB-569: iOS Firebase Analytics and Crashlytics (Android Parity)
