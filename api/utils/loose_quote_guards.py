@@ -233,6 +233,99 @@ _PRAYER_WORDS: tuple[str, ...] = (
     r"(?<![\uac00-\ud7af])(?:감사|중보|아침|저녁|주)?기도|말할 수|말하고 싶|고백|하나님께 말",
     *_PRAYER_INVITATIONS,
 )
+# BITB-523: when the cited verse has no text, a kept quote is shown uncorrected. So the
+# whole sentence around the reference must fit one closed shape,
+#   LEAD ref FILLER? ,? (and)? INVITATION TAIL? :  "quote"
+# and anything else is removed as before. LEAD marks the reference as inspiration; it may
+# be left out only with a FILLER ("Psalm 51:10, you can pray:" may introduce the verse).
+_OWN_PRAYER_LEAD = _words(
+    r"with|inspired by|based on|in the (?:light|spirit) of|in light of|keeping|thinking (?:about|of)",
+    r"con(?: il)?|ispirandoti al?|ispirat[oi] (?:al?|dal?)|basandoti sul?|alla luce del|nello spirito del",
+    r"alla luce di|nello spirito di|pensando al?",
+    r"mit(?: dem)?|inspiriert (?:von|durch)|basierend auf|im Lichte? von|im (?:Sinne|Geiste?) von",
+    r"con el|inspirad[oa] (?:en|por|em)(?: el)?|basándote en(?: el)?|a la luz del?|en el espíritu del?",
+    r"pensando (?:en(?: el)?|em)",
+    r"avec(?: le)?|inspirée? (?:par|de)|en (?:t['’]|vous )inspirant de|à la lumière de|dans l['’]esprit de",
+    r"en pensant à",
+    r"com(?: o| base (?:em|n[oa]))?|à luz d[eo]|no espírito de",
+    r"с|вдохновляясь|вдохновившись|опираясь на|в свете|в духе|помня(?: о)?|думая о",
+    r"مع|مستلهما من|بناء على|في ضوء|بروح",
+    r"带着|帶著|根据|根據|默想",
+)
+_OWN_PRAYER_FILLERS: tuple[str, ...] = (
+    _words(
+        r"in mind|in your heart|as a guide",
+        r"in mente|nel cuore|come guida",
+        r"im (?:Herzen|Sinn|Kopf)|vor Augen",
+        r"en mente|en (?:tu|el) corazón|como guía",
+        r"en tête|à l['’]esprit|dans (?:ton|votre) cœur|comme guide",
+        r"em mente|no (?:seu |teu )?coração|como guia",
+        r"в (?:сердце|уме)",
+        r"في (?:قلبك|ذهنك)",
+    ),
+    r"的应许|的應許|的心|在心(?:中|里|裡)",
+    r"को (?:मन|ध्यान) में रखते हुए|के साथ",
+    r"[을를] (?:마음에 (?:두고|품고)|묵상하며|붙들고|떠올리며|바탕으로)",
+)
+_OWN_PRAYER_INVITATIONS: tuple[str, ...] = (
+    _words(
+        # English
+        r"(?:you|we) (?:can|could|may|might) (?:also |now |simply )?"
+        r"(?:pray|tell (?:god|him|the lord))",
+        r"let(?:['’]s| us) pray",
+        # Italian
+        r"(?:puoi|potresti|possiamo|potremmo) (?:anche )?pregare|preghiamo",
+        # German
+        r"(?:kannst|könntest|darfst) du (?:(?:so|auch|etwa) )*beten",
+        r"du (?:kannst|könntest|darfst) (?:(?:so|auch|etwa) )*beten",
+        r"wir können (?:(?:so|auch|etwa) )*beten|können wir (?:(?:so|auch|etwa) )*beten",
+        r"können (?-i:Sie) (?:(?:so|auch|etwa) )*beten",
+        r"lass(?:t)? uns (?:so )?beten|sag (?:gott|dem herrn)",
+        # Spanish
+        r"(?:puedes|puede|podrías|podemos|podríamos) (?:orar|rezar)|oremos",
+        r"dile (?:a dios|al señor)",
+        # French
+        r"(?:tu (?:peux|pourrais)|(?:vous|nous) (?:pouvez|pouvons|pourriez|pourrions)) prier",
+        "prions|priez",
+        # Portuguese
+        r"(?:você pode|você poderia|podes|podemos|vamos) (?:orar|rezar)",
+        # Russian
+        r"(?:вы можете|ты можешь|можешь|можете|можно|мы можем) (?:так )?(?:помолиться|молиться)",
+        r"(?:давайте )?помолимся|помол(?:ись|итесь)|скажи(?:те)? (?:богу|господу)",
+        # Arabic (diacritics are stripped before matching)
+        r"[وف]?(?:يمكنك|يمكننا|بإمكانك) أن (?:تصلي|نصلي)",
+        r"[وف]?لنصلي?|دعونا نصلي|قل (?:لله|للرب)",
+    ),
+    # Chinese
+    (
+        r"(?:你|您|我们|我們)(?:也)?可以(?:这样|這樣|如此)?(?:向(?:神|上帝|主))?"
+        r"(?:祷告|禱告|祈祷|祈禱|(?<=[神帝主])[说說])"
+    ),
+    r"(?:让我们|讓我們)(?:一起)?(?:祷告|禱告|祈祷|祈禱)",
+    # Hindi
+    r"(?:आप|हम) (?:(?:यह|ऐसे|इस तरह) )?प्रार्थना कर सकते(?: हैं)?",
+    r"आइए (?:हम )?प्रार्थना करें",
+    # Korean
+    r"(?:(?:이렇게|함께) )?(?:기도해 ?보(?:세요|십시오|아요)|기도합시다)",
+    r"이렇게 기도할 수 있(?:습니다|어요)",
+    r"(?:하나님|주님)께 (?:이렇게 )?(?:말씀드려|아뢰어|말해) ?보세요",
+)
+_OWN_PRAYER_TAILS = (
+    r"like this|like so|something like(?: this)?|to (?:god|him|the lord)|in your own words"
+    r"|così|a dio|al signore|con parole tue|así|a dios|al señor|con tus propias palabras"
+    r"|ainsi|comme ceci|à dieu|au seigneur|assim|a deus|ao senhor|так|богу|например"
+    r"|هكذا|قائلا|لله|للرب|道|[说說]|吧|हैं"
+)
+# Matched against everything between the reference and the quote.
+_OWN_PRAYER_BETWEEN_RE = re.compile(
+    rf"[节節절]?\s*(?P<filler>{'|'.join(_OWN_PRAYER_FILLERS)})?\s*[,，、]?\s*"
+    r"(?:(?:and|then|so|e|allora|und|dann|y|entonces|et|alors|então|и|тогда|ثم|然后|然後|तब|그리고) )?"
+    rf"(?:{'|'.join(_OWN_PRAYER_INVITATIONS)})(?:\s*(?:{_OWN_PRAYER_TAILS}))?\s*[:,：，—–-]?",
+    re.IGNORECASE,
+)
+_OWN_PRAYER_LEAD_RE = re.compile(_OWN_PRAYER_LEAD, re.IGNORECASE)
+# List and markdown markers around a lead-in, and the bracket opening a Chinese book name.
+_MARKERS = re.compile(r"^[\s>#*_•-]*(?:\d+[.)])?[\s*_]*|[\s*_《]+$")
 _PRAYER_RE = re.compile("|".join(_PRAYER_WORDS), re.IGNORECASE)
 _GUARD_RE = re.compile("|".join(_GUARD_WORDS), re.IGNORECASE)
 _NO_RE = re.compile(_words("no"), re.IGNORECASE)
@@ -273,9 +366,28 @@ def has_guard_word(segment: str, language: str | None) -> bool:
     return language in (None, "en", "es") and bool(_NO_RE.search(segment))
 
 
+def _plain(segment: str) -> str:
+    return _ARABIC_MARKS.sub("", unicodedata.normalize("NFC", segment))
+
+
 def introduces_prayer(segment: str) -> bool:
     """True when ``segment`` introduces the quote as a prayer or the user's own words."""
-    return bool(_PRAYER_RE.search(_ARABIC_MARKS.sub("", unicodedata.normalize("NFC", segment))))
+    return bool(_PRAYER_RE.search(_plain(segment)))
+
+
+def invites_own_prayer(between: str, lead: str = "") -> bool:
+    """True when the sentence offers the quote as the reader's own prayer (BITB-523).
+
+    ``between`` runs from the reference to the quote, ``lead`` is the sentence before
+    the reference. Both must match the closed shape above in full.
+    """
+    match = _OWN_PRAYER_BETWEEN_RE.fullmatch(_plain(between).strip())
+    if not match:
+        return False
+    lead = _MARKERS.sub("", _plain(lead))
+    if not lead:
+        return match["filler"] is not None
+    return bool(_OWN_PRAYER_LEAD_RE.fullmatch(lead))
 
 
 def is_closing_mark(text: str, pos: int) -> bool:
