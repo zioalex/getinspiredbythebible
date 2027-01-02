@@ -23,7 +23,11 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
-from utils.loose_quote_guards import introduces_prayer, sentence_before
+from utils.loose_quote_guards import (
+    introduces_prayer,
+    invites_own_prayer,
+    sentence_before,
+)
 from utils.verse_parser import (
     _HAN_CHAR,
     InlineQuote,
@@ -206,18 +210,37 @@ def _resembles(quoted: str, canonical: str) -> bool:
     return len(grams & _ngrams(_normalize_for_compare(canonical), n)) / len(grams) >= threshold
 
 
+def _reference_first(quote: InlineQuote) -> bool:
+    return quote.ref_span[1] < quote.span[0]
+
+
+def _between(text: str, quote: InlineQuote) -> str:
+    """The text between a quote's marks and its reference, on whichever side that is."""
+    if _reference_first(quote):
+        return text[quote.ref_span[1] : quote.span[0] - 1]
+    return text[quote.span[1] + 1 : quote.ref_span[0]]
+
+
+def _is_own_prayer(text: str, quote: InlineQuote) -> bool:
+    """True when the words after the reference invite the reader to pray the quote.
+
+    Used when the verse has no text, so nothing could correct a wrong keep. A quote
+    followed by its reference is attributed to it (BITB-523).
+    """
+    return _reference_first(quote) and invites_own_prayer(
+        _between(text, quote), sentence_before(text, quote.ref_span[0])
+    )
+
+
 def _words_around(text: str, quote: InlineQuote) -> str:
     """The words that introduce a quote, without the reference itself.
 
     That is its sentence up to the quote and anything between quote and reference.
     When neither has any words, the sentence before introduces it.
     """
-    open_pos = quote.span[0] - 1
-    ref_start, ref_end = quote.ref_span
-    if ref_end > open_pos:
-        lead_end, between = open_pos, text[quote.span[1] + 1 : ref_start]
-    else:
-        lead_end, between = ref_start, text[ref_end:open_pos]
+    ref_first = _reference_first(quote)
+    between = _between(text, quote)
+    lead_end = quote.ref_span[0] if ref_first else quote.span[0] - 1
     lead = sentence_before(text, lead_end)
     if not any(ch.isalpha() for ch in lead + between):
         above = text[:lead_end].rstrip(_LEAD_TRIM)
@@ -458,8 +481,12 @@ def _apply_quote_grounding(
             if _shows_whole_verse(q.quoted_text, canonical):
                 shown.add(str(ref))
             continue
-        if any(_classify(q.quoted_text, p, True) is None for p in passages):
-            continue  # a correct quote of another cited verse
+        if any(_classify(q.quoted_text, p, True) is None for p in passages) or (
+            reason == "unresolved" and _is_own_prayer(text, q)
+        ):
+            # A correct quote of another cited verse, or (BITB-523) a prayer that is not
+            # offered as the verse: neither is a fidelity issue.
+            continue
         corrected: str | None = None
         if reason == "unresolved":
             # `corrected_quote` stays None even in "strip"/"notice" mode: it means

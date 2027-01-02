@@ -368,6 +368,9 @@ class Settings(BaseSettings):
     # canonical DB text (translation not loaded/partial, or the reference is invalid).
     #   keep   — leave the model's text untouched (a Correction is still recorded).
     #   strip  — remove the invented quotation, keeping the reference and surrounding prose.
+    #            Under strip and notice a quote is kept only when its sentence fits a
+    #            closed "with <ref> in mind, you can pray:" shape (BITB-523); other
+    #            wordings, however natural, are treated as above.
     #   notice — replace the invented quotation with a short localized message
     #            ("this verse isn't available in <language> yet").
     # Default "strip": per BITB-054 analysis, leaving an unverifiable, possibly
