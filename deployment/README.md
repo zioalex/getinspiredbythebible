@@ -1147,6 +1147,32 @@ View your spending in Azure Portal:
 
 Budget alerts will email you at 80% and 100% of your $50 limit.
 
+### Deploy drift check (BITB-067, BITB-576)
+
+The `deploy-drift` job in `.github/workflows/prod-deploy-drift.yml` (every 15 min) runs
+`scripts/monitor/check_deploy_drift.py` and pages Telegram when a merged change has not
+reached production.
+
+- **What it checks:** for the backend and the frontend, the image tag running in the
+  Container App against the newest commit on `main` that touched `api/` or `frontend/`.
+- **Containment rule:** the component is up to date if the deployed commit is on `main` and is
+  that commit or a later one. A branch deployed by hand is therefore reported. `azure-deploy.yml` tags both images with the commit it deploys, so the
+  tag is often newer than the expected commit. A tag that is not a commit SHA, or a commit
+  the checkout does not know, counts as drift.
+- **Threshold:** no alert while the expected commit is younger than
+  `DRIFT_THRESHOLD_MINUTES` (45), because a deploy may still be running. If an image or the
+  path history cannot be read, the job only prints a warning for that component.
+- **Run it locally** (needs `az login` and a full clone; run from the repo root on an up-to-date `main`):
+
+  ```bash
+  RESOURCE_GROUP=bible-app-rg BACKEND_APP_NAME=bible-app-backend \
+  FRONTEND_APP_NAME=bible-app-frontend DRIFT_THRESHOLD_MINUTES=45 \
+  python3 scripts/monitor/check_deploy_drift.py
+  ```
+
+- **On an alert:** look for an `azure-deploy` run that waits for `production` approval
+  (Actions -> Build and Deploy to Azure), then approve it or find out why it failed.
+
 ### PostgreSQL storage auto-grow guards (BITB-232)
 
 `auto_grow_enabled` stays on, but each auto-grow is a permanent cost step (Azure cannot
