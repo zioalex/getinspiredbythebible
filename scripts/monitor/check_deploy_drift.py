@@ -8,8 +8,10 @@ compares it with the newest commit in this checkout that touched the component.
 
 BITB-576: azure-deploy.yml tags both images with the commit it deploys, whatever that
 commit touched. So a component is up to date when the expected commit IS the deployed
-commit or an ancestor of it, not only when the two are equal. The checkout must have the
-full history (`fetch-depth: 0`). A tag that is not a commit SHA, or a commit this
+commit or an ancestor of it, not only when the two are equal. The deployed commit must
+also be on `main` (the checked-out commit or an ancestor of it): a branch deployed by hand
+can contain the expected commit and still revert it. The checkout must be an up-to-date
+`main` with the full history (`fetch-depth: 0`). A tag that is not a commit SHA, or a commit this
 checkout does not know, is drift.
 
 A mismatch is only reported once the expected commit is older than the threshold, so a
@@ -45,7 +47,8 @@ _SHA = re.compile(r"[0-9a-fA-F]{7,40}")
 
 FIX_HINT = (
     "A merged prod-affecting change has not reached production.\n"
-    "Check for an azure-deploy run parked in the 'production' approval gate."
+    "Check for an azure-deploy run parked in the 'production' approval gate,\n"
+    "or a deploy of a branch that is not main."
 )
 
 
@@ -121,11 +124,14 @@ def expected_commit(repo: str, path: str) -> str:
 
 
 def contains(repo: str, deployed: str, expected: str) -> bool:
-    """True if `expected` is `deployed` or an ancestor of it."""
+    """True if `deployed` is on the checked-out main and has `expected` in its history."""
     if not _SHA.fullmatch(deployed):
         return False
     # Exit 1 = not an ancestor, 128 = unknown commit. Neither proves containment.
-    return _git(repo, ["merge-base", "--is-ancestor", expected, deployed]).returncode == 0
+    return all(
+        _git(repo, ["merge-base", "--is-ancestor", older, newer]).returncode == 0
+        for older, newer in ((expected, deployed), (deployed, "HEAD"))
+    )
 
 
 def check_component(

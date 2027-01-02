@@ -1155,8 +1155,8 @@ reached production.
 
 - **What it checks:** for the backend and the frontend, the image tag running in the
   Container App against the newest commit on `main` that touched `api/` or `frontend/`.
-- **Containment rule:** the component is up to date if the deployed commit is that commit or
-  a descendant of it. `azure-deploy.yml` tags both images with the commit it deploys, so the
+- **Containment rule:** the component is up to date if the deployed commit is on `main` and is
+  that commit or a later one. A branch deployed by hand is therefore reported. `azure-deploy.yml` tags both images with the commit it deploys, so the
   tag is often newer than the expected commit. A tag that is not a commit SHA, or a commit
   the checkout does not know, counts as drift.
 - **Threshold:** no alert while the expected commit is younger than

@@ -157,6 +157,17 @@ def test_diverged_branch_is_drift(monkeypatch, tmp_path, repo) -> None:
     assert "backend drift" in detail and "frontend drift" in detail
 
 
+def test_branch_that_reverts_the_expected_commit_is_drift(monkeypatch, tmp_path, repo) -> None:
+    """The branch has the expected commit in its history, but not its change."""
+    api, web = _base(repo)
+    repo.git("checkout", "-q", "-b", "side")
+    repo.git("revert", "--no-edit", api)
+    side = repo.git("rev-parse", "HEAD")
+    repo.git("checkout", "-q", "main")
+    code, detail = _run(monkeypatch, tmp_path, repo, _image(side), _image(web))
+    assert code == 1 and "backend drift" in detail and "frontend drift" not in detail
+
+
 def test_unknown_sha_is_drift(monkeypatch, tmp_path, repo) -> None:
     _, web = _base(repo)
     code, detail = _run(monkeypatch, tmp_path, repo, _image("0" * 40), _image(web))
@@ -194,7 +205,8 @@ def test_detail_file_and_stdout(monkeypatch, tmp_path, repo, capsys) -> None:
         f"production is running {old_api[:12]}\n"
         "\n"
         "A merged prod-affecting change has not reached production.\n"
-        "Check for an azure-deploy run parked in the 'production' approval gate.\n"
+        "Check for an azure-deploy run parked in the 'production' approval gate,\n"
+        "or a deploy of a branch that is not main.\n"
     )
     assert detail in capsys.readouterr().out
 
@@ -208,6 +220,11 @@ def test_young_expected_commit_is_not_drift(monkeypatch, tmp_path, repo, capsys)
     code, detail = _run(monkeypatch, tmp_path, repo, _image(old_api), _image(web))
     assert code == 0 and detail == ""
     assert "deploy likely in flight, not drift" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("age,state", [(44, "in-flight"), (45, "drift")])
+def test_threshold_boundary(age, state) -> None:
+    assert guard.evaluate("backend", "a" * 40, "b" * 40, False, age, 45)[0] == state
 
 
 def test_az_failure_warns_and_passes(monkeypatch, tmp_path, repo, capsys) -> None:

@@ -35,7 +35,8 @@ stuck looks the same as the false alarm.
 ## Plan
 
 1. New `scripts/monitor/check_deploy_drift.py`, like its two siblings there: a component is up to date when
-   its expected commit **is the deployed commit or an ancestor of it**. Everything else keeps its meaning:
+   its expected commit **is the deployed commit or an ancestor of it**, and the deployed commit is on
+   `main` (a branch deployed by hand can contain a commit and still revert it). Everything else keeps its meaning:
    the 45-minute grace period, the warning (not a failure) when the image or the history cannot be read, and
    the alert text. A tag that is not a commit SHA, or a commit unknown to the checkout, is drift.
 2. `prod-deploy-drift.yml` runs the script instead of the inline shell. `fetch-depth: 0` stays: the ancestor

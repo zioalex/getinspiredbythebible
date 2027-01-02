@@ -12,7 +12,7 @@ name: Prod Deploy Drift
 # exists because an unattended deploy broke origin TLS). It just watches for
 # the symptom: the image tag actually running in each Container App (backend,
 # frontend) vs. the newest commit on `main` that touched that component's build
-# context. The running commit must be that commit or a descendant of it (BITB-576:
+# context. The running commit must be on `main` and be that commit or a later one (BITB-576:
 # azure-deploy.yml tags both images with the deployed commit, whatever it touched).
 # If it is not, and the expected commit is older than DRIFT_THRESHOLD_MINUTES, a
 # merged change hasn't reached production, which is exactly the "deployed SHA vs
@@ -90,9 +90,11 @@ jobs:
     steps:
       # Full history: the script needs the newest commit touching each component's
       # build context, however far back it sits, and tests whether the deployed
-      # commit has it as an ancestor.
+      # commit has it as an ancestor. `ref: main` reads main as it is now, not as it
+      # was when the run was queued: the deployed commit must be on it.
       - uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Login to Azure
